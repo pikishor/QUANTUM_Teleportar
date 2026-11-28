@@ -26,3 +26,4 @@ NEXT: import; full suite in background (scratchpad/suite.sh D=suite129); triage 
 - visual_qa 27/27, latest.png looked at. probes deleted. FINAL GATE started 14:10: scratchpad/perf129.txt
 - FINAL GATE: staged LOW draws 69 total 90 death 103 OK; MED 95/126 prims 274k death 141 OK; HIGH 111/146 death 156 OK; AIR LOW PASS (foot 95-105, jet 93, heli 107, tank9 108, flight 106). waiting MED/HIGH air
 - FINAL GATE exit 0 (all OK, AIR LOW/MED/HIGH PASS). HANDOFF section written. NEXT: tidy + commit + push
+- DONE: commit 636d5ab pushed to origin/main
