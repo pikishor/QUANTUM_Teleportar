@@ -29,3 +29,9 @@ OPEN PROBLEMS
   army base (964,1369): civ 0, parked vehicles 19, alien fauna 11 (WRONG), wild 14 incl. zebra
   country (-1250,4,250): civ 0, road cars 5, alien fauna 9 (WRONG), wild 14 (wolf, fox, deer)
 - bus-stop check test_life_w123 ran 2/2 PASS here (stood 5.5/5.8 s): flake not reproduced yet
+- 19:50 restarted; perf1 (run 1 of 2) found complete: LOW death 108 OK, MED 146 / tris 274k OK, HIGH 161 OK, AIR LOW PASS. Now: final runs of test a+b new and a old.
+- 19:55 final runs (new code): test_life_w130 PASS, test_life_w130_b PASS, test_life_w123 PASS, test_street_w124 PASS.
+  test_integration: nodes 3145 (< 7000) ok, but the whole test hits its 120 s timeout under machine load for BOTH new and W130_OLD=1 (old 117 s pass once, then 121 s timeout): load, not this wave; not touched.
+- frames checked: lf3/gates_aft (crew at the aft hold), lf4 vs lf4o town (one more person drawn at the door). Pre-existing: black slab in the town foreground (old too), not touched.
+- perf (run 1 of 2, all code in): LOW draws 68/89 death 108 OK; MED 95/126 death 146, tris 274k OK; HIGH 111/146 death 161 OK; AIRFIELD LOW PASS (worst 107 tank9).
+STATUS: DONE, report sent.

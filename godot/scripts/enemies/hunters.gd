@@ -328,6 +328,14 @@ func _tick_heli(delta: float, hp: Vector3) -> void:
 	var dist := step.length()
 	var mv := HELI_SPEED * delta
 	var np := goal if dist <= mv else hpos + step / dist * mv
+	if CriticW130.on:                                       # w130-critic: over the towers, never through them (it flew 34 m over the street into 44-88 m towers)
+		var fl := Vector2(step.x, step.z)
+		fl = fl.normalized() * 24.0 if fl.length() > 0.5 else Vector2.ZERO
+		var need := maxf(CriticW130.roof_clear(np.x, np.z), CriticW130.roof_clear(np.x + fl.x, np.z + fl.y))
+		if hpos.y < need:
+			np = Vector3(hpos.x, minf(need, hpos.y + mv), hpos.z)      # climb first, then on
+		else:
+			np.y = maxf(np.y, need)
 	heli.global_position = np
 	var vel := (np - hpos) / maxf(delta, 0.0001)
 	heli.vel = Vector3(vel.x, 0.0, vel.z)
@@ -367,6 +375,8 @@ func _send_heli(hp: Vector3) -> void:
 		var r := randf_range(HELI_SPAWN[0], HELI_SPAWN[1])
 		var c := hp + Vector3(cos(a), 0.0, sin(a)) * r
 		c.y = ground_at(c.x, c.z) + HELI_ALT + 20.0
+		if CriticW130.on:
+			c.y = maxf(c.y, CriticW130.roof_clear(c.x, c.z))           # w130-critic: never put inside a tower
 		if in_view(c, 2.0):
 			spawn_rejects += 1
 			continue

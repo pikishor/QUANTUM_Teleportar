@@ -74,12 +74,12 @@ func tick(dt: float, player_pos: Vector3) -> void:
 		var k: StringName = e["kind"]
 		var st := Actors.step(e, dt, player_pos) if spawn_actors and player_pos != Vector3.INF else -1
 		if st >= 0:
-			resolve(int(e["id"]), st == 1)
+			resolve(int(e["id"]), st == 1 and (k != &"ambush" or CriticW130.event_hero_took_part(e["pos"], player_pos)))      # w130-critic: an ambush the hero was nowhere near (its foes went back to the pool) is no success: no heat, no pay
 		elif inside and (k == &"rescue" or k == &"drop"):
 			resolve(int(e["id"]), true)
 		elif float(e["ttl"]) <= 0.0:
 			resolve(int(e["id"]), k == &"rift")     # a rift simply closes; the rest expire as failures
-	if player_pos != Vector3.INF and clock >= next_spawn:
+	if player_pos != Vector3.INF and clock >= next_spawn and CriticW130.city_event_may_spawn(player_pos):     # w130-critic: not while the hero is out of the city (they were clamped to the city's edge, 300 m off)
 		next_spawn = clock + SPAWN_INTERVAL
 		spawn_near(player_pos)
 

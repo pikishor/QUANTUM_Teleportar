@@ -145,6 +145,7 @@ func _make_shape() -> Shape3D:
 func activate(pos: Vector3, is_aware := false, is_reinforce := false) -> void:
 	hp = max_hp
 	dead = false
+	_self_blast = false
 	remove = false
 	buff_dmg = 1.0
 	buff_speed = 1.0
@@ -364,6 +365,10 @@ func _burst(pos: Vector3, color: Color, count: int, speed: float, life: float, g
 		FX.burst(pos, color, count, speed, life, gravity, size)
 
 
+## w130-critic: true once a kamikaze set off its own blast (die() then adds no heat: the hero did nothing).
+var _self_blast := false
+
+
 func die() -> void:
 	if dead:
 		return
@@ -392,7 +397,7 @@ func die() -> void:
 		Stealth.takedowns += 1
 		Game.say("SILENT TAKEDOWN  +%d" % Stealth.takedown_bonus(), 1.2)
 	_unaware_hit = false
-	if not (silent and InteriorGameplay.active):                           # a silent takedown inside a room raises no heat: the other guards hear nothing
+	if not (silent and InteriorGameplay.active) and not (_self_blast and CriticW130.on):     # a silent takedown inside a room raises no heat: the other guards hear nothing; w130-critic: nor does a striker that blew itself up
 		Game.heat += float(cfg["heat"]) * Difficulty.mult("heat") * heat_scale
 		Game.quiet = 0.0
 	var p := Game.player
@@ -630,6 +635,7 @@ func _fire() -> void:
 
 
 func _explode() -> void:
+	_self_blast = true                       # w130-critic: its own blast is not the hero's crime (no heat for him)
 	Game.explode(center(), 4.5, {"enemy_dmg": 0.0, "car_dmg": 30.0, "player_dmg": float(cfg["dmg"]), "color": cfg["color"]})
 	hp = 0.0
 	die()

@@ -325,6 +325,8 @@ func _ring_point(cls: StringName) -> Vector3:
 		return Vector3.INF
 	if OutskirtsSites.inside(x, z, 20.0) >= 0:
 		return Vector3.INF
+	if not CriticW130.alien_may_seed(x, z):                    # w130-critic: no alien fauna on the airfield and the army base (people live there)
+		return Vector3.INF
 	var h := TerrainHeight.height_at(x, z)
 	var p := Vector3(x, h, z)
 	if cam != null and _first_fill <= 0.0 and r < rmax * 0.9 and cls != AlienSpecies.AIR and cam.is_position_in_frustum(p + Vector3(0.0, 1.0, 0.0)):
