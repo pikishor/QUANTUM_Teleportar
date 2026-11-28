@@ -46,3 +46,8 @@
   more, within what the manager allows (it only creates a car past CAPS[2] when no pooled car can make room).
 - FIX (test only): the bound adds `mgr._fixed_n`; the streamed cars, husks and pool keep the same allowance (8 + 3 + 1), the "no more than +3 in 10 s" part stays,
   and the message now prints the breakdown (bound, before, live, fixed, husks, pooled) so a real growth shows where it is. PASS 3 of 3 locally (also W129CI_OLD=1).
+
+## Round 3 (CI 46168724741 on 580954f): all green
+- test_vehicle_logic on the runner: "vehicle nodes stay bounded (11, bound 14; before 11; live 10 of them 2 at fixed places, husks 1, pooled 0)".
+- FLAKY (passed on the retry, not touched): `test_real_fight` "no trooper within 25 m stays behind a car or a wall for more than 12 s (longest 13.5 s)".
+- APK: android.yml run 46172031847 on 580954f, success; artifact 15274766359 (android-debug-apk, 321244375 bytes).

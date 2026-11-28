@@ -1,22 +1,22 @@
-# w129-ci-apk (running)
+# w129-ci-apk (done)
 
-agent id a3b270c6caf4796df, 315 events, first activity 2026-11-28T14:53:09.072Z, last activity 2026-11-28T17:43:59.926Z
+agent id a3b270c6caf4796df, 329 events, first activity 2026-11-28T14:53:09.072Z, last activity 2026-11-28T17:54:44.311Z
+
+## Final report
+
+GREEN 580954fc2263e517c2d126ec10d847a754713ef9 APK https://github.com/pikishor/QUANTUM_Teleportar/actions/runs/46172031847 ARTIFACT 15274766359 321244375 CI went green on round 3 (run 46168724741 on 580954f; all 9 jobs passed). android.yml run 46172031847 built 580954f, and its artifact is android-debug-apk, id 15274766359, 321244375 bytes. After that I pushed one docs-only notes commit, 739e90f, marked [skip ci]. **Round 1** (CI 46156924965 on 636d5ab): shards 1 and 2 were red. Fixed in 6fc657e. - **test_floors_w121, "no leak after 10 entries: nodes +7/+8" (failed both attempts):** this was a real bug from wave 129. - Cause: the new machine animation (MachAnim) puts car exhaust and dust into the shared effect node BlastFx, which was only built the first time something used it. So the first car exhaust near the camera built about 10 nodes in one frame during play. That is a hitch, and on the runner it landed inside the tower test's leak window; the test's own output named `/root/FX/BlastFx` and its children. - I reproduced it locally with the DejaVu fonts.conf (nodes +9). - Fix: `MachAnim.prewarm()` at the end of `City._ready` builds that node together with the world. It is still freed with the game. All its parts start hidden with processing off, so it adds no draw. Setting `W129CI_OLD=1` restores the old build-on-first-use. - Checked after the fix: test_floors_w121 passed 2 of 2, and test_integration, test_machanim_w129, test_blastfx_w128, test_blast_table, test_vfx, test_vfx_pass2 and test_perf_debt passed. The full gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2` exited 0, with every verdict OK and the airfield gate passing on all three tiers. LOW drew 72 draws against 71 with the old switch; that count moves 1 to 3 between runs as the world streams in. - **test_tankmis_w129_b, convoy not finished in 263 game s against a budget of 260 (failed both attempts):** this was a defect in the finger bot, not the game. - Cause: the bot drives in 2 s slices, but its stuck check lived inside one slice with a 3 s window, so it could never trigger. The tank sat nose-first against a sidewalk prop at (-309, -111) for 200 s while the convoy showed "WAITING FOR YOU". - I reproduced it by placing the tank where the runner left it. Just carrying the stuck timer across slices was not enough: backing up and driving straight again hit the same post every time. - Fix in `godot/tests/tankmis_w129_bot.gd`: the stuck timer now carries across drive slices, and `_unstick` backs off, then steers 6 m to the goal's side. - A second bot problem showed up locally when three tests ran at once: the gun lays on whatever the camera's aim ray hits, so from beside a building it sat 0.10 rad off the target and the bot fired into a wall 20 times. `shoot()` now drives toward the target instead of firing when the gun is still more than 0.05 rad off after 5 s. - The 260 s budget is unchanged. Locally the convoy passed 6 of 6 (79 to 89 game s), the battle mission 3 of 3 and the artille...
 
 ## Last notes of the agent
 
-- 15:03:15 Meanwhile I'll set up the DejaVu fonts.conf and the notes file.
 - 15:25:51 Now run local repros in parallel: floors (with fix, x2) and convoy (x1, DejaVu).
 - 15:41:51 Run the full perf gate in the background (as the integrator did) while I write notes.
 - 15:41:58 Now write the notes while perf runs.
 - 15:42:25 Wait for perf gate.
 - 17:43:37 Green. Checking flaky tests, then triggering the APK build.
+- 17:54:15 Recording the green round and the APK in the notes, then committing (docs only).
 
 ## Recent steps (last 40)
 
-- 15:42:28 F=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/b6xio9rp5.output; end=$((SECONDS+570)); until [ -s $F ] || [ $SECONDS -ge $end...
-- 15:52:18 F=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/b6xio9rp5.output; end=$((SECONDS+575)); until [ -s $F ] || [ $SECONDS -ge $end...
-- 16:02:06 tail -5 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/ci/perf.log | cut -c1-300; grep -ciE "air" /tmp/claude-0/-home-user...
-- 16:02:13 F=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/b6xio9rp5.output; end=$((SECONDS+575)); until [ -s $F ] || [ $SECONDS -ge $end...
 - 16:12:02 F=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/b6xio9rp5.output; end=$((SECONDS+575)); until [ -s $F ] || [ $SECONDS -ge $end...
 - 16:21:51 F=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/b6xio9rp5.output; end=$((SECONDS+575)); until [ -s $F ] || [ $SECONDS -ge $end...
 - 16:23:35 cd /home/user/QUANTUM_Teleportar/godot && W129CI_OLD=1 PERF_AIR=0 timeout 580 tools/perf_report.sh 0 2>&1 | grep "PERF RESULT" | cut -c1-200
@@ -53,6 +53,10 @@ agent id a3b270c6caf4796df, 315 events, first activity 2026-11-28T14:53:09.072Z,
 - 17:43:40 D=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/ci; for j in $(gh run view 46168724741 --json jobs -q '.jobs[].databaseId...
 - 17:43:54 while [ "$(gh run view 46172031847 --json status -q .status)" != "completed" ]; do sleep 60; done; gh run view 46172031847 --json conclusion,url,headSha -q '.conclusio...
 - 17:43:59 F=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/b5frkg0ix.output; end=$((SECONDS+575)); until [ -s $F ] || [ $SECONDS -ge $end...
+- 17:54:09 F=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/b5frkg0ix.output; end=$((SECONDS+575)); until [ -s $F ] || [ $SECONDS -ge $end...
+- 17:54:12 gh api repos/pikishor/QUANTUM_Teleportar/actions/runs/46172031847/artifacts -q '.artifacts[]|"\(.id) \(.name) \(.size_in_bytes) expired=\(.expired)"'
+- 17:54:21 cat >> docs/sprint/progress/w129-ci-apk.md <<'EOF' ## Round 3 (CI 46168724741 on 580954f): all green - test_vehicle_logic on the runner: "vehicle nodes stay bounded (1...
+- 17:54:44 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
