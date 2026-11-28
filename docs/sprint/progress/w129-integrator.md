@@ -18,3 +18,12 @@ NEXT: import; full suite in background (scratchpad/suite.sh D=suite129); triage 
 - FIX E: AirDraws.city_cull takes the StreetKit out beyond DETAIL_OUT 300 m outside the city; AirDraws terrain_groups also joins LOD0 chunks (lod0_join) and _join uses SurfaceTool.append_from (native). terrain_world + airfield_w129 PASS. measuring pen7_low.txt (heli,flight)
 - pen7 LOW: heli 99, flight 110 (tris 150k) PASS. HEAD copy imported at scratchpad/head129/godot
 - FIX F (real bug, wave): test_integration "freeing the game leaves no nodes behind" 242 -> 253 on the wave tree (HEAD 244 PASS): MachAnim's car exhaust created BlastFx under the FX autoload (8 nodes) that outlived the game. MachAnim._fx(): frees it with Game.world when a machine made it (W129I_OLD=1 = old).
+- looked at frames (scratchpad/look129): minimap pins/arrow/rim (heli LOW), tank dial (t_heavy), sign board + words at the 4 places: all draw as before
+- MED air (med1.txt): all 9 PASS (foot 110-125, jet 109, heli 134, tank9 132, flight 125). FIX F check: test_integration W129I_OLD=1 FAIL 253, new PASS 244.
+- test_anim_w128: HEAD copy and wave tree both PASS side by side at 2-way load (load flake).
+- NEXT: reruns on the final tree running (scratchpad/re129b, 46 files) -> visual_qa -> PERF_CHECK=1 perf_report 0 1 2 (once, background) -> HANDOFF -> delete probes (tests/probe_w129int*.gd) -> commit + push.
+- reruns re129b on the final tree: 45 PASS, floors_w121 FLAKY (old flake). NEXT visual_qa, then perf gate
+- visual_qa 27/27, latest.png looked at. probes deleted. FINAL GATE started 14:10: scratchpad/perf129.txt
+- FINAL GATE: staged LOW draws 69 total 90 death 103 OK; MED 95/126 prims 274k death 141 OK; HIGH 111/146 death 156 OK; AIR LOW PASS (foot 95-105, jet 93, heli 107, tank9 108, flight 106). waiting MED/HIGH air
+- FINAL GATE exit 0 (all OK, AIR LOW/MED/HIGH PASS). HANDOFF section written. NEXT: tidy + commit + push
+- DONE: commit 636d5ab pushed to origin/main
