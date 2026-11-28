@@ -175,6 +175,7 @@ func _ready() -> void:
 		if OS.get_environment("QT_NO_ALIENS") != "1":                 # alien fauna, camps, hive nests, crash sites and the five bosses of the outskirts (wave 107b)
 			aliens = AlienWorld.attach(self)
 	set_quality(quality)
+	MachAnim.prewarm()                                   # w129-ci: the shared effect pools (BlastFx) are built with the world, not by the first car exhaust in play
 
 
 func _physics_process(delta: float) -> void:

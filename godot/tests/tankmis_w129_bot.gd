@@ -350,6 +350,13 @@ func shoot(v: Vehicle, tgt: Vehicle) -> void:
 	await _until(func() -> bool: return not is_instance_valid(tgt) or (v.weapons.can_fire() and (_flat(TankArms.marker_point(v), tgt.global_position) < 3.0 if lob else (aim_pt - mz).normalized().angle_to(v.aim_dir()) < 0.03)), 5.0)
 	if not is_instance_valid(tgt):
 		return
+	if not lob and (aim_pt - VehicleCraft.muzzle_origin(v)).normalized().angle_to(v.aim_dir()) > 0.05:
+		# w129-ci: the gun never came onto the target in 5 s. The gun lays on what the sight ray (from the camera) hits, and pulled out beside the road next to a building
+		# the camera's ray met a near wall: the turret sat 0.10 rad off, and the bot fired into the wall for 200 game s (local, 3 tests at once: hp 279 -> 279 x 20).
+		# A player who sees his shells hit a wall moves; the bot drives on towards the target along the street instead of firing blind.
+		print("SHOT %s: the gun is not on it (%.3f rad off), moving" % [tgt.kind, (aim_pt - VehicleCraft.muzzle_origin(v)).normalized().angle_to(v.aim_dir())])
+		await close_in(v, tgt)
+		return
 	var s0 := v.weapons.shots
 	if fg.press(2, &"fire"):
 		await _until(func() -> bool: return v.weapons.shots > s0, 1.5)
@@ -391,7 +398,7 @@ func _task_convoy(k: CampaignRunner, t0: float) -> void:
 			for e in tk.enemies:
 				if is_instance_valid(e):
 					ed.append(roundi(_flat(e.global_position, v.global_position)))
-			print("  t %.0f: ts %s, trucks %s, hero %s (%d m to lead), halted %s joined %s wave %d enemies %s speed %s" % [_t - t0, tk._ts, tk.trucks.map(func(x: Vehicle) -> Vector3: return x.global_position.snapped(Vector3.ONE)), v.global_position.snapped(Vector3.ONE), roundi(_flat(v.global_position, tk.trucks[0].global_position)) if not tk.trucks.is_empty() else -1, tk.halted, tk.joined, tk.wave, ed, tk.trucks.map(func(x: Vehicle) -> float: return snappedf(x.speed, 0.1))])
+			print("  t %.0f: ts %s, trucks %s, hero %s (%d m to lead), halted %s joined %s wave %d enemies %s speed %s backs %d" % [_t - t0, tk._ts, tk.trucks.map(func(x: Vehicle) -> Vector3: return x.global_position.snapped(Vector3.ONE)), v.global_position.snapped(Vector3.ONE), roundi(_flat(v.global_position, tk.trucks[0].global_position)) if not tk.trucks.is_empty() else -1, tk.halted, tk.joined, tk.wave, ed, tk.trucks.map(func(x: Vehicle) -> float: return snappedf(x.speed, 0.1)), stuck_backs])
 		if not is_instance_valid(v) or v.dead or p.vehicle != v:
 			print("CONVOY: the hero is out of his tank")
 			return
@@ -591,21 +598,61 @@ func _turn_to(v: Vehicle, dir: Vector3) -> void:
 	await _wait(0.4)
 
 
+## w129-ci: the stuck watch of _drive_to, kept ACROSS calls. escort() and close_in() drive in 2 to 2.5 s slices, and the old watch (local to one call, 3 s window) never fired
+## in a slice that short: on the runner (CI 46156924965, both attempts) the tank, back from pulling out beside a truck, sat nose-first against a sidewalk prop (PropCollider at
+## (-309, -111), 1 m past the road edge) for 200 game s pressing forward while the convoy waited "WAITING FOR YOU 111 M". A player backs off; now the bot does too.
+var _stuck_v: Vehicle = null
+var _stuck_pos := Vector3.INF
+var _stuck_clock := 0.0                   ## seconds of driving (inside _drive_to) since _stuck_pos was taken
+var _stuck_last := -INF                  ## _t at the end of the last drive slice: a pause of more than 1 s (shooting, waiting) starts a fresh watch
+var stuck_backs := 0                      ## how often the bot backed off (printed by the convoy log)
+
+
 ## The left thumb drives vehicle v to `goal` (within `rad`), steering by the heading error; backs off when stuck. Returns the metres left.
 func _drive_to(v: Vehicle, goal: Vector3, rad: float, secs: float, speed := 1.0) -> float:
 	var t0 := _t
-	var last_pos := v.global_position
-	var last_t := _t
+	if _stuck_v != v or _stuck_pos == Vector3.INF or _t - _stuck_last > 1.0:
+		_stuck_v = v
+		_stuck_pos = v.global_position
+		_stuck_clock = 0.0
 	while _t - t0 < secs and _flat(v.global_position, goal) > rad and p.vehicle == v:
 		var d := goal - v.global_position
 		var e := wrapf(atan2(-d.x, -d.z) - v.heading, -PI, PI)
 		fg.stick(Vector2(clampf(-e * 1.5, -1.0, 1.0), (-1.0 if absf(e) < 1.2 else -0.4) * speed))
+		var t1 := _t
 		await _step()
-		if _t - last_t > 3.0:
-			if _flat(v.global_position, last_pos) < 2.0:
-				fg.stick(Vector2(clampf(e, -1.0, 1.0), 1.0))
-				await _wait(1.5)
-			last_pos = v.global_position
-			last_t = _t
+		_stuck_clock += _t - t1
+		if _stuck_clock > 3.0:
+			if _flat(v.global_position, _stuck_pos) < 2.0:
+				stuck_backs += 1
+				await _unstick(v, goal)
+			_stuck_pos = v.global_position
+			_stuck_clock = 0.0
+	_stuck_last = _t
 	fg.stick(Vector2.ZERO)
 	return _flat(v.global_position, goal)
+
+
+## Stuck nose-first (a sidewalk prop, a wreck, a building corner): back off 1.5 s, then drive 2 s to a point 6 m to the side and 3 m ahead, as a player steers round what
+## stopped him. The side is the goal's side of the hull; with the goal dead ahead it alternates from one back-off to the next. (Backing off and driving straight at the goal
+## again, the old way, ran into the same post every time: tested with the tank put where the runner left it.)
+func _unstick(v: Vehicle, goal: Vector3) -> void:
+	var d := goal - v.global_position
+	var e := wrapf(atan2(-d.x, -d.z) - v.heading, -PI, PI)
+	fg.stick(Vector2(clampf(e, -1.0, 1.0), 1.0))
+	await _wait(1.5)
+	var fwd := v.forward()
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var sgn := signf((goal - v.global_position).dot(right))
+	if absf(e) < 0.12 or sgn == 0.0:
+		sgn = 1.0 if stuck_backs % 2 == 0 else -1.0
+	var aside := v.global_position + right * sgn * 6.0 + fwd * 3.0
+	var t0 := _t
+	while _t - t0 < 2.0 and _flat(v.global_position, aside) > 1.5 and p.vehicle == v:
+		var q := aside - v.global_position
+		var ea := wrapf(atan2(-q.x, -q.z) - v.heading, -PI, PI)
+		fg.stick(Vector2(clampf(-ea * 1.5, -1.0, 1.0), -1.0 if absf(ea) < 1.2 else -0.3))
+		await _step()
+	fg.stick(Vector2.ZERO)

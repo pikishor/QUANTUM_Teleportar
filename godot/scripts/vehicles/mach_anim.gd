@@ -52,6 +52,16 @@ static func _fx() -> BlastFx:
 
 
 static var fx_free_with_game := OS.get_environment("W129I_OLD") != "1"
+static var fx_prewarm := OS.get_environment("W129CI_OLD") != "1"
+
+
+## w129-ci: build the shared cloud node (BlastFx) with the world (City._ready) instead of on the first machine puff. Before, the first car to blow exhaust near the camera
+## built it mid-play (the cloud MultiMesh, 6 dome and column meshes, the flash layer: 10 nodes in one frame, a hitch), and test_floors_w121's leak window on the runner
+## counted those 10 nodes as a tower leak (CI 46156924965: "leak: /root/FX/BlastFx +1" ...). All its parts start hidden with processing off, so it costs no draw.
+## W129CI_OLD=1: built on first use, as before.
+static func prewarm() -> void:
+	if fx_prewarm and not old:
+		_fx()
 
 
 static func lod_margin(m: float) -> float:
