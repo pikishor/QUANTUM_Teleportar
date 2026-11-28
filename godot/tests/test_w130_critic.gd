@@ -11,6 +11,8 @@ extends RefCounted
 ##            Before: it flew at 34 m over the ground, straight through the towers on its circle and on its way in.
 ##   striker  on a downtown street (the people's own calls switched off), two STRIKER drones (kamikaze) come at the hero as he walks by the left thumb and blow themselves up: the heat stays 0 and no hunter comes.
 ##            Before: each blast counted as his kill (+0.15 heat each): wanted level 1 and the wave 130 hunters after him for nothing.
+##   camera   wanted level 5 on a downtown street, the hero runs and turns by the thumbs: no hunter is drawn inside 2 m of the camera (a drone or trooper there fills the
+##            phone's screen: review frames showed a blue stalker and a dark body covering the view).
 ## Run: tools/test.sh tests/test_w130_critic.gd
 const TIMEOUT_SECONDS := 140
 const Fingers := preload("res://tests/w116_fingers.gd")
@@ -50,7 +52,7 @@ func run(h: Node) -> void:
 	Engine.time_scale = 3.0
 	Engine.max_physics_steps_per_frame = 8
 	var parts := OS.get_environment("C130_PARTS")
-	for part in ["striker", "heli", "events", "aliens"]:
+	for part in ["camera", "striker", "heli", "events", "aliens"]:
 		if parts == "" or parts.contains(part):
 			var t0 := Time.get_ticks_msec()
 			await call("_part_" + part)
@@ -288,5 +290,49 @@ func _part_striker() -> void:
 	TestMode.god = false
 	Game.heat = 0.0
 	await f(30)
+	if Encounters.current != null:
+		Encounters.current.enabled = true
+
+
+func _part_camera() -> void:
+	if Encounters.current != null:
+		Encounters.current.enabled = false
+	TestMode.god = true
+	var em := Game.enemies as EnemyManager
+	var rc := CityLayout.road_center(CityLayout.N / 2 - 2)
+	var at := Vector3(rc, 0.6, rc + 30.0)
+	em.patrol_groups().clear()
+	em.clear()
+	await _put(at, 0.0)
+	Game.heat = 5.0
+	var frames := 0
+	var blocked := 0
+	var closest := 1.0e9
+	for s in 900:                                                       # 30 game s at 120 Hz / 4 ticks a sample
+		if s % 150 == 0:
+			fg.stick(Vector2(0.0, -1.0) if (s / 150) % 2 == 0 else Vector2(0.3, 1.0))
+		if s % 150 == 90:
+			fg.stick(Vector2.ZERO)
+			fg.look(300.0, 0.0, 6)
+		Game.heat = 5.0
+		await f(4)
+		var cam := Game.camera
+		frames += 1
+		var hit := false
+		for e in em.list:
+			if not e.active or e.dead or e.model == null or not e.model.is_visible_in_tree():
+				continue
+			var d := cam.global_position.distance_to(e.center())
+			closest = minf(closest, d)
+			if d < 2.0:
+				hit = true
+		if hit:
+			blocked += 1
+	fg.stick(Vector2.ZERO)
+	Game.heat = 0.0
+	TestMode.god = false
+	await f(30)
+	print("camera: %d of %d samples with a hunter drawn inside 2 m of the camera (closest %.2f m)" % [blocked, frames, closest])
+	TestLib.check(blocked == 0, "camera [old fails]: no hunter drawn inside 2 m of the camera (%d of %d samples, closest %.2f m)" % [blocked, frames, closest])
 	if Encounters.current != null:
 		Encounters.current.enabled = true
