@@ -437,7 +437,15 @@ func _patrol_on_city(host: Node) -> void:
 	TestLib.check(mgr.patrol_count(true) <= 2, "HIGH: at most two (%d)" % mgr.patrol_count(true))
 	var before := mgr.total_nodes()
 	await e.secs(10.0)
-	TestLib.check(mgr.total_nodes() <= before + 3 and mgr.total_nodes() <= VehicleSpecs.CAPS[2] + VehicleSpecs.MAX_WRECKS + 1, "vehicle nodes stay bounded (%d)" % mgr.total_nodes())
+	# w129-ci: the bound counts the vehicles of the fixed places (ArmourSites tanks and helicopters waiting near the hero, a called-in car: VehicleManager._fixed_n), which
+	# stand OUTSIDE the car cap by design since wave 118 (VehicleManager.cap()); this check is from wave 84 and did not know them. Here two stand near the origin ("the patrol
+	# uses the car cap (7 / 7)" at MED = 5 + 2), so the old bound of 12 left no room for them at HIGH and the runner hit 14 (CI 46165019161, both attempts). The streamed cars,
+	# the husks and the pool keep the same allowance as before (cap 8 + 3 husks + 1), and the count still may not grow by more than 3 in 10 s.
+	var pooled := 0
+	for k: StringName in mgr._pool:
+		pooled += (mgr._pool[k] as Array).size()
+	var bound := VehicleSpecs.CAPS[2] + mgr._fixed_n + VehicleSpecs.MAX_WRECKS + 1
+	TestLib.check(mgr.total_nodes() <= before + 3 and mgr.total_nodes() <= bound, "vehicle nodes stay bounded (%d, bound %d; before %d; live %d of them %d at fixed places, husks %d, pooled %d)" % [mgr.total_nodes(), bound, before, mgr.list.size(), mgr._fixed_n, mgr._wrecks.size(), pooled])
 	Game.heat = 0.0
 	if Game.state == &"dead":                  # a chasing patrol can kill the idle player during the long waits; the manager only ticks while playing
 		Game.state = &"play"

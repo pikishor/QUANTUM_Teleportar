@@ -30,4 +30,19 @@
   instead of firing blind. Normal shots are 0.005 to 0.025 off.
 - After: convoy PASS 6 of 6 (79-89 game s, 3 at once with the battle / artillery files), one run used a back-off and caught up; test_tankmis_w129 PASS 3 of 3,
   test_tankmis_w129_c PASS 2 of 2. The game itself is unchanged by this part (bot only), the budget (260 s) is unchanged.
+- Perf gate after the fix (PERF_CHECK=1 tools/perf_report.sh 0 1 2): exit 0, every verdict OK, AIRFIELD PASS on all three tiers; LOW draws=72 total=93 death=104, MED 95/126/142, HIGH 111/146/157. LOW with W129CI_OLD=1: draws=71 total=92 (the staged count moves 1 to 3 draws run to run with streaming; the prewarmed pools are hidden).
 - Local only, under a 3-test load: test_machanim_w129 "a finger on ENTER boards the FALCO FIGHTER" failed once; 3 of 3 alone PASS (also with W129CI_OLD=1), passed on the runner.
+
+## Round 2 (CI 46165019161 on 6fc657e)
+- Green: everything but shard 1. test_floors_w121 and test_tankmis_w129_b PASS on the runner.
+- Shard 1 FAIL (both attempts): `test_vehicle_logic` "vehicle nodes stay bounded (14)" (round 1 on 636d5ab: 12, exactly the old bound; local 11, 12).
+- FLAKY (passed on the retry, not touched): `test_planes_w126_c` "p_interceptor: the stick back brakes it to a stop on the runway (789 m along, hp 872 of 1000)" (shard 3).
+
+### test_vehicle_logic: STALE BOUND (wave 84 check vs the wave 118 fixed vehicles)
+- The bound `CAPS[2] + MAX_WRECKS + 1` = 12 is from wave 84 (98d5512). Since wave 118 the vehicles of the fixed places (ArmourSites tanks / helicopters waiting near the
+  hero, a called-in car) stand OUTSIDE the car cap by design (`VehicleManager.cap()` = cap + `_fixed_n`), and they are in `total_nodes()`. The test's own line
+  "the patrol uses the car cap (7 / 7)" at MED (cap 5) shows 2 of them by the origin. A breakdown printed locally: "10 (live 10, of them 2 at fixed places, husks 0,
+  pooled 0)", "12 (live 11, 3 fixed, husks 1, pooled 0)": the old bound was already full with no husk and no pooled car, so the runner's 14 is 1-2 husks / a pooled car
+  more, within what the manager allows (it only creates a car past CAPS[2] when no pooled car can make room).
+- FIX (test only): the bound adds `mgr._fixed_n`; the streamed cars, husks and pool keep the same allowance (8 + 3 + 1), the "no more than +3 in 10 s" part stays,
+  and the message now prints the breakdown (bound, before, live, fixed, husks, pooled) so a real growth shows where it is. PASS 3 of 3 locally (also W129CI_OLD=1).
