@@ -166,12 +166,20 @@ func step(delta: float, player: Vector3, night_level: float) -> void:
 	_time += delta
 	night = night_level
 	var day_frac := lerpf(1.0, 0.4, night_level)
+	var over_city := LifeW130.fauna_here(player.x, player.z) or maxf(absf(player.x), absf(player.z)) < CityLayout.HALF + FAR       # w130-life: the city's creatures live over the city only
+	mm.visible_instance_count = count if over_city else 0
+	if not over_city:
+		for i in count:
+			active[i] = 0
+		return
 	material.set_shader_parameter(&"ambient_time", _time)
 	for i in BUILT:
 		if i >= count:
 			break
 		var fl := kind[i] == 0
-		var on := (_day_rank[i] < day_frac) if fl else true
+		if fl and not LifeW130.fauna_here(pos[i].x, pos[i].z):
+			_seed(i, Vector3(clampf(player.x, -CityLayout.HALF, CityLayout.HALF), 0.0, clampf(player.z, -CityLayout.HALF, CityLayout.HALF)))      # w130-life: a flock out over the land is called back over the roofs
+		var on := ((_day_rank[i] < day_frac) if fl else true) and LifeW130.fauna_here(pos[i].x, pos[i].z)
 		active[i] = 1 if on else 0
 		var o := i * 20
 		if not on:
@@ -211,6 +219,11 @@ func step(delta: float, player: Vector3, night_level: float) -> void:
 		alarm[i] = maxf(0.0, alarm[i] - delta)
 		var p := _place(i)
 		pos[i] = p
+		if not LifeW130.fauna_here(p.x, p.z):                       # w130-life: it moved out over the land this step: hidden from this frame on
+			active[i] = 0
+			for j in 12:
+				_buf[o + j] = 0.0
+			continue
 		var v := p - old
 		if v.x * v.x + v.z * v.z > 1e-8:
 			_head[i] = atan2(-v.x, -v.z)

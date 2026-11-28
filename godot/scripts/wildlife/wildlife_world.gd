@@ -296,7 +296,8 @@ func _choose_species(cls: StringName, p: Vector3) -> StringName:
 	if cls == AnimalSpecies.LAND and slope > 1.0:
 		return &""
 	var shore := biome == TerrainBase.BEACH
-	var list2 := AnimalSpecies.weights(cls, biome, h, slope, night, _farm_k(p), shore)
+	var fk := _farm_k(p)
+	var list2 := LifeW130.filter_species(AnimalSpecies.weights(cls, biome, h, slope, night, fk, shore), p.x, p.z, fk)        # w130-life: livestock by farms and towns, zebras far from people
 	return AnimalSpecies.pick(list2, rng.randf())
 
 

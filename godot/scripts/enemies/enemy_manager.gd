@@ -435,7 +435,7 @@ func call_reinforcement(caller: Drone) -> Drone:
 	var w := Game.world
 	if not is_instance_valid(w) or not w.has_method(&"road_point_near"):
 		return null
-	var pt: Vector3 = w.call(&"road_point_near", caller.global_position, 38.0, 75.0)
+	var pt: Vector3 = Hunters.spawn_point(caller.global_position, 38.0, 75.0) if Hunters.on else w.call(&"road_point_near", caller.global_position, 38.0, 75.0)     # w130-hunters: never in view
 	if not pt.is_finite():
 		return null
 	var d := spawn(&"operative", pt, true, true)
@@ -520,6 +520,8 @@ func _tick_reinforcements(delta: float, ppos: Vector3) -> void:
 		return                                                    # the director's patrol is the Watch's answer for now (Encounters.set_busy)
 	var heat := Game.heat
 	var want := (int(floor(2.0 + heat * 2.6)) + Factions.extra_slots(Game.progress, ppos)) if heat >= 1.0 else 0       # a hostile camp on its own ground sends one more
+	if Hunters.on and heat > 0.0 and heat < 1.0:
+		want = 2                                                   # w130-hunters: one star shows from the first crime, and one star is FOOT PATROLS (Wanted.RESPONSES): two come looking (was nobody below heat 1.0)
 	if _spawn_t > 0.0 or want <= 0:
 		return
 	_spawn_t = REINFORCE_EVERY
@@ -532,11 +534,12 @@ func _tick_reinforcements(delta: float, ppos: Vector3) -> void:
 	var w := Game.world
 	if not is_instance_valid(w) or not w.has_method(&"road_point_near"):
 		return
-	var pt: Vector3 = w.call(&"road_point_near", ppos, REINFORCE_MIN, REINFORCE_MAX)
+	var pt: Vector3 = Hunters.spawn_point(ppos, REINFORCE_MIN, REINFORCE_MAX) if Hunters.on else w.call(&"road_point_near", ppos, REINFORCE_MIN, REINFORCE_MAX)     # w130-hunters: out of view, and in the open world too
 	if not pt.is_finite():
 		return
 	var camp := Factions.camp_for(pt, randf())
 	var type := Factions.fit_type(pick_type(heat, randf(), _chapter(), randf(), randf(), randf()), camp, _chapter())
+	type = Hunters.night_type(type, self)                     # w130-hunters: alien and machine hunters at night
 	if count_type(type) >= EnemyTypes.tier_limit(type, Game.quality) or (EnemyTypes.is_elite(type) and elite_count() >= EnemyTypes.ELITE_CAPS[clampi(Game.quality, 0, 2)]):
 		type = &"operative"                                          # a specialist is capped per type (draw budget): the slot becomes a plain operative
 	var d := spawn(type, pt, true, true, camp)

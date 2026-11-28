@@ -802,7 +802,7 @@ func _move(i: int, dt: float) -> void:
 	var d := (c - u) * dir
 	if _tmode[i] == 0 and _tdone[i] != ci and d <= DECIDE_AT and d > 0.0:
 		_tdone[i] = ci
-		if rng.randf() < TURN_CHANCE and ci > 0 and ci < CityLayout.N and _panic[i] <= 0.0:
+		if rng.randf() < TURN_CHANCE and ci > 0 and ci < CityLayout.N and _panic[i] <= 0.0 and not _bus_route(i, u):
 			var db := 1.0 if rng.randf() < 0.5 else -1.0
 			var across := _line[i]
 			if across > CityLayout.HALF - 40.0:
@@ -928,7 +928,9 @@ func _look(i: int, sig_clock: float, lights: bool) -> void:
 	if StreetLife.fix and _kind[i] == BUS_KIND and _tmode[i] == 0 and _panic[i] <= 0.0:
 		_allow[i] = minf(_allow[i], _bus_allow(i))
 		if StreetDetail.on and _bus_near[i] != 0 and is_zero_approx(_shift_t[i]):
-			_shift_t[i] = BUS_PULL_W1242                                              # w1242-street: the bus pulls in to the kerb at its stop (the bays there are kept free), then back out
+			var bsp := pl + rv * BUS_PULL_W1242                                       # w130-life: only where the kerb is clear: it pulled in 24 m early, over the parked cars before the free bays, and the overlap net took it out of the ring
+			if not LifeW130.on or TrafficField.clear(bsp.x, bsp.y, f.x, f.y, half + 0.3, hw, 0.1, TrafficField.NEAR, i):
+				_shift_t[i] = BUS_PULL_W1242                                          # w1242-street: the bus pulls in to the kerb at its stop (the bays there are kept free), then back out
 	_why[i * 4] = allow_light
 	_why[i * 4 + 1] = allow_box
 	_why[i * 4 + 2] = allow_car
@@ -993,6 +995,20 @@ func _bus_allow(i: int) -> float:
 
 const BUS_PULL_W1242 := 1.2             ## w1242-street: m a bus drifts to the kerb at its stop (its side stays clear of the people waiting at the kerb)
 const BUS_SHARE_W1242 := 0.5           ## w1242-street: share of the new cars that are a bus while none drives in the ring and a stop lies ahead in the lane
+
+
+## w130-life: a bus keeps to its route while a stop of its lane lies within LifeW130.BUS_ROUTE ahead (it turned away at the junction before its stop: the bus-stop flake).
+func _bus_route(i: int, u: float) -> bool:
+	if not LifeW130.on or _kind[i] != BUS_KIND or not StreetLife.fix:
+		return false
+	for sp: Vector3 in StreetLife.bus_stops:
+		var lat := sp.z if _axis[i] == 0 else sp.x
+		if absf(lat - _line[i]) > StreetLife.BUS_SIDE:
+			continue
+		var d := ((sp.x if _axis[i] == 0 else sp.z) - u) * _dir[i]
+		if d > 0.0 and d < LifeW130.BUS_ROUTE and absf((sp.x if _axis[i] == 0 else sp.z) - _bus_done[i]) > 1.0:
+			return true
+	return false
 
 
 func _no_bus() -> bool:

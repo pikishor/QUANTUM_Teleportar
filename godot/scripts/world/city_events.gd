@@ -95,20 +95,29 @@ func spawn_near(player_pos: Vector3, kind: StringName = &"") -> Dictionary:
 	if pool.is_empty():
 		return {}
 	var k: StringName = pool[_rng.randi() % pool.size()]
-	var ang := _rng.randf() * TAU
-	var dist := _rng.randf_range(MIN_DIST, MAX_DIST)
-	var pos := player_pos + Vector3(cos(ang), 0.0, sin(ang)) * dist
+	var pos := Vector3.ZERO
+	var axis := 0
+	var road := 0
 	var lim := float(Game.HALF) - 10.0
-	pos.x = clampf(pos.x, -lim, lim)
-	pos.z = clampf(pos.z, -lim, lim)
-	pos.y = 0.0
-	var axis := _rng.randi() % 2                     ## snap onto a street so the actors stand on asphalt (axis 0 = a road along X)
-	var road := clampi(roundi(((pos.z if axis == 0 else pos.x) + Game.HALF) / CityLayout.PITCH), 0, CityLayout.N)
-	var rc := clampf(CityLayout.road_center(road), -lim, lim)
-	if axis == 0:
-		pos.z = rc
-	else:
-		pos.x = rc
+	for attempt in 6:                                # w130-hunters: an ambush or a crate drop (enemies spawn at once) is never put where the camera sees it
+		var ang := _rng.randf() * TAU
+		var dist := _rng.randf_range(MIN_DIST, MAX_DIST)
+		pos = player_pos + Vector3(cos(ang), 0.0, sin(ang)) * dist
+		pos.x = clampf(pos.x, -lim, lim)
+		pos.z = clampf(pos.z, -lim, lim)
+		pos.y = 0.0
+		axis = _rng.randi() % 2                      ## snap onto a street so the actors stand on asphalt (axis 0 = a road along X)
+		road = clampi(roundi(((pos.z if axis == 0 else pos.x) + Game.HALF) / CityLayout.PITCH), 0, CityLayout.N)
+		var rc := clampf(CityLayout.road_center(road), -lim, lim)
+		if axis == 0:
+			pos.z = rc
+		else:
+			pos.x = rc
+		if not Hunters.on or not spawn_actors or not (k == &"ambush" or k == &"drop") or not Hunters.area_in_view(pos, 8.0):
+			break
+		Hunters.spawn_rejects += 1
+		if attempt == 5:
+			return {}
 	var e := {"axis": axis, "road": road, "id": _next_id, "kind": k, "pos": pos, "ttl": float(DEF[k]["ttl"])}
 	_next_id += 1
 	_cool[k] = clock + KIND_COOLDOWN

@@ -252,7 +252,7 @@ func hear(pos: Vector3, amount: float) -> void:
 
 
 func _tick_stealth(delta: float, d: float) -> void:
-	var seen := _tgt_ok and not aware and (d < aware_dist * Weather.sight_mult())
+	var seen := _tgt_ok and not aware and not (friendly and Hunters.on) and (d < aware_dist * Weather.sight_mult())      # w130-hunters: a friendly (or calmed) enemy never raises suspicion, as the flag says
 	if seen:
 		suspicion = minf(suspicion + delta * Stealth.sight_rate(d, aware_dist), 1.0)
 		last_known = Vector3(_tgt.x, 0.0, _tgt.z)
@@ -504,6 +504,13 @@ func _physics_process_body(delta: float) -> void:
 		if _los_t <= 0.0:
 			_los_t = randf_range(0.25, 0.4)
 			los = d < LOS_RANGE and _line_clear(center(), _tgt)
+		if Hunters.on and not _tgt_clone and Hunters.current != null and Game.heat > 0.0:     # w130-hunters: out of sight the hunter goes where the hero was last known, not through the walls to him
+			var sp := Hunters.current.search_target(self, d, los)
+			if sp.is_finite():
+				_tgt = sp
+				dx = _tgt.x - pos.x
+				dz = _tgt.z - pos.z
+				d = maxf(sqrt(dx * dx + dz * dz), 0.001)
 		_think_aware(delta, dx, dz, d)
 		if dead:
 			return
@@ -668,14 +675,18 @@ func _step(sx: float, sz: float) -> void:
 			if nx == pos.x + sx and nz == pos.z + sz:
 				nx = pos.x
 				nz = pos.z
-	nx = clampf(nx, -WORLD_LIMIT, WORLD_LIMIT)
-	nz = clampf(nz, -WORLD_LIMIT, WORLD_LIMIT)
+	var lim := WORLD_LIMIT if not (Hunters.on and reinforce) else CityLayout.PLAY_HALF - 20.0     # w130-hunters: the wanted hunters follow the hero into the open world
+	nx = clampf(nx, -lim, lim)
+	nz = clampf(nz, -lim, lim)
 	global_position = Vector3(nx, _ground_y(nx, nz), nz)
 
 
 ## Drones hover with a bob; an operative overrides this to stand on the ground.
 func _ground_y(_x: float, _z: float) -> float:
-	return _hover + sin(_t * 2.2) * 0.12 + (InteriorSpace.floor_y if InteriorSpace.contains_xz(global_position.x, global_position.z) else 0.0)
+	var base := InteriorSpace.floor_y if InteriorSpace.contains_xz(global_position.x, global_position.z) else 0.0
+	if Hunters.on and (absf(_x) > TerrainHeight.CITY_HALF or absf(_z) > TerrainHeight.CITY_HALF):
+		base = TerrainHeight.height_at(_x, _z)                 # w130-hunters: a flying hunter in the open world hovers over the hills, not inside them
+	return _hover + sin(_t * 2.2) * 0.12 + base
 
 
 func _place(delta: float) -> void:
