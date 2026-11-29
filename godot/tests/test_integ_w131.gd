@@ -14,6 +14,7 @@ var A: Audit
 
 func run(h: Node) -> void:
 	A = Audit.new()
+	A.shot_dir = OS.get_environment("W131I_SHOTS")                # frames to look at in a rendering run (empty: none)
 	Sfx.muted = true
 	var ok := await A.boot(h, "w131i")
 	TestLib.check(ok, "the phone scene boots (touch HUD, player, progress)")
@@ -35,6 +36,9 @@ func _btn(id: StringName) -> Dictionary:
 func _extras_all() -> void:
 	var was := MenuFlags.all_extras
 	MenuFlags.all_extras = true
+	var prog := Game.progress as Progress
+	var was_unl := prog.unlocked
+	prog.unlocked = 3                                                # a player who has played two chapters: CHAPTERS is on the page too (the debug APK adds TEST with ALL EXTRAS)
 	await A.to_root(&"paused")
 	await A.frames(3)
 	var gear := _btn(&"menu_gear")
@@ -53,8 +57,13 @@ func _extras_all() -> void:
 	var lowest := 0.0
 	for b: Dictionary in A.hud.buttons:
 		lowest = maxf(lowest, (b["rect"] as Rect2).end.y)
+	var tr: Rect2 = A.hud.more_test_rect()                          # the TEST cell (drawn by TestMenu, part of the grid) when it is shown
+	if tr.has_area():
+		lowest = maxf(lowest, tr.end.y)
+	TestLib.check(not _btn(&"chapters").is_empty(), "CHAPTERS is on the page (%d cards%s)" % [A.hud.buttons.size(), " + TEST" if tr.has_area() else ""])
 	TestLib.check(lowest <= foot, "every EXTRAS card ends above the footer (lowest %.0f, footer %.0f, screen %.0f)" % [lowest, foot, vp.y])
 	var bad := A.geometry("pause EXTRAS all", A.hud_controls())
+	await A.shot("extras_all_w131i")
 	TestLib.check(bad.is_empty(), "the full EXTRAS page is clean: on screen, no overlap, 44 px+ (%s)" % str(bad))
 	if back.is_empty():
 		MenuFlags.all_extras = was
@@ -75,5 +84,6 @@ func _extras_all() -> void:
 	await A.frames(3)
 	TestLib.check(_btn(&"more_back").is_empty() and not _btn(&"menu_gear").is_empty(), "a finger on BACK (the last card) closes EXTRAS")
 	MenuFlags.all_extras = was
+	prog.unlocked = was_unl
 	Game.state = &"play"
 	await A.frames(2)
