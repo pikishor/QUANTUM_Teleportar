@@ -374,7 +374,11 @@ func _catalogue_and_wheel() -> void:
 	WeaponBrowser.reset()                                                      # RECENT and FAVOURITES wedges only show when they hold something
 	for id in WeaponDefs.IDS:
 		WeaponDefs.unlock(id)
-	var items := WeaponWheel.items()
+	var all_items := WeaponWheel.items()
+	var items: Array = []                                                     # wave 131: the CARRIED wedge (the loadout ring, WeaponWheel.carried_shown) leads the wheel once every weapon is owned;
+	for it in all_items:                                                      # the ten CLASS wedges are checked as before, the whole wheel with it below
+		if it["id"] != WeaponWheel.CARRIED:
+			items.append(it)
 	var energy_wedge := false
 	var blast_wedge := false
 	for it in items:
@@ -388,6 +392,15 @@ func _catalogue_and_wheel() -> void:
 		for j in range(i + 1, items.size()):
 			gap = minf(gap, wheel.item_centre(i).distance_to(wheel.item_centre(j)))
 	TestLib.check(gap >= RadialWheel.ITEM_R * 2.0 + 4.0, "the ten discs of the wheel do not overlap (closest %.0f px, a disc is %.0f)" % [gap, RadialWheel.ITEM_R * 2.0])
+	if all_items.size() != items.size():                                      # wave 131: with the CARRIED wedge the wheel holds 11 discs; RadialWheel shrinks them (disc_scale) so that the drawn discs never touch
+		var wheel2 := RadialWheel.new()
+		wheel2.open_at(&"weapon", all_items, Vector2(900.0, 400.0), 1.0)
+		var gap2 := 1.0e9
+		for i in all_items.size():
+			for j in range(i + 1, all_items.size()):
+				gap2 = minf(gap2, wheel2.item_centre(i).distance_to(wheel2.item_centre(j)))
+		var d2 := RadialWheel.ITEM_R * 2.0 * wheel2.disc_scale()
+		TestLib.check(all_items[0]["id"] == WeaponWheel.CARRIED and gap2 >= d2 + 4.0 and d2 >= 64.0, "with the CARRIED wedge first the %d drawn discs do not overlap and stay 64 px+ (closest %.0f px, a disc is %.0f)" % [all_items.size(), gap2, d2])
 	TestLib.check(LoadoutScreen.owned_classes().size() == 10 and LoadoutScreen.owned_classes().has(&"energy") and LoadoutScreen.owned_classes().has(&"blast"), "the loadout has a tab for each of the ten classes")
 	var too_many := false
 	for pg: Dictionary in LoadoutScreen.pages():

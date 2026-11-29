@@ -189,7 +189,7 @@ func _wheel(tag: String) -> void:
 	var names_ok := true
 	for it: Dictionary in items:
 		var cn := String(it.get("cname", ""))
-		words_ok = words_ok and WeaponDefs.CLASS_NAMES.values().has(cn)
+		words_ok = words_ok and (WeaponDefs.CLASS_NAMES.values().has(cn) or (it.get("id") == WeaponWheel.CARRIED and cn == "CARRIED"))     # wave 131: the CARRIED wedge (the loadout ring) is named in a full word too, it is not a class
 		names_ok = names_ok and String(it.get("wname", "")).length() >= 4
 	TestLib.check(words_ok, "%s: wedges carry the class in full words (PISTOL, SHOTGUN), not a code" % tag)
 	TestLib.check(names_ok, "%s: wedges carry the weapon's name for the caption" % tag)

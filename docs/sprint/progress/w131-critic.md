@@ -20,10 +20,11 @@ DONE
 - s3 frames looked at: 17 acts page shows TEST GROUNDS card; 18 TARGET RANGE start shows 4 targets on screen (fix 7 visual OK); s3/04 blast frame showed the 2.4 m wall (led to fix 9b); s3/07,09,10 air strip over flight plate (fix 10).
 - s4 frames: 03/04 blast pad now in view over the 1.1 m parapet; 07 heli strip clear of DOWN and the flight plate (it now sits over the top of the helicopter).
 NEXT
-- perf gate running (log /tmp/claude-0/w131c/perf.log); then perf line into HANDOFF + this log, then the report
+- done: report handed back. Nothing committed.
 DECISIONS
 - switch W131C_OLD=1 = all critic fixes off; checks in tests/test_critic_w131*.gd
 TESTS AND PERF
+- PERF (exit 0): LOW 71/92 death 110 OK; MED 95/126 death 145 OK; HIGH 111/146 death 162 OK; AIRFIELD LOW/MED/HIGH PASS (HIGH worst heli 143).
 - more regressions PASS: demo_menu, menu_cut, touch_audit, touch_audit_menus, free_roam_world, terrain_world, play_critic_w112, demo_god_w124, landscape_dressing, alien_world, snake_combat, weapons_v3, weapon_ui_v3, weapon_roster, hud_camera_final, activities, activities_live, airport_aircraft, director_round4_b, arsenal_w128, weapon_cards, weapons_depth, tankmis_w129, air_w126, _b, save_robustness, save_migration2, factions_wanted, real_fight, stealth. Under a running bot: test_integration timed out (3151 nodes ok), test_combat_feel timed out, vehicle_overlap failed once (both listed flaky in w130).
 - test_critic_w131 (7 checks) + _b (19 checks) PASS; W131C_OLD=1: 2 and 13 FAIL. Regressions PASS: testarea_w131, _b, casual_w131, _c, touch_buttons_r7, missions_contracts.
 OPEN PROBLEMS

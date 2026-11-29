@@ -2306,7 +2306,24 @@ const MORE_META := {
 ## The cell `i` (row-major) of the MORE grid: three columns of 64 px buttons.
 func more_cell(i: int, cx: float, s: float) -> Rect2:
 	var w := minf(MORE_W, (get_viewport().get_visible_rect().size.x / s - 48.0) / float(MORE_COLS) - MORE_GAP)      # a narrow or square window shrinks the buttons instead of pushing the grid off screen
-	return Rect2(cx + (-1.5 * w - MORE_GAP + float(i % MORE_COLS) * (w + MORE_GAP)) * s, (MORE_Y + float(i / MORE_COLS) * MORE_PITCH) * s, w * s, MORE_H * s)
+	var k := _more_fit(s)
+	return Rect2(cx + (-1.5 * w - MORE_GAP + float(i % MORE_COLS) * (w + MORE_GAP)) * s, (MORE_Y + float(i / MORE_COLS) * MORE_PITCH * k) * s, w * s, MORE_H * k * s)
+
+
+## w131-integrator: 1, or less when the EXTRAS grid has more rows than fit above the footer (pause EXTRAS with ALL EXTRAS on, or the DEMO, holds ACTIVITIES + HERO MODE + the cut screens
+## + MENU + TEST + BACK = 5 rows; the last row ran off the screen): the rows get closer and the cards shorter, never below the 64 px touch rule. W131I_OLD=1 = old (always 1).
+static var MORE_FIT_OLD := OS.get_environment("W131I_OLD") == "1"
+
+func _more_fit(s: float) -> float:
+	if MORE_FIT_OLD:
+		return 1.0
+	var cells := more_items().size() + (1 if TestMode.entry_shown() else 0) + 1
+	var rows := ceili(float(cells) / float(MORE_COLS))
+	var room := get_viewport().get_visible_rect().size.y / s - MORE_Y - (58.0 if Game.state == &"paused" else 108.0) - 2.0
+	var need := float(rows - 1) * MORE_PITCH + MORE_H
+	if rows < 1 or need <= room:
+		return 1.0
+	return maxf(room / need, (UiUtil.TOUCH_MIN + 2.0) / MORE_H)
 
 
 ## The reserved cell of the TEST button (test mode only; scripts/ui/test_menu.gd draws it): right after the last entry. Empty when the MORE page is closed.
