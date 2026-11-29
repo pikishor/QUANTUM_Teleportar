@@ -199,6 +199,8 @@ func _ring_point(rmin: float, rmax: float, avoid_view: bool) -> Vector3:
 		return Vector3.INF
 	if OutskirtsSites.inside(x, z, 20.0) >= 0:
 		return Vector3.INF
+	if not CriticW130.alien_may_seed(x, z):                    # w130-critic: no alien roster on the airfield and the army base (people live there)
+		return Vector3.INF
 	var p := Vector3(x, TerrainHeight.height_at(x, z), z)
 	if avoid_view and cam != null and r < rmax * 0.9 and cam.is_position_in_frustum(p + Vector3(0.0, 1.0, 0.0)):
 		return Vector3.INF

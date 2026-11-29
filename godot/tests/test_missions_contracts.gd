@@ -518,7 +518,16 @@ func _hold_and_reset() -> void:
 	TestLib.check(c.state == &"offered" and c.is_retry and c.foes.is_empty(), "dying puts the contract on hold: offered again, no foes left")
 	TestLib.check(c.failed_count == fails0 and c.retries_used == 0, "dying is not a failure")
 	await e.frames(1)
-	TestLib.check(em.alive_count() == 0, "what the contract spawned is gone (%d alive)" % em.alive_count())
+	var left := 0                                   # wave 130: the contract's heat (0.5, one star) sends two foot hunters of the wanted level (tagged w130_hunter); they are not the contract's
+	var hunters := 0                                # and go with Game.do_respawn (heat 0, EnemyManager respawn) in the game
+	for d in em.list:
+		if d.dead or not d.active:
+			continue
+		if d.has_meta(&"w130_hunter"):
+			hunters += 1
+		else:
+			left += 1
+	TestLib.check(left == 0, "what the contract spawned is gone (%d alive, %d wanted-level hunters apart)" % [left, hunters])
 	var heard := false
 	for l: Dictionary in story.lines:
 		heard = heard or str(l["id"]) == "contract.decohered"

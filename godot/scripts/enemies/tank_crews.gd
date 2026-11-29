@@ -238,6 +238,9 @@ static func dispatch_wanted(level: int, ppos: Vector3) -> bool:
 	var at := Vector3.INF
 	var h := 0.0
 	var spot: Array = vm._find_spot(ppos, false, 110.0, 170.0, &"tank", false)
+	if Hunters.on and not spot.is_empty() and Hunters.in_view(spot[0], 2.5):      # w130-hunters: a tank never rolls in from nowhere in view: try the open ring below
+		Hunters.spawn_rejects += 1
+		spot = []
 	if not spot.is_empty():
 		at = spot[0]
 		h = float(spot[4])
@@ -251,6 +254,9 @@ static func dispatch_wanted(level: int, ppos: Vector3) -> bool:
 				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c.x, g + 60.0, c.z), Vector3(c.x, g - 5.0, c.z), Game.L_WORLD))
 				if not hit.is_empty() and (hit["position"] as Vector3).y > g + 1.0:
 					continue                                                   # a roof, a rock, a tree: not here
+			if Hunters.on and Hunters.in_view(Vector3(c.x, g, c.z), 2.5):
+				Hunters.spawn_rejects += 1
+				continue
 			at = Vector3(c.x, g, c.z)
 			h = atan2(-(ppos.x - c.x), -(ppos.z - c.z))
 			break
@@ -330,6 +336,8 @@ func _tick_base(hp: Vector3) -> void:
 
 
 func _is_hostile(c: Dictionary, v: Vehicle) -> bool:
+	if c["mode"] == &"wanted" and Hunters.on and Game.heat <= 0.0:
+		return false                                                       # w130-hunters: the heat is gone, the wanted crews hold fire and go home
 	if c["mode"] != &"base":
 		return true
 	if v.hp < float(c["hp0"]) - 1.0 or v.has_meta(&"provoked"):

@@ -59,8 +59,14 @@ var _block_mesh: BoxMesh
 var _block_mat: StandardMaterial3D
 
 
+var hunters: Hunters                   ## w130-hunters: the shared search, the spawn points out of view, the helicopter, the calm-down (scripts/enemies/hunters.gd)
+
+
 func _ready() -> void:
 	current = self
+	hunters = Hunters.new()
+	hunters.name = "Hunters"
+	add_child(hunters)
 	Game.new_game.connect(reset)
 	Game.respawn.connect(reset)
 	Game.next_sector.connect(reset)
@@ -160,6 +166,8 @@ func reset() -> void:
 	_guards.clear()
 	for b in _blocks:
 		_hide_block(b)
+	if hunters != null:
+		hunters.reset()
 
 
 func _physics_process(delta: float) -> void:
@@ -321,18 +329,22 @@ func _spawn_near(em: EnemyManager, type: StringName, ppos: Vector3, camp: String
 	var w := Game.world
 	if not is_instance_valid(w) or not w.has_method(&"road_point_near"):
 		return null
-	var pt: Vector3 = w.call(&"road_point_near", ppos, 45.0, 80.0)
+	var pt: Vector3 = Hunters.spawn_point(ppos, 45.0, 80.0) if Hunters.on else w.call(&"road_point_near", ppos, 45.0, 80.0)      # w130-hunters: out of view, open world too
 	if not pt.is_finite():
 		return null
+	if Hunters.on:
+		type = Hunters.night_type(type, em) if type == &"operative" else type
 	var want: StringName = camp if camp != Factions.DRONES else &""
-	return em.spawn(type, pt, true, true, want)
+	var d := em.spawn(type, pt, true, true, want)
+	EnemyManager.mark_hunter(d)                                 # w130-integrator: the wanted level's own: it calms at heat 0
+	return d
 
 
 func _send_block(ppos: Vector3, camp: StringName, em: EnemyManager) -> bool:
 	var w := Game.world
 	if not is_instance_valid(w) or not w.has_method(&"road_point_near") or em.alive_count() + 2 > em.cap():
 		return false
-	var pt: Vector3 = w.call(&"road_point_near", ppos, BLOCK_MIN, BLOCK_MAX)
+	var pt: Vector3 = Hunters.spawn_point(ppos, BLOCK_MIN, BLOCK_MAX, true) if Hunters.on else w.call(&"road_point_near", ppos, BLOCK_MIN, BLOCK_MAX)      # w130-hunters: never put up in view
 	if not pt.is_finite():
 		return false
 	var node := _free_block()
@@ -342,6 +354,7 @@ func _send_block(ppos: Vector3, camp: StringName, em: EnemyManager) -> bool:
 	var guard: StringName = Factions.GUARD[camp]
 	for i in 2:
 		var g := em.spawn(guard, pt + away * 3.0 + side * (-2.0 + 4.0 * float(i)), true, true, camp if camp != Factions.DRONES else &"")
+		EnemyManager.mark_hunter(g)                             # w130-integrator
 		if g != null:
 			_guards.append(g)
 	return true

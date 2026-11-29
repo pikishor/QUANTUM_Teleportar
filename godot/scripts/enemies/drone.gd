@@ -145,6 +145,7 @@ func _make_shape() -> Shape3D:
 func activate(pos: Vector3, is_aware := false, is_reinforce := false) -> void:
 	hp = max_hp
 	dead = false
+	_self_blast = false
 	remove = false
 	buff_dmg = 1.0
 	buff_speed = 1.0
@@ -252,7 +253,7 @@ func hear(pos: Vector3, amount: float) -> void:
 
 
 func _tick_stealth(delta: float, d: float) -> void:
-	var seen := _tgt_ok and not aware and (d < aware_dist * Weather.sight_mult())
+	var seen := _tgt_ok and not aware and not (friendly and Hunters.on) and (d < aware_dist * Weather.sight_mult())      # w130-hunters: a friendly (or calmed) enemy never raises suspicion, as the flag says
 	if seen:
 		suspicion = minf(suspicion + delta * Stealth.sight_rate(d, aware_dist), 1.0)
 		last_known = Vector3(_tgt.x, 0.0, _tgt.z)
@@ -364,6 +365,22 @@ func _burst(pos: Vector3, color: Color, count: int, speed: float, life: float, g
 		FX.burst(pos, color, count, speed, life, gravity, size)
 
 
+## w130-critic: true while the body is inside CriticW130.CAM_HIDE of the camera (hidden: on a phone a body there covered the whole screen). EnemyManager sets it every frame.
+var _cam_near := false
+
+
+func set_cam_near(n: bool) -> void:
+	if n == _cam_near:
+		return
+	_cam_near = n
+	if model != null:
+		model.visible = _lod_shown and not n
+
+
+## w130-critic: true once a kamikaze set off its own blast (die() then adds no heat: the hero did nothing).
+var _self_blast := false
+
+
 func die() -> void:
 	if dead:
 		return
@@ -393,7 +410,8 @@ func die() -> void:
 		Game.say("SILENT TAKEDOWN  +%d" % Stealth.takedown_bonus(), 1.2)
 	_unaware_hit = false
 	if not (silent and InteriorGameplay.active):                           # a silent takedown inside a room raises no heat: the other guards hear nothing
-		Game.heat += float(cfg["heat"]) * Difficulty.mult("heat") * heat_scale
+		if not (_self_blast and CriticW130.fix("striker")):                  # w130-critic: nor does a striker that blew itself up (the bang still breaks the quiet)
+			Game.heat += float(cfg["heat"]) * Difficulty.mult("heat") * heat_scale
 		Game.quiet = 0.0
 	var p := Game.player
 	if is_instance_valid(p) and p.has_method(&"add_energy"):
@@ -504,6 +522,13 @@ func _physics_process_body(delta: float) -> void:
 		if _los_t <= 0.0:
 			_los_t = randf_range(0.25, 0.4)
 			los = d < LOS_RANGE and _line_clear(center(), _tgt)
+		if Hunters.on and not _tgt_clone and Hunters.current != null and Game.heat > 0.0:     # w130-hunters: out of sight the hunter goes where the hero was last known, not through the walls to him
+			var sp := Hunters.current.search_target(self, d, los)
+			if sp.is_finite():
+				_tgt = sp
+				dx = _tgt.x - pos.x
+				dz = _tgt.z - pos.z
+				d = maxf(sqrt(dx * dx + dz * dz), 0.001)
 		_think_aware(delta, dx, dz, d)
 		if dead:
 			return
@@ -623,6 +648,7 @@ func _fire() -> void:
 
 
 func _explode() -> void:
+	_self_blast = true                       # w130-critic: its own blast is not the hero's crime (no heat for him)
 	Game.explode(center(), 4.5, {"enemy_dmg": 0.0, "car_dmg": 30.0, "player_dmg": float(cfg["dmg"]), "color": cfg["color"]})
 	hp = 0.0
 	die()
@@ -668,14 +694,18 @@ func _step(sx: float, sz: float) -> void:
 			if nx == pos.x + sx and nz == pos.z + sz:
 				nx = pos.x
 				nz = pos.z
-	nx = clampf(nx, -WORLD_LIMIT, WORLD_LIMIT)
-	nz = clampf(nz, -WORLD_LIMIT, WORLD_LIMIT)
+	var lim := WORLD_LIMIT if not (Hunters.on and reinforce) else CityLayout.PLAY_HALF - 20.0     # w130-hunters: the wanted hunters follow the hero into the open world
+	nx = clampf(nx, -lim, lim)
+	nz = clampf(nz, -lim, lim)
 	global_position = Vector3(nx, _ground_y(nx, nz), nz)
 
 
 ## Drones hover with a bob; an operative overrides this to stand on the ground.
 func _ground_y(_x: float, _z: float) -> float:
-	return _hover + sin(_t * 2.2) * 0.12 + (InteriorSpace.floor_y if InteriorSpace.contains_xz(global_position.x, global_position.z) else 0.0)
+	var base := InteriorSpace.floor_y if InteriorSpace.contains_xz(global_position.x, global_position.z) else 0.0
+	if Hunters.on and (absf(_x) > TerrainHeight.CITY_HALF or absf(_z) > TerrainHeight.CITY_HALF):
+		base = TerrainHeight.height_at(_x, _z)                 # w130-hunters: a flying hunter in the open world hovers over the hills, not inside them
+	return _hover + sin(_t * 2.2) * 0.12 + base
 
 
 func _place(delta: float) -> void:
@@ -829,10 +859,11 @@ func update_lod(dist: float) -> void:
 	if shown != _lod_shown:
 		_lod_shown = shown
 		if model != null:
-			model.visible = shown
+			model.visible = shown and not _cam_near
 
 
 func _reset_lod() -> void:
+	_cam_near = false
 	_lod_shown = true
 	_lod_parts = true
 	_lod_lights = true

@@ -707,7 +707,8 @@ func explode() -> void:
 	if cls == &"tank" and (_dist < 120.0 or driver_is_player):
 		TankWreck.pop_turret(self)                                  # an armoured vehicle loses its turret in the blast (scripts/vehicles/tank_wreck.gd)
 	Game.explode(pos + Vector3(0.0, 1.0, 0.0), 9.0, {"blast": &"wb_car", "source": self, "enemy_dmg": 80.0, "car_dmg": 70.0, "player_dmg": 35.0, "color": Color(1.0, 0.54, 0.19)})      # the CAR BLAST of the blast table (a world blaster)
-	Game.add_heat(VehicleSpecs.CARJACK_HEAT)
+	if not (EnemyManager.W130I_ON and ((has_meta(&"air_puppet") and not has_meta(&"hunter_heli")) or has_meta(&"air_target"))):
+		Game.add_heat(VehicleSpecs.CARJACK_HEAT)                    # w130-integrator: a mission bandit, airliner or bomb target shot down is the mission's business, not a crime (with the wave 130 hunters one star sends two foot hunters: they shot at the hero's aircraft)
 	_chain_ignite(pos)
 	exploded.emit(self)
 	if mgr != null:

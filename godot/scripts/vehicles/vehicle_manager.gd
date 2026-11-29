@@ -1234,7 +1234,7 @@ func spawn_cop() -> Vehicle:
 	var ppos := _player_pos()
 	if not ppos.is_finite():
 		return null
-	var spot := _find_spot(ppos, false, VehicleSpecs.COP_MIN, VehicleSpecs.COP_MAX, &"interceptor", false)
+	var spot := _hunter_spot(ppos, VehicleSpecs.COP_MIN, VehicleSpecs.COP_MAX, &"interceptor")
 	if spot.is_empty():
 		return null
 	if list.size() >= cap() and not _free_slot():
@@ -1251,12 +1251,27 @@ func spawn_cop() -> Vehicle:
 	return v
 
 
+## A road spot for a hunting car (police interceptor, patrol vehicle): w130-hunters, never where the camera sees it (Hunters.in_view; up to 5 tries). W130H_OLD=1: the first spot found.
+func _hunter_spot(ppos: Vector3, rmin: float, rmax: float, kind: StringName) -> Array:
+	var spot := _find_spot(ppos, false, rmin, rmax, kind, false)
+	if not Hunters.on:
+		return spot
+	var tries := 0
+	while not spot.is_empty() and Hunters.in_view(spot[0], 1.6):
+		Hunters.spawn_rejects += 1
+		tries += 1
+		if tries >= 5:
+			return []
+		spot = _find_spot(ppos, false, rmin, rmax, kind, false)
+	return spot
+
+
 ## Place one chasing patrol vehicle (null when no free road spot or no slot could be made).
 func spawn_patrol() -> Vehicle:
 	var ppos := _player_pos()
 	if not ppos.is_finite():
 		return null
-	var spot := _find_spot(ppos, false, VehicleSpecs.PATROL_MIN, VehicleSpecs.PATROL_MAX, &"vael_patrol", false)
+	var spot := _hunter_spot(ppos, VehicleSpecs.PATROL_MIN, VehicleSpecs.PATROL_MAX, &"vael_patrol")
 	if spot.is_empty():
 		return null
 	if list.size() >= cap() and not _free_slot():

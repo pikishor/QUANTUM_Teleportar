@@ -18,6 +18,7 @@ var traffic := Traffic.new()
 var beats := StreetBeats.new()          ## street vignettes around the hero: an argument, a street show, a runner, a horn (street_beats.gd)
 var vendors := StreetVendors.new()      ## the people behind the market stalls near the hero (street_vendors.gd)
 var life := StreetLife.new()            ## w123-life: people sitting on the street benches (street_life.gd)
+var field_folk := LifeW130.new()        ## w130-life: ground crew, travellers and soldiers at the airport and the army base (life_w130.gd)
 var near_traffic := NearTraffic.new()    ## cars of the street around the hero: ONE MultiMesh, CPU lanes, stop for lights and people (near_traffic.gd)
 var parked := ParkedCars.new()           ## parked cars along every kerb and on the driveways of the outskirts (parked_cars.gd)
 var road_traffic := RoadTraffic.new()    ## cars of the highways and tracks outside the city: CPU lanes on the real road polylines, drawn as meshes near the hero and light pairs far away (road_traffic.gd)
@@ -43,6 +44,10 @@ var ticks := 0                           ## simulated frames / of them with a st
 var street_ticks := 0
 
 var _city: Node3D
+## w130-life: the crowd's MultiMesh nodes (far, its mirror, near). Their cull box was the city (CityLayout.HALF + 100): the town folk, the airfield crew and the army base soldiers
+## stand outside it and were never drawn (the town folk since wave 112). The box now follows the hero (the ring the crowd lives in).
+var _crowd_nodes: Array[GeometryInstance3D] = []
+var _crowd_box_at := Vector3.INF
 var _hooked: Object = null
 
 
@@ -59,6 +64,7 @@ func setup(city: Node3D, light_map: Texture2D) -> void:
 	citizens.setup(crowd, npc)
 	vendors.setup(crowd)
 	life.setup(crowd)                                          # w123-life: people on the benches
+	field_folk.setup(crowd)                                    # w130-life
 	beats.setup(crowd, near_traffic)
 	add_child(citizens)
 	fauna.build()
@@ -75,8 +81,11 @@ func setup(city: Node3D, light_map: Texture2D) -> void:
 	road_traffic.lamp_node.visible = false                              # shown by the road layer while a lamp pair is drawn
 	road_traffic.lamp_mirror_node.visible = false
 	city.add_multimesh("AmbientTraffic", traffic.mm, traffic.material, traffic.mirror_material, false, 0, 1)
-	city.add_multimesh("AmbientCrowd", crowd.mm, crowd.material, crowd.mirror_material, false, 0, 2)
-	city.add_multimesh("AmbientCrowdNear", crowd.mm_near, crowd.material, null, false, 0, 2)          # no mirrored copy: the street core is full of near people now (+draws on HIGH)
+	_crowd_nodes.append(city.add_multimesh("AmbientCrowd", crowd.mm, crowd.material, crowd.mirror_material, false, 0, 2))
+	var mirrors: Array = city.get(&"mirror_nodes")
+	if not mirrors.is_empty() and mirrors[mirrors.size() - 1].multimesh == crowd.mm:
+		_crowd_nodes.append(mirrors[mirrors.size() - 1])
+	_crowd_nodes.append(city.add_multimesh("AmbientCrowdNear", crowd.mm_near, crowd.material, null, false, 0, 2))          # no mirrored copy: the street core is full of near people now (+draws on HIGH)
 	Game.new_game.connect(reset)
 	Game.respawn.connect(reset)
 	Game.next_sector.connect(reset)
@@ -102,6 +111,7 @@ func set_quality(level: int) -> void:
 	citizens.set_tier(quality)
 	vendors.set_tier(quality)
 	life.set_tier(quality)
+	field_folk.set_tier(quality)
 
 
 func _traffic_n(f: float) -> int:
@@ -128,6 +138,7 @@ func reset() -> void:
 	crowd.reset()
 	vendors.reset()
 	life.reset()
+	field_folk.reset()
 	beats.reset()
 	citizens.reset()
 	npc.reset()
@@ -167,6 +178,8 @@ func _process(delta: float) -> void:
 			crowd.step(sd, p)
 			vendors.step(sd, p)
 			life.step(sd, p)
+			field_folk.step(sd, p)
+			_crowd_box(p)
 			beats.step(sd, p)
 			PerfTimers.stop(PerfTimers.CROWD, t0)
 			t0 = PerfTimers.start()
@@ -182,6 +195,17 @@ func _process(delta: float) -> void:
 		sky.step(delta, p, traffic, clock, quality)
 		PerfTimers.stop(PerfTimers.SKY, t0)
 	_hook_player()
+
+
+func _crowd_box(p: Vector3) -> void:
+	if not LifeW130.on or (_crowd_box_at.is_finite() and Vector2(p.x - _crowd_box_at.x, p.z - _crowd_box_at.z).length() < 8.0 and absf(p.y - _crowd_box_at.y) < 8.0):
+		return
+	_crowd_box_at = p
+	var r := float(crowd.radius) * 1.1 + 16.0
+	var box := AABB(Vector3(p.x - r, minf(p.y, TerrainHeight.height_at(p.x, p.z)) - 60.0, p.z - r), Vector3(2.0 * r, 200.0, 2.0 * r))
+	for n in _crowd_nodes:
+		if is_instance_valid(n):
+			n.custom_aabb = box
 
 
 func _night() -> float:

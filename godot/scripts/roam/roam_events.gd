@@ -195,6 +195,8 @@ func _place(kind: StringName, hero: Vector3) -> Vector3:
 		var bi := TerrainBase.biome_at(x, z, h)
 		if bi == TerrainBase.CITY or bi == TerrainBase.OCEAN:
 			continue
+		if not CriticW130.roam_event_may_go(x, z):                 # w130-critic: no raid / crash / stash on the airfield, the army base or in a town
+			continue
 		if kind == &"smugglers" and (bi == TerrainBase.MOUNTAIN):
 			continue
 		return Vector3(x, h, z)
