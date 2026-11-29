@@ -39,6 +39,7 @@ const PAD_DEFS: Array[Dictionary] = [
 	{"id": &"sunset_cove", "name": "SUNSET COVE", "kind": &"town", "site": &"sunset_cove"},
 	{"id": &"high_lark", "name": "HIGH LARK", "kind": &"town", "site": &"high_lark"},
 	{"id": &"mirage_point", "name": "MIRAGE POINT", "kind": &"town", "site": &"mirage_point"},
+	{"id": &"testarea", "name": "TEST GROUNDS", "kind": &"testarea"},                                        # w131-testarea: the island of the test grounds (found like any pad: on a visit, or by the DEMO menu's TEST GROUNDS; every pad is known in the demo)
 ]
 
 ## Photo spots: id, name, site (or special), local offset, when (any / day / dusk / night), radius
@@ -224,6 +225,9 @@ static func _build_pads() -> Array[Dictionary]:
 				var st := OutskirtsSites.by_id(StringName(d["site"]))
 				if not st.is_empty():
 					p = SettlementData.pad_world(st)
+			&"testarea":
+				if TestAreaData.on:
+					p = TestAreaData.world(TestAreaData.PAD)
 		if not p.is_finite():
 			continue
 		var e: Dictionary = d.duplicate()
@@ -257,7 +261,7 @@ static func _build_relics() -> Array[Dictionary]:
 		var biome := TerrainBase.biome_at(x, z, h)
 		if int(need.get(biome, 0)) <= 0:
 			continue
-		if TerrainHeight.depth_at(x, z) > 0.0 or TerrainHeight.slope_at(x, z) > 0.4:
+		if TerrainHeight.depth_at(x, z) > 0.0 or TerrainHeight.slope_at(x, z) > 0.4 or TestAreaData.near(x, z, 60.0):      # w131-testarea: not on the test grounds island (it was sea: the relics stay where they were)
 			continue
 		var p := Vector3(x, h, z)
 		var ok := true

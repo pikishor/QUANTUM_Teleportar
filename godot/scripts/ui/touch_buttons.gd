@@ -54,12 +54,28 @@ func _input(event: InputEvent) -> void:
 		if b != null:
 			_held[t.index] = b
 			get_viewport().set_input_as_handled()
+		elif shield_at(t.position):                       # w131-testarea: a finger on a panel between its buttons is the panel's, not the FIRE / JUMP / look pad under it
+			_held[t.index] = null
+			get_viewport().set_input_as_handled()
 	elif _held.has(t.index):
 		var b: BaseButton = _held[t.index]
 		_held.erase(t.index)
 		get_viewport().set_input_as_handled()
-		if is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled and b.get_global_rect().grow(24.0).has_point(t.position):
+		if b != null and is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled and b.get_global_rect().grow(24.0).has_point(t.position):
 			press(b)
+
+
+## A visible panel in the group `touch_shield` (a Button panel drawn over the game: the test grounds' station panel) under `pos`. W131TS_OLD=1: none (the old behaviour).
+static var shield_on := OS.get_environment("W131TS_OLD") != "1"
+
+func shield_at(pos: Vector2) -> bool:
+	if not shield_on:
+		return false
+	for n in get_tree().get_nodes_in_group(&"touch_shield"):
+		var c := n as Control
+		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(pos):
+			return true
+	return false
 
 
 static func press(b: BaseButton) -> void:

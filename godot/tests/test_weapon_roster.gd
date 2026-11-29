@@ -277,7 +277,8 @@ func _classes_and_pages() -> void:
 	for id in WeaponDefs.IDS:
 		WeaponDefs.unlock(id)
 	var all := WeaponWheel.items()
-	TestLib.check(all.size() == WeaponDefs.CLASS_ORDER.size() and starters < all.size(), "the weapon wheel groups the weapons by class: %d wedges with everything, %d with the starters" % [all.size(), starters])
+	TestLib.check(all.size() == WeaponDefs.CLASS_ORDER.size() + (1 if WeaponWheel.carried_shown() else 0) and starters < all.size(),       # wave 131: plus the CARRIED wedge
+ "the weapon wheel groups the weapons by class: %d wedges with everything, %d with the starters" % [all.size(), starters])
 	var quantum_wedge := false
 	for it in all:
 		quantum_wedge = quantum_wedge or (it["id"] == &"quantum" and int(it["owned"]) >= 6)

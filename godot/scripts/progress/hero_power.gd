@@ -23,7 +23,7 @@ static func row(m: int = -1) -> Dictionary:
 
 
 static func f(key: String, m: int = -1) -> float:
-	return float(row(m)[key])
+	return CasualW131.power(key, float(row(m)[key])) if m < 0 else float(row(m)[key])       # w131-casual: the HERO MODE row over the live row
 
 
 static func cost(base: float) -> float:

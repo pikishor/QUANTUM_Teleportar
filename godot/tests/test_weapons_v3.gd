@@ -876,17 +876,17 @@ func _wheel_with_the_player() -> void:
 	WeaponBrowser.reset()
 	w.switch_to(&"carbine", true)
 	var items := WeaponWheel.items()
-	TestLib.check(items.size() == WeaponDefs.CLASS_ORDER.size(), "the wheel starts with a wedge for each class and nothing else (%d)" % items.size())
+	TestLib.check(items.size() == WeaponDefs.CLASS_ORDER.size() + (1 if WeaponWheel.carried_shown() else 0), "the wheel starts with a wedge for each class (and the CARRIED wedge, wave 131) and nothing else (%d)" % items.size())
 	w.switch_to(&"p_hush", true)
 	w.switch_to(&"carbine", true)
 	items = WeaponWheel.items()
 	var has_recent := false
 	for it in items:
 		has_recent = has_recent or it["id"] == &"recent"
-	TestLib.check(has_recent and items.size() == WeaponDefs.CLASS_ORDER.size() + 1, "a RECENT wedge shows once a second weapon has been in the hand")
+	TestLib.check(has_recent and items.size() == WeaponDefs.CLASS_ORDER.size() + 1 + (1 if WeaponWheel.carried_shown() else 0), "a RECENT wedge shows once a second weapon has been in the hand")
 	WeaponBrowser.toggle_favourite(&"q_ppistol")
 	items = WeaponWheel.items()
-	TestLib.check(items.size() == WeaponDefs.CLASS_ORDER.size() + 2 and items[items.size() - 1]["id"] == &"fav", "and a FAVOURITES wedge once something is starred")
+	TestLib.check(items.size() == WeaponDefs.CLASS_ORDER.size() + 2 + (1 if WeaponWheel.carried_shown() else 0) and items[items.size() - 1]["id"] == &"fav", "and a FAVOURITES wedge once something is starred")
 	var wheel := RadialWheel.new()
 	wheel.open_at(&"weapon", items, Vector2(900.0, 500.0), 1.0, false, Rect2(0.0, 0.0, 2400.0, 1000.0))
 	var gap := 1.0e9

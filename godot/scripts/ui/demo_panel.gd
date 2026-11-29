@@ -191,6 +191,11 @@ func _page_items() -> Array[Dictionary]:
 			for k: StringName in TestMode.VEHICLES:
 				out.append(_act("GARAGE " + String(k).to_upper(), _garage_car.bind(k)))
 		"TOOLS":
+			if TestAreaData.on:                                       # w131-testarea: first on the page, the TEST GROUNDS island (ranges, track, air course, snake course, spawn yard)
+				out.append(_head("TEST GROUNDS"))
+				out.append({"label": "GO TO THE TEST GROUNDS", "launch": true, "on": null, "id": &"testarea", "kind": &"testarea", "fn": func() -> void:
+					close()
+					status = TestArea.go_there()})
 			out.append(_head("DIFFICULTY"))
 			for m in Difficulty.NAMES.size():
 				out.append(_btn(Difficulty.NAMES[m], func() -> void: status = DemoMode.set_difficulty(m), func() -> bool: return Difficulty.current == m))

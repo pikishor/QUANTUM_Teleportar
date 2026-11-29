@@ -10,6 +10,8 @@ extends RefCounted
 const RING := 8                                    ## weapons on one page of a ring (plus the NEXT disc)
 const RECENT: StringName = &"recent"
 const FAV: StringName = &"fav"
+const CARRIED: StringName = &"carried"            ## w131-casual: the CARRIED wedge, a ring of the weapons in the loadout slots (LoadoutSlots.carried, slot order); W131_OLD=1 = no such wedge
+static var carried_on := OS.get_environment("W131_OLD") != "1"
 
 
 ## The wedges, in CLASS_ORDER: {id: class, icon: weapon id, label, ready, active, cd, current, cls, owned, total}.
@@ -20,6 +22,8 @@ static func items() -> Array:
 	if p != null and p.get("weapon") is PlayerWeapon:
 		cur = (p.get("weapon") as PlayerWeapon).current
 	var cur_cls := WeaponDefs.class_of(cur)
+	if carried_shown():
+		out.append(_tab_item(CARRIED, "CARRIED", carried_list(), cur))     # w131-casual: the CARRIED wedge leads the wheel
 	for cls: StringName in WeaponDefs.CLASS_ORDER:
 		var owned := WeaponDefs.owned_in_class(cls)
 		if owned.is_empty():
@@ -36,6 +40,26 @@ static func items() -> Array:
 	var fav := WeaponBrowser.fav_list(true)
 	if not fav.is_empty():
 		out.append(_tab_item(FAV, "FAVOURITES", fav, cur))
+	return out
+
+
+## True when items() holds the CARRIED wedge: two or more weapons are carried and some class holds more than one owned weapon (then a class wedge is a ring to search and
+## CARRIED is the shortcut to the chosen set; while every class holds one weapon, the class wedges already are the weapons themselves, as for a new player).
+static func carried_shown() -> bool:
+	if not carried_on or carried_list().size() < 2:
+		return false
+	for cls: StringName in WeaponDefs.CLASS_ORDER:
+		if WeaponDefs.owned_in_class(cls).size() > 1:
+			return true
+	return false
+
+
+## The carried weapons (the loadout slots, slot order) the hero owns.
+static func carried_list() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in LoadoutSlots.carried():
+		if WeaponDefs.DEFS.has(id) and WeaponDefs.is_unlocked(id) and not out.has(id):
+			out.append(id)
 	return out
 
 
@@ -60,6 +84,8 @@ static func tab_ids(tab: StringName, cur: StringName = &"") -> Array[StringName]
 		return recent_others(cur)
 	if tab == FAV:
 		return WeaponBrowser.fav_list(true)
+	if tab == CARRIED:
+		return carried_list()
 	return WeaponDefs.owned_in_class(tab)
 
 
@@ -141,6 +167,8 @@ static func activate(it: Dictionary, w: PlayerWeapon) -> Dictionary:
 			if id == RECENT and not ids.is_empty():
 				SnakeWar.holster()
 				w.switch_to(ids[0])
+			if id == CARRIED:
+				return {"tab": id, "page": ring_page_of(id, cur)}           # the CARRIED ring opens on the page of the weapon in hand; nothing changes until a disc is picked
 			return {"tab": id, "page": 0} if ids.size() > 1 or id == FAV else {}
 		_:
 			var owned := WeaponDefs.owned_in_class(id)

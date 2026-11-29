@@ -220,6 +220,7 @@ func _on_state(s: StringName) -> void:
 	_chapters_open = false
 	_options_open = false
 	_gear_open = false
+	CasualW131.acts_page = false                                   # w131-casual: the ACTIVITIES page closes with the screen
 	_hero_hub = false
 	if s == &"menu":
 		_has_save = Game.progress != null and bool(Game.progress.call(&"has_save"))
@@ -693,15 +694,43 @@ func press_button(id: StringName) -> bool:
 		_layout_key = ""
 		_screen.queue_redraw()
 		return true
+	if sid == "acts_open" or sid.begins_with("act_"):                  # w131-casual: the ACTIVITIES page and its cards
+		if Game.state != &"paused" or not _gear_open or CasualW131.old:
+			return false
+		if sid == "acts_open":
+			CasualW131.acts_page = true
+			Sfx.play(&"ui_confirm")
+		else:
+			CasualW131.acts_page = false
+			_gear_open = false
+			Game.state = &"play"
+			CasualW131.start_activity(id)
+		_layout_key = ""
+		_screen.queue_redraw()
+		return true
 	match id:
+		&"hero_mode":                                                 # w131-casual: HERO MODE on / off (title and pause), saved with the settings
+			if (Game.state != &"menu" and Game.state != &"paused") or not _main_screen() or CasualW131.old:
+				return false
+			settings.hero_mode = not CasualW131.hero_on()
+			CasualW131.set_hero(settings.hero_mode, true)
+			settings.save()
+			Sfx.play(&"ui_confirm")
 		&"menu_gear":                                                 # EXTRAS: opens the page of everything that is not on the main screen; a screen opened from it returns to it
 			if (Game.state != &"menu" and Game.state != &"paused") or not _main_screen():
 				return false
 			_gear_open = not _gear_open
+			CasualW131.acts_page = false
 			Sfx.play(&"ui_confirm" if _gear_open else &"ui_back")
 		&"more_back":
 			if not _gear_open:
 				return false
+			if CasualW131.acts_page:                                  # w131-casual: BACK from ACTIVITIES returns to EXTRAS
+				CasualW131.acts_page = false
+				Sfx.play(&"ui_back")
+				_layout_key = ""
+				_screen.queue_redraw()
+				return true
 			_gear_open = false
 			Sfx.play(&"ui_back")
 		&"pause_map":
@@ -2138,6 +2167,7 @@ func _ensure_layout() -> void:
 	key += "|r%s%s%s%s" % [_arena_open, ArenaBoard.mode, ArenaBoard.diff, ArenaBoard.mods]
 	key += "|k%s%d%d%d" % [_skills_open, SkillTree.xp, SkillTree.spent(), _wallet()]
 	key += "|a%s%d" % [_ach_open, _ach_page]
+	key += "|H%s%s" % [CasualW131.hero_on(), CasualW131.acts_page]                              # w131-casual: the HERO MODE card's label
 	key += "|c%s%d%d%d%d%s%d" % [_craft_open, CraftScreen.page, CraftScreen.grid_page, Crafting.rev, CraftScreen.sel_item, CraftScreen.sel_bp, WeaponDefs.last_used.hash()]
 	key += "|%s%s%s%s%d%s%d" % [_look_open, str(Game.progress.hero.to_save()) if Game.progress != null and Game.progress.get("hero") != null else "", _loadout_open, _loadout_w, Attachments.owned.size(), str(Attachments.equipped).hash(), WeaponDefs.unlocked.size() * 10 + LoadoutScreen.page + ShopScreen.weapon_page * 100 + str(WeaponsScreen.sel).hash() % 997 * 1000]
 	key += "|g%d%s%s%d%d" % [_loadout_page, Gear.throwable, Gear.gadget, Gear.owned.size(), Gear.active_slot]
@@ -2232,7 +2262,11 @@ func _ensure_layout() -> void:
 ## MENU. The screens that the cut list hides (side jobs, heists, safehouse, achievements, boss rush) join them only while MenuFlags.show_cut() is on (Options > GAME > ALL EXTRAS, the DEMO).
 func more_items() -> Array:
 	var items: Array = []
+	if CasualW131.acts_page and Game.state == &"paused" and not CasualW131.old:
+		return CasualW131.act_items()                                     # w131-casual: EXTRAS > ACTIVITIES, the free-roam activities to start from anywhere
 	if Game.state == &"menu":
+		if not CasualW131.old:
+			items.append([&"hero_mode", CasualW131.label()])               # w131-casual: HERO MODE first on the title's EXTRAS (the menu cut keeps the title at three buttons)
 		if _has_save:
 			items.append([&"deploy", "NEW GAME"])
 		if _chapters_ok():
@@ -2243,6 +2277,9 @@ func more_items() -> Array:
 				items.append([&"arena_open", "ARENA"])
 	else:
 		items = [[&"look_open", "SUIT"], [&"photo_open", "PHOTO"]]
+		if not CasualW131.old:
+			items.push_front([&"hero_mode", CasualW131.label()])          # w131-casual: ACTIVITIES and HERO MODE lead the pause EXTRAS page
+			items.push_front([&"acts_open", "ACTIVITIES"])
 		if _chapters_ok():
 			items.append([&"chapters", "CHAPTERS"])
 		for cut: Array in [[&"side_open", "SIDE JOBS"], [&"heist_open", "HEISTS"], [&"sh_open", "SAFEHOUSE"], [&"ach", "ACHIEVEMENTS"], [&"arena_open", "ARENA"]]:
@@ -2283,8 +2320,8 @@ func more_test_rect() -> Rect2:
 func _layout_more(vp: Vector2, cx: float, s: float) -> void:
 	var items := more_items()
 	for k in items.size():
-		var meta: Array = MORE_META.get(items[k][0], [&"more", ""])
-		_add_card(items[k][0], more_cell(k, cx, s), items[k][1], meta[0], meta[1], false, UiUtil.RED if items[k][0] == &"menu" else Color(0, 0, 0, 0))
+		var meta: Array = CasualW131.act_meta(items[k][0]) if (String(items[k][0]).begins_with("act") or items[k][0] == &"hero_mode") else MORE_META.get(items[k][0], [&"more", ""])
+		_add_card(items[k][0], more_cell(k, cx, s), items[k][1], meta[0], meta[1], false, UiUtil.RED if items[k][0] == &"menu" else (UiUtil.AMBER if items[k][0] == &"hero_mode" and CasualW131.hero_on() else Color(0, 0, 0, 0)))
 	var n := items.size() + (1 if TestMode.entry_shown() else 0)
 	_add_card(&"more_back", more_cell(n, cx, s), "BACK", &"back", "", false, UiUtil.AMBER)
 
@@ -2429,7 +2466,7 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 			elif _shop_open:
 				ShopScreen.draw(self, c, vp, s, font, cx)
 			elif _gear_open:
-				header(c, vp, s, font, "EXTRAS")
+				header(c, vp, s, font, "ACTIVITIES" if CasualW131.acts_page else "EXTRAS")
 			else:
 				_draw_pause_head(c, vp, s, font)
 				if not touch_ui_on():

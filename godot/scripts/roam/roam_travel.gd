@@ -65,6 +65,10 @@ func destinations(from_id: StringName, hero := Vector3.INF) -> Array[Dictionary]
 		e["d"] = RoamWorld.flat(p["pos"], ref) if ref.is_finite() else 0.0
 		out.append(e)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
+	for i in out.size():                                         # w131-testarea: the TEST GROUNDS head the list (the farthest pad would sit at the bottom of a scrolled list)
+		if out[i]["id"] == &"testarea" and i > 0:
+			out.push_front(out.pop_at(i))
+			break
 	return out
 
 
