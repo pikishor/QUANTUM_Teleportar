@@ -363,7 +363,7 @@ static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 					var big := smoothstep(0.45, 1.1, sl) + 0.35 * smoothstep(110.0, 260.0, h) * mw
 					scale = minf((0.55 + rnd * 0.9) * (1.0 + big * (1.0 + 1.6 * _rs(hh, 9))), 4.6)
 					sink = scale * (0.26 + 0.9 * clampf(sl, 0.0, 1.2))                # dig into a slope: the coarse terrain mesh is a few metres off the true height under a big rock
-			if OutskirtsSites.inside(x, z, 7.0) >= 0 or Airport.inside(x, z, 10.0) or LandscapeSites.inside_strip(x, z, 6.0) or LandscapeSites.near_feature(x, z, 2.5):
+			if OutskirtsSites.inside(x, z, 7.0) >= 0 or Airport.inside(x, z, 10.0) or LandscapeSites.inside_strip(x, z, 6.0) or LandscapeSites.near_feature(x, z, 2.5) or TestAreaData.inside(x, z, 40.0):     # w131-testarea: nothing grows on the test grounds
 				continue
 			var rd := TerrainRoads.nearest(x, z)
 			if int(rd[1]) >= 0:
@@ -389,7 +389,7 @@ static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 					var kx := x + cos(ka) * kd
 					var kz := z + sin(ka) * kd
 					var kh := TerrainHeight.height_at(kx, kz)
-					if kh < TerrainHeight.SEA_LEVEL + 3.6 or TerrainHeight.water_level_for(kx, kz, kh) != TerrainHeight.NO_WATER or LandscapeSites.inside_strip(kx, kz, 6.0) or LandscapeSites.near_feature(kx, kz, 2.5) or float(TerrainRoads.nearest(kx, kz)[0]) < 12.0:
+					if kh < TerrainHeight.SEA_LEVEL + 3.6 or TerrainHeight.water_level_for(kx, kz, kh) != TerrainHeight.NO_WATER or LandscapeSites.inside_strip(kx, kz, 6.0) or LandscapeSites.near_feature(kx, kz, 2.5) or float(TerrainRoads.nearest(kx, kz)[0]) < 12.0 or TestAreaData.inside(kx, kz, 40.0):
 						continue
 					var ks := scale * (0.28 + 0.5 * _rs(hh, 50 + kk))
 					out.append_array(PackedFloat32Array([kx, kh - ks * 0.35, kz, _rs(hh, 60 + kk) * TAU, ks, float(ROCK), _rs(hh, 70 + kk), float(int(_rs(hh, 80 + kk) * 3.0) % 3)]))

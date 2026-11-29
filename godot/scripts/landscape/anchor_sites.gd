@@ -116,7 +116,7 @@ static func _valid(x: float, z: float, margin: float, max_slope := 0.3) -> bool:
 		return false
 	if float(TerrainRoads.nearest(x, z)[0]) < 24.0 + margin * 0.3:
 		return false
-	if OutskirtsSites.inside(x, z, margin) >= 0 or Airport.inside(x, z, margin + 20.0) or LandscapeSites.inside_strip(x, z, margin + 30.0) or LandscapeSites.near_feature(x, z, margin):
+	if OutskirtsSites.inside(x, z, margin) >= 0 or Airport.inside(x, z, margin + 20.0) or LandscapeSites.inside_strip(x, z, margin + 30.0) or LandscapeSites.near_feature(x, z, margin) or TestAreaData.inside(x, z, margin + 40.0):      # w131-testarea
 		return false
 	return TerrainHeight.slope_at(x, z) <= max_slope
 

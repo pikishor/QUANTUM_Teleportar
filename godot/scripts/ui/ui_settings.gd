@@ -42,6 +42,7 @@ var sub_bg := 1              ## subtitle plate opacity step 0 soft, 1 normal, 2 
 var chatter := 1             ## story chatter: 0 off (urgent lines only), 1 low (story beats, short), 2 full
 var res_mode := -1          ## render resolution RenderRes 0 balanced .. 2 native, -1 = follow the graphics tier
 var difficulty := Difficulty.default_mode()         ## Difficulty.NAMES index (default EASY)
+var hero_mode := false       ## w131-casual: HERO MODE (CasualW131), chosen on the title or the pause menu
 var cb_safe := false         ## colour-blind safe markers (blue / orange / white instead of red / green / magenta)
 
 const SENS_MIN := 0.3
@@ -111,6 +112,7 @@ func load_file() -> void:
 	auto_fire = _b(cf.get_value("gameplay", "auto_fire", false))
 	civilians = _b(cf.get_value("gameplay", "civilians", true))
 	all_extras = _b(cf.get_value("gameplay", "all_extras", false))
+	hero_mode = _b(cf.get_value("gameplay", "hero_mode", false))
 	dmg_numbers = _b(cf.get_value("gameplay", "dmg_numbers", true))
 	res_mode = clampi(Progress._num(cf.get_value("graphics", "res_mode", -1), -1), -1, 2)
 	difficulty = Difficulty.clamp_mode(Progress._num(cf.get_value("gameplay", "difficulty", Difficulty.default_mode()), Difficulty.default_mode()))
@@ -167,6 +169,8 @@ func publish(engine := true) -> void:
 	s_sub_size = sub_size
 	s_sub_bg = sub_bg
 	s_chatter = chatter
+	if hero_mode or CasualW131.hero:
+		CasualW131.set_hero(hero_mode)                                 # w131-casual: the saved HERO MODE switch
 	RenderRes.user_mode = res_mode
 	Difficulty.set_mode(difficulty)
 	Tr.set_lang(language)
@@ -224,6 +228,7 @@ func save() -> bool:
 	cf.set_value("gameplay", "auto_fire", auto_fire)
 	cf.set_value("gameplay", "civilians", civilians)
 	cf.set_value("gameplay", "all_extras", all_extras)
+	cf.set_value("gameplay", "hero_mode", hero_mode)
 	cf.set_value("gameplay", "dmg_numbers", dmg_numbers)
 	cf.set_value("gameplay", "difficulty", difficulty)
 	cf.set_value("controls", "look_x", look_x)

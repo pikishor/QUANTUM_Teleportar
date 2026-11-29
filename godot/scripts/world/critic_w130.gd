@@ -39,7 +39,7 @@ const ROAM_TOWN_R := 60.0               ## m round an outskirts site (town, farm
 
 ## True when the open-world alien fauna may be seeded at (x, z).
 static func alien_may_seed(x: float, z: float) -> bool:
-	return not fix("aliens") or not Airport.inside(x, z, ALIEN_KEEP_OUT)
+	return (not fix("aliens") or not Airport.inside(x, z, ALIEN_KEEP_OUT)) and not TestAreaData.near(x, z, 150.0)       # w131-testarea: no alien fauna or roster foes on the test grounds
 
 
 ## True when an outskirts random event (RoamEvents._place) may be placed at (x, z).

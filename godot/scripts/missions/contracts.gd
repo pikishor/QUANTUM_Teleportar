@@ -334,6 +334,8 @@ func _can_offer() -> bool:
 		return false
 	if Game.heat >= 3.0:
 		return false
+	if _on_grounds():                                       # w131-critic: the test grounds are a place to test, not a street: no offer follows the hero out there
+		return false
 	if not Factions.contracts_open(Game.progress, (Game.player as Node3D).global_position):      # the district's camp is hostile: no offers on its ground
 		return false
 	if is_instance_valid(Game.story):
@@ -341,6 +343,14 @@ func _can_offer() -> bool:
 		if tut != null and (tut as Object).get("active") == true:
 			return false
 	return true
+
+
+## w131-critic: the hero is on the TEST GROUNDS island. W131C_OLD=1: never (the old behaviour).
+static var _critic_old := OS.get_environment("W131C_OLD") == "1"
+
+
+func _on_grounds() -> bool:
+	return not _critic_old and TestArea.instance != null and is_instance_valid(TestArea.instance) and TestArea.instance.on_island()
 
 
 func _physics_process(delta: float) -> void:
@@ -438,6 +448,12 @@ func _re_offer_same() -> void:
 func _tick_offered() -> void:
 	var p := _ref_pos()
 	if not p.is_finite():
+		return
+	if _on_grounds() and not is_retry:                      # w131-critic: an offer made in the city is taken back on the grounds (it moved out to sea after the hero before)
+		state = &"idle"
+		_wait = OFFER_DELAY
+		if visuals != null:
+			visuals.hide_all()
 		return
 	var d := Vector2(pos.x - p.x, pos.z - p.z).length()
 	if d < ACCEPT_RADIUS and absf(p.y - pos.y) < 6.0:

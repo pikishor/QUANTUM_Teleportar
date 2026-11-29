@@ -391,6 +391,9 @@ func _auto_swap() -> void:
 
 # --- state ----------------------------------------------------------------------------------------------------------
 
+static var RELOAD_SWAP_OLD := OS.get_environment("W131_OLD") == "1"     ## the fail-first run of tests/test_casual_w131.gd: RELOAD on an empty gun with no spare rounds does nothing
+
+
 func is_reloading() -> bool:
 	return reload_t > 0.0
 
@@ -450,7 +453,8 @@ func tick(dt: float, firing: bool, reload_pressed: bool, aiming: bool, moving: b
 			reload_t = 0.0
 			_finish_reload()
 	if reload_pressed:
-		start_reload()
+		if not start_reload() and reserve == 0 and ammo < mag and reload_t <= 0.0 and String(def["kind"]) != "melee" and not RELOAD_SWAP_OLD:
+			_auto_swap()                                             # w131-casual: RELOAD with no spare rounds takes a weapon that shoots (it did nothing before: a dead button on the phone)
 	if reload_t > 0.0 and not _reload_click and reload_t < reload_total * 0.3:
 		_reload_click = true                                         # the new magazine seats: a second, higher click
 		Sfx.play(&"dry_fire", -6.0, 1.5 if current != &"scatter" else 0.8)
@@ -679,6 +683,8 @@ func _trace_pellet() -> void:
 	if def.has("twin"):                                             # akimbo: the shot leaves the hand whose turn it is
 		mz += p.camera_rig.camera.global_basis.x * (_side * 0.16)
 	last_shot = {"origin": origin, "dir": dir, "muzzle": mz, "hit": hit, "dist": best, "target": target, "zone": zone, "civ": not civ.is_empty(), "blocked": not blocked.is_empty(), "spread": cone() * _alt_spread, "frame": Engine.get_physics_frames()}
+	if TestArea.instance != null:                                   # w131-testarea: the weapons range counts the pellets that end on its target plates
+		TestArea.note_pellet(self)
 	for pv: Dictionary in pierced:                                    # a round that crosses a car hurts it (hole, glass, hit marker) before the hit beyond goes on with what is left of it
 		if is_instance_valid(pv["t"]) and not _is_dead(pv["t"]):
 			var real := last_shot

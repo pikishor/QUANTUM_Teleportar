@@ -89,7 +89,7 @@ static func base_height(x: float, z: float) -> float:
 
 ## The ground height with rivers and lakes carved in.
 static func height_at(x: float, z: float) -> float:
-	return LandscapeSites.carve(x, z, height_pre(x, z))       # wave 112: then the waterfalls (cliff streams, plunge pools) and the grass airstrips (scripts/landscape/landscape_sites.gd)
+	return TestAreaData.carve(x, z, LandscapeSites.carve(x, z, height_pre(x, z)))       # w131-testarea: then the island of the TEST GROUNDS in the south-west sea (scripts/testarea/test_area_data.gd); wave 112: then the waterfalls (cliff streams, plunge pools) and the grass airstrips (scripts/landscape/landscape_sites.gd)
 
 
 ## The ground before the landscape features (waterfall pools, airstrips) are carved: LandscapeSites searches its sites on this one.

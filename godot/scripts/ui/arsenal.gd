@@ -27,6 +27,9 @@ const ROW := TILE_H + TILE_GAP
 const PIC_BIG := 240.0
 const PIC_SMALL := 150.0
 const ACTION_Y := 640.0
+## w131-casual: the bottom bar's height (base px). 78 base = 42 px drawn and a 45 px touch target at 844x390 (the 64 base bar answered on 43 px, under the 44 px minimum: w128 finding).
+## W131_OLD=1 = the old 64 base bar.
+static var BAR_H := 64.0 if OS.get_environment("W131_OLD") == "1" else 78.0
 
 const FILTERS: Array = [[&"all", "ALL"], [&"owned", "OWNED"], [&"new", "NEW"], [&"locked", "LOCKED"], [&"fav", "FAVS"]]
 const SORTS: Array = [[&"class", "CLASS"], [&"name", "NAME"], [&"damage", "DAMAGE"], [&"range", "RANGE"], [&"rate", "FIRE RATE"], [&"price", "PRICE"]]
@@ -290,29 +293,29 @@ static func slot_rect(vp: Vector2, s: float, i: int) -> Rect2:
 	var left := vp.x * 0.5 + LIST_X * k * s
 	var w := maxf(96.0 * k, 64.0) * s
 	var x0 := left + maxf(200.0 * k, 110.0) * s + 10.0 * s
-	return Rect2(x0 + float(posmod(i, LoadoutSlots.PAGE)) * (w + 4.0 * s), ACTION_Y * s, w, CHIP * s)
+	return Rect2(x0 + float(posmod(i, LoadoutSlots.PAGE)) * (w + 4.0 * s), ACTION_Y * s, w, BAR_H * s)
 
 
 ## The page chip after the last slot of a page: "5-8" over "OF 36", a tap shows the next four carried slots.
 static func slot_page_rect(vp: Vector2, s: float) -> Rect2:
 	var last := slot_rect(vp, s, LoadoutSlots.PAGE - 1)
-	return Rect2(last.end.x + 4.0 * s, ACTION_Y * s, maxf(last.size.x, 84.0 * s), CHIP * s)
+	return Rect2(last.end.x + 4.0 * s, ACTION_Y * s, maxf(last.size.x, 84.0 * s), BAR_H * s)
 
 
 static func back_rect(vp: Vector2, s: float) -> Rect2:
 	var k := k_of(vp, s)
-	return Rect2(vp.x * 0.5 + LIST_X * k * s, ACTION_Y * s, maxf(200.0 * k, 110.0) * s, CHIP * s)
+	return Rect2(vp.x * 0.5 + LIST_X * k * s, ACTION_Y * s, maxf(200.0 * k, 110.0) * s, BAR_H * s)
 
 
 static func action_rect(vp: Vector2, s: float) -> Rect2:
 	var k := k_of(vp, s)
-	var w := maxf(330.0 * k, 150.0) * s
-	return Rect2(vp.x * 0.5 + (CARD_X + CARD_W) * k * s - w, ACTION_Y * s, w, CHIP * s)
+	var w := maxf((330.0 - 2.0 * (BAR_H - CHIP)) * k, 150.0) * s       # w131-casual: the action gives the wider star and the taller GEAR chip (bigger icon) their 28 px
+	return Rect2(vp.x * 0.5 + (CARD_X + CARD_W) * k * s - w, ACTION_Y * s, w, BAR_H * s)
 
 
 static func star_rect(vp: Vector2, s: float) -> Rect2:
 	var a := action_rect(vp, s)
-	return Rect2(a.position.x - 8.0 * s - CHIP * s, ACTION_Y * s, CHIP * s, CHIP * s)
+	return Rect2(a.position.x - 8.0 * s - BAR_H * s, ACTION_Y * s, BAR_H * s, BAR_H * s)
 
 
 ## The GEAR chip between the last slot and the star: null-sized when there is no room for a 100 base px chip.
@@ -322,7 +325,7 @@ static func gear_rect(vp: Vector2, s: float) -> Rect2:
 	var x1 := star_rect(vp, s).position.x - 8.0 * s
 	if x1 - x0 < 100.0 * s:
 		return Rect2()
-	return Rect2(x0, ACTION_Y * s, minf(x1 - x0, 210.0 * s), CHIP * s)
+	return Rect2(x0, ACTION_Y * s, minf(x1 - x0, 210.0 * s), BAR_H * s)
 
 
 static func filter_rect(vp: Vector2, s: float, i: int) -> Rect2:

@@ -102,6 +102,9 @@ static func entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append({"head": true, "label": "PRESET"})
 	out.append({"label": "FULL HERO KIT", "fn": full_hero_kit})
+	if TestAreaData.on:                                               # w131-testarea
+		out.append({"head": true, "label": "TEST GROUNDS"})
+		out.append({"label": "GO TO THE TEST GROUNDS", "fn": TestArea.go_there})
 	out.append({"head": true, "label": "VEHICLES"})
 	for k in vehicle_kinds():
 		out.append({"label": String(k).to_upper(), "fn": spawn_vehicle.bind(k)})

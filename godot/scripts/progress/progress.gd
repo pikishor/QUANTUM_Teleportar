@@ -49,6 +49,7 @@ var contracts_failed := 0
 var bosses_cleared: Array[int] = []      ## chapters whose Vael Overseer is down (saved)
 var unlocked := 1                       ## chapters the chapter select offers (>= 1, saved, never lowered by a new campaign)
 var checkpoint: Dictionary = {}          ## the running scripted chapter's checkpoint (see CampaignRunner), {} when none
+var roam_pos := Vector3.ZERO             ## w131-casual SAVE ANYWHERE: where the hero stood on foot in the open world at the last pause (CasualW131); ZERO = none
 var side_done := {}                      ## side mission id -> completions (saved in [side])
 var side_best := {}                      ## side mission id -> best time in seconds (saved in [side])
 var heist_done := {}                      ## heist id -> completions (optional [heist] section)
@@ -485,6 +486,7 @@ func new_campaign() -> void:
 	story_seen.clear()
 	arena.clear()
 	checkpoint.clear()
+	roam_pos = Vector3.ZERO
 	collectibles.reset()
 	achievements.reset()
 	garage.reset()
@@ -536,6 +538,10 @@ func _chapter() -> int:
 
 func _on_state(s: StringName) -> void:
 	if s == &"paused" or s == &"dead":
+		if s == &"paused" and not CasualW131.old:
+			var spot := CasualW131.roam_spot()                         # w131-casual: save anywhere (on foot in the open world)
+			if spot != Vector3.ZERO:
+				roam_pos = spot
 		sector = _chapter()
 		unlock(sector)
 		_autosave()
@@ -914,6 +920,8 @@ func save_file() -> bool:
 		cf.set_value("checkpoint", "tp", bool(checkpoint.get("tp", false)))
 		if checkpoint.get("goal", null) is Vector3:
 			cf.set_value("checkpoint", "goal", checkpoint["goal"])
+	if roam_pos != Vector3.ZERO:
+		cf.set_value("roam", "pos", roam_pos)
 	last_save_ok = write_atomic(cf, path, bak_gap_s)
 	_save_pending = false
 	_last_save_ms = Time.get_ticks_msec()
@@ -998,6 +1006,8 @@ func load_file() -> bool:
 			bosses_cleared.append(int(b))
 	unlocked = clampi(maxi(_num(cf.get_value("campaign", "unlocked", 1)), sector + 1), 1, 99)     # a save from before the chapter select has no key: every chapter up to the saved sector
 	checkpoint = _load_checkpoint(cf)
+	var rp: Variant = cf.get_value("roam", "pos", Vector2.ZERO)            # w131-casual: the optional [roam] section (older saves have none)
+	roam_pos = rp if rp is Vector3 and (rp as Vector3).is_finite() else Vector3.ZERO
 	collectibles.from_save(cf.get_value("collectibles", "got", PackedInt32Array()))
 	var ast := {}
 	if cf.has_section("ach_stats"):
@@ -1165,4 +1175,5 @@ func continue_game() -> bool:
 	var chapter := sector
 	checkpoint = cp if int(cp.get("chapter", -1)) == chapter else {}          # a checkpoint of another chapter is stale (the chapter select replayed one)
 	_begin_chapter_run(chapter, checkpoint)
+	CasualW131.place_after_continue(self)                              # w131-casual: back where the game was left
 	return true
