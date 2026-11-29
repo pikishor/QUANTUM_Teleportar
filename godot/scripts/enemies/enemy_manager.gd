@@ -31,7 +31,8 @@ const PATROL_MIN_SPAWN_DIST := 110.0
 const PATROL_STREAM_DIST := 150.0
 const PATROL_SLEEP_DIST := 260.0             ## an unaware patrol this far from the player goes back to sleep (pooled, its group waits for the player again): the cap is for the fights around the hero
 const QUIET_BEFORE_DECAY := 7.0
-static var W130I_ON := OS.get_environment("W130I_OLD") != "1"          ## w130-integrator: reinforcements spawn round the hunters' last known position (Hunters.lkp); W130I_OLD=1 in the environment = round the hero
+static var W130I_ON := OS.get_environment("W130I_OLD") != "1"          ## w130-integrator fixes on (W130I_OLD=1 in the environment = off): no new reinforcement round a hero who got away, only the wanted level's own hunters calm
+const ESCAPED_R := 60.0                      ## m: the hunters have lost the hero and he is this far from their last known position (Hunters.lkp): no new reinforcement round him
 const HEAT_DECAY := 0.12
 const AWARE_NEAR := 70.0
 const LOD_EVERY := 0.25                      ## seconds between the distance LOD passes over the enemies (Drone.update_lod)
@@ -545,24 +546,23 @@ func _tick_reinforcements(delta: float, ppos: Vector3) -> void:
 		want = 2                                                   # w130-hunters: one star shows from the first crime, and one star is FOOT PATROLS (Wanted.RESPONSES): two come looking (was nobody below heat 1.0)
 	if _spawn_t > 0.0 or want <= 0:
 		return
-	_spawn_t = REINFORCE_EVERY
-	var hunt := ppos
-	if W130I_ON and Hunters.on and Hunters.current != null and Hunters.current.lkp.is_finite():
-		hunt = Hunters.current.lkp                                # w130-integrator: new hunters join the search where the hero was last known, not round the hidden hero
-	var near := 0                                                 # (round the hero they spawned aware next to him wherever he went: no star ever faded, test_enemies)
+	var hk := Hunters.current
+	if W130I_ON and Hunters.on and hk != null and hk.lkp.is_finite() and not hk.seen \
+			and Vector2(ppos.x - hk.lkp.x, ppos.z - hk.lkp.z).length() > ESCAPED_R:
+		return                                                    # w130-integrator: a hero who got ESCAPED_R away from where the hunters last knew him gets no new hunters round him
+	_spawn_t = REINFORCE_EVERY                                    # (they spawned aware next to him wherever he went, so the quiet timer never ran and a star never faded: test_enemies)
+	var near := 0
 	for e in list:
-		if not e.dead and e.active and Vector2(e.global_position.x - hunt.x, e.global_position.z - hunt.z).length() < NEAR_RADIUS:
+		if not e.dead and e.active and Vector2(e.global_position.x - ppos.x, e.global_position.z - ppos.z).length() < NEAR_RADIUS:
 			near += 1
 	if near >= want or alive_count() >= cap():
 		return
 	var w := Game.world
 	if not is_instance_valid(w) or not w.has_method(&"road_point_near"):
 		return
-	var pt: Vector3 = Hunters.spawn_point(hunt, REINFORCE_MIN, REINFORCE_MAX) if Hunters.on else w.call(&"road_point_near", ppos, REINFORCE_MIN, REINFORCE_MAX)     # w130-hunters: out of view, and in the open world too
+	var pt: Vector3 = Hunters.spawn_point(ppos, REINFORCE_MIN, REINFORCE_MAX) if Hunters.on else w.call(&"road_point_near", ppos, REINFORCE_MIN, REINFORCE_MAX)     # w130-hunters: out of view, and in the open world too
 	if not pt.is_finite():
 		return
-	if Vector2(pt.x - ppos.x, pt.z - ppos.z).length() < REINFORCE_MIN:
-		return                                                    # w130-integrator: round the last known position, still never closer to the hero than REINFORCE_MIN
 	var camp := Factions.camp_for(pt, randf())
 	var type := Factions.fit_type(pick_type(heat, randf(), _chapter(), randf(), randf(), randf()), camp, _chapter())
 	type = Hunters.night_type(type, self)                     # w130-hunters: alien and machine hunters at night

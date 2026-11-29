@@ -13,3 +13,12 @@ NEXT: import; full suite (bg); triage vs HEAD copy; test_enemies design conflict
 - tried + reverted: ring sweep snapped to streets (d passes without it).
 - full_quick, integration: HEAD copy and wave tree both PASS side by side (load timeouts in the suite).
 - visual_qa 27/27 PASS, latest.png looked at (hero spot frames a wall close-up). Perf gate started: /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf130.txt
+- GATE run 1 (/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf130.txt): LOW 72/93 death 108 OK; MED 95/126 prims 274.9k death 145 OK; HIGH 111/146 death 161 OK; AIR LOW PASS, MED PASS; AIR HIGH "OVER" = did not finish (stopped after tank9, all measured views under budget). tank9+flight alone on HIGH: 464 s wave, 466 s HEAD (machine speed, not the wave). tools/air_perf.sh: HIGH runs its views in two processes (same views, budgets). Gate run 2 at the very end.
+- hero VQA frame (white van filling it) not reproduced: hero spot alone PASS on wave and HEAD (traffic chance).
+- NEXT: reruns (scratchpad/re130b) -> gate run 2 -> HANDOFF -> tidy -> commit/push
+- CHANGED FIX 1: lkp-centred spawns made hunters stand stuck in test_hunters_w130_c (2 of 2 in rerun; ring-on-streets snap only partly helped, reverted). Now: no NEW reinforcement while Hunters has lost the hero > LOST_NO_SPAWN 3 s (spawns stay round the hero as the builder made them). Rerun batch re130c running.
+- FIX 1 final form: no new reinforcement round a hero who is ESCAPED_R 60 m from the hunters' last known position while they have lost him (spawns otherwise as the builder made them). test_enemies PASS (heat 0.54), W130I_OLD FAIL (0.90). hunters a/c/d + combat_feel PASS. hunters_b cos check flaky with and without the integrator (samples dominated by 1-2 sentinels/hounds; 0.8/0.65 pass, 0.45/0.93 fail): open follow-up.
+- final rerun batch re130e (18 files) running; then gate run 2; then commit.
+- re130e: 18/18 PASS first try (life, life_b, hunters a-d, critic a-c, enemies, contracts, combat_feel, air_w126, touch_buttons_r7, factions_wanted, real_fight, airport_aircraft, stealth). GATE run 2 started: /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf130b.txt
+- GATE run 2 exit 0: LOW 72/93 death 109, MED 95/126 274.9k death 146, HIGH 111/146 death 162, AIR LOW/MED/HIGH PASS. import ok (test_hunters_w130_d.gd.uid). HEAD copy deleted. HANDOFF section written. NEXT: commit + push.
+- DONE: commit 1d184c7 pushed to origin/main
