@@ -111,9 +111,19 @@ func _unfix(v: Vehicle) -> void:
 func _count_fixed() -> void:
 	var n := 0
 	for v in list:
-		if (v.has_meta(&"hold") and (v.has_meta(&"fixed") or v.has_meta(&"called"))) or v.has_meta(&"air_puppet") or v.has_meta(&"air_target") or v.has_meta(&"enemy_tank") or v.has_meta(&"tank_puppet") or v.has_meta(&"tank_target"):       # w127-arms: enemy tank crews, convoy trucks, artillery targets       # w126-air: the bandits, the airliner and the bomb targets of an air mission stand outside the cap too
+		if outside_cap(v):
 			n += 1
 	_fixed_n = n
+
+
+## True for a vehicle that stands outside the cap (_count_fixed counts it in _fixed_n).
+static func outside_cap(v: Vehicle) -> bool:
+	return (v.has_meta(&"hold") and (v.has_meta(&"fixed") or v.has_meta(&"called"))) or v.has_meta(&"air_puppet") or v.has_meta(&"air_target") or v.has_meta(&"enemy_tank") or v.has_meta(&"tank_puppet") or v.has_meta(&"tank_target")       # w127-arms: enemy tank crews, convoy trucks, artillery targets       # w126-air: the bandits, the airliner and the bomb targets of an air mission stand outside the cap too
+
+
+## w130-ci-apk: _release_farthest skips the vehicles outside the cap and the held ones (a mission's ride or target, never streamed away; W130CI_OLD=1: it took them too). Freeing one of those frees no slot (the cap shrinks with
+## _fixed_n), and it took the wave 130 hunters' police helicopter out from under Hunters (test_energy_destructive_scene: the farthest car was h_police, cap 6 -> 5, no slot).
+static var release_in_cap := OS.get_environment("W130CI_OLD") != "1"
 
 
 ## The nearest live car within `r` metres (horizontal), or null. The driven car counts.
@@ -700,7 +710,7 @@ func _release_farthest(from: Vector3) -> void:
 	var far: Vehicle = null
 	var best := -1.0
 	for v in list:
-		if v == driven or v.driver_is_player or v.garage_car:
+		if v == driven or v.driver_is_player or v.garage_car or (release_in_cap and (outside_cap(v) or v.has_meta(&"hold"))):
 			continue
 		var d := _dist(v, from)
 		if d > best:

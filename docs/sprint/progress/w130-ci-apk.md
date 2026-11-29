@@ -30,3 +30,21 @@
   striker 33 m + sentinel 41 m at one tick), not on the runner. Not chased in this round.
 - Other tests after the fix: test_ai_tactics2, test_enemy_tactics, test_cover_takedown, test_enemies, test_combat_feel, test_factions_wanted,
   test_hunters_w130 / _c / _d, test_stealth, test_stealth_missions, test_verb_bosses PASS.
+
+## Round 2 (CI 46231861528 on fcd9b77)
+- Green: Three.js, Unreal, visual QA, shards 2, 4 (and the round 1 hunters fix: test_hunters_w130_b / _d in shard 3). Red: shard 1.
+- Shard 1 FAIL (both attempts): `test_energy_destructive_scene` "a real car is parked in the street for the fire" and "the burning field damages a real car
+  standing in it (0 hp lost, 0 ticks)". It was already FLAKY in round 1 (failed, passed on the retry; not reported there).
+- REPRODUCED (1 of 3 local runs) with a probe that printed the vehicle list before the napalm car: size 6 = cap 6 (MED cap 5 + one outside the cap),
+  and the farthest car was the wave 130 hunters' police helicopter `h_police` (air_puppet, outside the cap). `_release_farthest` freed it, `_fixed_n`
+  fell to 0, the cap to 5, the list was 5: still full, `spawn_parked` returned null.
+- CAUSE (GAME): `VehicleManager._release_farthest` chose among ALL vehicles, also those outside the cap (fixed armour-site tanks, called cars, air
+  puppets, enemy tanks, the hunters' helicopter). Freeing one of those frees no slot (the cap shrinks with it), and it pulled the hunting helicopter or a
+  mission's enemy tank out from under its owner. The same path is used by the shop fronts' kerb delivery and the garage / hover-bike summons.
+- FIX: `_release_farthest` skips the vehicles outside the cap (`VehicleManager.outside_cap(v)`, the rule `_count_fixed` uses) and the held ones (`hold`:
+  a mission's provided ride or target, which streaming never takes either). Switch `W130CI_OLD=1` = the old choice.
+  The `hold` part: with only the cap part, `test_tankmis_w129` lost its provided tank once (the farthest in-cap car was the held mission ride,
+  "the fight step begins with the hero in the provided vehicle" FAIL, W130CI_OLD PASS); with `hold` skipped too it passes 3 of 3.
+- After: probe 3 of 3 (the helicopter at 821 m farthest, an in-cap car freed, cap stays 6); test_energy_destructive_scene PASS x3; 35 vehicle / tank /
+  traffic / air / garage tests PASS (test_anim_w128 and test_tankmis_w129 failed one check each only under 3 parallel tests, both PASS alone or 2 at a time,
+  test_anim_w128 the same with W130CI_OLD).
