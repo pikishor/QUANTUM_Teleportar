@@ -335,7 +335,9 @@ func _spawn_near(em: EnemyManager, type: StringName, ppos: Vector3, camp: String
 	if Hunters.on:
 		type = Hunters.night_type(type, em) if type == &"operative" else type
 	var want: StringName = camp if camp != Factions.DRONES else &""
-	return em.spawn(type, pt, true, true, want)
+	var d := em.spawn(type, pt, true, true, want)
+	EnemyManager.mark_hunter(d)                                 # w130-integrator: the wanted level's own: it calms at heat 0
+	return d
 
 
 func _send_block(ppos: Vector3, camp: StringName, em: EnemyManager) -> bool:
@@ -352,6 +354,7 @@ func _send_block(ppos: Vector3, camp: StringName, em: EnemyManager) -> bool:
 	var guard: StringName = Factions.GUARD[camp]
 	for i in 2:
 		var g := em.spawn(guard, pt + away * 3.0 + side * (-2.0 + 4.0 * float(i)), true, true, camp if camp != Factions.DRONES else &"")
+		EnemyManager.mark_hunter(g)                             # w130-integrator
 		if g != null:
 			_guards.append(g)
 	return true

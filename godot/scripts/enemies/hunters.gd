@@ -277,7 +277,7 @@ func _calm(hp: Vector3) -> void:
 	if em == null:
 		return
 	for e in em.list.duplicate():
-		if not e.active or e.dead or not e.reinforce:
+		if not e.active or e.dead or not e.reinforce or not EnemyManager.calms(e):     # w130-integrator: only the wanted level's own hunters calm (not the encounter squads, swarmers, mission foes)
 			continue
 		if e.aware or not e.friendly:
 			e.aware = false

@@ -128,11 +128,25 @@ func alive_count() -> int:
 
 ## Activate an enemy of `type` (sentinel, striker, heavy, operative) at the ground position `pos`. Returns null at the cap.
 ## `look` >= 0 asks for a trooper of that roster look (HumanoidVariants.VAEL_CLASSES index): a pooled one is reused, else one is built (the encounter director's squads).
+## w130-integrator: tags a body spawned for the WANTED LEVEL (reinforcements, wanted responses, roadblock guards). Only these calm down and leave at heat 0 (Hunters._calm); the
+## encounter director's squads, a specialist's swarmers and mission foes are reinforcements too (reinforce = true) but are not the wanted level's: calming them at heat 0 made the
+## first squad of play walk away from the hero (test_combat_feel "they close in"). W130I_OLD=1: every reinforcement calms, as the wave builders left it.
+static func mark_hunter(d: Drone) -> void:
+	if d != null:
+		d.set_meta(&"w130_hunter", true)
+
+
+static func calms(d: Drone) -> bool:
+	return not W130I_ON or d.has_meta(&"w130_hunter")
+
+
 func spawn(type: StringName, pos: Vector3, aware := false, reinforce := false, want: StringName = &"", look := -1) -> Drone:
 	if alive_count() >= cap():
 		return null
 	var d := _acquire(type, look)
 	d.activate(pos, aware, reinforce)
+	if d.has_meta(&"w130_hunter"):
+		d.remove_meta(&"w130_hunter")                          # w130-integrator: a pooled body starts untagged (mark_hunter tags the wanted level's own hunters)
 	d.max_hp = float(d.cfg["hp"]) * (Progress.boss_hp_mult() if bool(d.cfg.get("boss", false)) else Progress.enemy_hp_mult())       # sector difficulty (1.0 in sector 1)
 	if look >= 0 and d is Operative:
 		d.max_hp *= (d as Operative).set_kit()                                               # the look decides the role: heavy, rusher, grenadier, marksman, commander
@@ -444,6 +458,8 @@ func call_reinforcement(caller: Drone) -> Drone:
 	if not pt.is_finite():
 		return null
 	var d := spawn(&"operative", pt, true, true)
+	if Game.heat > 0.0:
+		mark_hunter(d)                                            # backup called while wanted is a hunter too; backup of a street fight at heat 0 stays in that fight
 	if d != null:
 		_call_cd = CALL_COOLDOWN
 		reinforcement_calls += 1
@@ -545,12 +561,15 @@ func _tick_reinforcements(delta: float, ppos: Vector3) -> void:
 	var pt: Vector3 = Hunters.spawn_point(hunt, REINFORCE_MIN, REINFORCE_MAX) if Hunters.on else w.call(&"road_point_near", ppos, REINFORCE_MIN, REINFORCE_MAX)     # w130-hunters: out of view, and in the open world too
 	if not pt.is_finite():
 		return
+	if Vector2(pt.x - ppos.x, pt.z - ppos.z).length() < REINFORCE_MIN:
+		return                                                    # w130-integrator: round the last known position, still never closer to the hero than REINFORCE_MIN
 	var camp := Factions.camp_for(pt, randf())
 	var type := Factions.fit_type(pick_type(heat, randf(), _chapter(), randf(), randf(), randf()), camp, _chapter())
 	type = Hunters.night_type(type, self)                     # w130-hunters: alien and machine hunters at night
 	if count_type(type) >= EnemyTypes.tier_limit(type, Game.quality) or (EnemyTypes.is_elite(type) and elite_count() >= EnemyTypes.ELITE_CAPS[clampi(Game.quality, 0, 2)]):
 		type = &"operative"                                          # a specialist is capped per type (draw budget): the slot becomes a plain operative
 	var d := spawn(type, pt, true, true, camp)
+	mark_hunter(d)
 	if d != null:
 		d.heat_scale = REINFORCE_HEAT_SHARE                       # a fight that goes on must not push the wanted level to the top by itself
 		if d is Operative:

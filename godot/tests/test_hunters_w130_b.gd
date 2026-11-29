@@ -17,6 +17,8 @@ var samples := 0
 var _last_seen := Vector3.INF
 var _lost_at := 0.0
 var _prev := {}
+var regain_checked := false              ## the lose-and-regain check ran at one of the corners (test_hunters_w130_d)
+var _hold := 0.0                          ## heat held at this level while > 0 (lose-and-regain: with the hunter > 70 m away the heat decayed to 0 in 23 s and the search stopped)
 
 
 func run(h: Node) -> void:
@@ -46,7 +48,7 @@ func run(h: Node) -> void:
 		times.append("L%d %s" % [lv, ("%.1f s" % (L.t - t0)) if found else "never"])
 		TestLib.check(found, ("[old fails] " if lv == 1 else "") + "level %d in the city: a hunter finds the hidden hero within %.0f s (%s, %d enemies alive)" % [lv, FIND_S, times[-1], L.hunters_alive()])
 		await _run_for(4.0)                              # the fight goes on a little: more lost / found phases to sample
-	await _lose_and_regain()
+	# the lose-and-regain part runs in tests/test_hunters_w130_d.gd (w130-integrator: together the file took 130 s of its 140 s alone and timed out under any load)
 	print("city find times: ", times, "  spawns ", L.spawns, "  lost-search samples ", samples, " to last-seen ", snappedf(to_lkp / maxf(samples, 1), 0.01), " to hero ", snappedf(to_hero / maxf(samples, 1), 0.01))
 	TestLib.check(samples >= 8 and to_lkp > to_hero, "[old fails] out of sight the hunters go where he was last seen, not through the walls at him (cos to last-seen %.2f, to hero %.2f, %d samples)" \
 			% [to_lkp / maxf(samples, 1), to_hero / maxf(samples, 1), samples])
@@ -65,6 +67,8 @@ func _run_for(secs: float) -> void:
 ## (only where those two ways differ by more than 35 degrees, else the sample says nothing).
 func _tick() -> void:
 	await L.step()
+	if _hold > 0.0:
+		Game.heat = maxf(Game.heat, _hold)              # set-up (lib: the heat is the level under test): the hunt is measured, not the heat decay
 	var hp := L.p.global_position
 	if L.seers() > 0:
 		_last_seen = hp
@@ -73,14 +77,19 @@ func _tick() -> void:
 		return
 	if not _last_seen.is_finite():
 		return
-	var lost := L.t - _lost_at
+	# w130-integrator: "lost" is the hunters' SHARED knowledge (Hunters.seen / lkp / lost_t), not this test's own line-of-sight count: a hunter within SENSE_R or the
+	# helicopter's eye (level 3+) keeps the hero known, and then going at him is right. Measured against our own count, those phases read as "lost but heading for the hero"
+	# (the check passed or failed by whether the helicopter had a line: cos to last-seen 0.21-0.82 with and without the integrator's change).
+	var hk := Hunters.current
+	var lkp: Vector3 = hk.lkp if hk != null else Vector3.INF
+	var lost := hk.lost_t if hk != null and not hk.seen else -1.0
 	for e in L.em.list:
 		if not e.active or e.dead or not e.aware:
 			continue
 		var cur := Vector2(e.global_position.x, e.global_position.z)
-		if _prev.has(e) and lost > 0.8 and lost < 3.0:
+		if _prev.has(e) and lkp.is_finite() and lost > 0.8 and lost < 3.0:
 			var stp: Vector2 = cur - (_prev[e] as Vector2)
-			var a := Vector2(_last_seen.x, _last_seen.z) - cur
+			var a := Vector2(lkp.x, lkp.z) - cur
 			var b := Vector2(hp.x, hp.z) - cur
 			if stp.length() > 0.02 and a.length() > 4.0 and b.length() > 4.0 and absf(a.angle_to(b)) > deg_to_rad(25.0):
 				to_lkp += stp.normalized().dot(a.normalized())
@@ -99,6 +108,7 @@ func _lose_and_regain() -> void:
 		var j := Vector3(CityLayout.road_center(rx), 0.0, CityLayout.road_center(rz))
 		await L.place(j, PI * 0.5)                        # facing -x: forward runs along the cross street
 		Game.heat = 1.9
+		_hold = 1.9
 		em._spawn_t = 1.0e9
 		if Wanted.current != null:
 			Wanted.current._dispatch_t = 1.0e9
@@ -134,4 +144,7 @@ func _lose_and_regain() -> void:
 			Wanted.current._dispatch_t = 1.0
 		if samples - s0 >= 4:
 			TestLib.check(again, "a lost hunter finds the hero again within %.0f s (%.1f s)" % [FIND_S, L.t - t0])
+			_hold = 0.0
+			regain_checked = true
 			return
+	_hold = 0.0
