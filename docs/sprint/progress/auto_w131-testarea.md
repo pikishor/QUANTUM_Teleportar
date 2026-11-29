@@ -1,6 +1,10 @@
-# w131-testarea (running)
+# w131-testarea (done)
 
-agent id ab4ee3f687104862a, 562 events, first activity 2026-11-29T07:38:46.050Z, last activity 2026-11-29T10:09:56.881Z
+agent id ab4ee3f687104862a, 574 events, first activity 2026-11-29T07:38:46.050Z, last activity 2026-11-29T10:26:49.623Z
+
+## Final report
+
+w131-testarea report. I made nothing in this report up: every check below was run. BUILT: There is a real TEST GROUNDS area. No flat dry site exists on the island: in `tests/dev_w131_site.gd`, every land window has more than 120 m of height range. So the grounds are a new island in the south-west sea. `TestAreaData.carve` is the outermost step of `TerrainHeight.height_at`. The deck is 1040 x 800 m, centred at world (-2200, 3150). Stations each have a kiosk with a ring. On foot in the ring, a panel of Buttons opens. LEAVE closes it, and HUB goes back to the station list. - HUB: GO TO any station, HEAL AND AMMO, LEAVE THE GROUNDS. - Weapons range: targets at 10/25/50/100/200 m plus 2 moving ones. Shows hits, damage and crits per target, DPS and accuracy. - Blast pad: all 98 blast table entries, paged, with the damage at each ring. The hero is not hurt. - Vehicle track: laps, lap timer, best lap, two jumps. - Tank course: mounds, flags in order, hulks to hit. - Air course: helicopter rings, plane rings, and a landing readout on the strip or pad. - Snake course: 7 solid pylons the snakes can hold on to, and 6 gates. - Spawn yard: every vehicle, aircraft, enemy and animal, then CLEAR YARD. A run shows an END strip. Getting out with USE ends the run and leaves the vehicle where it stands. There is no wanted level on the island. The art is my own: turf, concrete, asphalt, gravel and dirt through one shader, plus signs, kiosks, masts, a fence with colliders, grandstand, pits, hangar, tower and lights. You reach it three ways: the DEMO menu (TOOLS), the TEST MENU's DEMO page, and the `testarea` QUANTUM PAD, which is listed first. The geometry is built on a worker thread and the nodes on the main thread. FIXED (each check fails on the old code): - `tests/test_testarea_w131.gd`: 32 checks pass. `W131T_OLD=1` fails. - `tests/test_testarea_w131_b.gd`: 31 checks pass, covering fast travel, the track, a jump, the tank, a helicopter landing, the plane and the snake course. `W131T_OLD=1` fails. - TouchButtons `touch_shield`: a finger on a panel between its buttons no longer reaches the FIRE button under it. `W131TS_OLD=1` fails the check with 7 shots fired. - Shore relics no longer land on the island. Regression tests pass: free_roam_world, touch_buttons_r7, demo_menu, play_critic_w112, terrain_world, alien_world, landscape_dressing, demo_god_w124. FOUND, NOT FIXED: - The "material is null" errors on DemoMode.enter were already there before this work. - Dark winged objects follow the hero on the island. They are probably his snakes; I did not confirm. - No par times and no AI racers. - Plane landing is not checked in the tests. FILES: - New: `scripts/testarea/test_area_data.gd`, `test_area_art.gd`, `test_area.gd`, `assets/shaders/testarea_ground.gdshader`, `tests/test_testarea_w131.gd`, `tests/test_testarea_w131_b.gd`, `tests/bot_w131_testarea.gd`, `tests/dev_w131_site.gd`, `tests/dev_w131_probe.gd`. - Hooks: `terrain_height.gd`, `city.gd`, `player_weapon.gd`,...
 
 ## Last notes of the agent
 
@@ -13,9 +17,6 @@ agent id ab4ee3f687104862a, 562 events, first activity 2026-11-29T07:38:46.050Z,
 
 ## Recent steps (last 40)
 
-- 09:02:34 Find start line references
-- 09:02:42 Move start line onto the straight; retest jump
-- 09:03:49 Test B result and full frame render
 - 09:12:23 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/ta6/track.png
 - 09:12:23 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/ta6/snake.png
 - 09:12:24 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/ta6/blast.png
@@ -53,6 +54,9 @@ agent id ab4ee3f687104862a, 562 events, first activity 2026-11-29T07:38:46.050Z,
 - 09:59:48 Check perf progress
 - 09:59:52 Wait for HIGH airfield
 - 10:09:56 Wait for HIGH airfield again
+- 10:20:01 Wait for gate end, final lines
+- 10:26:36 Log perf results, tidy scratch frames
+- 10:26:49 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 

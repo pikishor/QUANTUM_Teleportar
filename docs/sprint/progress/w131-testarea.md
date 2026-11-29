@@ -25,3 +25,4 @@ OPEN PROBLEMS:
 - TouchButtons touch_shield (W131TS_OLD=1 old): test A check fails old (7 shots), passes new
 - regression: test_free_roam_world, test_touch_buttons_r7, test_demo_menu, test_play_critic_w112, test_terrain_world, test_alien_world, test_landscape_dressing, test_demo_god_w124 all PASS
 - HANDOFF section written; perf gate (PERF_CHECK=1 tools/perf_report.sh 0 1 2) running, log in my scratchpad perf1.log
+- PERF (one run, exit 0): LOW draws=72 total=93 death=109 OK; MED 95/126 death 145 prims 274.9k OK; HIGH 111/146 death 162 OK; AIRFIELD LOW/MED/HIGH PASS (HIGH worst heli 143). DONE.

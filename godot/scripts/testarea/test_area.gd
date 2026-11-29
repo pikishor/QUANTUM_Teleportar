@@ -20,6 +20,9 @@ const BUILD_OUT := 1900.0                 ## ... and freed again
 const PAGE := 8                           ## buttons per page of a long list
 const RUN_LEAVE := 260.0                  ## a run ends when its vehicle is this far off the course
 const TRACK_KINDS: Array[StringName] = [&"sport", &"bike", &"truck", &"quad", &"hover", &"suv"]
+## w131-critic: the least height of a panel / strip button in canvas px: 44 real px on an 844x390 phone (the touch rule of every other screen). W131C_OLD=1: 64 (34.7 px).
+static var CRITIC_OLD := OS.get_environment("W131C_OLD") == "1"
+static var TOUCH_H := 64.0 if CRITIC_OLD else 82.0
 const BLAST_SAFE := 70.0                  ## a blast pad entry with a bigger radius is set off with this radius (the kiosk stands 62 m away)
 
 static var instance: TestArea
@@ -47,6 +50,8 @@ var hulk_hits := 0
 var landed := false
 var touchdown := ""
 var _was_air := false
+var done_t := -1.0                       ## w131-critic: the time the last ring / gate was passed (-1: not yet); the strip shows it and the clock stops
+var best_course := {}                    ## w131-critic: run kind -> best course time this session
 var _lap_started := false
 # range
 var range_shots0 := 0
@@ -170,7 +175,25 @@ func on_island() -> bool:
 
 # --- frame --------------------------------------------------------------------------------------------------------------------------
 
+var _aim_first := 0                     ## w131-critic: frames until START's view is put on the 10 m plate
+
+
+func _aim_at_first() -> void:
+	_aim_first -= 1
+	if _aim_first > 0 or _targets.is_empty() or run != &"range":
+		return
+	var p := Game.player as Player
+	var t: Dictionary = _targets[0]
+	var aim := (t["node"] as Node3D).global_position + Vector3(0.0, 1.1 + float(t["h"]) * 0.45, 0.0)
+	var to := aim - p.camera_rig.camera.global_position
+	p.yaw = atan2(-to.x, -to.z)
+	p.camera_rig.reset_view(p.yaw, atan2(to.y, Vector2(to.x, to.z).length()))
+
+
 func _process(delta: float) -> void:
+	_sync_layer()
+	if _aim_first > 0 and is_instance_valid(Game.player):
+		_aim_at_first()
 	if not is_instance_valid(Game.player):
 		return
 	var hp: Vector3 = Game.player.global_position
@@ -539,7 +562,10 @@ func _range_start() -> String:
 		(t["label"] as Label3D).text = "%d M" % int(t["d"])
 	_close_panel()
 	_quiet = &"range"
-	_put_hero(D.RANGE_LINE + Vector2(0.0, -2.0), PI)
+	var at := D.RANGE_LINE + Vector2(0.0, -2.0)
+	var first := D.RANGE_LINE + Vector2(D.RANGE_OFFX[0], D.RANGE_DISTS[0]) - at        # w131-critic: face the 10 m plate (PI faced the gap between the plates: FIRE at once hit nothing, ACC 0%)
+	_put_hero(at, PI if CRITIC_OLD else atan2(-first.x, -first.y))
+	_aim_first = 0 if CRITIC_OLD else 3                             # ... and once the camera has settled behind him, its crosshair on the plate
 	return "RANGE OPEN  FIRE AT THE TARGETS"
 
 
@@ -566,9 +592,25 @@ func set_off(id: StringName) -> String:
 	BlastTable.hero_immune_option = true                       # the hero at the kiosk is never hurt by the pad
 	BlastTable.apply(id, at, Game.player, opts)
 	BlastTable.hero_immune_option = was
+	if not CRITIC_OLD:
+		_face_pad()
 	blasts += 1
 	last_blast = id
 	return "%s  RADIUS %.0f M" % [String(e["name"]), r]
+
+
+## w131-critic: the view turns to the pad when a blast goes off out of view (GO: BLAST PAD left the hero facing the kiosk, the pad 62 m behind his back: no blast was ever seen).
+func _face_pad() -> void:
+	var p := Game.player as Player
+	if p == null or p.vehicle != null:
+		return
+	var pad := D.world(D.BLAST_PAD, 2.0)
+	var cam := p.camera_rig.camera
+	if cam != null and cam.is_position_in_frustum(pad) and get_viewport().get_visible_rect().grow(-60.0).has_point(cam.unproject_position(pad)):
+		return
+	var to := pad - p.global_position
+	p.yaw = atan2(-to.x, -to.z)
+	p.camera_rig.reset_view(p.yaw, -0.08)
 
 
 func blast_readout(id: StringName) -> String:
@@ -634,6 +676,7 @@ func start_run(kind: StringName, what: StringName) -> String:
 	hulk_hits = 0
 	landed = false
 	touchdown = ""
+	done_t = -1.0
 	_was_air = false
 	_lap_started = false
 	var v: Vehicle = null
@@ -702,7 +745,7 @@ func _end_run(back: bool, keep := false) -> void:
 	if back and p != null and built:
 		var k: StringName = &"air" if was == &"heli" or was == &"plane" else was
 		if D.STATIONS.has(k):
-			_quiet = k
+			_quiet = k if CRITIC_OLD else &""                       # w131-critic: he stands outside the ring already; the old quiet (cleared only past 7.5 m, where END put him) kept the panel shut when he walked straight back in
 			_put_hero(D.kiosk(k) + D.kiosk_front(k) * (D.KIOSK_R + 2.5), D.kiosk_yaw(k))
 
 
@@ -764,6 +807,9 @@ func _tick_gates(list: Array[Vector4], at: Vector3, slack: float) -> void:
 	_marker_at(c, g.w * 1.12, Vector3(nx.x - g.x, 0.0, nx.y - g.y))
 	if at.distance_to(c) < g.w * slack:
 		next_i += 1
+		if next_i == list.size() and not CRITIC_OLD:                # w131-critic: the course is done: the time stays on the strip with the best
+			done_t = run_t
+			best_course[run] = minf(float(best_course.get(run, INF)), done_t)
 		Sfx.play(&"pickup", -4.0, 1.3)
 		Game.say("%s %d / %d%s" % ["GATE" if run == &"snake" else "RING", next_i, list.size(), ("  %.1f S" % run_t) if next_i == list.size() else ""], 1.2)
 
@@ -1051,7 +1097,8 @@ func _items() -> Array[Dictionary]:
 			for t in SPAWN_TABS.size():
 				out.append({"id": "tab_%d" % t, "label": ("> " if t == spawn_tab else "") + SPAWN_TABS[t], "fn": _set_tab.bind(t), "tab": true})
 			var list := spawn_list(spawn_tab)
-			for i in range(page * PAGE, mini(list.size(), (page + 1) * PAGE)):
+			var pg := _page_n()
+			for i in range(page * pg, mini(list.size(), (page + 1) * pg)):
 				var it: Dictionary = list[i]
 				out.append({"id": "spawn_" + String(it["id"]), "label": String(it["label"]), "fn": spawn_one.bind(it["kind"], it["id"])})
 			out.append({"id": "clear_yard", "label": "CLEAR YARD", "fn": _clear_yard})
@@ -1067,7 +1114,12 @@ func page_count() -> int:
 			n = spawn_list(spawn_tab).size()
 		_:
 			return 1
-	return maxi(1, ceili(float(n) / float(PAGE)))
+	return maxi(1, ceili(float(n) / float(_page_n())))
+
+
+## Buttons per page: the spawn yard's tab row takes a row of the grid (w131-critic: with 44 px buttons its 8 a page ran off a 390 px tall phone).
+func _page_n() -> int:
+	return PAGE - 2 if station == &"spawn" and not CRITIC_OLD else PAGE
 
 
 func _set_tab(t: int) -> String:
@@ -1081,7 +1133,7 @@ func go_station(id: StringName) -> String:
 	_end_run(false)
 	_close_panel()
 	_quiet = &""
-	_put_hero(D.kiosk(id) + D.kiosk_front(id) * 2.6, D.kiosk_yaw(id))
+	_put_hero(D.kiosk(id) + D.kiosk_front(id) * 2.6, D.kiosk_yaw(id) + (PI if id == &"blast" and not CRITIC_OLD else 0.0))     # w131-critic: at the blast pad he faces the pad
 	return String(D.TITLES[id])
 
 
@@ -1114,7 +1166,7 @@ func _rebuild_panel() -> void:
 	buttons.clear()
 	var s := _s()
 	var vp := get_viewport().get_visible_rect().size
-	var h := maxf(64.0, 60.0 * s)
+	var h := maxf(TOUCH_H, 60.0 * s)                                # w131-critic: 44 px at 844x390 (64 was 34.7 px, tabs 31 px)
 	var panel := PanelContainer.new()
 	panel.name = "TestAreaPanel"
 	_panel = panel
@@ -1125,6 +1177,11 @@ func _rebuild_panel() -> void:
 	panel.offset_right = -16.0 * s - UiUtil.insets(vp).x
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	if not CRITIC_OLD:                                              # w131-critic: under the top-right row (weapon, MORE, PAUSE): the panel and its touch shield lay over them, PAUSE was dead at a kiosk
+		panel.anchor_top = 0.0
+		panel.anchor_bottom = 0.0
+		panel.offset_top = top_free(vp)
+		panel.grow_vertical = Control.GROW_DIRECTION_END
 	panel.add_theme_stylebox_override(&"panel", _box(Color(0.02, 0.05, 0.08, 0.94), Color(0.3, 0.94, 1.0, 0.9), s))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_to_group(&"touch_shield")                         # a finger between the buttons is the panel's (TouchButtons), not the FIRE button under it
@@ -1147,13 +1204,13 @@ func _rebuild_panel() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override(&"separation", int(6.0 * s))
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 2 if CRITIC_OLD else 3                           # w131-critic: three narrower columns, so the panel fits under the top row
 	grid.add_theme_constant_override(&"h_separation", int(8.0 * s))
 	grid.add_theme_constant_override(&"v_separation", int(8.0 * s))
-	var bw := minf(276.0 * s, vp.x * 0.245)
+	var bw := minf(276.0 * s, vp.x * 0.245) if CRITIC_OLD else minf(236.0 * s, vp.x * 0.16)
 	for it in items:
 		if it.get("tab", false):
-			var tb := _button(String(it["label"]), Vector2(bw * 0.49, h * 0.9), s, Color(1.0, 0.85, 0.3))
+			var tb := _button(String(it["label"]), Vector2(bw * 0.49, h * 0.9) if CRITIC_OLD else Vector2(bw * 0.6, h), s, Color(1.0, 0.85, 0.3))
 			tb.pressed.connect(_do.bind(it["fn"]))
 			tabs.add_child(tb)
 			buttons[it["id"]] = tb
@@ -1164,6 +1221,13 @@ func _rebuild_panel() -> void:
 		buttons[it["id"]] = b
 	if tabs.get_child_count() > 0:
 		col.add_child(tabs)
+		if not CRITIC_OLD:                                          # w131-critic: the tabs share the title's row (one row less: the spawn yard fits under the top HUD row)
+			col.remove_child(title)
+			title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tabs.add_child(title)
+			tabs.move_child(title, 0)
+			col.move_child(tabs, 0)
 	col.add_child(grid)
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override(&"separation", int(8.0 * s))
@@ -1188,6 +1252,22 @@ func _rebuild_panel() -> void:
 	buttons["leave"] = lv
 	col.add_child(nav)
 	_refresh_text()
+
+
+## w131-critic: the first canvas y under the touch HUD's top-right row (PAUSE and the buttons beside it), where a panel may start.
+static func top_free(vp: Vector2) -> float:
+	var s := UiUtil.ui_scale(vp)
+	return TouchControls.pause_at(vp).y + TouchControls.PAUSE_R * s * 1.3 + 6.0 * s
+
+
+## w131-critic: the panel and the run strip show only in play (no map, no photo): on layer 72 they were drawn over the pause menu (layer 10) and the map, and a finger on a
+## pause card under them pressed a station button.
+func _sync_layer() -> void:
+	if _layer == null or CRITIC_OLD:
+		return
+	var want := Game.state == &"play" and not MapScreen.up
+	if _layer.visible != want:
+		_layer.visible = want
 
 
 func _do(fn: Callable) -> void:
@@ -1258,8 +1338,12 @@ func run_text() -> String:
 		&"tank":
 			return "TANK COURSE   %.1f S\nFLAGS %d / %d   HULK HITS %d" % [run_t, next_i, D.TANK_FLAGS.size(), hulk_hits]
 		&"heli", &"plane":
+			if done_t >= 0.0:
+				return "AIR COURSE  DONE %.1f S  BEST %.1f S\n%s" % [done_t, float(best_course.get(run, done_t)), touchdown if landed else "NOW LAND ON THE STRIP OR THE PAD"]
 			return "AIR COURSE   RINGS %d / %d   %.1f S\n%s" % [next_i, 10, run_t, touchdown if landed else "THEN LAND ON THE STRIP OR THE PAD"]
 		&"snake":
+			if done_t >= 0.0:
+				return "SNAKE COURSE  DONE %.1f S  BEST %.1f S\nALL %d GATES  TAP END" % [done_t, float(best_course.get(run, done_t)), D.snake_gates().size()]
 			return "SNAKE COURSE   %.1f S\nGATES %d / %d" % [run_t, next_i, D.snake_gates().size()]
 	return ""
 
@@ -1287,6 +1371,8 @@ func _build_strip() -> void:
 	_strip.anchor_top = 1.0
 	_strip.anchor_bottom = 1.0
 	_strip.offset_bottom = -10.0 * s - UiUtil.insets_v(get_viewport().get_visible_rect().size).y
+	if not CRITIC_OLD and (run == &"heli" or run == &"plane"):
+		_strip.offset_bottom -= 175.0 * s                           # w131-critic: in the air the bottom centre holds DOWN and the flight plate: END sat on DOWN's hit area
 	_strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_strip.add_theme_stylebox_override(&"panel", _box(Color(0.02, 0.05, 0.08, 0.85), Color(1.0, 0.72, 0.25, 0.9), s * 0.8))
@@ -1299,7 +1385,7 @@ func _build_strip() -> void:
 	_strip_label.add_theme_font_size_override(&"font_size", int(17.0 * s))
 	_strip_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(_strip_label)
-	_end_btn = _button("END", Vector2(110.0 * s, maxf(64.0, 56.0 * s)), s, Color(1.0, 0.72, 0.25))
+	_end_btn = _button("END", Vector2(maxf(110.0 * s, TOUCH_H * 1.4), maxf(TOUCH_H, 56.0 * s)), s, Color(1.0, 0.72, 0.25))      # w131-critic: 44 px or more (was 34.7 px)
 	_end_btn.pressed.connect(end_run)
 	row.add_child(_end_btn)
 

@@ -1,6 +1,6 @@
 # Sprint agents (automatic digest)
 
-Written by godot/tools/sprint_digest.py at 2026-11-29 10:10Z. Status 'running' means no final report had been written when the digest was made.
+Written by godot/tools/sprint_digest.py at 2026-11-29 12:41Z. Status 'running' means no final report had been written when the digest was made.
 
 ## workflow run wf_f7f87311-c46
 
@@ -12,5 +12,6 @@ Written by godot/tools/sprint_digest.py at 2026-11-29 10:10Z. Status 'running' m
 ## workflow run wf_ba91af57-fbd
 
 - w131-casual [Build] done: 526 events, 07:38:46 -> 09:00:23
-- w131-testarea [Build] running: 562 events, 07:38:46 -> 10:09:56
+- w131-testarea [Build] done: 574 events, 07:38:46 -> 10:26:49
+- w131-critic [Review] running: 1364 events, 10:26:49 -> 12:41:05
 

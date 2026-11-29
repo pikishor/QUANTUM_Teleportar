@@ -96,7 +96,18 @@ static func act_items() -> Array:
 	var out: Array = []
 	for r: Array in ACTS:
 		out.append([r[0], r[1]])
+	if grounds_card():
+		out.append([GROUNDS_ROW[0], GROUNDS_ROW[1]])
 	return out
+
+
+## w131-critic: the TEST GROUNDS card (the grounds were reachable only from the DEMO menu or by a QUANTUM PAD 2.6 km out at sea that an ordinary game never finds). W131C_OLD=1: no card.
+const GROUNDS_ROW: Array = [&"act_testarea", "TEST GROUNDS", &"demo", "Range, track, air, spawn"]
+static var critic_old := OS.get_environment("W131C_OLD") == "1"
+
+
+static func grounds_card() -> bool:
+	return not critic_old and TestAreaData.on and is_instance_valid(TestArea.instance)
 
 
 static func act_meta(id: StringName) -> Array:
@@ -107,6 +118,8 @@ static func act_meta(id: StringName) -> Array:
 	for r: Array in ACTS:
 		if r[0] == id:
 			return [r[2], r[3]]
+	if id == GROUNDS_ROW[0]:
+		return [GROUNDS_ROW[2], GROUNDS_ROW[3]]
 	return [&"more", ""]
 
 
@@ -129,6 +142,16 @@ static func start_activity(id: StringName) -> bool:
 				var at: Vector3 = Activities.entries()[aid]
 				p.call(&"teleport_to", at + Vector3(0.0, 0.5, 0.0))
 				ok = acts.start(aid)
+				if ok and id == &"act_range" and not critic_old:            # w131-critic: face the pop-up targets (they float north of the marker; he kept his old heading, often with them behind him)
+					var lo := INF
+					var hi := -INF
+					for k in Activities.TARGETS:                            # the middle of the fan of targets as he sees it
+						var d := Activities.target_pos(k) - p.global_position
+						var b := atan2(d.x, -d.z)
+						lo = minf(lo, b)
+						hi = maxf(hi, b)
+					var mid := (lo + hi) * 0.5
+					_face(p, p.global_position + Vector3(sin(mid), 0.0, -cos(mid)) * 10.0)
 		&"act_drift":
 			if acts != null and vm != null:
 				var at: Vector3 = Activities.entries()[Activities.DRIFT]
@@ -141,6 +164,8 @@ static func start_activity(id: StringName) -> bool:
 				ok = _seat(vm, r["start"], float(r["heading"]))
 				if ok:
 					Game.say("%s  DRIVE OFF TO START" % String(r["name"]), 2.4)
+		&"act_testarea":                                               # w131-critic: the TEST GROUNDS from an ordinary game
+			ok = grounds_card() and TestArea.go_there() != ""
 		&"act_stunt":
 			var st := _nearest(RoamData.stunts(), "pos", p.global_position)
 			if not st.is_empty() and vm != null:
@@ -173,6 +198,15 @@ static func _seat(vm: VehicleManager, pos: Vector3, yaw: float) -> bool:
 		return false
 	vm.enter(car)
 	return p.get(&"vehicle") == car
+
+
+## w131-critic: turns the hero and his camera to look at `at`.
+static func _face(p: Node3D, at: Vector3) -> void:
+	var yaw := _yaw_to(p.global_position, at)
+	p.set(&"yaw", yaw)
+	var rig: Variant = p.get(&"camera_rig")
+	if rig is Object and (rig as Object).has_method(&"reset_view"):
+		(rig as Object).call(&"reset_view", yaw, -0.02)
 
 
 static func _yaw_to(a: Vector3, b: Vector3) -> float:

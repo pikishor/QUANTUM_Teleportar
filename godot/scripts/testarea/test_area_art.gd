@@ -487,10 +487,11 @@ static func props(st: SurfaceTool, gl: SurfaceTool, root: Array, body: Array) ->
 	var bp := D.BLAST_PAD
 	kiosk(st, gl, D.BLAST_KIOSK, C_ORANGE, 0.0, body)
 	sign_board(st, root, D.BLAST_KIOSK + Vector2(-9.0, -2.0), "BLAST PAD", 9.0, 5.2, Color(0.45, 0.2, 0.03), 0.0, "EVERY BLAST OF THE TABLE")
+	var wh := 2.4 if TestArea.CRITIC_OLD else 1.1                    # w131-critic: a parapet the camera sees over (2.4 m hid the pad from the kiosk: no blast was seen)
 	for i in 5:
 		var x := -10.0 + 5.0 * float(i)
-		box(st, Vector3(D.BLAST_KIOSK.x + x, y_at(D.BLAST_KIOSK) + 1.2, D.BLAST_KIOSK.y + 6.0), Vector3(4.6, 2.4, 1.2), C_CONC)
-	_wall(body, Vector3(D.BLAST_KIOSK.x, y_at(D.BLAST_KIOSK) + 1.2, D.BLAST_KIOSK.y + 6.0), Vector3(24.6, 2.4, 1.2))
+		box(st, Vector3(D.BLAST_KIOSK.x + x, y_at(D.BLAST_KIOSK) + wh * 0.5, D.BLAST_KIOSK.y + 6.0), Vector3(4.6, wh, 1.2), C_CONC)
+	_wall(body, Vector3(D.BLAST_KIOSK.x, y_at(D.BLAST_KIOSK) + wh * 0.5, D.BLAST_KIOSK.y + 6.0), Vector3(24.6, wh, 1.2))
 	for i in D.BLAST_DUMMIES.size():
 		var r: float = D.BLAST_DUMMIES[i]
 		var a := -0.9 + 0.45 * float(i)
