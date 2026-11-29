@@ -111,6 +111,22 @@ static func soft_texture() -> Texture2D:
 
 
 ## A camera-facing soft glow sprite (one draw call): the floating marker that keeps a small pickup readable at 20-30 m.
+## The shared material of a beam / halo without keeping the node: the old callers took `make_beam(...).material_override` and left the MeshInstance3D behind as an
+## orphan node (ContractVisuals: 6 per contract set, one set per new game; test_soak_quick "orphans grew", wave 131 CI).
+static func beam_material(color: Color, radius: float, height: float, strength := 1.5, top_fade := 0.35) -> Material:
+	var m := make_beam(color, radius, height, strength, top_fade)
+	var mat := m.material_override
+	m.free()
+	return mat
+
+
+static func halo_material(color: Color, size: float) -> Material:
+	var m := make_halo(color, size)
+	var mat := m.material_override
+	m.free()
+	return mat
+
+
 static func make_halo(color: Color, size: float) -> MeshInstance3D:
 	var key := "%s/%s" % [color.to_html(), size]
 	var m := MeshInstance3D.new()

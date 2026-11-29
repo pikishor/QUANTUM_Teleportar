@@ -1,0 +1,9 @@
+# w131-ci-apk (CI watcher and APK, wave 131)
+
+- 824d1a9 (wave 131 integrator commit). CI run 46286247437 (ci.yml) started 16:50Z; waiting with one background loop.
+- Known before: test_vehicle_overlap north highway fails on HEAD too (integrator note: environment flake, old).
+- Round 1 (CI 46286247437 on 824d1a9): shard 0 red, all other jobs green. Annotation: `test_soak_quick` FAIL (both attempts) "leak: orphans grew from 57.0 to 70.0 at checkpoint 1 (limit 69.0)". FLAKY (passed on retry, not touched): test_real_fight (shard 0, "the third wave closes the set: the breather follows"), test_hero_animation_polish (shard 4, soles pitch 0.10), test_floors_w121 (shard 5, stair house roof climb).
+- Reproduced on 824d1a9 with the DejaVu fonts.conf: 1 of 4 runs FAIL (57 -> 64 -> 70), the others at 69 / 63. A probe (temporary, reverted) printed every orphan at each checkpoint: +6 MeshInstance3D CylinderMesh per round, plus one `tank_aa` Node3D.
+- Causes (real leaks): (1) `ContractVisuals._build_marker` took `MissionVisuals.make_beam(...).material_override` for its three colours and left each beam MeshInstance3D as an orphan: 3 x 2 markers = 6 per ContractVisuals, and a new one is built per new game (the "6 per round" of the wave 106 note, never found). `Missions` did the same for its pickup pool (24 halos + 24 columns, a constant 48). (2) `VehicleCraftModels.build` made a root Node3D and then returned `build_tank`'s own root for ltank / apc / artillery / aatank: one stray node per armour build (the same bug wave 109 fixed for gunship / hauler).
+- Fix: `MissionVisuals.beam_material` / `halo_material` (take the shared cached material, free the node), used by ContractVisuals and Missions; `root.free()` before `build_tank`. No limit changed.
+- After: orphans 9 -> 9 -> 9 flat (3 of 3 soak runs, was 57 -> 69/70); test_soak_systems, test_missions_contracts, test_tankmis_w129, test_real_fight PASS.

@@ -571,8 +571,8 @@ func _build_pickup_pool() -> void:
 				model.scale = Vector3.ONE * PICKUP_MODEL_SCALE      # the health / energy models are 1.15 m wide: at the hero's side that was a giant black block with green crosses (director review 5, #11c)
 			root.add_child(model)
 			models[kind] = model
-			halos[kind] = MissionVisuals.make_halo(Color(col.r, col.g, col.b, 0.6), 2.6).material_override
-			columns[kind] = MissionVisuals.make_beam(col, 0.22, 5.0, 1.1, 0.0).material_override
+			halos[kind] = MissionVisuals.halo_material(Color(col.r, col.g, col.b, 0.6), 2.6)
+			columns[kind] = MissionVisuals.beam_material(col, 0.22, 5.0, 1.1, 0.0)
 			for mi in MissionVisuals.meshes_of(model):
 				(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # a small glowing pickup throws no shadow: one shadow draw per surface less in a four-body wipe
 			# (no reflection of the small pickups: a mirror copy is a draw per surface, and a four-body wipe drops up to four of them)

@@ -44,6 +44,7 @@ static func build(kind: String, spec: Dictionary) -> Node3D:
 			root.free()                                                          # (the aircraft build makes its own root: this one would stay behind as a stray node)
 			return AircraftModels.build_air(kind, spec)
 		"ltank", "apc", "artillery", "aatank":
+			root.free()                                                          # (build_tank makes its own root: this one stayed behind as an orphan node, one per armour build: wave 131 CI)
 			return build_tank(kind, spec)
 		"jetski":
 			m._jetski()
