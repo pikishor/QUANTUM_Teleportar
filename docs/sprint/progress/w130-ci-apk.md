@@ -48,3 +48,11 @@
 - After: probe 3 of 3 (the helicopter at 821 m farthest, an in-cap car freed, cap stays 6); test_energy_destructive_scene PASS x3; 35 vehicle / tank /
   traffic / air / garage tests PASS (test_anim_w128 and test_tankmis_w129 failed one check each only under 3 parallel tests, both PASS alone or 2 at a time,
   test_anim_w128 the same with W130CI_OLD).
+
+## Round 3 (CI 46235390007 on fe1689e): GREEN
+- All 9 jobs green, no test passed only on a retry.
+- Tests that passed only on a retry in the earlier rounds (not touched unless named above):
+  round 1: test_energy_destructive_scene (fixed in round 2), test_airport_aircraft ("plane: pulling up with no throttle stalls it (23 m/s)"),
+  test_melee_gadgets ("the decoy lands"), test_street_w124 ("a bus pulled in at the stop ... 0 stops in 170 s");
+  round 2: test_terrain_world ("the hero walked out of the city to x 1060", SUV desert road), test_combat_feel ("a kill plays its confirm sound").
+- APK: android.yml run 46238098778 (success), artifact 15301186316 android-debug-apk, 321 271 886 bytes.
