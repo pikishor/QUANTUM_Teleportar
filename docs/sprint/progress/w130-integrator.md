@@ -21,3 +21,4 @@ NEXT: import; full suite (bg); triage vs HEAD copy; test_enemies design conflict
 - final rerun batch re130e (18 files) running; then gate run 2; then commit.
 - re130e: 18/18 PASS first try (life, life_b, hunters a-d, critic a-c, enemies, contracts, combat_feel, air_w126, touch_buttons_r7, factions_wanted, real_fight, airport_aircraft, stealth). GATE run 2 started: /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf130b.txt
 - GATE run 2 exit 0: LOW 72/93 death 109, MED 95/126 274.9k death 146, HIGH 111/146 death 162, AIR LOW/MED/HIGH PASS. import ok (test_hunters_w130_d.gd.uid). HEAD copy deleted. HANDOFF section written. NEXT: commit + push.
+- DONE: commit 1d184c7 pushed to origin/main
