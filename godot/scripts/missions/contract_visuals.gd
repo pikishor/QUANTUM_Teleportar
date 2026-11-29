@@ -93,7 +93,7 @@ func _build_marker(i: int) -> Dictionary:
 			col = ContractTypes.CYAN
 		elif key == &"red":
 			col = ContractTypes.RED
-		beams[key] = MissionVisuals.make_beam(col, 0.8, BEAM_HEIGHT, 1.3, 0.25).material_override
+		beams[key] = MissionVisuals.beam_material(col, 0.8, BEAM_HEIGHT, 1.3, 0.25)
 	var beam := MissionVisuals.make_beam(ContractTypes.AMBER, 0.8, BEAM_HEIGHT, 1.3, 0.25)
 	beam.name = "Beam"
 	beam.position.y = BEAM_HEIGHT * 0.5
