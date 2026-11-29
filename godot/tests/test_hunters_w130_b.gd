@@ -50,8 +50,9 @@ func run(h: Node) -> void:
 		await _run_for(4.0)                              # the fight goes on a little: more lost / found phases to sample
 	# the lose-and-regain part runs in tests/test_hunters_w130_d.gd (w130-integrator: together the file took 130 s of its 140 s alone and timed out under any load)
 	print("city find times: ", times, "  spawns ", L.spawns, "  lost-search samples ", samples, " to last-seen ", snappedf(to_lkp / maxf(samples, 1), 0.01), " to hero ", snappedf(to_hero / maxf(samples, 1), 0.01))
-	TestLib.check(samples >= 8 and to_lkp > to_hero, "[old fails] out of sight the hunters go where he was last seen, not through the walls at him (cos to last-seen %.2f, to hero %.2f, %d samples)" \
-			% [to_lkp / maxf(samples, 1), to_hero / maxf(samples, 1), samples])
+	# w130-ci-apk: the "go where he was last seen" check moved to tests/test_hunters_w130_d.gd, the corner scenario built for it. Here the hero runs straight down the street
+	# away from hunters behind him on the same line, so the last-seen spot and the hero lie in one direction from them (0 to 5 degrees apart) and a lost phase gave no sample
+	# at all in 4 of 13 local runs (CI shard 3, attempt 1: 6 samples). The street figures above stay printed.
 	TestLib.check(L.spawns >= 10 and L.in_view.is_empty(), "[old fails] no hunter appeared in view (%d of %d: %s)" % [L.in_view.size(), L.spawns, L.in_view.slice(0, 4)])
 	TestLib.check(L.stuck.is_empty(), "no hunter stood stuck (%s)" % [L.stuck.slice(0, 4)])
 	await L.teardown()

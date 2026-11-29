@@ -520,7 +520,8 @@ func _tactics(delta: float, ux: float, uz: float, d: float, speed: float, rng: f
 	else:
 		_camp_t = 0.0
 		_camp_ref = _tgt
-	if _camp_t > float(_row("camp_s")) and _camp_flank_cd <= 0.0 and _assigned_t <= 0.0 and tactic_role != &"pusher" and d < rng * 1.3:
+	# w130-ci-apk: not while searching (a search point stands still by nature, it is no camping hero to go round)
+	if _camp_t > float(_row("camp_s")) and not searching and _camp_flank_cd <= 0.0 and _assigned_t <= 0.0 and tactic_role != &"pusher" and d < rng * 1.3:
 		_camp_flank_cd = float(_row("flank_cd"))
 		_camp_t = 0.0
 		assign_flank(-_flank if _cover_state != 0 else _flank, 7.0)
@@ -632,6 +633,13 @@ func role_flanks() -> bool:
 ## Default operative movement: close in when far or blind (at an angle after FLANK_AFTER s without sight), back off when pressed, strafe in between; cover first when the cfg
 ## asks for it (cover_on): run behind a nearby prop collider, wait hidden, peek to fire a burst, leave when flanked or rushed.
 func _move_aware(delta: float, ux: float, uz: float, d: float, speed: float, rng: float) -> void:
+	if searching:                                             # w130-ci-apk: out of sight, the hunter walks straight to where the hero was last known (Hunters.search_target):
+		if _cover_state != 0 and not _retreating:            # no cover from, no flank angle round and no arc to an empty spot (the 53 degree flank walk took it off the spot)
+			_leave_cover(1.0)
+		_mx = ux
+		_mz = uz
+		_speed = speed
+		return
 	if _cover_on and _assigned_t <= 0.0 and _cover_move(delta, ux, uz, d, speed, rng):
 		return
 	if _assigned_t > 0.0 and d > rng * 0.45:                  # an assigned flank: arc round the target even while it can see us
