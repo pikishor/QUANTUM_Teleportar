@@ -10,4 +10,7 @@ func run(h: Node) -> void:
 	await L.setup(h)
 	await _lose_and_regain()
 	TestLib.check(regain_checked, "one of the three corners gave a lost phase to measure the regain on (%d lost-search samples)" % samples)
+	# w130-ci-apk: moved here from part B (same claim, same threshold): round the corner the last-seen spot and the hero lie in different directions from the hunter
+	TestLib.check(samples >= 8 and to_lkp > to_hero, "[old fails] out of sight the hunters go where he was last seen, not through the walls at him (cos to last-seen %.2f, to hero %.2f, %d samples)" \
+			% [to_lkp / maxf(samples, 1), to_hero / maxf(samples, 1), samples])
 	await L.teardown()

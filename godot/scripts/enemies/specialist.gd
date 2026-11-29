@@ -254,6 +254,9 @@ func _animate(delta: float) -> void:
 # --- movement and attacks per role -------------------------------------------------------------------------------------
 
 func _move_aware(delta: float, ux: float, uz: float, d: float, speed: float, rng: float) -> void:
+	if searching and role in [&"flanker", &"sniper", &"walker", &"shield", &"carrier", &"mender", &"warden", &"hivemother", &"brute"]:
+		super._move_aware(delta, ux, uz, d, speed, rng)      # w130-ci-apk: searching an empty spot, no orbit or stand-off round it: straight there (Operative._move_aware)
+		return
 	match role:
 		&"stalker":
 			_move_stalker(delta, ux, uz, d, speed, rng)

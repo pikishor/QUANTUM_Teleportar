@@ -58,6 +58,9 @@ var heat_scale := 1.0                  ## share of the kill's heat that counts (
 var friendly := false                  ## an allied camp's unprovoked enemy: ignores the heat, never raises suspicion
 var _camp_look: StringName = &""
 var los := false             ## last throttled line-of-sight result to the current target
+var searching := false       ## w130-ci-apk: this frame the target is the hunters' search point (Hunters.search_target), not the hero
+## w130-ci-apk: a searching hunter walks straight to the search point (no flank angle, no cover, no orbit round an empty spot). W130CI_OLD=1: the old flanking walk.
+static var search_direct := OS.get_environment("W130CI_OLD") != "1"
 var home := Vector3.ZERO
 var yaw := 0.0
 var center_y := 0.95
@@ -516,15 +519,18 @@ func _physics_process_body(delta: float) -> void:
 	_speed = 0.0
 	_tele = 0.0
 	if not aware or not _tgt_ok:
+		searching = false
 		_think_idle(delta)
 	else:
 		_los_t -= delta
 		if _los_t <= 0.0:
 			_los_t = randf_range(0.25, 0.4)
 			los = d < LOS_RANGE and _line_clear(center(), _tgt)
+		searching = false
 		if Hunters.on and not _tgt_clone and Hunters.current != null and Game.heat > 0.0:     # w130-hunters: out of sight the hunter goes where the hero was last known, not through the walls to him
 			var sp := Hunters.current.search_target(self, d, los)
 			if sp.is_finite():
+				searching = search_direct
 				_tgt = sp
 				dx = _tgt.x - pos.x
 				dz = _tgt.z - pos.z
