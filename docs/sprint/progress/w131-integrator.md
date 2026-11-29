@@ -13,3 +13,4 @@ DONE:
 - visual_qa 27/27 PASS, latest.png looked at. Touch reruns: scratchpad/re131
 - HANDOFF section written; tidy done (head131 deleted). NEXT: commit + push
 - committing
+- DONE: commit 824d1a9 pushed to origin/main
