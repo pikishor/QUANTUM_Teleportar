@@ -13,7 +13,7 @@ extends RefCounted
 ##            Before: each blast counted as his kill (+0.15 heat each): wanted level 1 and the wave 130 hunters after him for nothing.
 ##   camera   wanted level 5 on a downtown street, the hero runs and turns by the thumbs: no hunter is drawn inside 2 m of the camera (a drone or trooper there fills the
 ##            phone's screen: review frames showed a blue stalker and a dark body covering the view).
-## Run: tools/test.sh tests/test_w130_critic.gd
+## Run: tools/test.sh tests/test_w130_critic.gd (camera, striker, heli), tests/test_w130_critic_b.gd (events), tests/test_w130_critic_c.gd (aliens)
 const TIMEOUT_SECONDS := 140
 const Fingers := preload("res://tests/w116_fingers.gd")
 const CE := preload("res://scripts/world/city_events.gd")
@@ -24,6 +24,7 @@ var fg: Fingers
 var p: Player
 var old := OS.get_environment("W130C_OLD") == "1"
 var hits := 0
+var parts_here: Array = ["camera", "striker", "heli"]             ## this file's parts (the runner gives a file 140 s): events in _b, aliens in _c
 
 
 func f(n: int) -> void:
@@ -52,7 +53,7 @@ func run(h: Node) -> void:
 	Engine.time_scale = 3.0
 	Engine.max_physics_steps_per_frame = 8
 	var parts := OS.get_environment("C130_PARTS")
-	for part in ["camera", "striker", "heli", "events", "aliens"]:
+	for part in parts_here:
 		if parts == "" or parts.contains(part):
 			var t0 := Time.get_ticks_msec()
 			await call("_part_" + part)
@@ -121,7 +122,7 @@ func _part_aliens() -> void:
 		var near := 0
 		var seeded := 0
 		var seen := {}
-		for s in 10:                                                     # 30 game s: the left thumb walks him about the place
+		for s in 8:                                                      # 24 game s: the left thumb walks him about the place
 			fg.stick(Vector2(0.4 * sin(float(s) * 1.7), -0.7) if s % 3 != 2 else Vector2.ZERO)
 			await f(360)
 			var n := 0
@@ -294,6 +295,39 @@ func _part_striker() -> void:
 		Encounters.current.enabled = true
 
 
+## Runs last in every frame (after the camera rig and the enemies' lens guard): what this frame draws.
+class LastSampler extends Node:
+	var cb: Callable
+	func _ready() -> void:
+		process_priority = 1000
+	func _process(_d: float) -> void:
+		if cb.is_valid():
+			cb.call()
+
+
+var _cam_frames := 0
+var _cam_blocked := 0
+var _cam_closest := 1.0e9
+
+
+func _sample_camera() -> void:
+	var cam := Game.camera
+	var em := Game.enemies as EnemyManager
+	if cam == null or em == null:
+		return
+	_cam_frames += 1
+	var hit := false
+	for e in em.list:
+		if not e.active or e.dead or e.model == null or not e.model.is_visible_in_tree():
+			continue
+		var d := cam.global_position.distance_to(e.center())
+		_cam_closest = minf(_cam_closest, d)
+		if d < 2.0:
+			hit = true
+	if hit:
+		_cam_blocked += 1
+
+
 func _part_camera() -> void:
 	if Encounters.current != null:
 		Encounters.current.enabled = false
@@ -305,10 +339,10 @@ func _part_camera() -> void:
 	em.clear()
 	await _put(at, 0.0)
 	Game.heat = 5.0
-	var frames := 0
-	var blocked := 0
-	var closest := 1.0e9
-	for s in 900:                                                       # 30 game s at 120 Hz / 4 ticks a sample
+	var smp := LastSampler.new()
+	smp.cb = _sample_camera
+	host.add_child(smp)
+	for s in 900:                                                       # 30 game s
 		if s % 150 == 0:
 			fg.stick(Vector2(0.0, -1.0) if (s / 150) % 2 == 0 else Vector2(0.3, 1.0))
 		if s % 150 == 90:
@@ -316,23 +350,13 @@ func _part_camera() -> void:
 			fg.look(300.0, 0.0, 6)
 		Game.heat = 5.0
 		await f(4)
-		var cam := Game.camera
-		frames += 1
-		var hit := false
-		for e in em.list:
-			if not e.active or e.dead or e.model == null or not e.model.is_visible_in_tree():
-				continue
-			var d := cam.global_position.distance_to(e.center())
-			closest = minf(closest, d)
-			if d < 2.0:
-				hit = true
-		if hit:
-			blocked += 1
+	smp.queue_free()
 	fg.stick(Vector2.ZERO)
 	Game.heat = 0.0
 	TestMode.god = false
 	await f(30)
-	print("camera: %d of %d samples with a hunter drawn inside 2 m of the camera (closest %.2f m)" % [blocked, frames, closest])
-	TestLib.check(blocked == 0, "camera [old fails]: no hunter drawn inside 2 m of the camera (%d of %d samples, closest %.2f m)" % [blocked, frames, closest])
+	print("camera: %d of %d frames with a hunter drawn inside 2 m of the camera (closest %.2f m)" % [_cam_blocked, _cam_frames, _cam_closest])
+	TestLib.check(_cam_frames > 100, "camera: frames sampled (%d)" % _cam_frames)
+	TestLib.check(_cam_blocked == 0, "camera [old fails]: no hunter drawn inside 2 m of the camera (%d of %d frames, closest %.2f m)" % [_cam_blocked, _cam_frames, _cam_closest])
 	if Encounters.current != null:
 		Encounters.current.enabled = true

@@ -225,8 +225,8 @@ func _wanted() -> void:
 	em.patrol_groups().clear()
 	em.clear()
 	Game.heat = 5.0
-	for k in 14:
-		fg.stick(Vector2(0.0, -1.0) if k < 5 else Vector2.ZERO)
+	for k in 10:
+		fg.stick(Vector2(0.0, -1.0) if k < 4 else Vector2.ZERO)
 		if k == 7:
 			fg.look(400.0, 0.0, 8)
 		await _f(120)
@@ -246,8 +246,16 @@ func _wanted() -> void:
 					ctype = String(e.type)
 		print("WANTED t=%d level=%d hunter_vehicles=%d nearest_enemy_to_camera=%.1f m (%s) cam_to_hero=%.1f" % [k, Wanted.level_of(Game.heat), nh, close, ctype, cam.global_position.distance_to(p.global_position)])
 	fg.stick(Vector2.ZERO)
+	var hu := Hunters.current
+	if hu != null and hu.heli != null and is_instance_valid(hu.heli):
+		var to := hu.heli.global_position - p.global_position
+		p.yaw = atan2(-to.x, -to.z)
+		p.camera_rig.reset_view(p.yaw, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.2, 0.9))
+		await _f(6)
+		await _shot("wanted_heli")
+		print("HELI at %s roof %.0f" % [hu.heli.global_position.snapped(Vector3.ONE), (Game.world as City).layout.height_at(hu.heli.global_position.x, hu.heli.global_position.z)])
 	Game.heat = 0.0
-	await _f(400)
+	await _f(300)
 	await _shot("wanted_calm")
 
 

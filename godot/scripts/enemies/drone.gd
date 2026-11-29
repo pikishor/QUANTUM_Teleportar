@@ -365,6 +365,18 @@ func _burst(pos: Vector3, color: Color, count: int, speed: float, life: float, g
 		FX.burst(pos, color, count, speed, life, gravity, size)
 
 
+## w130-critic: true while the body is inside CriticW130.CAM_HIDE of the camera (hidden: on a phone a body there covered the whole screen). EnemyManager sets it every frame.
+var _cam_near := false
+
+
+func set_cam_near(n: bool) -> void:
+	if n == _cam_near:
+		return
+	_cam_near = n
+	if model != null:
+		model.visible = _lod_shown and not n
+
+
 ## w130-critic: true once a kamikaze set off its own blast (die() then adds no heat: the hero did nothing).
 var _self_blast := false
 
@@ -397,8 +409,9 @@ func die() -> void:
 		Stealth.takedowns += 1
 		Game.say("SILENT TAKEDOWN  +%d" % Stealth.takedown_bonus(), 1.2)
 	_unaware_hit = false
-	if not (silent and InteriorGameplay.active) and not (_self_blast and CriticW130.on):     # a silent takedown inside a room raises no heat: the other guards hear nothing; w130-critic: nor does a striker that blew itself up
-		Game.heat += float(cfg["heat"]) * Difficulty.mult("heat") * heat_scale
+	if not (silent and InteriorGameplay.active):                           # a silent takedown inside a room raises no heat: the other guards hear nothing
+		if not (_self_blast and CriticW130.fix("striker")):                  # w130-critic: nor does a striker that blew itself up (the bang still breaks the quiet)
+			Game.heat += float(cfg["heat"]) * Difficulty.mult("heat") * heat_scale
 		Game.quiet = 0.0
 	var p := Game.player
 	if is_instance_valid(p) and p.has_method(&"add_energy"):
@@ -846,10 +859,11 @@ func update_lod(dist: float) -> void:
 	if shown != _lod_shown:
 		_lod_shown = shown
 		if model != null:
-			model.visible = shown
+			model.visible = shown and not _cam_near
 
 
 func _reset_lod() -> void:
+	_cam_near = false
 	_lod_shown = true
 	_lod_parts = true
 	_lod_lights = true

@@ -388,6 +388,9 @@ func _weapons() -> void:
 		await _f(4)
 		var flared := await _tap(&"flare")
 		await _until(func() -> bool: return AirRockets.instance.live_count() == 0, 6.0)
+		print("DBG heat ", Game.heat, " heli ", Hunters.current.heli if Hunters.current else null, " alive ", (Game.enemies as EnemyManager).alive_count(), " gs ", gs.global_position)
+		for e in (Game.enemies as EnemyManager).list:
+			if not e.dead: print("DBG e ", e.type, " ", e.global_position.distance_to(gs.global_position), " aware ", e.aware, " reinf ", e.reinforce)
 		TestLib.check(flared and AirArms.decoyed > dec0 and gs.hp >= hp2 - 1.0, "[old fails] a finger on FLARE pulls the missile off (decoyed %d, hp %.0f -> %.0f)" % [AirArms.decoyed - dec0, hp2, gs.hp])
 	for v: Vehicle in [tgt, bandit, shooter]:
 		if is_instance_valid(v) and not v.dead:

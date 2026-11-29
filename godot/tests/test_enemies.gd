@@ -480,7 +480,14 @@ func _reinforcements() -> void:
 	mgr.clear()
 	Game.heat = 0.9
 	await secs(3.0)
-	TestLib.check(mgr.alive_count() == 0, "heat below 1: no reinforcements")
+	if Hunters.on:
+		# Wave 130 (plan line 130, w130-hunters): one star shows from the first crime and one star is FOOT PATROLS (Wanted.RESPONSES): two hunters come looking.
+		# The old rule "heat below 1: nobody comes" contradicts that design; with W130H_OLD=1 the old check below still runs.
+		var n1 := mgr.alive_count()
+		await secs(3.0)
+		TestLib.check(n1 >= 1 and n1 <= 2 and mgr.alive_count() <= 2, "heat below 1: two foot hunters come, never more (%d, then %d)" % [n1, mgr.alive_count()])
+	else:
+		TestLib.check(mgr.alive_count() == 0, "heat below 1: no reinforcements")
 	p.max_hp = 1.0e6
 	for i in 20:
 		Game.heat = 2.0
@@ -510,6 +517,11 @@ func _reinforcements() -> void:
 
 func _heat_decay() -> void:
 	await _fresh()
+	if Hunters.on:
+		await _heat_decay_hunters()
+		await _fresh()
+	var hunters_on := Hunters.on
+	Hunters.on = false              # wave 130: one star now sends two hunters (checked in _heat_decay_hunters); the decay rule itself is checked with nobody watching, as before
 	mgr.clear()
 	Game.heat = 0.9                 # below 1: no reinforcements that would watch the player
 	Game.quiet = 0.0
@@ -530,6 +542,38 @@ func _heat_decay() -> void:
 	TestLib.check(Game.heat >= h2 - 0.001, "no decay while it watches")
 	mgr.clear()
 	Game.heat = 0.0
+	Hunters.on = hunters_on
+
+
+## Wave 130: with the hunters on, a one-star heat still fades once the hero is more than AWARE_NEAR from every aware hunter for 7 s (he got away).
+func _heat_decay_hunters() -> void:
+	var own: Hunters = null
+	if Hunters.current == null:
+		own = Hunters.new()                 # this test has no Wanted node: the hunters' shared knowledge runs here as in the game (Wanted._ready makes it there)
+		root.add_child(own)
+	mgr.clear()
+	Game.heat = 0.9
+	Game.quiet = 0.0
+	await secs(4.0)
+	var n := 0
+	for d in mgr.list:
+		if not d.dead and d.reinforce:
+			n += 1
+	TestLib.check(n >= 1, "one star: hunters came (%d)" % n)
+	Game.heat = 0.9
+	p.global_position += Vector3(0.0, 0.0, 140.0)
+	await secs(10.0)
+	var far := true
+	for d in mgr.list:
+		if not d.dead and d.aware and Vector2(d.global_position.x - p.global_position.x, d.global_position.z - p.global_position.z).length() < EnemyManager.AWARE_NEAR:
+			far = false
+	TestLib.check(Game.heat < 0.85, "one star fades once the hero is 70 m+ from every hunter for 7 s (heat %.2f)" % Game.heat)
+	TestLib.check(far, "the hunters did not catch up within 10 s at one star")
+	mgr.clear()
+	Game.heat = 0.0
+	if own != null:
+		own.queue_free()
+		await secs(0.1)
 
 
 ## EnemyMarks.refresh runs in the manager's _process (one rendered frame) while e.frames() counts physics ticks. At 4x time scale on a slow (software) renderer several

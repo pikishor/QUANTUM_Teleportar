@@ -1,5 +1,6 @@
 class_name EnemyManager
 extends Node
+const LensGuard := preload("res://scripts/enemies/lens_guard.gd")      ## w130-critic
 ## Spawns, pools and rules the enemies (Game.enemies): patrols, reinforcements by heat, heat decay, the shared bolt pool and the lifecycle resets.
 ##
 ## Caps (alive at once, EnemyTypes.CAPS by graphics tier): LOW 5, MED 8, HIGH 12. spawn() returns null at the cap, so reinforcements, patrols and
@@ -30,6 +31,7 @@ const PATROL_MIN_SPAWN_DIST := 110.0
 const PATROL_STREAM_DIST := 150.0
 const PATROL_SLEEP_DIST := 260.0             ## an unaware patrol this far from the player goes back to sleep (pooled, its group waits for the player again): the cap is for the fights around the hero
 const QUIET_BEFORE_DECAY := 7.0
+static var W130I_ON := OS.get_environment("W130I_OLD") != "1"          ## w130-integrator: reinforcements spawn round the hunters' last known position (Hunters.lkp); W130I_OLD=1 in the environment = round the hero
 const HEAT_DECAY := 0.12
 const AWARE_NEAR := 70.0
 const LOD_EVERY := 0.25                      ## seconds between the distance LOD passes over the enemies (Drone.update_lod)
@@ -79,6 +81,9 @@ var _hidden_xform := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -1
 
 func _ready() -> void:
 	Game.enemies = self
+	var lens := LensGuard.new()                           # w130-critic: no body drawn inside the camera's lens (runs after the camera rig)
+	lens.name = "LensGuard"
+	add_child(lens)
 	DynamicFill.ensure_light(self)
 	DynamicFill.set_quality(Game.quality)
 	_build_bolts()
@@ -525,16 +530,19 @@ func _tick_reinforcements(delta: float, ppos: Vector3) -> void:
 	if _spawn_t > 0.0 or want <= 0:
 		return
 	_spawn_t = REINFORCE_EVERY
-	var near := 0
+	var hunt := ppos
+	if W130I_ON and Hunters.on and Hunters.current != null and Hunters.current.lkp.is_finite():
+		hunt = Hunters.current.lkp                                # w130-integrator: new hunters join the search where the hero was last known, not round the hidden hero
+	var near := 0                                                 # (round the hero they spawned aware next to him wherever he went: no star ever faded, test_enemies)
 	for e in list:
-		if not e.dead and e.active and Vector2(e.global_position.x - ppos.x, e.global_position.z - ppos.z).length() < NEAR_RADIUS:
+		if not e.dead and e.active and Vector2(e.global_position.x - hunt.x, e.global_position.z - hunt.z).length() < NEAR_RADIUS:
 			near += 1
 	if near >= want or alive_count() >= cap():
 		return
 	var w := Game.world
 	if not is_instance_valid(w) or not w.has_method(&"road_point_near"):
 		return
-	var pt: Vector3 = Hunters.spawn_point(ppos, REINFORCE_MIN, REINFORCE_MAX) if Hunters.on else w.call(&"road_point_near", ppos, REINFORCE_MIN, REINFORCE_MAX)     # w130-hunters: out of view, and in the open world too
+	var pt: Vector3 = Hunters.spawn_point(hunt, REINFORCE_MIN, REINFORCE_MAX) if Hunters.on else w.call(&"road_point_near", ppos, REINFORCE_MIN, REINFORCE_MAX)     # w130-hunters: out of view, and in the open world too
 	if not pt.is_finite():
 		return
 	var camp := Factions.camp_for(pt, randf())

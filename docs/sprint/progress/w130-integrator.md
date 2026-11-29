@@ -1,0 +1,5 @@
+GOAL: integrate wave 130 (life, hunters, critic): import, full suite, perf, visual_qa, touch reruns, HANDOFF, commit+push.
+SCRATCH: /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad (suite130/res.txt; runner suite.sh, resumable: D=$S/suite130 bash $S/suite.sh; head130 = HEAD copy)
+NEXT: import; full suite (bg); triage vs HEAD copy; test_enemies design conflict (critic #6); perf gate (incl. HIGH air); visual_qa; touch reruns; handoff; commit+push.
+- import OK. Suite started 00:18 (suite130).
+- FIX 1 (real bug, wave): one star never faded: at heat < 1 the two hunters spawned aware 28-55 m round the HERO wherever he went (near count round him too), so the quiet timer never ran (test_enemies decay FAIL). EnemyManager._tick_reinforcements: spawn + near count round Hunters.current.lkp (W130I_OLD=1 = old). test_enemies: stale "heat < 1: nobody comes" -> "two foot hunters, never more" (old check kept under W130H_OLD); decay rule checked with Hunters.on=false; new _heat_decay_hunters (hero 140 m off: star fades). W130I_OLD=1: FAIL 2 (heat 0.90), new PASS (0.54).
