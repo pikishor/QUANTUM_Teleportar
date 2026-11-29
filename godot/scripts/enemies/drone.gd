@@ -87,6 +87,17 @@ var _mx := 0.0
 var _mz := 0.0
 var _speed := 0.0
 var _moved := 0.0
+## w131-ci-apk: the flying kinds (sentinel, striker, ...) had no blocked-walker watchdog: aware without sight they fly straight at the hero or the hunters' search point,
+## and `_step` stops them dead against a building face they meet head on (test_hunters_w130_c on CI: "striker / sentinel at (-191, -119)" still for 9 s). Like
+## Operative._unstick: blocked for DRONE_UNSTICK_AFTER s, they slide along the face for DRONE_UNSTICK_FOR s. W131CI_OLD=1: the old straight push.
+const DRONE_UNSTICK_AFTER := 0.8
+const DRONE_UNSTICK_FOR := 1.8
+static var W131CI_OLD := OS.get_environment("W131CI_OLD") == "1"
+var drone_unsticks := 0
+var _d_blk_t := 0.0
+var _d_unstick_t := 0.0
+var _d_unstick_dir := 1.0
+var _d_last_xz := Vector2.INF
 var _bar_t := 0.0
 var _bank := 0.0
 var _flash := 0.0
@@ -150,6 +161,10 @@ func activate(pos: Vector3, is_aware := false, is_reinforce := false) -> void:
 	dead = false
 	_self_blast = false
 	remove = false
+	_d_blk_t = 0.0                  # w131-ci-apk: a pooled drone starts with no blocked time and no slide
+	_d_unstick_t = 0.0
+	_d_last_xz = Vector2.INF
+	drone_unsticks = 0
 	buff_dmg = 1.0
 	buff_speed = 1.0
 	camp = &""
@@ -611,14 +626,18 @@ func _think_aware(delta: float, dx: float, dz: float, d: float) -> void:
 	var ux := dx / d
 	var uz := dz / d
 	var kamikaze: bool = cfg["kamikaze"]
+	var sliding := not W131CI_OLD and _drone_unstick(delta, ux, uz, speed)
 	if kamikaze:
-		_mx = ux
-		_mz = uz
-		_speed = speed
+		if not sliding:
+			_mx = ux
+			_mz = uz
+			_speed = speed
 		if d < 2.4:
 			_explode()
 		return
-	if d > rng * 0.95 or not los:
+	if sliding:
+		pass
+	elif d > rng * 0.95 or not los:
 		_mx = ux
 		_mz = uz
 		_speed = speed
@@ -641,6 +660,30 @@ func _think_aware(delta: float, dx: float, dz: float, d: float) -> void:
 		var f: Vector2 = cfg["fire"]
 		_fire_t = randf_range(f.x, f.y) / Difficulty.mult("aggr")
 		_fire()
+
+
+## The flying kinds' blocked watchdog (see DRONE_UNSTICK_AFTER). True while the slide along the obstacle drives the frame.
+func _drone_unstick(delta: float, ux: float, uz: float, speed: float) -> bool:
+	var cur := Vector2(global_position.x, global_position.z)
+	if _d_last_xz.is_finite():
+		var wanted := _moved * delta
+		if wanted > 0.01 and cur.distance_to(_d_last_xz) < wanted * 0.25:
+			_d_blk_t += delta
+		else:
+			_d_blk_t = maxf(0.0, _d_blk_t - delta)
+	_d_last_xz = cur
+	if _d_unstick_t <= 0.0 and _d_blk_t > DRONE_UNSTICK_AFTER:
+		_d_unstick_t = DRONE_UNSTICK_FOR
+		_d_unstick_dir = 1.0 if randf() < 0.5 else -1.0
+		_d_blk_t = 0.0
+		drone_unsticks += 1
+	if _d_unstick_t <= 0.0:
+		return false
+	_d_unstick_t -= delta
+	_mx = ux * 0.2 - uz * _d_unstick_dir
+	_mz = uz * 0.2 + ux * _d_unstick_dir
+	_speed = speed
+	return true
 
 
 func _fire() -> void:

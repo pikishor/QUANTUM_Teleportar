@@ -175,6 +175,7 @@ func on_island() -> bool:
 
 # --- frame --------------------------------------------------------------------------------------------------------------------------
 
+static var W131CI_OLD := OS.get_environment("W131CI_OLD") == "1"     ## wave 131 CI: the old START aim (from the camera before the turn)
 var _aim_first := 0                     ## w131-critic: frames until START's view is put on the 10 m plate
 
 
@@ -188,6 +189,11 @@ func _aim_at_first() -> void:
 	var to := aim - p.camera_rig.camera.global_position
 	p.yaw = atan2(-to.x, -to.z)
 	p.camera_rig.reset_view(p.yaw, atan2(to.y, Vector2(to.x, to.z).length()))
+	if not W131CI_OLD:
+		# w131-ci-apk: the look angles above are taken from where the camera stood BEFORE the turn, but the camera orbits the hero (3.4 m behind, over the shoulder), so after
+		# the turn its ray passed about 1 m beside the 10 m plate: 0 to 3 hits of 15, red on CI. CameraRig.aim_at solves the angles from the camera's rest place.
+		p.camera_rig.aim_at(aim)
+		p.yaw = p.camera_rig.yaw
 
 
 func _process(delta: float) -> void:
