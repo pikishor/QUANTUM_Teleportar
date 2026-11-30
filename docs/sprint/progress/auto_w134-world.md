@@ -1,6 +1,6 @@
 # w134-world (running)
 
-agent id ad6f7038df433e15a, 522 events, first activity 2026-11-30T19:24:57.029Z, last activity 2026-11-30T22:26:14.430Z
+agent id ad6f7038df433e15a, 524 events, first activity 2026-11-30T19:24:57.029Z, last activity 2026-11-30T22:26:26.275Z
 
 ## Last notes of the agent
 
@@ -13,7 +13,6 @@ agent id ad6f7038df433e15a, 522 events, first activity 2026-11-30T19:24:57.029Z,
 
 ## Recent steps (last 40)
 
-- 21:33:27 Rerun LOW after render alone
 - 21:43:20 Inspect the failed rerun log
 - 21:43:25 Rerun LOW after render with memory sampling
 - 21:49:06 Build LOW comparison sheets
@@ -53,6 +52,7 @@ agent id ad6f7038df433e15a, 522 events, first activity 2026-11-30T19:24:57.029Z,
 - 22:20:06 Tune slack, faster velocity estimate, ease GAS in test
 - 22:20:47 Rerun forest pop tests
 - 22:23:38 Refill when the stretch ahead is stale; rerun
+- 22:26:26 Run dressing and air tests
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 

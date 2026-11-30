@@ -18,6 +18,10 @@ DONE
 - Found + fixed: VegetationWorld's "deep inside the city" skip measured the distance OUTSIDE the city: after a teleport from the city to a far forest no plant was drawn.
 - tests/air_clear_w134.gd (body) + test_air_clear_w134.gd (LOW) / _b (MED): fingers climb to 150 m over city + forest. New PASS both; OLD (W134H_OLD=1 W134V_OLD=1) LOW FAIL 3, MED FAIL 4.
 - LOW frames saved: docs/sprint/review_w134/w134_air_low_* (before/after + sheets), looked at: city whole + clear, forest drawn from 150 m.
+- Budget fix (test_landscape_dressing tris LOW/MED/HIGH < 65k/120k/210k; mine were 65k/142k/245k): distances count the eye's height (veg_dist, sqrt(dxz^2 + alt^2)),
+  SLACK 5 with band-aware margin max(SLACK - 0.4 band, 0) (half for the heavy LOD0), BAND_MIN 3 (widened by speed * 0.4 s), no inner slack, THIN_SPAN 30, refill when the
+  stretch ahead is stale (start from rest). Now 105.8k / 115.8k(MED) / 207.9k(HIGH) at the test spot (old 42.7k/104.2k/201.4k). test_landscape_dressing imp tris 4 -> 6 (top card).
+- Final forest tests: LOW PASS, MED PASS (0 pops all modes).
 NEXT
 1. Before/after frames LOW+MED -> docs/sprint/review_w134/ (bot_w134_air.gd, views forest (-2440,-600) north, city (900,900) NW at 50/150/400 m).
 2. Rerun forest tests + related tests (popin_w133, landscape_dressing, outskirts_sites, w127_critic, touch_buttons_r7); perf gate at the end (max twice).
