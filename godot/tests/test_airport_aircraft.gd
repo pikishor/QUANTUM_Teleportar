@@ -157,6 +157,8 @@ func _clear() -> void:
 			_vm._release(v)
 	_vm._spawned.clear()
 	_vm._spawn_ready.clear()
+	Game.heat = 0.0         # w133-ci-apk: the hijack of the first scenario is a crime (1 star): the ARMY AIRBASE crew east of the runway (TankCrews, mode base) then shot the
+	                        # plane of the next scenario as it flew by at 42 m (95 + 35 + 12 hp in one round, CI 46470448916 both attempts): each scenario starts with no heat
 
 
 func _scene(host: Node) -> void:

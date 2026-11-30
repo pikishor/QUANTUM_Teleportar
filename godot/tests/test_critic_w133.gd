@@ -77,6 +77,10 @@ func run(h: Node) -> void:
 		p.yaw = 0.0
 		p.camera_rig.reset_view(0.0, -0.1)
 		await _f(150)                                                     # first fill settles (the first fill may land anywhere: only re-spawns are judged)
+		var wf := 0
+		while float(crowd.get(&"_fresh")) <= float((crowd.get_script() as Script).get_script_constant_map()["FRESH_S"]) + 0.05 and wf < 1200:
+			await _f(1)                                                   # w133-ci-apk: ... and the first fill lasts FRESH_S of GAME time after the teleport (AmbientCrowd._fresh): 150 frames
+			wf += 1                                                       # were 0.6 to 1.2 s on the fast CI runner (CI 46470448916: "Q0 36 m fresh 1.5", both attempts), 3 s and more here
 		await _walk(crowd, nt, 26.0 if q == 0 else 20.0, q)
 		fg.up_all()
 	var tag := "LOW+MED, %d frames of people sampled" % ppl_n

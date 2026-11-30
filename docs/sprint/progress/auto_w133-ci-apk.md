@@ -1,20 +1,22 @@
-# w133-ci-apk (running)
+# w133-ci-apk (done)
 
-agent id ac1186348e1bf345f, 411 events, first activity 2026-11-30T17:55:12.087Z, last activity 2026-11-30T19:20:08.265Z
+agent id ac1186348e1bf345f, 418 events, first activity 2026-11-30T17:55:12.087Z, last activity 2026-11-30T19:24:06.478Z
+
+## Final report
+
+GREEN 70985b8b0f2bee1f47f24e90c38c78bf1239663a APK https://github.com/pikishor/QUANTUM_Teleportar/actions/runs/46492242633 ARTIFACT 15413557004 321385665 CI run 46485146253 on 70985b8 passed all 9 jobs. The APK is artifact android-debug-apk from android.yml run 46492242633, which succeeded. After that I pushed a docs-only commit, daf70cb9 [skip ci], with the round 2 notes. What was red in CI 46470448916 on c754252 (each test failed on both attempts), and the fix: 1. test_integration, "freeing the game leaves no nodes behind (242 before, 245 after)". This was a real leak added in wave 133. `PopFade.distance_fade` puts a `PopFader` node under the root, and nothing ever freed it. The fader now frees itself once all the pieces it fades are gone (with no camera, it only drops freed pieces), and a later call makes a new one. A probe that builds and frees the game gave 242 -> 245 before and 242 -> 244 after; the 2 nodes left are BackKey and TouchButtons, which are old and within the +2 the check allows. File: godot/scripts/common/pop_fade.gd. 2. test_airport_aircraft, "pulling up with no throttle stalls it, nothing breaks". This was already flaky in wave 131 and is not a wave 133 regression: it failed 2 of 4 runs with every wave 133 switch off. Cause: the test's first scenario hijacks a helicopter, which gives 1 star. The army airbase tank crew (TankCrews, mode base) attacks a wanted hero within 240 m, so it shot the next scenario's plane at 42 m (420 -> 287 hp, matching CI's "hp 287"). The game is doing what it is designed to do, so the fix is in the test setup: its `_clear()` before each scenario now sets `Game.heat = 0`. The check is unchanged; 4 of 4 runs passed afterwards. 3. test_critic_w133, "pedestrian born in view ... fresh 1.5". After a teleport the crowd may spawn anywhere for its first fill, which lasts `FRESH_S` = 1.5 s of game time. The test waited 150 frames, which is less than that on the fast runner. I reproduced the failure with `--fixed-fps 240`. The test now also waits until `_fresh > FRESH_S`; the check is unchanged. It passed at 240 fps and in 6 of 6 normal runs. - Open: once, under heavy local load and before this fix, it failed with "Q0 34 m fresh 3.7", a birth after the fresh window. A probe over 5 more loaded runs never caught it, so it is unexplained. 4. test_interior_gameplay_missions, "the officer is bigger than a trooper". I could not reproduce it locally at any frame rate or load, so it is not fixed. I only added the scale, look, size and distance numbers to the check's message; the check itself is unchanged. It passed in round 2, so those numbers were not printed. Passed only on the retry in round 2 (not touched): test_air_w126_b ("CARGO PLANE waits; a finger on ENTER boards it") and test_damage_everywhere ("a Cars v2 sedan stands in the arena"). Round 1 had no retry-only passes. Notes are in /home/user/w133ci/docs/sprint/progress/w133-ci-apk.md and in the "Wave 133 CI fixes" section of /home/user/w133ci/docs/HANDOFF.m...
 
 ## Last notes of the agent
 
-- 17:55:29 Now get the annotations for the failed jobs.
 - 17:56:19 Now set up fonts.conf and run the four failing tests in parallel (two at a time given 4 cores).
 - 18:14:59 Airport fix: 4/4 pass (was 4/8 fail). Now the officer probe and leak probe in parallel.
 - 18:30:26 Now write the notes and HANDOFF section.
 - 18:30:59 Pushed. Now wait for the CI run in one background loop.
 - 19:09:55 GREEN. Check flaky annotations and the officer line, then dispatch android.
+- 19:23:47 Record round 2 and the APK in the notes (docs only, skip ci), then hand back.
 
 ## Recent steps (last 40)
 
-- 18:18:26 cd /home/user/w133ci/godot && sed -n 60,82p tests/test_critic_w133.gd | cut -c1-220
-- 18:18:32 S=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad; cd /home/user/w133ci/godot; export FONTCONFIG_FILE=$S/ci/fonts.conf; B=$...
 - 18:20:39 cd /home/user/w133ci/godot && python3 - <<'EOF' p='tests/test_critic_w133.gd' s=open(p).read() old=""" await _f(150) # first fill settles (the first fill may land anyw...
 - 18:20:46 cd /home/user/w133ci/godot && python3 - <<'EOF' p='tests/test_critic_w133.gd' s=open(p).read() s=s.replace("AmbientCrowd.FRESH_S + 0.05","float((crowd.get_script() as ...
 - 18:22:50 cd /home/user/w133ci/godot && grep -n "life\[" scripts/ambient/ambient_crowd.gd | head; S=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3...
@@ -53,6 +55,8 @@ agent id ac1186348e1bf345f, 411 events, first activity 2026-11-30T17:55:12.087Z,
 - 19:09:57 cd /home/user/w133ci; for j in $(gh api repos/pikishor/QUANTUM_Teleportar/actions/runs/46485146253/jobs -q '.jobs[]|select(.name|startswith("Godot"))|.id'); do gh api ...
 - 19:10:14 timeout 590 bash -c 'while [ "$(gh run view 46492242633 --json status -q .status)" != completed ]; do sleep 30; done'; gh run view 46492242633 --json status,conclusion...
 - 19:20:08 timeout 590 bash -c 'while [ "$(gh run view 46492242633 --json status -q .status)" != completed ]; do sleep 30; done'; gh run view 46492242633 --json status,conclusion...
+- 19:23:52 cd /home/user/w133ci && cat >> docs/sprint/progress/w133-ci-apk.md <<'EOF' - Round 2 (CI 46485146253 on 70985b8): GREEN, all 9 jobs (the officer check passed, so its n...
+- 19:24:06 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
