@@ -333,7 +333,9 @@ func spawn_promoted(kind: StringName, pos: Vector3, heading: float, axis: int, d
 	v.set_traffic(axis, dir, line, cruise)
 	v.ai_speed = speed
 	v.speed = speed
-	if paint >= 0 and paint < VehicleSpecs.COLORS.size() and v.visual != null:
+	if VehicleSpecs.wear_near_look(v, kind, paint):
+		pass                                                  # w133-identity: the near car's exact colour, no random stripes
+	elif paint >= 0 and paint < VehicleSpecs.COLORS.size() and v.visual != null:
 		v.visual.set_paint(VehicleSpecs.COLORS[paint])
 		v.paint_i = paint
 	list.append(v)
@@ -353,7 +355,9 @@ func spawn_promoted_path(kind: StringName, pos: Vector3, heading: float, road: i
 	v.path_cruise = cruise
 	v.speed = speed
 	v.vel = v.forward() * speed
-	if paint >= 0 and paint < VehicleSpecs.COLORS.size() and v.visual != null:
+	if VehicleSpecs.wear_near_look(v, kind, paint):
+		pass                                                  # w133-identity: the near car's exact colour, no random stripes
+	elif paint >= 0 and paint < VehicleSpecs.COLORS.size() and v.visual != null:
 		v.visual.set_paint(VehicleSpecs.COLORS[paint])
 		v.paint_i = paint
 	list.append(v)
@@ -1124,6 +1128,13 @@ func _spawn_point(pt: Dictionary, ppos: Vector3, fixed: bool) -> bool:
 		if v.craft != null and pos.y > v.global_position.y + 0.5:      # a pad in the air (the roof of a tower): the aircraft stands on it, not on the street below
 			v.global_position.y = pos.y + 0.05
 		v.set_meta(&"spawn_id", id)
+		if VehicleSpecs.identity_on and v.visual != null:
+			var ci := absi(hash(String(id))) % VehicleSpecs.COLORS.size()      # w133-identity: a spawn point's vehicle wears the same paint every time it streams in (was random)
+			v.visual.set_paint(VehicleSpecs.COLORS[ci])
+			v.paint_i = ci
+			var lr := RandomNumberGenerator.new()
+			lr.seed = hash(String(id))
+			v.visual.randomize_look(lr)
 		if fixed:
 			v.set_meta(&"fixed", true)
 			v.set_meta(&"hold", true)

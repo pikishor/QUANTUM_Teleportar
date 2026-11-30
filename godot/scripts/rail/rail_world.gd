@@ -11,6 +11,7 @@ extends Node3D
 ##  * A tunnel light follows the hero inside a tube.
 ## Tests ask `stats()`, `train(id)`, `ensure_near(pos)`, `set_clock(t)`.
 
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const SHOW_RANGE := 650.0
 const BUILD_RANGE := 1000.0
 const EVICT_MARGIN := 80.0               ## a built chunk this far beyond BUILD_RANGE (its colliders: beyond COLLIDER_RANGE) is freed again; a small margin keeps the streamed state a function of where the hero stands
@@ -133,6 +134,7 @@ func _build_chunk(ch: Dictionary) -> void:
 	mi.visibility_range_end_margin = 30.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	add_child(mi)
+	PopFade.distance_fade(mi, SHOW_RANGE, 100.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	ch["node"] = mi
 	ch["built"] = true
 	ch["tris"] = int(res["tris"])
@@ -277,6 +279,7 @@ func _lamp(parent: Node3D, pos: Vector3, size: float) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = SIGNAL_RANGE
 	parent.add_child(mi)
+	PopFade.distance_fade(mi, SIGNAL_RANGE, 60.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	return mi
 
 
@@ -315,6 +318,7 @@ func _make_gate(r: Dictionary, c: Dictionary) -> void:
 			seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			seg.visibility_range_end = SIGNAL_RANGE
 			pivot.add_child(seg)
+			PopFade.distance_fade(seg, SIGNAL_RANGE, 60.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 		var lamp := _lamp(pivot, Vector3(0.0, 0.0, -arm_len + 0.25), 0.34)
 		lamp.basis = Basis(Vector3.UP, 0.0)
 		lamps.append(lamp)
@@ -379,6 +383,7 @@ func _make_label(r: Dictionary, st: Dictionary) -> void:
 	var under: bool = bool(st["underground"])
 	lab.position = (pa[0] as Vector3) + rt * (RailNet.HALF_SEP * float(pa[2]) + 5.8) + Vector3(0.0, RailNet.PLATFORM_Y + (3.6 if not under else 4.4), 0.0)
 	add_child(lab)
+	PopFade.distance_fade(lab, 280.0, 50.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 
 
 # --- the frame -------------------------------------------------------------------------------------------------------------------------

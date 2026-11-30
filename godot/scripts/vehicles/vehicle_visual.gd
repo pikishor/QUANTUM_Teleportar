@@ -469,6 +469,15 @@ func randomize_look(rng: RandomNumberGenerator) -> void:
 		v2.randomize_look(rng)
 
 
+## w133-identity: the plain look of a street car (no random racing stripes, light road dirt): what the near-car shader draws, so a promoted car does not gain stripes.
+func plain_look() -> void:
+	if v2 != null:
+		v2.set_dirt(0.05)
+		var spec: Dictionary = VehicleSpecs.SPECS.get(_kind, {})
+		if not spec.has("livery"):
+			v2.set_livery(0)
+
+
 ## A hit tears a body part off (Cars v2: bumper, hood, trunk lid, door): returns the part's name, or &"" for the older art and when nothing was left to tear.
 func tear_part_at(at: Vector3) -> StringName:
 	if v2 == null:
@@ -602,9 +611,10 @@ func _make_mirror_source(src: MeshInstance3D) -> MeshInstance3D:
 
 
 ## The paint: `color` times the lift DynamicFill gave the surface (so a dark vertex-coloured model still reads), only on the Body surface.
-func set_paint(color: Color) -> void:
+func set_paint(color: Color, exact := false) -> void:
 	if v2 != null:
-		color = VehicleSpecs.paint_for(_kind, color)
+		if not exact:
+			color = VehicleSpecs.paint_for(_kind, color)       # w133-identity: `exact` = this very colour (a promoted street car keeps the colour it was drawn in)
 		v2.set_paint(color)
 		_base_col = color * VehicleSpecs.PAINT_GAIN
 		damage_look = 0.0
@@ -613,7 +623,8 @@ func set_paint(color: Color) -> void:
 		return
 	if _body_mat == null:
 		return
-	color = VehicleSpecs.paint_for(_kind, color)            # taxis, vans, trucks and Vael patrols wear their own palettes (a husk's colour passes through)
+	if not exact:
+		color = VehicleSpecs.paint_for(_kind, color)            # taxis, vans, trucks and Vael patrols wear their own palettes (a husk's colour passes through)
 	var c := color * VehicleSpecs.PAINT_GAIN
 	_body_mat.albedo_color = Color(c.r * _lift, c.g * _lift, c.b * _lift, 1.0)
 	_body_mat.emission = color

@@ -12,6 +12,7 @@ extends Node3D
 
 const MB := preload("res://scripts/world/mesh_builder.gd")
 
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const CH := 120.0
 const BUILD_R: Array[float] = [165.0, 260.0, 320.0]
 const FREE_EXTRA := 90.0
@@ -173,8 +174,23 @@ func _process(delta: float) -> void:
 
 
 ## One round of streaming around `p`: builds at most `budget` chunks (and one far mesh), frees what is out of range.
+var _ahead_p := Vector3.INF                        ## w133-popin: where the hero was at the last stream, for the look-ahead
+var _ahead_t := 0
+
+
 func _stream(p: Vector3, budget: int) -> void:
 	var br := BUILD_R[quality]
+	var ahead := Vector3.ZERO
+	if PopFade.on:
+		br = maxf(br, NEAR_END[quality] + CH * 0.22 + 15.0)        # w133-popin (+ CH / 2 below: the chunk centre lies within NEAR_END + 0.72 CH + 15 m): a chunk is standing before any of its pixels comes within NEAR_END (it popped in at 186-247 m: built when its centre was 225 m off)
+		var now := Time.get_ticks_msec()
+		if _ahead_p.is_finite() and now > _ahead_t:
+			ahead = (p - _ahead_p) / (float(now - _ahead_t) / 1000.0) * 2.0      # stream two seconds ahead in the direction of travel (a car at 40 m/s, a flight)
+			ahead.y = 0.0
+			if ahead.length() > 160.0:
+				ahead = ahead.normalized() * 160.0
+		_ahead_p = p
+		_ahead_t = now
 	var in_city := maxf(absf(p.x), absf(p.z)) < CityLayout.HALF - 40.0         # the towns lie beyond the city: from inside it they hide behind the buildings, and the city's own draw budget must not pay for them
 	var far_made := 0
 	for id in towns.keys():
@@ -206,6 +222,9 @@ func _stream(p: Vector3, budget: int) -> void:
 				var key := cj * 100 + ci
 				var centre := Vector2(org.x + (float(ci) + 0.5) * CH, org.y + (float(cj) + 0.5) * CH)
 				var dc := centre.distance_to(Vector2(loc.x, loc.z))
+				if ahead != Vector3.ZERO:
+					var la := _to_local(t, p + ahead)
+					dc = minf(dc, centre.distance_to(Vector2(la.x, la.z)) + 20.0)
 				if dc < br + CH * 0.5 and not (t["chunks"] as Dictionary).has(key):
 					want.append([dc, ci, cj])
 		want.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
@@ -316,6 +335,7 @@ func _build_chunk(t: Dictionary, ci: int, cj: int) -> void:
 		spin.material_override = SettlementKit.material()
 		spin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(spin)
+		PopFade.near_piece(spin, NEAR_END[quality], FADE)    # w133-popin: the rotor goes with its chunk (it popped in when the chunk was built)
 		var rr := {"node": spin, "axis": rt["axis"], "speed": float(rt["speed"])}
 		(rec["rotors"] as Array).append(rr)
 		rotors.append(rr)
@@ -349,6 +369,7 @@ func _style_chunk(rec: Dictionary) -> void:
 	mi.visibility_range_end = NEAR_END[quality]
 	mi.visibility_range_end_margin = FADE
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	PopFade.near_piece(mi, NEAR_END[quality], FADE)          # w133-popin: FADE_SELF is a hard cut on the phone's renderer: a dithered hand-over to the far town instead
 
 
 func _build_far(t: Dictionary) -> void:
@@ -373,6 +394,7 @@ func _style_far(mi: MeshInstance3D) -> void:
 	mi.visibility_range_begin_margin = FADE
 	mi.visibility_range_end = FAR_END[quality]
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	PopFade.far_piece(mi, NEAR_END[quality], FADE, FAR_END[quality], 200.0)      # w133-popin
 
 
 func _spin_rotors(delta: float) -> void:

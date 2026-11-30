@@ -97,6 +97,7 @@ const Dodge := preload("res://scripts/ambient/crowd_dodge.gd")
 var _sit := PackedByteArray()            ## w123-life: 1 = a pinned person sits on a bench (StreetLife): the shader seats them (INSTANCE_CUSTOM.w bit 2)
 var _pin := PackedByteArray()            ## 1: a stall vendor, stands where it is (StreetVendors) until scared, shot or the hero leaves
 var _gy := PackedFloat32Array()          ## ground height under a pinned person (0 in the city; the folk of the outskirts towns stand on their pads: SettlementFolk, wave 112)
+var life := PackedInt32Array()          ## w133-identity: +1 each time slot i becomes a new person (a spawn, a vendor / sitter pin): CitizenActors keeps one look for one life
 var _seed0 := PackedFloat32Array()       ## the slot's own seed (a vendor borrows the vendor look)
 var _cam_fwd := Vector2.ZERO             ## flat camera forward (spawn bias), set every step
 var _hide := PackedByteArray()           ## 1: this person is drawn by a real 3D actor (CitizenActors), the MultiMesh skips them
@@ -132,6 +133,7 @@ func build(light_map: Texture2D) -> void:
 	_dodge.resize(BUILT)
 	_gy.resize(BUILT)
 	_seed0.resize(BUILT)
+	life.resize(BUILT)
 	for a: PackedFloat32Array in [_cower, _goal, _hp, _dying, _fall]:
 		a.resize(BUILT)
 	_hp.fill(HP)
@@ -497,17 +499,26 @@ func alive_count() -> int:
 func claim_slot(center: Vector3) -> int:
 	var best := -1
 	var best_d := -1.0
+	var cam: Camera3D = Game.camera if VehicleSpecs.identity_on and is_instance_valid(Game.camera) and Game.camera.is_inside_tree() else null
 	for i in count:
 		if _pin[i] != 0 or _hide[i] != 0 or _dying[i] > 0.0:
 			continue
 		if _alive[i] == 0:
 			return i
+		if cam != null and seen(cam, i):
+			continue                                         # w133-identity: a person the hero sees is never taken away (to stand behind a stall in another look); W133_OLD=1: the farthest, seen or not
 		var p := _position(i) - center
 		var d := p.x * p.x + p.z * p.z
 		if d > best_d:
 			best_d = d
 			best = i
 	return best
+
+
+## w133-identity: person `i` is in view of `cam` (in the frustum, within 400 m).
+func seen(cam: Camera3D, i: int) -> bool:
+	var p := _position(i) + Vector3(0.0, 1.0, 0.0)
+	return cam.global_position.distance_squared_to(p) < 160000.0 and cam.is_position_in_frustum(p)
 
 
 ## Person `i` becomes the vendor of a stall: stands on sidewalk line `lat` of axis `axis` at `u`, offset `off` from the line, facing sideways towards the road (`face` +1 / -1).
@@ -534,6 +545,7 @@ func pin_vendor(i: int, axis: int, lat: float, u: float, off: float, face: int, 
 	_first[i] = 0
 	_pin[i] = 1
 	_seed[i] = seed_v
+	life[i] += 1
 
 
 func _unpin(i: int) -> void:
@@ -541,7 +553,8 @@ func _unpin(i: int) -> void:
 	_sit[i] = 0
 	if _pin[i] != 0:
 		_pin[i] = 0
-		_seed[i] = _seed0[i]
+		if not VehicleSpecs.identity_on:
+			_seed[i] = _seed0[i]                             # W133_OLD: the vendor turned into another person where he stood (w133-identity: he keeps his look until his next life)
 		if _idle[i] > 1.0e8:
 			_idle[i] = 0.0
 			_look[i] = LOOK_ALONG
@@ -745,6 +758,8 @@ func _spawn(i: int, c: Vector3, min_dist: float) -> bool:
 		_dying[i] = 0.0
 		_look[i] = LOOK_ALONG
 		_cower[i] = 0.0
+		life[i] += 1
+		_seed[i] = _seed0[i]                                 # a new person: the slot's own look (a former vendor's hat stays with the vendor's life)
 		_assign_goal(i)
 		if rng.randf() < GROUP_CHANCE:
 			_spawn_group(i)
@@ -778,6 +793,9 @@ func _spawn_group(i: int) -> void:
 		_idle[j] = stay + rng.randf_range(-2.0, 3.0)
 		_reg[j] = _region(_u[j])
 		_alive[j] = 1
+		life[j] += 1
+		if VehicleSpecs.identity_on:
+			_seed[j] = _seed0[j]
 		_hp[j] = HP
 		_dying[j] = 0.0
 		_look[j] = LOOK_ALONG

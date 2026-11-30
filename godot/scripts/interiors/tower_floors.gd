@@ -12,6 +12,7 @@ extends Node3D
 ## For w121-lifts: `current()` describes the open tower (levels, shaft, LIFT_BAY: a free 2.4 x 2.6 m bay beside the stairwell on every floor).
 
 const SHADER := preload("res://assets/shaders/tower_floors.gdshader")
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const PropCols := preload("res://scripts/world/city_colliders.gd")
 const MIN_H := 24.0
 const NEAR := 30.0
@@ -415,10 +416,12 @@ func open(tw: Dictionary) -> void:
 	_mesh.name = "TowerMesh"
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh.material_override = _mat
+	_mesh.set_meta(&"pop_same", true)                     # w133-popin: a floor change rebuilds the rooms inside; the outside (shell, stair house, parapet) stays the same (tests/popin_lib.gd)
 	add_child(_mesh)
 	_build_shell()
 	_build_mesh()
 	_build_rooms()
+	PopFade.fade_in(_mesh)                               # w133-popin: ... and dissolve in (they appeared in one frame at 30-47 m, seen from the street and in flight)
 
 
 func close() -> void:
@@ -428,6 +431,9 @@ func close() -> void:
 	_set_city_boxes((_cur["lot"] as CityLayout.Lot).index, false)
 	for n in [_mesh, _body, _room_body]:
 		if n != null and is_instance_valid(n):
+			if n == _mesh and PopFade.on and n.is_inside_tree():
+				PopFade.fade_out_free(n)                # w133-popin: the roof's stair house and parapet dissolve out (they vanished in one frame at 42 m)
+				continue
 			remove_child(n)
 			n.queue_free()
 	_mesh = null
@@ -1175,6 +1181,9 @@ func _build_mesh() -> void:
 		gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ga)
 		var gi := MeshInstance3D.new()
 		gi.name = "TowerGlass"
+		gi.set_meta(&"pop_same", true)
+		if _mesh.transparency > 0.0:
+			gi.transparency = _mesh.transparency
 		gi.mesh = gm
 		gi.material_override = StreetDetail.glass_material()
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

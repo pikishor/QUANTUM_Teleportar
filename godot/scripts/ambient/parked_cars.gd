@@ -231,7 +231,7 @@ func _gen_cell(i: int, j: int) -> void:
 					continue
 				if StreetDetail.on and _at_bus_stop(x, z):
 					continue                                                # w1242-street: the bays at a bus stop stay free: the bus pulls in there                                                # w123-clutter: no kerb car across a door's lane                                                # wave 121 (w121-lifts): the kerb in front of a tower's lift stays free
-				var kind := NearTraffic.pick_kind(zone, night, _hash(road, seg * 7 + side, n, 19))
+				var kind := NearTraffic.pick_kind(zone, 0.0 if VehicleSpecs.identity_on else night, _hash(road, seg * 7 + side, n, 19))     # w133-identity: the bay's car is the same kind at every hour (the hour only adds cars)
 				if kind in NO_KINDS:
 					kind = 0
 				_add(x, z, heading + (_hash(road, seg, n, 23) - 0.5) * 0.06, kind, int(_hash(road, seg, n, 29) * 8.0) % 8, key)
@@ -625,7 +625,9 @@ func promote(i: int) -> Vehicle:
 		if _body_of[k] == i:
 			(_bodies[k].get_child(0) as CollisionShape3D).disabled = true
 			_body_of[k] = -1
-	if v.visual != null and _paint[i] < VehicleSpecs.COLORS.size():
+	if VehicleSpecs.wear_near_look(v, kind, _paint[i]):
+		pass                                                   # w133-identity: the decor car's exact colour (VehicleSpecs.near_paint), no random stripes
+	elif v.visual != null and _paint[i] < VehicleSpecs.COLORS.size():
 		v.visual.set_paint(VehicleSpecs.COLORS[_paint[i]])
 		v.paint_i = _paint[i]
 	promoted += 1

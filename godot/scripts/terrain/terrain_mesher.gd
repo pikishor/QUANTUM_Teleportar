@@ -8,7 +8,7 @@ extends RefCounted
 const ROAD_VERGE_NEAR := 70.0      ## the verge weight is only computed this close to a road (saves the road query elsewhere)
 
 
-static func build(x0: float, z0: float, size: float, cells: int, skirt: float, sink: float, want_faces: bool) -> Dictionary:
+static func build(x0: float, z0: float, size: float, cells: int, skirt: float, sink: float, want_faces: bool, morph_steps := Vector2i.ZERO) -> Dictionary:
 	var cell := size / float(cells)
 	var n1 := cells + 1
 	var n3 := cells + 3
@@ -45,6 +45,7 @@ static func build(x0: float, z0: float, size: float, cells: int, skirt: float, s
 			max_y = maxf(max_y, h - sink)
 	var idx := PackedInt32Array()
 	var faces := PackedVector3Array()
+	var anc0 := _ancestors(morph_steps)
 	idx.resize(cells * cells * 6)
 	var w := 0
 	for j in cells:
@@ -53,8 +54,12 @@ static func build(x0: float, z0: float, size: float, cells: int, skirt: float, s
 			var b := a + 1
 			var c2 := a + n1
 			var d := c2 + 1
-			# the diagonal follows the surface (the shorter one), so ridges are not cut by it
-			if absf(verts[a].y - verts[d].y) <= absf(verts[b].y - verts[c2].y):
+			# the diagonal follows the surface (the shorter one), so ridges are not cut by it; w133-popin: with a geomorph a cell on the diagonal of its coarser
+			# parent takes the parent's diagonal (else the morphed mesh folds across the parent's crease and is not the parent's surface)
+			var main_diag := absf(verts[a].y - verts[d].y) <= absf(verts[b].y - verts[c2].y)
+			if morph_steps != Vector2i.ZERO:
+				main_diag = _orient(hs, n3, cells, i, j, 1, anc0)
+			if main_diag:
 				idx[w] = a
 				idx[w + 1] = b
 				idx[w + 2] = d
@@ -116,7 +121,92 @@ static func build(x0: float, z0: float, size: float, cells: int, skirt: float, s
 			s += 12
 		idx.append_array(sk)
 		min_y -= skirt
-	return {"verts": verts, "norms": norms, "colors": cols, "idx": idx, "faces": faces, "min_y": min_y, "max_y": max_y, "cell": cell}
+	var out := {"verts": verts, "norms": norms, "colors": cols, "idx": idx, "faces": faces, "min_y": min_y, "max_y": max_y, "cell": cell}
+	if morph_steps != Vector2i.ZERO:
+		out["morph"] = _morph_targets(hs, n3, cells, verts.size(), morph_steps, skirt)
+	return out
+
+
+## w133-popin (GEOMORPH): for every vertex the height the same spot has on the grid `steps.x` times coarser (the next detail level) and `steps.y` times coarser
+## (the far tiles), each interpolated over the coarse cell's own two triangles (the same shorter-diagonal rule as above), so a vertex shader can slide a chunk
+## into exactly the shape of the level that replaces it before the swap (assets/shaders/terrain.gdshader). Skirt vertices follow their border vertex.
+static func _morph_targets(hs: PackedFloat32Array, n3: int, cells: int, nverts: int, steps: Vector2i, skirt: float) -> PackedVector2Array:
+	var n1 := cells + 1
+	var anc := _ancestors(steps)
+	var uv2 := PackedVector2Array()
+	uv2.resize(nverts)
+	for j in n1:
+		for i in n1:
+			uv2[j * n1 + i] = Vector2(_coarse_h(hs, n3, cells, i, j, steps.x, anc), _coarse_h(hs, n3, cells, i, j, steps.y, anc))
+	if nverts > n1 * n1:                                   # the skirt ring, in the order it was appended
+		var ring: Array[int] = []
+		for i in n1:
+			ring.append(i)
+		for j in range(1, n1):
+			ring.append(j * n1 + cells)
+		for i in range(cells - 1, -1, -1):
+			ring.append(cells * n1 + i)
+		for j in range(cells - 1, 0, -1):
+			ring.append(j * n1)
+		for r in ring.size():
+			uv2[n1 * n1 + r] = uv2[ring[r]] - Vector2(skirt, skirt)
+	return uv2
+
+
+## The coarser grids above a cell of step 1 (2, 4 ...), from the morph steps (x: next level, y: far tiles).
+static func _ancestors(steps: Vector2i) -> Array[int]:
+	var out: Array[int] = []
+	var s := 2
+	while s <= maxi(steps.x, steps.y):
+		out.append(s)
+		s *= 2
+	return out
+
+
+## True when the cell of step `st` at (i0, j0) is split along a-d (the main diagonal). A cell on its parent's diagonal follows the parent (recursively up `anc`), any
+## other cell takes the shorter diagonal of its own corners (the rule of the far tiles, the top level).
+static func _orient(hs: PackedFloat32Array, n3: int, cells: int, i0: int, j0: int, st: int, anc: Array[int]) -> bool:
+	var ha := hs[(j0 + 1) * n3 + i0 + 1]
+	var hb := hs[(j0 + 1) * n3 + i0 + st + 1]
+	var hc := hs[(j0 + st + 1) * n3 + i0 + 1]
+	var hd := hs[(j0 + st + 1) * n3 + i0 + st + 1]
+	var own := absf(ha - hd) <= absf(hb - hc)
+	var big := -1
+	for a in anc:
+		if a == st * 2:
+			big = a
+	if big < 0 or big > cells:
+		return own
+	var p0 := mini((i0 / big) * big, cells - big)
+	var q0 := mini((j0 / big) * big, cells - big)
+	var pm := _orient(hs, n3, cells, p0, q0, big, anc)
+	var li := (i0 - p0) / st
+	var lj := (j0 - q0) / st
+	if pm and li == lj:
+		return true
+	if not pm and li != lj:
+		return false
+	return own
+
+
+static func _coarse_h(hs: PackedFloat32Array, n3: int, cells: int, i: int, j: int, st: int, anc: Array[int] = []) -> float:
+	if st <= 1:
+		return hs[(j + 1) * n3 + i + 1]
+	var i0 := mini((i / st) * st, cells - st)
+	var j0 := mini((j / st) * st, cells - st)
+	var fx := float(i - i0) / float(st)
+	var fz := float(j - j0) / float(st)
+	var ha: float = hs[(j0 + 1) * n3 + i0 + 1]
+	var hb: float = hs[(j0 + 1) * n3 + i0 + st + 1]
+	var hc: float = hs[(j0 + st + 1) * n3 + i0 + 1]
+	var hd: float = hs[(j0 + st + 1) * n3 + i0 + st + 1]
+	if _orient(hs, n3, cells, i0, j0, st, anc):
+		if fx >= fz:
+			return ha + fx * (hb - ha) + fz * (hd - hb)
+		return ha + fz * (hc - ha) + fx * (hd - hc)
+	if fx + fz <= 1.0:
+		return ha + fx * (hb - ha) + fz * (hc - ha)
+	return hd + (1.0 - fx) * (hc - hd) + (1.0 - fz) * (hb - hd)
 
 
 ## An ArrayMesh from `build` output (main thread).
@@ -127,6 +217,12 @@ static func to_mesh(d: Dictionary) -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = d["norms"]
 	arr[Mesh.ARRAY_COLOR] = d["colors"]
 	arr[Mesh.ARRAY_INDEX] = d["idx"]
+	if d.has("morph"):                                      # w133-popin: UV2 = the coarse heights, UV.x = 1 marks a morphing chunk
+		arr[Mesh.ARRAY_TEX_UV2] = d["morph"]
+		var flag := PackedVector2Array()
+		flag.resize((d["verts"] as PackedVector3Array).size())
+		flag.fill(Vector2(1.0, 0.0))
+		arr[Mesh.ARRAY_TEX_UV] = flag
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return mesh

@@ -11,6 +11,7 @@ extends Node3D
 ## The focus is the player (the camera when there is none). `settle(pos)` builds everything around a point at once (tests, teleports, cutscenes).
 ## API: height_at / normal_at / biome_at / surface_at / is_ground_ready / stats() / set_quality(level) / settle(pos) / fog_zone (0 in the city .. 1 far out).
 
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const CHUNK := 250.0
 const LOD0_CELLS := 32
 const LOD1_CELLS := 16
@@ -99,6 +100,8 @@ func _make_materials() -> void:
 		m.set_shader_parameter(&"snow_line", TerrainBase.SNOW_LINE)
 		m.set_shader_parameter(&"flat_col", TerrainTextures.flat_colors())
 	_mat_far.set_shader_parameter(&"hole", _hole)
+	_mat.set_shader_parameter(&"morph_band", morph_band())
+	_mat.set_shader_parameter(&"morph_sink", FAR_SINK - 0.25)        # the chunk stays a hand above the far tile it overlaps for a moment (no z-fight)
 
 
 ## One ribbon mesh per road (a few hundred triangles each; their AABBs are long, so a highway is one draw while you can see any of it).
@@ -136,6 +139,8 @@ func set_quality(level: int) -> void:
 		m.set_shader_parameter(&"layers", arr)
 		m.set_shader_parameter(&"tex_k", 1.0 if arr != null else 0.0)
 		m.set_shader_parameter(&"detail", 1.0 if quality >= 1 else 0.0)
+	if _mat != null:
+		_mat.set_shader_parameter(&"morph_band", morph_band())     # w133-popin
 	for rm in _road_mats:                                       # the gravel of the dirt tracks is layer 6 of the same array
 		rm.set_shader_parameter(&"layers", arr)
 		rm.set_shader_parameter(&"tex_k", 1.0 if arr != null else 0.0)
@@ -144,6 +149,19 @@ func set_quality(level: int) -> void:
 func r1() -> int:
 	return R1_BY_TIER[quality]
 
+
+## w133-popin GEOMORPH: how many own cells make one cell of the next coarser level and of the far tiles (TerrainMesher._morph_targets); zero = no morph (W133P_OLD=1).
+static func morph_steps(lod: int) -> Vector2i:
+	if not PopFade.on:
+		return Vector2i.ZERO
+	return Vector2i(LOD0_CELLS / LOD1_CELLS, roundi(FAR_TILE / float(FAR_CELLS) / (CHUNK / float(LOD0_CELLS)))) if lod == 0 else Vector2i(1, roundi(FAR_TILE / float(FAR_CELLS) / (CHUNK / float(LOD1_CELLS))))
+
+
+## w133-popin GEOMORPH bands (Chebyshev metres from the hero): a LOD0 chunk is swapped for LOD1 only once it lies a whole CHUNK from him (ring 2 of the focus chunk), and the far tiles
+## take over a LOD1 chunk at ring r1 + 1, which can lie (r1 - 1) chunks from him at that moment; each morph is complete a little inside that distance.
+func morph_band() -> Vector4:
+	var b := float(r1() - 1) * CHUNK
+	return Vector4(CHUNK * 0.52, CHUNK * 0.8, maxf(b * 0.76, CHUNK * 0.82), b * 0.96)
 
 # --- queries ------------------------------------------------------------------------------------------------------------------
 
@@ -223,6 +241,8 @@ func _process(_delta: float) -> void:
 	if f == Vector3.INF:
 		return
 	focus = f
+	if _mat != null and PopFade.on:
+		_mat.set_shader_parameter(&"morph_c", Vector2(f.x, f.z))         # w133-popin: the morph follows the hero, the rings of the streamer follow him too
 	var d := TerrainHeight.city_distance(f.x, f.z)
 	fog_zone = clampf(d / FOG_RAMP, 0.0, 1.0)
 	update(f)
@@ -351,7 +371,7 @@ func _start_job(key: int, lod: int) -> void:
 	var cells := LOD0_CELLS if lod == 0 else LOD1_CELLS
 	var skirt := SKIRT0 if lod == 0 else SKIRT1
 	var work := func() -> void:
-		var d := TerrainMesher.build(box.position.x, box.position.y, CHUNK, cells, skirt, 0.0, lod == 0)
+		var d := TerrainMesher.build(box.position.x, box.position.y, CHUNK, cells, skirt, 0.0, lod == 0, morph_steps(lod))
 		res["d"] = d
 	var id := -1
 	if threaded:
@@ -464,7 +484,9 @@ func _install(key: int, lod: int, d: Dictionary) -> void:
 		rec["node"] = mi
 		rec["body"] = null
 	mi.mesh = TerrainMesher.to_mesh(d)
-	mi.custom_aabb = AABB(Vector3(_chunk_box(c.x, c.y).position.x, float(d["min_y"]) - 1.0, _chunk_box(c.x, c.y).position.y), Vector3(CHUNK, float(d["max_y"]) - float(d["min_y"]) + 2.0, CHUNK))
+	mi.custom_aabb = AABB(Vector3(_chunk_box(c.x, c.y).position.x, float(d["min_y"]) - 4.0, _chunk_box(c.x, c.y).position.y), Vector3(CHUNK, float(d["max_y"]) - float(d["min_y"]) + 5.0, CHUNK))      # w133-popin: -4: the geomorph sinks it up to 2.25 m
+	if d.has("morph"):
+		mi.set_meta(&"pop_morph", true)                      # w133-popin: tests/popin_lib.gd: its swaps are geomorphed (checked in tests/test_popin_w133.gd)
 	rec["lod"] = lod
 	rec["faces"] = d["faces"] if lod == 0 else PackedVector3Array()
 	if rec.get("body") != null and lod != 0:
@@ -650,7 +672,7 @@ func settle_ground(p: Vector3) -> int:
 					_install(key, 0, (j["res"] as Dictionary)["d"])
 					built += 1
 					continue
-			var d := TerrainMesher.build(box.position.x, box.position.y, CHUNK, LOD0_CELLS, SKIRT0, 0.0, true)
+			var d := TerrainMesher.build(box.position.x, box.position.y, CHUNK, LOD0_CELLS, SKIRT0, 0.0, true, morph_steps(0))
 			_install(key, 0, d)
 			built += 1
 	for _k in keys.size() + 1:                                       # one collider per call: the hero's chunk and its near neighbours

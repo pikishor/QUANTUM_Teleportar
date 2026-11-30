@@ -435,6 +435,8 @@ static func terrain_groups(tw: Node) -> void:
 				root.add_child(gmi)
 			var first := meshes[0] as MeshInstance3D
 			gmi.material_override = first.material_override
+			if first.has_meta(&"pop_morph"):
+				gmi.set_meta(&"pop_morph", true)                # w133-popin: the joined chunks keep their geomorph (UV / UV2 survive SurfaceTool.append_from)
 			gmi.mesh = gm
 			var box := AABB()
 			for k2 in meshes.size():
@@ -497,6 +499,7 @@ static func _far_groups(tw: Node) -> void:
 			if gmi == null:
 				gmi = MeshInstance3D.new()
 				gmi.name = "FarBlock_" + gk
+				gmi.set_meta(&"pop_same", true)                 # w133-popin: a join of far tiles that are drawn already (tests/popin_lib.gd)
 				gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				gmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 				root.add_child(gmi)

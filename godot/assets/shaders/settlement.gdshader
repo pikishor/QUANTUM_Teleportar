@@ -10,6 +10,8 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 global uniform float wetness;
 global uniform float night;
 
+#include "res://assets/shaders/pop_fade.gdshaderinc"
+
 uniform float detail_near = 26.0;           // patterns are full strength inside this distance (metres) and gone at detail_far
 uniform float detail_far = 120.0;
 
@@ -33,6 +35,7 @@ void vertex() {
 }
 
 void fragment() {
+	pop_fade_clip(FRAGCOORD.xy, length(VERTEX));             // w133-popin: near chunks and the far town cross-fade by dither (no hard LOD cut on the phone)
 	int kind = int(floor(COLOR.a * 21.0 + 0.5));
 	vec3 base = pow(COLOR.rgb, vec3(2.2));                                 // the palette is authored in sRGB-looking values
 	vec2 q = UV;

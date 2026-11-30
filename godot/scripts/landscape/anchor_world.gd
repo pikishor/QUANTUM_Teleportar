@@ -10,6 +10,7 @@ extends Node3D
 
 const MODEL_PATH := "res://assets/models/land_props.glb"
 const SHADER_PATH := "res://assets/shaders/land_prop.gdshader"
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const SHOW := 1000.0
 const COLLIDERS := 10
 const STAGES := 11
@@ -166,6 +167,7 @@ func _mm(parent: Node3D, mesh_name: String, xfs: Array, centre: Vector3, custom 
 	mi.visibility_range_end_margin = 80.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	parent.add_child(mi)
+	PopFade.distance_fade(mi, SHOW, 130.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	_tris += _mesh_tris(mesh_name) * xfs.size()
 	return mi
 
@@ -243,6 +245,7 @@ func _build_lines() -> void:
 		wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wi.visibility_range_end = SHOW
 		site.add_child(wi)
+		PopFade.distance_fade(wi, SHOW, 130.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 		_tris += wires.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3
 
 
@@ -342,6 +345,7 @@ func _build_arches() -> void:
 		mi.visibility_range_end = SHOW
 		mi.visibility_range_end_margin = 80.0
 		site.add_child(mi)
+		PopFade.distance_fade(mi, SHOW, 130.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 		_tris += LandKit.tris(nm)
 		var body := StaticBody3D.new()
 		body.name = "ArchBody"

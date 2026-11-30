@@ -15,6 +15,7 @@ extends Node3D
 
 const BUILD_R := 1000.0
 const FREE_R := 1800.0
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const SHOW_RANGE := 1100.0
 const ARRIVE_EXTRA := 26.0                 ## a site is "reached" within r * 0.8 + this
 const USE_R := 3.2
@@ -128,6 +129,7 @@ func ensure_site(id: StringName) -> bool:
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	mi.visibility_range_end = SHOW_RANGE
 	root.add_child(mi)
+	PopFade.distance_fade(mi, SHOW_RANGE, 150.0)      # w133-popin: the site dissolves over the last 150 m (it was cut at 1100 m)
 	var body := StaticBody3D.new()
 	body.name = "Collision"
 	body.collision_layer = Game.L_WORLD
@@ -151,6 +153,7 @@ func ensure_site(id: StringName) -> bool:
 		rm.visibility_range_end = 300.0
 		rm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(rm)
+		PopFade.distance_fade(rm, 300.0, 45.0)      # w133-popin
 		rotors.append({"node": rm, "axis": r["axis"], "speed": r["speed"]})
 	var extra := 0
 	if StringName(s["kind"]) == &"crash":
@@ -161,6 +164,7 @@ func ensure_site(id: StringName) -> bool:
 		sc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sc.visibility_range_end = SHOW_RANGE
 		root.add_child(sc)
+		PopFade.distance_fade(sc, SHOW_RANGE, 150.0)      # w133-popin
 		extra += 1
 		var smoke := _smoke(Vector3(3.0, float(kit.get("crater_floor", -5.6)) + 6.0, 4.0))
 		root.add_child(smoke)
@@ -180,6 +184,7 @@ func ensure_site(id: StringName) -> bool:
 		portal.position = Vector3(0.0, 2.0, 9.6)
 		portal.visibility_range_end = 220.0
 		root.add_child(portal)
+		PopFade.distance_fade(portal, 220.0, 35.0)      # w133-popin
 	built[id] = {"root": root, "mesh": mi, "body": body, "rotors": rotors, "tris": int(kit["tris"]) + extra, "use": kit["use"], "lamps": kit["lamps"]}
 	return true
 
@@ -290,6 +295,7 @@ func _build_rails() -> void:
 		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		mi.visibility_range_end = 520.0
 		add_child(mi)
+		PopFade.distance_fade(mi, 520.0, 80.0)      # w133-popin: dissolves over the last metres of its range (it was cut in one frame; on the phone FADE_SELF is a hard cut too)
 		rails_tris += OutskirtsWorld.tri_count(m)
 		_rail_chunks[key] = mi
 

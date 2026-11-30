@@ -1,26 +1,66 @@
-# w133-identity (running)
+# w133-identity (done)
 
-agent id a2e01ca52212acfbb, 51 events, first activity 2026-11-29T22:08:01.962Z, last activity 2026-11-29T22:08:36.316Z
+agent id a2e01ca52212acfbb, 468 events, first activity 2026-11-29T22:08:01.962Z, last activity 2026-11-30T00:06:54.437Z
+
+## Final report
+
+w133-identity report I found 9 causes and fixed all of them. Every fix can be switched off with W133_OLD=1, which brings back the old code. The probe and the test use real fingers only, in the real main scene, with touch forced and reward cards on. **Probe:** tests/dev_w133_identity.gd walks, drives and flies past traffic; tests/identity_watch_w133.gd watches what is actually drawn and logs anything in view (frustum + 400 m) that changes kind, colour or look. - Old code, 45 s per phase: LOW 1 change, MED 15 (14 cars, 1 aircraft). - New code: 0 on LOW, 0 on MED. **Fixed:** 1. A street car becoming a real car (near, road and parked cars) changed colour and got random stripes and dirt. Example: a red van turned white, a white delivery van turned orange. It now keeps the exact colour and a plain look. 2. A parked car's kind depended on the hour, so the same bay held a different car at night. The hour now only adds cars. 3. Air traffic swapped an aircraft's model at the gate or pad while the hero watched. The swap now waits until the whole aircraft is out of view. 4. The aircraft model pool was keyed by kind only, so a reused model kept another flight's livery. It is now keyed by kind and livery. 5. A grounded aircraft that became a real one got a random paint. It now wears the model's livery. 6. Vehicles at fixed spawn points (tanks, helicopters, planes) got a new random paint each time they streamed in. Paint and look now come from the spawn point. 7. A crowd person within 22 m in view turned into a skinned actor of any look, and back. A person now keeps the form he was first seen in for his whole life. 8. Stalls and benches took a person the hero could see. They now take only unseen people. 9. A vendor leaving his stall turned into another person where he stood. He now keeps his look until his next life. **Proof:** tests/test_identity_w133.gd, 14 checks, about 76 s. New code passes all 14; old code fails 8 (cars, kerb, people, stall pick, heli lap, real-aircraft livery, aircraft in view, pool). The 22 related tests I ran all pass. **Frames:** the look bot tests/bot_w133_identity.gd renders at 1200x540. I looked at /tmp/claude-0/w133id/crop.png: in the old code a red street van turns white when it becomes a real van; in the new code it stays red. **Found, not fixed:** - At the hand-over the street-car mesh and the real model of the same kind still differ in shape; kind and colour are now kept. - Things vanishing and appearing in view (near cars cut at 42 m, real cars released at 124 m, spawns at 40 m) belong to w133-popin. - Bridge cars jump from one end of the bridge to the other. **Perf (machine load 12 to 16 from the other agent):** - LOW: draws 70, total 91, death 105 — OK. - MED: draws 113, total 135, 273k triangles, death 150 — OK, exactly at the 150 limit. - HIGH: no result in either allowed run (the bot did not finish under load). Both perf runs are used, so the integrator needs to rerun HIGH alone. - Airfield LOW helicopter view is 113 t...
 
 ## Last notes of the agent
 
 - 22:08:16 Now step 1: map the representations.
+- 22:25:03 Zero changes on new code at LOW and MED. Now run the permanent test, new then old.
+- 22:43:21 Update log, then render before/after frames.
+- 22:56:08 Only my hunks. Now run the related tests (3 in parallel, own XDG).
+- 22:56:12 Meanwhile, the HANDOFF section and log.
+- 23:03:37 All 22 pass. Now perf once (end).
 
 ## Recent steps (last 40)
 
-- 22:08:05 cat docs/sprint/progress/w133-identity.md; git status --short | head -50; df -h / | tail -1
-- 22:08:08 cat docs/ROUND7.md | head -80; echo ----; cat docs/OWNER_ROUND8.md | head -60; echo ----; grep -n "w133\|133" docs/PLAN_116_150.md | head
-- 22:08:09 awk '/Rules for every agent of the sprint/,0' docs/ROUND6.md | head -50; echo ----; grep -n "^## " docs/HANDOFF.md | tail -3
-- 22:08:11 sed -n 1787,1900p docs/HANDOFF.md; ls docs/sprint/progress/ | grep w133
-- 22:08:15 cat docs/sprint/progress/w133-popin.md; cat docs/sprint/progress/auto_w133-identity.md | head -30; ls docs/sprint/progress/ | grep w133; git status --short | head
-- 22:08:17 cd /home/user/QUANTUM_Teleportar/godot && ls scripts/ | head -80; ls scripts/*/ | wc -l; grep -rln "MultiMesh\|impostor\|cv2_near\|_near\b" scripts --include=*.gd | he...
-- 22:08:19 cd /home/user/QUANTUM_Teleportar/godot && ls scripts/vehicles scripts/npc scripts/world | head -200; wc -l scripts/vehicles/*.gd | sort -n | tail -30
-- 22:08:22 cd /home/user/QUANTUM_Teleportar/godot && sed -n 1,120p scripts/vehicles/traffic_field.gd
-- 22:08:25 cd /home/user/QUANTUM_Teleportar/godot && grep -rn "MultiMesh" scripts --include=*.gd | grep -iv "snake\|veg\|grass\|tree\|rain\|casing\|blast\|crate\|shop\|facade\|ro...
-- 22:08:28 cd /home/user/QUANTUM_Teleportar/godot && grep -rln "TrafficField.NEAR\|TrafficField.PATH\|TrafficField.PARKED\|TrafficField.BRIDGE" scripts | head; grep -rn "^class_n...
-- 22:08:31 cd /home/user/QUANTUM_Teleportar/godot && ls scripts/ambient; wc -l scripts/ambient/*.gd | sort -n | tail -25; sed -n 1,60p scripts/ambient/near_traffic.gd
-- 22:08:36 cd /home/user/QUANTUM_Teleportar/godot && grep -n "func \|color\|colour\|custom_data\|set_instance\|_kind\[\|_col\[" scripts/ambient/near_traffic.gd | head -150
+- 22:43:28 cd /home/user/QUANTUM_Teleportar/godot && sed -n 1,110p tests/bot_w131_testarea.gd
+- 22:43:42 /home/user/QUANTUM_Teleportar/godot/tests/bot_w133_identity.gd
+- 22:43:46 cd /home/user/QUANTUM_Teleportar/godot && for m in new old; do if [ $m = old ]; then export W133_OLD=1; else unset W133_OLD; fi; ID_OUT=/tmp/claude-0/w133id/shots_$m Q...
+- 22:50:20 cd /tmp/claude-0/w133id && python3 -c " from PIL import Image ims=[Image.open(f'shots_{m}/{s}.png').convert('RGB').resize((600,270)) for m in ('old','new') for s in ('...
+- 22:50:23 /tmp/claude-0/w133id/compare.png
+- 22:50:32 cd /home/user/QUANTUM_Teleportar/godot && python3 - <<'EOF' p='tests/bot_w133_identity.gd' s=open(p).read() s=s.replace(''' for f in 90: for i in slots:''',''' var cam...
+- 22:55:56 /tmp/claude-0/w133id/compare.png
+- 22:55:58 cd /tmp/claude-0/w133id && python3 -c " from PIL import Image ims=[Image.open(f'shots_{m}/{s}.png').convert('RGB').crop((200,180,760,360)) for m in ('old','new') for s...
+- 22:56:00 /tmp/claude-0/w133id/crop.png
+- 22:56:04 cd /home/user/QUANTUM_Teleportar/godot && grep -l "AirTraffic\|CitizenActors\|claim_slot\|ParkedCars\|spawn_promoted\|promote_near\|_next_kind\|kinds_flown\|paint_i\|s...
+- 22:56:07 cd /home/user/QUANTUM_Teleportar/godot && git diff --stat scripts/ambient scripts/npc scripts/vehicles scripts/world/air_traffic.gd; git diff scripts/vehicles/vehicle_...
+- 22:56:11 cd /home/user/QUANTUM_Teleportar/godot && L="test_air_w126 test_airport_aircraft test_armour_w118 test_cars_v2 test_cars_v2_traffic test_cars_world_scale test_director...
+- 22:56:24 cat >> docs/HANDOFF.md <<'EOF' ## Wave 133 IDENTITY (agent w133-identity; log docs/sprint/progress/w133-identity.md; switch W133_OLD=1 = VehicleSpecs.identity_on false...
+- 22:56:27 python3 - <<'EOF' p='docs/sprint/progress/w133-identity.md' s=open(p).read() s=s.replace("NEXT (remaining): render before/after frames + look; run touched-file tests; ...
+- 22:56:30 until [ $(grep -c "RESULT\|^test_" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bko1viaoj.output) -ge 22 ]; do sleep 5; done;...
+- 23:03:38 cd /home/user/QUANTUM_Teleportar/godot && df -h / | tail -1; XDG_DATA_HOME=/tmp/claude-0/w133id/xperf PERF_CHECK=1 timeout 3000 tools/perf_report.sh 0 1 2 > /tmp/claud...
+- 23:03:41 until grep -q "^exit" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bvqc2jt3q.output; do sleep 10; done; cat /tmp/claude-0/-ho...
+- 23:13:45 until grep -q "^exit" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bvqc2jt3q.output; do sleep 10; done; cat /tmp/claude-0/-ho...
+- 23:13:47 tail -5 /tmp/claude-0/w133id/perf.txt; grep -E "draws=" /tmp/claude-0/w133id/perf.txt | head
+- 23:13:52 until grep -q "^exit" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bvqc2jt3q.output; do sleep 10; done; grep -E "PERF RESULT|...
+- 23:23:55 grep -E "PERF RESULT|AIRFIELD|PASS|FAIL" /tmp/claude-0/w133id/perf.txt | cut -c1-260 | tail -12; ps aux | grep -c "[p]erf_report"
+- 23:23:58 until ! pgrep -f perf_report >/dev/null; do sleep 10; done; grep -E "PERF RESULT|AIRFIELD|verdict|PASS|FAIL" /tmp/claude-0/w133id/perf.txt | cut -c1-200 | tail -15; ca...
+- 23:24:00 until ! pgrep -f perf_report >/dev/null; do sleep 10; done; echo done
+- 23:34:02 grep -E "PERF RESULT|AIRFIELD|verdict" /tmp/claude-0/w133id/perf.txt | cut -c1-200 | tail -12; ps aux | grep "[g]odot" | wc -l; uptime
+- 23:34:06 grep -iE "air|over|budget|worst|view" /tmp/claude-0/w133id/perf.txt | grep -v "^PERF death_series" | tail -25 | cut -c1-220
+- 23:34:13 cd /home/user/QUANTUM_Teleportar/godot && grep -n "static func far_merge" -A30 scripts/world/air_draws.gd | head -45
+- 23:34:17 cd /home/user/QUANTUM_Teleportar/godot && head -15 tools/air_perf.sh; pgrep -f perf_report | wc -l
+- 23:34:20 until ! pgrep -f perf_report >/dev/null; do sleep 15; done; grep -E "PERF RESULT|PERF AIR tier=|FAIL:" /tmp/claude-0/w133id/perf.txt | cut -c1-200 | tail -12
+- 23:34:24 python3 - <<'EOF' p='docs/sprint/progress/w133-identity.md' s=open(p).read() s=s.replace("NEXT (remaining): read related test results; perf (once, end).","""- related ...
+- 23:34:28 until ! pgrep -f perf_report >/dev/null; do sleep 15; done; echo finished
+- 23:44:30 until ! pgrep -f perf_report >/dev/null; do sleep 15; done; grep -E "PERF RESULT|PERF AIR tier=|FAIL:" /tmp/claude-0/w133id/perf.txt | cut -c1-200 | tail -12
+- 23:53:53 cd /home/user/QUANTUM_Teleportar/godot && (XDG_DATA_HOME=/tmp/claude-0/w133id/xa1 AIR_VIEWS=heli timeout 1500 tools/air_perf.sh 0 > /tmp/claude-0/w133id/air_new.txt 2>...
+- 23:53:55 until ! pgrep -f air_perf >/dev/null; do sleep 15; done; grep -h "AIR VIEW heli\|RESULT" /tmp/claude-0/w133id/air_new.txt /tmp/claude-0/w133id/air_old.txt
+- 23:59:21 uptime; cd /home/user/QUANTUM_Teleportar/godot && sed -n 1,30p tools/perf_report.sh | grep -n "AIR\|air_perf\|SKIP" | head
+- 23:59:23 cd /home/user/QUANTUM_Teleportar/godot && XDG_DATA_HOME=/tmp/claude-0/w133id/xperf2 PERF_CHECK=1 PERF_AIR=0 timeout 1700 tools/perf_report.sh 2 > /tmp/claude-0/w133id/...
+- 23:59:27 python3 - <<'EOF' p='docs/sprint/progress/w133-identity.md' s=open(p).read() s=s.replace("NEXT: A/B air heli LOW; second (last) perf run if needed.","""- A/B AIR_VIEWS...
+- 23:59:29 until ! pgrep -f perf_report >/dev/null; do sleep 15; done; grep "PERF RESULT\|death_worst" /tmp/claude-0/w133id/perf2.txt | cut -c1-260
+- 00:06:36 grep -iE "error|timed out|SCRIPT|staged" /tmp/claude-0/w133id/perf2.txt | grep -v "leak\|RID\|never freed" | head -10; tail -5 /tmp/claude-0/w133id/perf2.txt
+- 00:06:41 python3 - <<'EOF' p='docs/sprint/progress/w133-identity.md' s=open(p).read() s=s.replace("NEXT: read perf2, final report.","""- perf run 2: HIGH NO_RESULT again (bot d...
+- 00:06:54 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
-- (none)
+- godot/tests/identity_watch_w133.gd
+- godot/tests/dev_w133_identity.gd
+- godot/tests/test_identity_w133.gd
+- godot/tests/bot_w133_identity.gd
