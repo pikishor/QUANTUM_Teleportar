@@ -28,6 +28,7 @@ varying flat float v_hood;
 varying flat float v_arch;
 varying flat float v_piece;
 varying flat float v_mark;
+varying flat float v_chide;              // w133-critic: share of the pixels dissolved (INSTANCE_CUSTOM.w = flags + 8 x 15 steps of it, AmbientCrowd._fill)
 varying float v_ly;
 varying float v_surface;
 varying float v_shade;
@@ -92,7 +93,9 @@ vec3 rot_xz(vec3 v, float a) {                          // yaw about the vertica
 void vertex() {
 	float seed = INSTANCE_CUSTOM.x;
 	float amp = INSTANCE_CUSTOM.z;
-	float flags = INSTANCE_CUSTOM.w;
+	float chq = floor(INSTANCE_CUSTOM.w / 8.0 + 0.001);
+	float flags = INSTANCE_CUSTOM.w - 8.0 * chq;
+	v_chide = chq / 15.0;
 	int arch = archetype_of(seed);
 	float h1 = fract(seed * 37.17 + 0.13);
 	float h2 = fract(seed * 91.71 + 0.37);
@@ -310,6 +313,13 @@ void vertex() {
 }
 
 void fragment() {
+	if (v_chide > 0.0) {                                    // w133-critic: screen-door dissolve (ring edge, first second of a new person)
+		ivec2 cq = ivec2(mod(FRAGCOORD.xy, 4.0));
+		const float cm[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+		if (v_chide >= (cm[cq.x + cq.y * 4] + 0.5) / 16.0) {
+			discard;
+		}
+	}
 	float s = v_surface;
 	int arch = int(v_arch + 0.5);
 	int piece = int(v_piece + 0.5);

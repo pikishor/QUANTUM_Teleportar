@@ -13,6 +13,18 @@ uniform vec4 light_rect = vec4(-1104.0, -1104.0, 2208.0, 2208.0);
 varying flat vec3 v_paint;
 varying flat vec3 v_pool;
 varying flat float v_brake;
+varying flat float v_hide;               // w133-critic: share of the pixels dissolved (INSTANCE_CUSTOM.w = lamps + 2 x 15 steps of it, NearTraffic.fade_code)
+
+// w133-critic: screen-door dissolve near the draw radius (a car fades out / in over the last metres instead of a one-frame cut).
+void near_hide_clip(vec2 fc, float hide) {
+	if (hide > 0.0) {
+		ivec2 q = ivec2(mod(fc, 4.0));
+		const float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+		if (hide >= (m[q.x + q.y * 4] + 0.5) / 16.0) {
+			discard;
+		}
+	}
+}
 varying flat float v_lamps;
 varying flat float v_kind;
 varying float v_tag;

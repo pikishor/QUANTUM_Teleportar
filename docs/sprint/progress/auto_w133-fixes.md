@@ -1,6 +1,10 @@
-# w133-fixes (running)
+# w133-fixes (done)
 
-agent id ab135bc94deb4bd53, 856 events, first activity 2026-11-30T00:06:54.540Z, last activity 2026-11-30T03:09:54.913Z
+agent id ab135bc94deb4bd53, 865 events, first activity 2026-11-30T00:06:54.540Z, last activity 2026-11-30T03:20:06.865Z
+
+## Final report
+
+w133-fixes report. No commits. FIXED (a) Reload (player_weapon.gd; switch W133R_OLD=1). Every gun was fired by a real finger. - Problem 1: an empty gun only reloaded while FIRE was still held. Guns that fire on release (charge guns, bows) never reloaded by themselves. The same gap hit a quick-tapped last shot, a gun taken back by WEAPON mid-reload, and a gun after a car or after CONTINUE. Fix: it now reloads by itself whenever it is empty and has spare rounds. - Problem 2: a leftover burst fired rounds from the new magazine with no finger on FIRE. The reload now clears it. - Problem 3: with the demo's infinite ammo, RELOAD did nothing for all 199 guns. It now plays the reload. - Check: tests/test_reload_w133.gd, _b and _c (roster halves; sprint, FIRE held, swap, car, save/CONTINUE, demo). All PASS. With the old code, a FAILs 2 checks (92 guns + burst), b FAILs 1 (83 guns), c FAILs 4. (b) Cars inside rooms (switch W133S_OLD=1). - Cause 1: a sedan, or a bike, drove through the 1.8 m shop door into the shop. Fix: a door bar only vehicles hit, on shop and tower doors (vehicle.gd, shop_fronts.gd, tower_floors.gd). - Cause 2: the room stands on the city's east boundary road. The ENTER button's car check turned a nearby street car into a real car inside the room. Fix: no car check in a room, street paused, street cars stay hidden (vehicle_manager.gd, ambient_city.gd, vehicle.gd). - Check: tests/test_interior_seal_w133.gd PASSes 3 times; FAILs with the old code. (c) Railway look (switch W133RAIL_OLD=1). Each water bridge drew a second track (wood sleepers, round rails) over the line's own. That second track is gone (bridge_world.gd). The mine track now uses the railway's gauge, rails and sleepers (outskirts_kit.gd, rail_kit.gd). Sleeper colour is darker (rail_kit.gdshader). I looked at before/after frames of the bridge, a dry bridge and the mine track; these were rendered with the fallback renderer because Vulkan was unavailable. Check: tests/test_rail_w133.gd PASS; FAILs 3 with the old code. NOT FIXED - Main-line sleepers are shader stripes and are faint in bright light. - Drones fly through towers; rain shows inside a room for a moment. - test_shops_w122 logs a hero_verbs null error but passes. - About 1 in 240 quick RELOAD taps was missed once at 4x game speed; not reproduced at normal speed. - No AIM-held check on the street (there is no AIM button there). PERF (one run, loaded machine): city LOW/MED/HIGH OK (LOW draws=69, MED 113, HIGH 132). Airfield LOW is over: heli 118 vs 111. w133-identity reported the same overrun before my change. Airfield MED did not finish; HIGH hung and I stopped it. The integrator should rerun the airfield check alone. No limit raised. Related tests: 18 PASS. Log: docs/sprint/progress/w133-fixes.md. HANDOFF section added.
 
 ## Last notes of the agent
 
@@ -13,9 +17,6 @@ agent id ab135bc94deb4bd53, 856 events, first activity 2026-11-30T00:06:54.540Z,
 
 ## Recent steps (last 40)
 
-- 01:53:16 cd /home/user/QUANTUM_Teleportar/godot && grep -n "Basis(Vector3.UP\|rotation.y\|\"yaw\"\]" scripts/terrain/outskirts_world.gd | head -5
-- 01:53:24 cd /home/user/QUANTUM_Teleportar/godot && S=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad; (export RS_FRAMES=8 RS_HOUR=11...
-- 01:53:35 cd /home/user/QUANTUM_Teleportar/godot && sed -n 43,74p scripts/terrain/outskirts_kit.gd; grep -n "func _ready\|for b in Bridges\|_build(b)\|func ensure_built\|_build(...
 - 01:53:36 cd /home/user/QUANTUM_Teleportar/godot && sed -n 20,39p scripts/world/bridge_world.gd
 - 01:54:03 /home/user/QUANTUM_Teleportar/godot/tests/test_rail_w133.gd
 - 01:54:12 cd /home/user/QUANTUM_Teleportar/godot && tools/test.sh tests/test_rail_w133.gd 2>&1 | grep -E "PASS|FAIL|SCRIPT ERR|ERROR: .*res" | cut -c1-400; W133RAIL_OLD=1 tools/...
@@ -53,6 +54,9 @@ agent id ab135bc94deb4bd53, 856 events, first activity 2026-11-30T00:06:54.540Z,
 - 02:59:57 until grep -q "^EXIT" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf.txt; do sleep 10; done; grep -E "verdict|EXIT|FA...
 - 03:09:51 grep -E "verdict|EXIT|FAIL:" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf.txt | cut -c1-200 | tail -5; pgrep -af "a...
 - 03:09:54 until grep -q "^EXIT" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf.txt; do sleep 10; done; grep -E "verdict|EXIT|FA...
+- 03:19:48 tail -4 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/perf.txt | cut -c1-200; pgrep -af "air_perf|perf_report" | cut -c1-80
+- 03:19:55 pkill -f "tools/perf_report.sh 0 1 2"; pkill -f "tools/air_perf.sh 2"; cd /home/user/QUANTUM_Teleportar && cat >> docs/HANDOFF.md <<'EOF' - Perf (one PERF_CHECK=1 tool...
+- 03:20:06 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 

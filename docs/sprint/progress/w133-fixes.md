@@ -1,6 +1,6 @@
 # w133-fixes progress log
 GOAL: owner round 8 items 3 (reload), 5 (cars inside interior room), 6 (railway track consistency). Tests test_reload_w133(_b).gd, test_interior_seal_w133.gd, rail checks.
-STATUS: (a)(b)(c) DONE with checks. Running related tests (scratchpad related.txt), then perf once, HANDOFF section, report.
+STATUS: ALL DONE. Related tests PASS; perf city LOW/MED/HIGH OK; airfield LOW heli 118 OVER (pre-existing per w133-identity), MED/HIGH air did not finish under load. HANDOFF section written. Report sent.
 DONE:
 - godot/tests/dev_w133_reload.gd: logic probe of all 229 weapons (tick level): numbers sound; gaps found by touch test.
 - godot/scripts/player/player_weapon.gd (w133-fixes, switch W133R_OLD=1): (1) an empty magazine reloads by itself with the finger off FIRE

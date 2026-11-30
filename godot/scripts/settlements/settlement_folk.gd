@@ -101,6 +101,8 @@ func step(delta: float, center: Vector3) -> void:
 		if _slot.size() >= cap:
 			break
 		var e2: Dictionary = pair[1]
+		if crowd.has_method(&"spot_seen") and crowd.spot_seen(e2["pos"]):
+			continue                                     # w133-critic: nobody appears behind a stall the hero is looking at
 		var slot: int = crowd.claim_slot(center)
 		if slot < 0:
 			break

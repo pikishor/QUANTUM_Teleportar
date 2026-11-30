@@ -153,10 +153,12 @@ func _step_waiters(center: Vector3) -> void:
 		for j in ns:
 			if active >= wait_cap or _wslot[s * ns + j] >= 0 or (j == 2 and (s % 2) == 0) or _bad_w[s * ns + j] != 0:
 				continue
+			var w := wait_spot(sp, j)
+			if crowd.has_method(&"spot_seen") and crowd.spot_seen(Vector3(w[0], 0.0, w[1])):
+				continue                                 # w133-critic: nobody appears at a stop the hero is looking at
 			var slot: int = crowd.claim_slot(center)
 			if slot < 0:
 				return
-			var w := wait_spot(sp, j)
 			crowd.pin_sitter(slot, w[0], w[1], w[2], w[3], 2)
 			_wslot[s * ns + j] = slot
 			active += 1
@@ -200,6 +202,8 @@ func step(delta: float, center: Vector3) -> void:
 		var b := benches[k]
 		if (b.x - center.x) * (b.x - center.x) + (b.z - center.z) * (b.z - center.z) > r2:
 			continue
+		if crowd.has_method(&"spot_seen") and crowd.spot_seen(Vector3(b.x, 0.0, b.z)):
+			continue                                     # w133-critic: nobody appears on a bench the hero is looking at
 		var slot: int = crowd.claim_slot(center)
 		if slot < 0:
 			break

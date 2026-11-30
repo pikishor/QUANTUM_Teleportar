@@ -583,7 +583,7 @@ func _write_all() -> void:
 		_buf[o + 12] = float(_paint[i])
 		_buf[o + 13] = float(_kind[i])
 		_buf[o + 14] = 0.0
-		_buf[o + 15] = 0.12
+		_buf[o + 15] = 0.12 + (NearTraffic.fade_code(dx * dx + dz * dz, dr) if _cam_ok else 0.0)
 	if NearTraffic.instance != null:
 		drawn = NearTraffic.instance.append_cars(_buf, _nw)
 

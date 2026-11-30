@@ -109,6 +109,8 @@ func step(delta: float, center: Vector3) -> void:
 		var dz := sp.z - center.z
 		if dx * dx + dz * dz > r2:
 			continue
+		if crowd.has_method(&"spot_seen") and crowd.spot_seen(sp):
+			continue                                     # w133-critic: nobody appears behind a stall the hero is looking at
 		var slot: int = crowd.claim_slot(center)
 		if slot < 0:
 			break
