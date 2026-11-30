@@ -12,3 +12,11 @@ Not yet scheduled; the owner decides the wave order.
 - Energy weapons, all four, original designs: plasma rifle (overheats), charge pistol (hold to charge, drains shields), energy blade (melee lunge), rail/beam rifle (long-range, pierces several enemies, heavy damage).
 - Start after the wave 133 APK is built.
 - Owner clarification: Halo is the INSPIRATION (feel, roles, mechanics). Use our own names, shapes, sounds; no Halo trademarks, exact silhouettes or audio.
+
+## Round 9 additions (same day)
+5. Enemies, cars and other vehicles are not up to the mark; some look "lego based" (blocky). Some are good. Raise the weak ones to the level of the good ones.
+6. Environment too: the whole city, mountains, rivers and many other things on the map need a quality pass.
+7. Many flaws in some functions: a full functionality audit, then fixes.
+8. Snakes (the snake gate and its powers) are neither fully working nor nicely designed. This is our own idea, so make it the best of the game.
+
+Plan (proposed): 134 = buildings + round 9 items 1-4 (as decided); 135 = enemies and vehicles look; 136 = city, terrain, mountains, rivers; 137 = function audit and fixes; 138 = snakes rework. Each ends with an APK.
