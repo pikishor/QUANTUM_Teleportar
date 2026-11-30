@@ -27,6 +27,7 @@ const CAPS := {
 	AnimalSpecies.SMALL: [3, 6, 10],
 }
 const RING := [[26.0, 78.0], [28.0, 92.0], [30.0, 108.0]]               ## spawn ring (min, max metres from the hero) per tier
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const DESPAWN_K := 1.55
 const ANIM_RANGE := 58.0                                               ## beyond this a body holds its pose
 const HIDE_RANGE := 150.0
@@ -144,14 +145,16 @@ func _process(delta: float) -> void:
 		if c.state == &"hunt" and not c.dying:
 			_hunters.append(c)
 	var despawn_r: float = float(_ring()[1]) * DESPAWN_K
+	_cam_now = get_viewport().get_camera_3d() if get_viewport() != null else null
 	var i := critters.size() - 1
 	while i >= 0:
 		var c := critters[i]
 		i -= 1
 		var d2 := Vector2(c.position.x, c.position.z).distance_to(_hero2)
 		if d2 > despawn_r * (1.7 if c.cls == AnimalSpecies.AIR else 1.0) or (c.stuck > 6.0):
-			_release(c)
-			continue
+			if not (PopFade.on and c.stuck <= 6.0 and d2 < HIDE_RANGE and _cam_now != null and _in_view(_cam_now, c.position + Vector3(0.0, 1.0, 0.0), 3.0)):
+				_release(c)                                 # w133-popin: not while it is in view and drawn (it vanished in front of the camera at 121 m); it goes once out of view or past HIDE_RANGE
+				continue
 		c.set_lod(2 if d2 > HIDE_RANGE else (1 if d2 > ANIM_RANGE else 0))
 		if c.dying:
 			_tick_dying(c, dt)
@@ -169,6 +172,17 @@ func _process(delta: float) -> void:
 		c.apply_pose()
 		_voice(c, dt, d2)
 	_enforce_caps()
+
+
+var _cam_now: Camera3D
+
+
+## w133-popin: a sphere of radius `margin` round `p` touches the camera's view.
+static func _in_view(cam: Camera3D, p: Vector3, margin: float) -> bool:
+	for pl: Plane in cam.get_frustum():
+		if pl.distance_to(p) > margin:
+			return false
+	return true
 
 
 func _ring() -> Array:
@@ -268,6 +282,8 @@ func _ring_point(cls: StringName) -> Vector3:
 	var p := Vector3(x, h, z)
 	if cam != null and _first_fill <= 0.0 and r < rmax * 0.92 and cam.is_position_in_frustum(p + Vector3(0.0, 1.0, 0.0)):
 		return Vector3.INF
+	if cam != null and _first_fill <= 0.0 and PopFade.on and _in_view(cam, p + Vector3(0.0, 1.0, 0.0), 14.0):
+		return Vector3.INF                                  # w133-popin: never in view, not even at the far edge of the ring (a herd appeared 80 m ahead), with room for the herd's spread
 	return p
 
 

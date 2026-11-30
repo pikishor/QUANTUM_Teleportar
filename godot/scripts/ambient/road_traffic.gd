@@ -602,6 +602,7 @@ func _write_all() -> void:
 			drawn = false
 		if drawn and _nw < DRAWN:
 			_write_mesh(i)
+			_buf[(_nw - 1) * 16 + 15] += NearTraffic.fade_code(d2, dr)
 		elif not drawn and d2 > dr * dr * 0.8 and _nl < LAMPS and (dx * _cam_fwd.x + dz * _cam_fwd.y) > -0.35 * sqrt(d2):
 			_write_lamp(i)
 	if _nw > 0 and NearTraffic.instance != null:

@@ -99,6 +99,22 @@ const HI_CAP: Array[int] = [6, 4, 10]              ## at most this many HI cars 
 const BOX_KINDS: Array[int] = [3, 7, 8, 10, 11]    ## van, truck, bus, ambulance, delivery: built on the box truck body of the HI mesh
 
 static var instance: NearTraffic
+## w133-critic (owner round 8: "whenever I am roaming I see things popping up"): the street cars of the shared MultiMesh (near, road, parked) no longer cut in and out at their draw
+## radius in one frame: they dissolve by screen-door dither over the last FADE_W metres (fade_code -> INSTANCE_CUSTOM.w, prop_nearcar_common near_hide_clip), and a near car that
+## re-spawns never lands where the camera sees it within the draw radius (it was born in view at 22-42 m). W133C_OLD=1 = the old hard cut and in-view spawns.
+static var critic_fade := OS.get_environment("W133C_OLD") != "1"
+const FADE_W := 8.0
+const FRESH_S := 1.5
+var _fresh := 0.0                        ## seconds since a reset or a jump of the hero (a teleport): until FRESH_S a car may be born anywhere (the street appears with the place)
+var _last_c := Vector3.INF
+
+
+## What to add to INSTANCE_CUSTOM.w (lamps 0..1) of a car `d2` square metres from the camera on a layer drawn to `r` metres: 2 x the hidden share in 15 steps (0 = solid).
+static func fade_code(d2: float, r: float) -> float:
+	if not critic_fade:
+		return 0.0
+	var vis := clampf((r - sqrt(d2)) / FADE_W, 0.0, 1.0)
+	return 2.0 * roundf((1.0 - vis) * 15.0)
 
 var mm: MultiMesh
 var material: ShaderMaterial
@@ -341,6 +357,7 @@ func set_tier(level: int, density := 1.0) -> void:
 
 
 func reset() -> void:
+	_fresh = 0.0
 	for i in BUILT:
 		_alive[i] = 0
 		_age[i] = -1.0
@@ -422,6 +439,8 @@ func _spawn(i: int, c: Vector3, min_dist: float) -> bool:
 		var p := Vector2(u, line) if ax == 0 else Vector2(line, u)
 		if (p - Vector2(c.x, c.z)).length() < minf(min_dist, rr * 0.8):
 			continue
+		if critic_fade and _fresh > FRESH_S and _in_view(p):
+			continue                                                                  # w133-critic: never born where the camera sees it
 		var kind := pick_kind(Districts.zone_at(p.x, p.y), DayNight.night_now, rng.randf())
 		if StreetDetail.on and StreetLife.fix and kind != BUS_KIND and _no_bus() and rng.randf() < BUS_SHARE_W1242 and _stop_ahead(ax, dir, line, u, c):
 			kind = BUS_KIND                                                           # w1242-street: a bus is seen at the stops (it was one car in 40: the walks met none)
@@ -568,6 +587,10 @@ func _spot_free(skip: int, p: Vector2, d: float) -> bool:
 func step(delta: float, center: Vector3) -> void:
 	_frame += 1
 	_clock += delta
+	_fresh += delta
+	if _last_c == Vector3.INF or Vector2(center.x - _last_c.x, center.z - _last_c.z).length() > 12.0:                     # w133-critic: a teleport (a scene cut)
+		_fresh = 0.0
+	_last_c = center
 	_ldt = LOOK_EVERY
 	var spawned := 0
 	var r2 := radius * radius * 1.06
@@ -1040,6 +1063,19 @@ func bus_at_stop() -> int:
 	return -1
 
 
+## w133-critic: true when a car at `p` would be drawn now (the draw window of `_write`, with 4 m of margin).
+func _in_view(p: Vector2) -> bool:
+	if not _cam_ok:
+		return false
+	var dx := p.x - _cam_pos.x
+	var dz := p.y - _cam_pos.y
+	var d2 := dx * dx + dz * dz
+	var r := DRAW_R[quality] + 4.0
+	if d2 > r * r:
+		return false
+	return d2 <= (VIEW_NEAR + 4.0) * (VIEW_NEAR + 4.0) or (dx * _cam_fwd.x + dz * _cam_fwd.y) >= (VIEW_COS - 0.15) * sqrt(d2)
+
+
 ## True when the camera can see car `i` (the same window as the draw: in front of it within DRAW_R, or very close).
 func _seen(i: int) -> bool:
 	if not _cam_ok:
@@ -1365,6 +1401,7 @@ func _write(i: int) -> void:
 	if _alive[i] == 0:
 		TrafficField.remove(TrafficField.NEAR, i)
 		return
+	var fc := 0.0
 	if _cam_ok:
 		var dx := _pos[i].x - _cam_pos.x
 		var dz := _pos[i].y - _cam_pos.y
@@ -1373,6 +1410,7 @@ func _write(i: int) -> void:
 			return
 		if d2 > VIEW_NEAR * VIEW_NEAR and (dx * _cam_fwd.x + dz * _cam_fwd.y) < VIEW_COS * sqrt(d2):
 			return
+		fc = fade_code(d2, DRAW_R[quality])
 	var buf := _buf
 	var o := _nw * 16
 	if _wants_hi(_pos[i].x, _pos[i].y, _kind[i]):
@@ -1402,4 +1440,4 @@ func _write(i: int) -> void:
 	buf[o + 12] = float(_paint[i])
 	buf[o + 13] = float(_kind[i])
 	buf[o + 14] = _brake[i]
-	buf[o + 15] = 1.0
+	buf[o + 15] = 1.0 + fc

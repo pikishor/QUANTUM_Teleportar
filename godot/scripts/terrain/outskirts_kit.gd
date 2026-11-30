@@ -540,16 +540,28 @@ static func _mine(mb: MB, out: Dictionary, rng: RandomNumberGenerator) -> void:
 	mb.box(Vector3(0.0, 0.04, 13.0), Vector3(4.4, 0.08, 12.0), _c(0.12, 0.1, 0.09, SOIL), false)                  # shaft floor
 	# rails out of the mouth, sleepers, an ore cart
 	var iron := _c(0.28, 0.27, 0.27, METAL)
-	for sx in [-1.0, 1.0]:
-		mb.strut(Vector3(float(sx) * 0.75, 0.14, 18.0), Vector3(float(sx) * 0.75, 0.14, -14.0), 0.1, iron)
-	for k in 17:
-		mb.box(Vector3(0.0, 0.07, 17.0 - float(k) * 2.0), Vector3(2.4, 0.12, 0.3), wood, false)
+	var gauge := 0.75
+	if RailKit.UNIFIED:                                      # w133-fixes: the railway's own track (gauge, rail section, sleeper size, pitch and colour: RailKit)
+		gauge = RailNet.GAUGE * 0.5
+		var rc := _c(RailKit.RAIL.r, RailKit.RAIL.g, RailKit.RAIL.b, METAL)
+		var sc := _c(RailKit.SLEEPER_COL.r, RailKit.SLEEPER_COL.g, RailKit.SLEEPER_COL.b, PAINT)
+		var sleeper_w := RailKit.SLEEPER_PITCH * RailKit.SLEEPER_FILL
+		for sx in [-1.0, 1.0]:
+			mb.box(Vector3(float(sx) * gauge, 0.12 + RailNet.RAIL_TOP * 0.5, 2.0), Vector3(RailKit.RAIL_HW * 2.0, RailNet.RAIL_TOP, 32.0), rc, false)
+		var nsl := int(32.0 / RailKit.SLEEPER_PITCH)
+		for k in nsl:
+			mb.box(Vector3(0.0, 0.06, 17.8 - float(k) * RailKit.SLEEPER_PITCH), Vector3(RailKit.SLEEPER_HALF * 2.0, 0.12, sleeper_w), sc, false)
+	else:
+		for sx in [-1.0, 1.0]:
+			mb.strut(Vector3(float(sx) * 0.75, 0.14, 18.0), Vector3(float(sx) * 0.75, 0.14, -14.0), 0.1, iron)
+		for k in 17:
+			mb.box(Vector3(0.0, 0.07, 17.0 - float(k) * 2.0), Vector3(2.4, 0.12, 0.3), wood, false)
 	var cart := Vector3(0.0, 0.0, -5.0)
 	mb.box(cart + Vector3(0.0, 0.85, 0.0), Vector3(1.7, 0.9, 2.2), _c(0.34, 0.17, 0.09, METAL), false)
 	mb.box(cart + Vector3(0.0, 1.35, 0.0), Vector3(1.4, 0.25, 1.9), _c(0.1, 0.1, 0.11, ROCK), false)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			mb.cylinder(cart + Vector3(float(sx) * 0.75, 0.3, float(sz) * 0.7), 0.3, 0.1, 8, iron)
+			mb.cylinder(cart + Vector3(float(sx) * gauge, 0.3, float(sz) * 0.7), 0.3, 0.1, 8, iron)
 	_box_col(out, cart + Vector3(0.0, 0.85, 0.0), Vector3(1.7, 1.2, 2.2))
 	# headframe: a wooden A-frame with a wheel over the old shaft, an office shed with a sheet roof, barrels, sign
 	var hf := Vector3(-15.0, 0.0, -2.0)

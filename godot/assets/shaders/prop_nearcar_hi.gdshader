@@ -62,12 +62,15 @@ void vertex() {
 	v_paint = near_paint(kind, pi);
 	v_kind = float(kind);
 	v_brake = INSTANCE_CUSTOM.z;
-	v_lamps = INSTANCE_CUSTOM.w;
+	float hq = floor(INSTANCE_CUSTOM.w * 0.5 + 0.001);
+	v_lamps = INSTANCE_CUSTOM.w - 2.0 * hq;
+	v_hide = hq / 15.0;
 	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	v_pool = textureLod(light_map, (o.xz - light_rect.xy) / light_rect.zw, 0.0).rgb;
 }
 
 void fragment() {
+	near_hide_clip(FRAGCOORD.xy, v_hide);
 	vec3 alb;
 	float rough;
 	float metal;

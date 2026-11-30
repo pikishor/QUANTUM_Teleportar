@@ -67,7 +67,21 @@ vec3 bump_normal(vec3 nrm, vec3 vpos, float h, float k) {
 	return normalize(abs(det) * nrm - grad * k);
 }
 
+// w133-popin GEOMORPH: a near chunk carries in UV2 the heights of the next coarser level (x) and of the far tiles (y) (TerrainMesher._morph_targets), UV.x = 1.
+// By its square (Chebyshev) distance from the hero (morph_c) it slides into those shapes over morph_band (x..y: to the next level, z..w: to the far tiles, sinking
+// to morph_sink), so the moment the streamer swaps a chunk's detail level, or the far tiles take its place, the new mesh has the very shape on screen already.
+uniform vec2 morph_c = vec2(1.0e9, 1.0e9);
+uniform vec4 morph_band = vec4(1.0e8, 1.1e8, 1.2e8, 1.3e8);
+uniform float morph_sink = 2.25;
+
 void vertex() {
+	if (UV.x > 0.5) {
+		vec2 dd = abs(VERTEX.xz - morph_c);
+		float cd = max(dd.x, dd.y);
+		float k1 = smoothstep(morph_band.x, morph_band.y, cd);
+		float k2 = smoothstep(morph_band.z, morph_band.w, cd);
+		VERTEX.y = mix(mix(VERTEX.y, UV2.x, k1), UV2.y - morph_sink, k2);
+	}
 	wpos = VERTEX;
 	wnrm = NORMAL;
 	wcol = COLOR;

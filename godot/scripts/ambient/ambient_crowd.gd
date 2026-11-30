@@ -97,8 +97,19 @@ const Dodge := preload("res://scripts/ambient/crowd_dodge.gd")
 var _sit := PackedByteArray()            ## w123-life: 1 = a pinned person sits on a bench (StreetLife): the shader seats them (INSTANCE_CUSTOM.w bit 2)
 var _pin := PackedByteArray()            ## 1: a stall vendor, stands where it is (StreetVendors) until scared, shot or the hero leaves
 var _gy := PackedFloat32Array()          ## ground height under a pinned person (0 in the city; the folk of the outskirts towns stand on their pads: SettlementFolk, wave 112)
+var life := PackedInt32Array()          ## w133-identity: +1 each time slot i becomes a new person (a spawn, a vendor / sitter pin): CitizenActors keeps one look for one life
 var _seed0 := PackedFloat32Array()       ## the slot's own seed (a vendor borrows the vendor look)
 var _cam_fwd := Vector2.ZERO             ## flat camera forward (spawn bias), set every step
+var _cam_p := Vector2.ZERO               ## w133-critic: flat camera position, set every step
+var _fresh := 0.0                        ## w133-critic: seconds since a reset or a jump of the hero (a teleport): until FRESH_S a spawn may land anywhere (the whole street appears with the place)
+var _last_c := Vector3.INF
+const FRESH_S := 1.5
+const JUMP_M := 12.0                     ## w133-critic: the hero moved this far in one step: a teleport (a scene cut), the street may appear with the place
+const FADE_W := 6.0                      ## w133-critic: people dissolve (screen-door dither, prop_crowd_core) over the last metres of the ring instead of a one-frame cut, and over their first second
+const PIN_SEEN := 0.6                    ## w133-critic: a pin spot the camera sees nearer than this share of the ring is not filled now (a person would appear on it in plain view)
+## w133-critic (owner round 8: "I see things popping up"): a person who re-enters the ring is never born where the camera sees him (he grew out of the pavement in plain view at
+## 21-42 m; VIEW_BIAS even preferred the view). W133C_OLD=1 = the old spawn.
+static var critic_spawn := OS.get_environment("W133C_OLD") != "1"
 var _hide := PackedByteArray()           ## 1: this person is drawn by a real 3D actor (CitizenActors), the MultiMesh skips them
 var _hp := PackedFloat32Array()          ## health per person (HP at spawn)
 var _dying := PackedFloat32Array()       ## seconds of the death left (0 = not dying): the person stands still, falls, dissolves; then the slot is free and respawns elsewhere
@@ -132,6 +143,7 @@ func build(light_map: Texture2D) -> void:
 	_dodge.resize(BUILT)
 	_gy.resize(BUILT)
 	_seed0.resize(BUILT)
+	life.resize(BUILT)
 	for a: PackedFloat32Array in [_cower, _goal, _hp, _dying, _fall]:
 		a.resize(BUILT)
 	_hp.fill(HP)
@@ -216,6 +228,7 @@ func set_tier(level: int, density := 1.0) -> void:
 
 ## Everybody is put on a sidewalk again around `center` (new game, respawn, next sector).
 func reset() -> void:
+	_fresh = 0.0
 	for i in BUILT:
 		_alive[i] = 0
 		_first[i] = 1
@@ -497,17 +510,40 @@ func alive_count() -> int:
 func claim_slot(center: Vector3) -> int:
 	var best := -1
 	var best_d := -1.0
+	var cam: Camera3D = Game.camera if VehicleSpecs.identity_on and is_instance_valid(Game.camera) and Game.camera.is_inside_tree() else null
 	for i in count:
 		if _pin[i] != 0 or _hide[i] != 0 or _dying[i] > 0.0:
 			continue
 		if _alive[i] == 0:
 			return i
+		if cam != null and seen(cam, i):
+			continue                                         # w133-identity: a person the hero sees is never taken away (to stand behind a stall in another look); W133_OLD=1: the farthest, seen or not
 		var p := _position(i) - center
 		var d := p.x * p.x + p.z * p.z
 		if d > best_d:
 			best_d = d
 			best = i
 	return best
+
+
+## w133-critic: a pinned spot (stall, bench, bus stop) at `p` that the camera sees within the ring: nobody may be put there now (he would appear on it in plain view).
+func spot_seen(p: Vector3) -> bool:
+	if not critic_spawn or _fresh <= FRESH_S or not is_instance_valid(Game.camera) or not Game.camera.is_inside_tree():
+		return false
+	var cam := Game.camera
+	var to := Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z)
+	var cf := -cam.global_transform.basis.z
+	var fl := Vector2(cf.x, cf.z)
+	if fl.length_squared() < 0.04:
+		return cam.is_position_in_frustum(p + Vector3(0.0, 1.0, 0.0))
+	var dd := to.length()
+	return dd < radius * PIN_SEEN and to.dot(fl.normalized()) > 0.2 * dd   # the spawn rule's window (wider than the phone's view); farther spots and spots behind the lens fill dissolving in
+
+
+## w133-identity: person `i` is in view of `cam` (in the frustum, within 400 m).
+func seen(cam: Camera3D, i: int) -> bool:
+	var p := _position(i) + Vector3(0.0, 1.0, 0.0)
+	return cam.global_position.distance_squared_to(p) < 160000.0 and cam.is_position_in_frustum(p)
 
 
 ## Person `i` becomes the vendor of a stall: stands on sidewalk line `lat` of axis `axis` at `u`, offset `off` from the line, facing sideways towards the road (`face` +1 / -1).
@@ -534,6 +570,7 @@ func pin_vendor(i: int, axis: int, lat: float, u: float, off: float, face: int, 
 	_first[i] = 0
 	_pin[i] = 1
 	_seed[i] = seed_v
+	life[i] += 1
 
 
 func _unpin(i: int) -> void:
@@ -541,7 +578,8 @@ func _unpin(i: int) -> void:
 	_sit[i] = 0
 	if _pin[i] != 0:
 		_pin[i] = 0
-		_seed[i] = _seed0[i]
+		if not VehicleSpecs.identity_on:
+			_seed[i] = _seed0[i]                             # W133_OLD: the vendor turned into another person where he stood (w133-identity: he keeps his look until his next life)
 		if _idle[i] > 1.0e8:
 			_idle[i] = 0.0
 			_look[i] = LOOK_ALONG
@@ -724,7 +762,12 @@ func _spawn(i: int, c: Vector3, min_dist: float) -> bool:
 			continue
 		if fposmod(u + CityLayout.HALF + LINE_OFF, 80.0) < ROAD_SPAN + 1.5:          # only on the sidewalk spans, never in the road
 			continue
-		if _cam_fwd != Vector2.ZERO and rng.randf() < VIEW_BIAS:
+		if critic_spawn and _fresh > FRESH_S and _cam_fwd != Vector2.ZERO:
+			var to := (Vector2(u, line) if ax == 0 else Vector2(line, u)) - _cam_p
+			var dd := to.length()
+			if dd < radius + 4.0 and (dd < 10.0 or to.dot(_cam_fwd) > 0.2 * dd):
+				continue
+		elif _cam_fwd != Vector2.ZERO and rng.randf() < VIEW_BIAS:
 			var to := Vector2(dl, u - along_c) if ax == 1 else Vector2(u - along_c, dl)
 			if to.normalized().dot(_cam_fwd) < 0.3:
 				continue
@@ -745,6 +788,8 @@ func _spawn(i: int, c: Vector3, min_dist: float) -> bool:
 		_dying[i] = 0.0
 		_look[i] = LOOK_ALONG
 		_cower[i] = 0.0
+		life[i] += 1
+		_seed[i] = _seed0[i]                                 # a new person: the slot's own look (a former vendor's hat stays with the vendor's life)
 		_assign_goal(i)
 		if rng.randf() < GROUP_CHANCE:
 			_spawn_group(i)
@@ -778,6 +823,9 @@ func _spawn_group(i: int) -> void:
 		_idle[j] = stay + rng.randf_range(-2.0, 3.0)
 		_reg[j] = _region(_u[j])
 		_alive[j] = 1
+		life[j] += 1
+		if VehicleSpecs.identity_on:
+			_seed[j] = _seed0[j]
 		_hp[j] = HP
 		_dying[j] = 0.0
 		_look[j] = LOOK_ALONG
@@ -790,6 +838,10 @@ func _spawn_group(i: int) -> void:
 func step(delta: float, center: Vector3) -> void:
 	var spawned := 0
 	_nn = 0
+	_fresh += delta
+	if _last_c == Vector3.INF or Vector2(center.x - _last_c.x, center.z - _last_c.z).length() > JUMP_M:
+		_fresh = 0.0
+	_last_c = center
 	var r2 := radius * radius * 1.04
 	_cam_fwd = Vector2.ZERO
 	if is_instance_valid(Game.camera):
@@ -797,6 +849,7 @@ func step(delta: float, center: Vector3) -> void:
 		var cv := Vector2(cf.x, cf.z)
 		if cv.length_squared() > 0.04:
 			_cam_fwd = cv.normalized()
+			_cam_p = Vector2(Game.camera.global_position.x, Game.camera.global_position.z)
 	for i in count:
 		if _alive[i] == 0:
 			if spawned < SPAWNS_PER_STEP:
@@ -910,6 +963,12 @@ func _write(i: int, fade: float, near: bool) -> void:
 
 func _fill(buf: PackedFloat32Array, o: int, i: int, fade: float) -> void:
 	var k := _size[i] * fade
+	var hide := 0.0
+	if critic_spawn and fade > 0.0 and _dying[i] <= 0.0 and _last_c != Vector3.INF:
+		k = _size[i]                                         # w133-critic: no growing out of the pavement: a new person dissolves in, a person at the ring's edge dissolves out
+		var pp := _position(i)
+		var dh := 1.0 - clampf((radius - Vector2(pp.x - _last_c.x, pp.z - _last_c.z).length()) / FADE_W, 0.0, 1.0)
+		hide = maxf(dh, 1.0 - fade)
 	var f := _forward(i)
 	var c := -f.y                                             # forward is -Z in the model: Basis(UP, yaw) maps it to (-s, -c)
 	var s := -f.x
@@ -955,3 +1014,5 @@ func _fill(buf: PackedFloat32Array, o: int, i: int, fade: float) -> void:
 	if _sit[i] == 1 and _flee[i] <= 0.0 and _cower[i] <= 0.0 and not dying:
 		buf[o + 18] = 0.0
 		buf[o + 19] = 4.0                                           # w123-life: seated on a bench (no umbrella, no talk)
+	if hide > 0.0:
+		buf[o + 19] += 8.0 * roundf(hide * 15.0)                    # w133-critic: the dissolved share in 15 steps over the flags (w < 8)

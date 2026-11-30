@@ -18,6 +18,7 @@ const Ground := preload("res://scripts/world/city_ground.gd")
 const Buildings := preload("res://scripts/world/city_buildings.gd")
 const Props := preload("res://scripts/world/city_props.gd")
 const Skyline := preload("res://scripts/world/city_skyline.gd")
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const Stream := preload("res://scripts/world/city_stream.gd")
 const NEON_SPILL: Array[Color] = [Color(0.2, 0.85, 1.0), Color(1.0, 0.16, 0.62), Color(0.58, 0.36, 1.0), Color(0.2, 1.0, 0.66)]
 const Misc := preload("res://scripts/world/city_misc.gd")
@@ -585,6 +586,7 @@ func _build_misc() -> void:
 		mi.visibility_range_end = 400.0
 		mi.visibility_range_end_margin = 20.0
 		_real_root.add_child(mi)
+		PopFade.distance_fade(mi, 400.0, 70.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	if _misc.steam_mm != null:
 		var steam_mat := Misc.make_material(Misc.STEAM_SHADER)
 		_steam_node = add_multimesh("Steam", _misc.steam_mm, steam_mat, null, false)

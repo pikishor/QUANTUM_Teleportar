@@ -27,6 +27,7 @@ const RING := [[34.0, 80.0], [36.0, 92.0], [38.0, 105.0]]
 const DESPAWN_K := 1.7
 const AMBIENT_GAP := [16.0, 12.0, 9.0]
 const SITE_TICK := 0.25
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const MESH_R := 1000.0
 const MESH_FREE_R := 1700.0
 const POP_R := {&"camp": 200.0, &"nest": 200.0, &"crash": 230.0, &"lair": 260.0}
@@ -167,6 +168,8 @@ func step(dt: float) -> void:
 			_remove(c)                                                        # (a creature held by a world event, RoamEvents, stays however far it stands)
 			continue
 		c.visible = d < 190.0 and (c.exposed or c.rise > 0.02 or c.dead)
+		if PopFade.on and c.visible:
+			_fade_far(c, d)                                               # w133-popin: it dissolves over 155-190 m instead of vanishing at 190 m
 		if d > NEAR_TICK and not c.aggro and not c.dead and c.family != AlienSpecies.BOSS:
 			continue                                                      # a far camp guard just stands there
 		c.tick(dt)
@@ -331,7 +334,31 @@ func _ring_point(cls: StringName) -> Vector3:
 	var p := Vector3(x, h, z)
 	if cam != null and _first_fill <= 0.0 and r < rmax * 0.9 and cls != AlienSpecies.AIR and cam.is_position_in_frustum(p + Vector3(0.0, 1.0, 0.0)):
 		return Vector3.INF
+	if cam != null and _first_fill <= 0.0 and PopFade.on and _in_view(cam, p + Vector3(0.0, 1.0 if cls != AlienSpecies.AIR else 20.0, 0.0), 12.0 if cls != AlienSpecies.AIR else 30.0):
+		return Vector3.INF                                  # w133-popin: nothing spawns in view, not at the ring's far edge and not in the air either
 	return p
+
+
+## w133-popin: a sphere of radius `margin` round `p` touches the camera's view.
+static func _in_view(cam: Camera3D, p: Vector3, margin: float) -> bool:
+	for pl: Plane in cam.get_frustum():
+		if pl.distance_to(p) > margin:
+			return false
+	return true
+
+
+## w133-popin: the creature's meshes grow transparent from 155 to 190 m (where it is hidden), cached per creature.
+func _fade_far(c: Node3D, d: float) -> void:
+	var k := clampf((d - 155.0) / 35.0, 0.0, 1.0)
+	if not c.has_meta(&"w133_geo"):
+		if k <= 0.0:
+			return
+		var list: Array[GeometryInstance3D] = []
+		PopFade._geoms(c, list)
+		c.set_meta(&"w133_geo", list)
+	for g: GeometryInstance3D in c.get_meta(&"w133_geo"):
+		if is_instance_valid(g) and g.transparency != k:
+			g.transparency = k
 
 
 # --- creating creatures -------------------------------------------------------------------------------------------------------------------------
@@ -455,6 +482,7 @@ func _build_site_mesh(s: Dictionary, sd: Dictionary) -> void:
 	mi.position = (s["pos"] as Vector3)
 	mi.rotation.y = float(s["yaw"])
 	add_child(mi)
+	PopFade.distance_fade(mi, MESH_R + 200.0, 160.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	sd["node"] = mi
 	var boxes: Array = kit.get("boxes", [])
 	if not boxes.is_empty():

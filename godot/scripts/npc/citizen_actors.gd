@@ -56,12 +56,15 @@ func step(delta: float, center: Vector3) -> void:
 	steps += 1
 	_clock += delta
 	var want: Array[int] = []
-	for i: int in npc.actors:
-		if want.size() >= cap:
-			break
-		var p: Vector3 = crowd.person_position(i)
-		if crowd.is_alive(i) and not (crowd.has_method(&"is_sitting") and crowd.is_sitting(i)) and (p.x - center.x) * (p.x - center.x) + (p.z - center.z) * (p.z - center.z) < SHOW_RADIUS * SHOW_RADIUS:
-			want.append(i)
+	if VehicleSpecs.identity_on and crowd.get(&"life") != null:
+		want = _want_w133(center)
+	else:
+		for i: int in npc.actors:
+			if want.size() >= cap:
+				break
+			var p: Vector3 = crowd.person_position(i)
+			if crowd.is_alive(i) and not (crowd.has_method(&"is_sitting") and crowd.is_sitting(i)) and (p.x - center.x) * (p.x - center.x) + (p.z - center.z) * (p.z - center.z) < SHOW_RADIUS * SHOW_RADIUS:
+				want.append(i)
 	for k in range(slots.size() - 1, -1, -1):                 # release the ones that left the nearest set
 		if not (int(slots[k]["person"]) in want) or not crowd.is_alive(int(slots[k]["person"])):
 			_release(k)
@@ -79,6 +82,48 @@ func step(delta: float, center: Vector3) -> void:
 		_lod_t = 0.25
 	for s in slots:
 		_drive(s, delta, center, do_lod)
+
+
+## w133-identity (owner round 8: "suddenly a [thing] should not become something else"): an actor and a crowd person are different models, so a person keeps the one he was
+## first SEEN as for his whole life (AmbientCrowd.life): a person becomes an actor only before the hero has seen him (near, out of view), and an actor stays one until his life
+## ends (he leaves the crowd's ring, dies away, is pinned elsewhere). W133_OLD=1: the nearest promoted people swapped mesh at 22 m in front of the hero.
+var _seen_life := PackedInt32Array()            ## crowd slot -> the life in which the hero saw it as a crowd person (-1 never)
+var _actor_life := {}                           ## crowd slot -> the life it became an actor in
+
+
+func _want_w133(center: Vector3) -> Array[int]:
+	var n: int = crowd.count
+	if _seen_life.size() < n:
+		var old := _seen_life.size()
+		_seen_life.resize(n)
+		for j in range(old, n):
+			_seen_life[j] = -1
+	var lives: PackedInt32Array = crowd.life
+	var cam: Camera3D = Game.camera if is_instance_valid(Game.camera) and Game.camera.is_inside_tree() else null
+	var mine := {}
+	for s in slots:
+		mine[int(s["person"])] = true
+	if cam != null:
+		for i in n:
+			if not mine.has(i) and crowd.is_alive(i) and not crowd.is_hidden(i) and crowd.seen(cam, i):
+				_seen_life[i] = lives[i]
+	var want: Array[int] = []
+	for s in slots:                                                     # the actors keep their people while that life lasts
+		var i := int(s["person"])
+		if not crowd.is_alive(i) or int(_actor_life.get(i, -1)) != lives[i]:
+			continue
+		want.append(i)                                                  # (the mid mesh draws him beyond MID_RANGE; the ring of the crowd ends his life)
+	for i: int in npc.actors:
+		if want.size() >= cap:
+			break
+		if i in want or i >= n or _seen_life[i] == lives[i]:
+			continue
+		var p: Vector3 = crowd.person_position(i)
+		if crowd.is_alive(i) and not crowd.is_hidden(i) and not (crowd.has_method(&"is_sitting") and crowd.is_sitting(i)) and (p.x - center.x) * (p.x - center.x) + (p.z - center.z) * (p.z - center.z) < SHOW_RADIUS * SHOW_RADIUS:
+			if cam == null or not crowd.seen(cam, i):
+				want.append(i)
+				_actor_life[i] = lives[i]
+	return want
 
 
 func _acquire(person: int) -> bool:

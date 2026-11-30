@@ -17,6 +17,12 @@ var hp := 120.0
 var max_hp := 120.0
 var speed := 0.0                    ## signed forward speed in m/s
 var heading := 0.0                  ## radians, = rotation.y
+## w133-fixes (owner round 8: "cars drive straight into that room"): the physics layer of the DOOR BARS of the walk-in rooms (a shop's door opening, a tower's street door): only
+## vehicles collide with it, the hero, people, bullets and the camera pass. SEAL_ON false (W133S_OLD=1) = the old rooms: no bar (a car drove through a walk-in shop's 1.8 m door into
+## the shop), the street's traffic kept running while the hero was in a USE-door room (AmbientCity) and promoted a passing car into a real one INSIDE the room (the room stands on the
+## city's east boundary road), and a tier change inside showed the cars within 140 m of the room.
+const DOOR_BLOCK := 1 << 11
+static var SEAL_ON := OS.get_environment("W133S_OLD") != "1"
 var driver_is_player := false
 var active := false                 ## in play (a pooled car is inactive, hidden, out of the group and its collider is off)
 var dead := false                   ## exploded: stays as a husk (wreck) until the respawn, then goes back to the pool
@@ -159,7 +165,7 @@ func setup(k: StringName, mgr: Node) -> void:
 		base_y = FloodZone.LEVEL - float(spec.get("draft", 0.35))
 	name = "Car_%s" % k
 	collision_layer = 0
-	collision_mask = Game.L_WORLD
+	collision_mask = Game.L_WORLD | (DOOR_BLOCK if SEAL_ON else 0)      # w133-fixes: the door bars of the walk-in rooms stop every vehicle (never the hero)
 	var glow := VehicleSpecs.GLOWS[randi() % VehicleSpecs.GLOWS.size()]
 	visual = VehicleVisual.new()
 	add_child(visual.build(k, glow))
@@ -1821,8 +1827,8 @@ func update_lod(dist: float) -> void:
 	if want != _mirror_on:
 		_mirror_on = want
 		_mirror.track(visual.mirror_meshes if want else _none)
-	var show := dist < 140.0 or driver_is_player or (AirArms.on and craft != null and craft.airborne and dist < AIR_SHOW)       # w126-air: an aircraft in the air (a bandit, the airliner of an escort) is seen from far, not only within 140 m
-	if not show and TankArmour.on and dist < TankArmour.SHOW_FAR and (cls == &"tank" or has_meta(&"tank_puppet")):
+	var show := (dist < 140.0 or driver_is_player or (AirArms.on and craft != null and craft.airborne and dist < AIR_SHOW)) and not (SEAL_ON and InteriorGameplay.active and not driver_is_player)       # w133-fixes: no street car is shown while he is in a room; w126-air: an aircraft in the air (a bandit, the airliner of an escort) is seen from far, not only within 140 m
+	if not show and TankArmour.on and dist < TankArmour.SHOW_FAR and (cls == &"tank" or has_meta(&"tank_puppet")) and not (SEAL_ON and InteriorGameplay.active):
 		show = true                                                     # w127-arms: tanks (an enemy crew, an artillery target, the ATGM's lock) and convoy trucks are fought at 150 to 500 m (hidden beyond 140 m before)
 	if show != visible:
 		visible = show

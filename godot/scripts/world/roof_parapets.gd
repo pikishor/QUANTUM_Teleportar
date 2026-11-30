@@ -13,6 +13,11 @@ const RADIUS := 45.0
 const REBUILD := 12.0
 const MIN_Y := 5.0              ## the hero must be this high to need parapets
 const PIECE := 2.0
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
+const FADE_NEAR := 24.0         ## w133-popin: walls whole within this distance of the camera ...
+const FADE_FAR := 36.0          ## ... and gone beyond this one (the camera trails the hero by a few metres: every wall within FADE_FAR of it is within RADIUS of him)
+const FADE_IN := 0.6            ## w133-popin: seconds over which the first walls after a clear (the hero rose above MIN_Y) dissolve in from the camera outward
+var _fade_t := -1.0
 
 static var enabled := OS.get_environment("W122_SHOPS_OLD") != "1"      ## W122_SHOPS_OLD=1 in the checks: no parapets (the wave 121 roofs)
 static var instance: RoofParapets
@@ -32,6 +37,10 @@ func _ready() -> void:
 	_mat = StandardMaterial3D.new()
 	_mat.vertex_color_use_as_albedo = true
 	_mat.roughness = 0.9
+	if PopFade.on:                                      # w133-popin: the coping dissolves by dither from FADE_NEAR to FADE_FAR m from the camera, inside the RADIUS the walls are built in,
+		_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER        # so a rebuild every REBUILD m never shows a wall coming or going at the edge (it popped at 14-45 m)
+		_mat.distance_fade_min_distance = FADE_FAR
+		_mat.distance_fade_max_distance = FADE_NEAR
 
 
 func _exit_tree() -> void:
@@ -47,6 +56,13 @@ func _physics_process(delta: float) -> void:
 		var pl = Game.player
 		var moving: bool = is_instance_valid(pl) and (&"snake" in pl) and pl.snake != null and pl.snake.mode != SnakeTraversal.Mode.NONE
 		_body.collision_layer = 0 if moving else Game.L_WORLD
+	if _fade_t >= 0.0 and PopFade.on:
+		_fade_t += delta
+		var k := clampf(_fade_t / FADE_IN, 0.0, 1.0)
+		_mat.distance_fade_min_distance = maxf(FADE_FAR * k, 0.02)
+		_mat.distance_fade_max_distance = FADE_NEAR * k
+		if k >= 1.0:
+			_fade_t = -1.0
 	_scan -= delta
 	if _scan > 0.0:
 		return
@@ -58,11 +74,38 @@ func _physics_process(delta: float) -> void:
 	var pp := p.global_position
 	if pp.y < MIN_Y or absf(pp.x) > CityLayout.HALF or absf(pp.z) > CityLayout.HALF:
 		if pp.y < MIN_Y - 2.0:
+			if PopFade.on and is_instance_valid(_mesh) and _fade_t == -1.0 and not _mesh.has_meta(&"pop_faded"):
+				_fade_t = -100.0                            # w133-popin: the walls dissolve out (from the far side in) before they go
+				_fade_out()
+				return
+			if _fade_t == -100.0:
+				return
 			_clear()
 		return
 	if _at.is_finite() and Vector2(pp.x - _at.x, pp.z - _at.z).length() < REBUILD and _lift_pos() == _lift_at:
 		return
 	_build(pp)
+
+
+## w133-popin: the walls dissolve over FADE_IN s, then go (the hero came down to the street: they used to vanish in one frame over the roof edges he looks up at).
+func _fade_out() -> void:
+	var tw := create_tween()
+	tw.tween_method(func(k: float) -> void:
+		_mat.distance_fade_min_distance = maxf(FADE_FAR * k, 0.02)
+		_mat.distance_fade_max_distance = FADE_NEAR * k, 1.0, 0.0, FADE_IN)
+	tw.tween_callback(func() -> void:
+		var pl := Game.player as Node3D
+		if is_instance_valid(_mesh) and not (is_instance_valid(pl) and pl.global_position.y >= MIN_Y):
+			_mesh.set_meta(&"pop_faded", true)
+			_mesh_hidden()
+		_fade_t = -1.0
+		_mat.distance_fade_min_distance = FADE_FAR
+		_mat.distance_fade_max_distance = FADE_NEAR)
+
+
+func _mesh_hidden() -> void:
+	if is_instance_valid(_mesh):
+		_mesh.visible = false
 
 
 func _clear() -> void:
@@ -85,6 +128,10 @@ func _lift_pos() -> Vector3:
 
 
 func _build(pp: Vector3) -> void:
+	if (not _at.is_finite() or (is_instance_valid(_mesh) and not _mesh.visible)) and PopFade.on:              # w133-popin: nothing was standing: the new walls dissolve in over FADE_IN s
+		_fade_t = 0.0
+		_mat.distance_fade_min_distance = 0.02
+		_mat.distance_fade_max_distance = 0.0
 	_clear()
 	_at = pp
 	_lift_at = _lift_pos()
@@ -118,6 +165,10 @@ func _build(pp: Vector3) -> void:
 		_mesh.mesh = st.commit()
 		_mesh.material_override = _mat
 		_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if PopFade.on:
+			_mesh.set_meta(&"pop_dither", Vector2(FADE_NEAR, FADE_FAR))            # w133-popin: what tests/popin_lib.gd reads (no pixel beyond FADE_FAR)
+			if _fade_t >= 0.0:
+				_mesh.set_meta(&"pop_fade_in", true)
 		add_child(_mesh)
 
 

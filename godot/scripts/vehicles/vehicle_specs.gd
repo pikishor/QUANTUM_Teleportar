@@ -685,6 +685,43 @@ static func seats_of(kind: StringName) -> int:
 	return int(BASE_STATS.get(kind, {"seats": 4})["seats"])
 
 
+## w133-identity (owner round 8: "a car should not become something else"): ONE identity for every car, whatever draws it. The near / road / parked cars are drawn by the
+## near-car shader (assets/shaders/prop_nearcar_common.gdshaderinc near_paint: taxis yellow, buses amber or teal, patrol cars dark blue, its own 8-colour table); when one of them
+## becomes a real Vehicle (promote) the real car wears EXACTLY that colour (`near_paint`, VehicleVisual.set_paint(c, true): no palette re-pick) and no random stripes or dirt.
+## W133_OLD=1: the old hand-over (COLORS[paint] through the kind's palette, random stripes and dirt: a dark patrol car turned white, a white delivery van oxblood).
+static var identity_on := OS.get_environment("W133_OLD") != "1"
+const NEAR_PAINT: Array[Color] = [Color(0.56, 0.20, 0.24), Color(0.30, 0.42, 0.56), Color(0.78, 0.66, 0.44), Color(0.30, 0.52, 0.48),
+		Color(0.42, 0.38, 0.60), Color(0.66, 0.67, 0.71), Color(0.68, 0.40, 0.26), Color(0.15, 0.18, 0.30)]
+
+
+## The colour the near-car shader draws for NearTraffic kind index `k` and paint index `pi` (keep in step with near_paint of prop_nearcar_common.gdshaderinc).
+static func near_paint(k: int, pi: int) -> Color:
+	var p := NEAR_PAINT[pi & 7]
+	match k:
+		4: p = Color(0.86, 0.62, 0.08)
+		7: p = Color(0.56, 0.58, 0.6) if (pi & 1) == 0 else Color(0.68, 0.7, 0.72)
+		8: p = Color(0.78, 0.5, 0.18) if (pi & 1) == 0 else Color(0.28, 0.5, 0.62)
+		9: p = Color(0.14, 0.19, 0.34)
+		10: p = Color(0.74, 0.75, 0.78)
+		11: p = Color(0.3, 0.42, 0.56) if pi % 3 == 0 else Color(0.7, 0.72, 0.75)
+		6: p = NEAR_PAINT[(pi + 2) & 7] * 0.9
+	return Color(p.r, p.g, p.b, 1.0)
+
+
+## A promoted street car (kind name `kind`, near paint index `pi`) takes the near car's look: the exact colour, no random livery or dirt. False when the identity rule is off
+## (the caller then paints the old way).
+static func wear_near_look(v: Vehicle, kind: StringName, pi: int) -> bool:
+	if not identity_on or v == null or v.visual == null:
+		return false
+	var k := NearTraffic.KINDS.find(kind)
+	if k < 0:
+		return false
+	v.visual.set_paint(near_paint(k, pi), true)
+	v.visual.plain_look()
+	v.paint_i = pi
+	return true
+
+
 ## The paint a kind wears for the random COLORS entry `c`: its own palette (taxis are yellow, vans white and grey ...) when it has one in PALETTES and `c` is one of COLORS, else `c` itself
 ## (a husk's WRECK_COLOR and every kind without a palette are untouched).
 static func paint_for(kind: StringName, c: Color) -> Color:

@@ -11,6 +11,7 @@ extends Node3D
 ## Draw calls: shaft + landing doors 2, cabin 4 (opaque, glass, doors, lamp): vertex-coloured merged meshes.
 
 static var instance: TowerLift
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 
 const TALL_H := 24.0
 const BUILD_R := 70.0              ## an outside lift is built for the nearest tall lot within this distance
@@ -245,6 +246,8 @@ func build_for(idx: int) -> void:
 	_build_shaft_out(roof + CAB_H + 0.6 - g, g)
 	_build_cabin(true)
 	_place_cabin()
+	PopFade.fade_in(_shaft)                             # w133-popin: ... and the new one dissolves in
+	PopFade.fade_in(_cabin)
 
 
 ## Inside mode: the lift in the LIFT_BAY of the open walk-in tower (TowerFloors.current()).
@@ -266,6 +269,8 @@ func build_inside(cur: Dictionary) -> void:
 	_build_shaft_in(tw, lot)
 	_build_cabin(false)
 	_place_cabin()
+	PopFade.fade_in(_shaft)                             # w133-popin: the shaft of an opened tower comes with its shell (it popped in at 35-50 m while the shell dissolved in)
+	PopFade.fade_in(_cabin)
 
 
 func _free_lift() -> void:
@@ -273,7 +278,7 @@ func _free_lift() -> void:
 		_release()
 	for nd in [_cabin, _shaft]:
 		if is_instance_valid(nd):
-			nd.queue_free()
+			PopFade.fade_out_free(nd)                   # w133-popin: the glass lift on the facade dissolves out (it vanished in one frame at 30-40 m when the nearest tower changed)
 	_cabin = null
 	_shaft = null
 	_door_mm = null

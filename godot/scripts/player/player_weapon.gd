@@ -402,11 +402,19 @@ func cancel_reload() -> void:
 	reload_t = 0.0
 
 
-func start_reload() -> bool:
-	if reload_t > 0.0 or ammo >= mag or swap_t > 0.0 or reserve == 0:
+## w133-fixes (owner round 8: "reload sometimes not working for some guns"): W133R_OLD=1 = the old reload (an empty magazine waited for another press of FIRE: a charge gun, a
+## bow and every gun whose last round went with the finger already off stayed at 0; a burst left over fired rounds of the new magazine; RELOAD did nothing with INFINITE AMMO).
+static var RELOAD_W133_OLD := OS.get_environment("W133R_OLD") == "1"
+
+
+## `show` (infinite ammo, the demo): the reload runs (pose, sound, no shot meanwhile) on a full magazine, which stays full.
+func start_reload(show := false) -> bool:
+	if reload_t > 0.0 or swap_t > 0.0 or (ammo >= mag and not show) or (reserve == 0 and not show) or String(def["kind"]) == "melee":
 		return false
 	reload_total = float(def["reload"]) * Upgrades.reload_mult()
 	reload_t = reload_total
+	if not RELOAD_W133_OLD:
+		_burst_left = 0                                              # w133-fixes: the rest of a burst never fires out of the new magazine
 	charge = 0.0
 	WeaponAudio.reload_sound(current)
 	_reload_click = false
@@ -452,12 +460,16 @@ func tick(dt: float, firing: bool, reload_pressed: bool, aiming: bool, moving: b
 		if reload_t <= 0.0:
 			reload_t = 0.0
 			_finish_reload()
-	if reload_pressed:
+	if reload_pressed and TestMode.infinite_ammo and not RELOAD_W133_OLD:
+		start_reload(true)                                           # w133-fixes: the demo's pinned magazine: RELOAD still reloads (it was a dead button for every gun)
+	elif reload_pressed:
 		if not start_reload() and reserve == 0 and ammo < mag and reload_t <= 0.0 and String(def["kind"]) != "melee" and not RELOAD_SWAP_OLD:
 			_auto_swap()                                             # w131-casual: RELOAD with no spare rounds takes a weapon that shoots (it did nothing before: a dead button on the phone)
 	if reload_t > 0.0 and not _reload_click and reload_t < reload_total * 0.3:
 		_reload_click = true                                         # the new magazine seats: a second, higher click
 		Sfx.play(&"dry_fire", -6.0, 1.5 if current != &"scatter" else 0.8)
+	if ammo <= 0 and reload_t <= 0.0 and swap_t <= 0.0 and reserve != 0 and not RELOAD_W133_OLD:
+		start_reload()                                               # w133-fixes: an empty magazine reloads by itself, finger on FIRE or not (a charge gun fires on release, a tap may end first)
 	var can_fire := reload_t <= 0.0 and swap_t <= 0.0
 	if InputMap.has_action(&"altfire") and Input.is_action_just_pressed(&"altfire"):
 		alt_fire(aiming)

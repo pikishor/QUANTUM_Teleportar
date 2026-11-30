@@ -7,6 +7,7 @@ extends Node3D
 ##   stats()                     {bridges, shapes, tris, traffic}
 ## `QT_NO_BRIDGES=1` leaves them out (perf A/B runs).
 
+const PopFade := preload("res://scripts/common/pop_fade.gd")      # w133-popin
 const SHOW_RANGE := 1450.0                       ## structures are drawn up to this distance from the camera (the per-tier draw budget counts everything in the frustum: the start of the city must not see them)
 const TRAFFIC_RANGE := 520.0
 const TRAFFIC_PER_BRIDGE := 4
@@ -47,14 +48,16 @@ func _build(b: Dictionary) -> void:
 	holder.name = String(id)
 	add_child(holder)
 	_nodes.append(holder)
-	var mi := MeshInstance3D.new()
-	mi.name = "Structure"
-	mi.mesh = BridgeKit.structure(b)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	mi.visibility_range_end = SHOW_RANGE
-	tris += _tri_count(mi.mesh)
-	holder.add_child(mi)
+	if b["kind"] != &"rail" or not RailKit.UNIFIED:          # w133-fixes: a water viaduct of the railway is RailKit's own viaduct (deck, piers, the one track); only its deck collider is built here
+		var mi := MeshInstance3D.new()
+		mi.name = "Structure"
+		mi.mesh = BridgeKit.structure(b)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mi.visibility_range_end = SHOW_RANGE
+		tris += _tri_count(mi.mesh)
+		holder.add_child(mi)
+		PopFade.distance_fade(mi, SHOW_RANGE, 200.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	if b["kind"] in [&"road", &"track", &"suspension"]:
 		var rd := MeshInstance3D.new()
 		rd.name = "Road"
@@ -65,6 +68,7 @@ func _build(b: Dictionary) -> void:
 		rd.visibility_range_end = SHOW_RANGE
 		tris += _tri_count(rd.mesh)
 		holder.add_child(rd)
+		PopFade.distance_fade(rd, SHOW_RANGE, 200.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	var body := _collider(b)
 	holder.add_child(body)
 	bodies[id] = body

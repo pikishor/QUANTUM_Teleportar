@@ -71,6 +71,7 @@ class Flight extends RefCounted:
 	var kinds_flown := {}                 ## kind -> laps flown as it (tests)
 	var lod := false                      ## drawn as a speck now
 	var wp_cache := Vector3.ZERO          ## the speck's world position
+	var want_next := false                ## w133-identity: the lap is over but the flight was in view: it takes its next kind once nobody sees it (at its stand)
 
 	func node_kind() -> StringName:
 		return StringName(node.get_meta(&"kind", kind)) if node != null and is_instance_valid(node) else kind
@@ -220,6 +221,36 @@ func _new_line(f: Flight, seed_i := -1) -> void:
 	f.rotor = 1.0
 	f.phase = &"cross"
 	f.hold = 0.0
+
+
+## w133-identity (owner round 8: "same with plane etc"): a flight changes its kind (the next of its list) or is re-modelled only where nobody can see it: out of the camera's
+## frustum or farther than LOD_R (a speck has no kind). W133_OLD=1 (VehicleSpecs.identity_on false): always (the model swapped at the gate in front of the hero).
+func _unseen(f: Flight) -> bool:
+	if not VehicleSpecs.identity_on:
+		return true
+	var cam := Game.camera
+	if not is_instance_valid(cam) or not cam.is_inside_tree():
+		return true
+	var wp := Airport.to_world(f.pos)
+	var gy := 0.0
+	if absf(wp.x) > TerrainHeight.CITY_HALF or absf(wp.z) > TerrainHeight.CITY_HALF:
+		gy = TerrainHeight.height_at(wp.x, wp.z)
+	var p := Vector3(wp.x, f.pos.y + gy + 2.0, wp.z)
+	var r := 4.0 + float(VehicleSpecs.SPECS.get(f.kind, {}).get("len", 12.0)) * 0.7      # the whole aircraft (rotor, wings), not only its middle, must be out of the frustum
+	if cam.global_position.distance_to(p) > LOD_R + r:
+		return true
+	for pl: Plane in cam.get_frustum():
+		if pl.distance_to(p) > r:
+			return true
+	return false
+
+
+## The model pool key: kind and livery (AircraftScenery paints a model once, at make: a pooled model only goes to a flight of the same paint). W133_OLD=1: kind only.
+func _pool_key(kind: StringName, paint: int) -> StringName:
+	if not VehicleSpecs.identity_on:
+		return kind
+	var pal: Array = VehicleSpecs.PALETTES.get(kind, [0])
+	return StringName("%s|%d" % [kind, paint % pal.size()])
 
 
 ## The next kind of a flight's list (a lap is over): its model goes back to the pool.
@@ -420,7 +451,8 @@ func _step(f: Flight, dt: float) -> void:
 	if f.cross and f.idx >= f.route.size():                                      # a crosser at the end of its line: the next kind, a new line
 		f.laps += 1
 		f.kinds_flown[f.kind] = int(f.kinds_flown.get(f.kind, 0)) + 1
-		_next_kind(f)
+		if _unseen(f):
+			_next_kind(f)                                                        # w133-identity: never a new model in front of the hero (it flies the next line as itself)
 		_new_line(f)
 		return
 	if f.hold > 0.0:
@@ -428,6 +460,9 @@ func _step(f: Flight, dt: float) -> void:
 		f.speed = move_toward(f.speed, 0.0, 6.0 * dt)
 		if f.heli and f.hold_phase == &"spool":
 			f.rotor = move_toward(f.rotor, 1.0, dt / 6.0)                        # the rotor comes up while the helicopter waits to lift
+		if f.want_next and f.idx == 0 and _unseen(f):
+			f.want_next = false
+			_next_kind(f)                                                        # w133-identity: the deferred change, now that nobody sees the stand
 		if f.hold <= 0.0 and f.idx == 0:
 			f.idx = 1                                                            # leave the stand
 			if f.slot >= 0:
@@ -438,7 +473,10 @@ func _step(f: Flight, dt: float) -> void:
 		f.idx = 0
 		f.laps += 1
 		f.kinds_flown[f.kind] = int(f.kinds_flown.get(f.kind, 0)) + 1
-		_next_kind(f)
+		if _unseen(f):
+			_next_kind(f)
+		else:
+			f.want_next = f.kinds.size() > 1                                    # w133-identity: the hero watches the stand: the same aircraft parks, the next kind comes when he looks away
 		f.hold = 15.0 + _rng.randf() * 40.0
 		if f.slot >= 0:
 			f.hold = maxf(until_departure(f.slot), 20.0)                         # w126-air: the timetable (at least 20 s at the gate)
@@ -723,7 +761,7 @@ func _update_node(f: Flight, ppos: Vector3, delta: float) -> void:
 
 ## w126-air: a model of `kind` from the pool (or a new one).
 func _take_node(kind: StringName, paint: int) -> Node3D:
-	var arr: Array = _pool.get(kind, [])
+	var arr: Array = _pool.get(_pool_key(kind, paint), [])
 	while not arr.is_empty():
 		var n := arr.pop_back() as Node3D
 		if is_instance_valid(n):
@@ -734,6 +772,7 @@ func _take_node(kind: StringName, paint: int) -> Node3D:
 	if m != null:
 		models_built += 1
 		m.set_meta(&"kind", kind)
+		m.set_meta(&"pool_key", _pool_key(kind, paint))
 		add_child(m)
 	return m
 
@@ -743,11 +782,12 @@ func _drop_node(f: Flight) -> void:
 	if f.node == null:
 		return
 	if is_instance_valid(f.node):
-		var arr: Array = _pool.get(f.node_kind(), [])
+		var key: StringName = StringName(f.node.get_meta(&"pool_key", f.node_kind())) if VehicleSpecs.identity_on else f.node_kind()
+		var arr: Array = _pool.get(key, [])
 		if roster_on and arr.size() < POOL_KEEP:
 			f.node.visible = false
 			arr.append(f.node)
-			_pool[f.node_kind()] = arr
+			_pool[key] = arr
 		else:
 			f.node.queue_free()
 	f.node = null
@@ -810,6 +850,10 @@ func _promote(f: Flight, vm: VehicleManager) -> void:
 	if v == null:
 		f.cooldown = 4.0
 		return
+	if VehicleSpecs.identity_on and v.visual != null:
+		var pal: Array = VehicleSpecs.PALETTES.get(f.kind, [Color(0.86, 0.87, 0.9)])
+		v.visual.set_paint(pal[f.paint % pal.size()], true)                     # w133-identity: the real aircraft wears the livery of the model it replaces (was a random paint)
+		v.visual.plain_look()
 	v.ai = true                                                                  # a pilot is at the controls (VehicleManager.enter makes it a hijack)
 	v.set_meta(&"hold", true)
 	v.set_meta(&"air_flight", f.id)
