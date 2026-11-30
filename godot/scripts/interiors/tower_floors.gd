@@ -56,6 +56,7 @@ var _cur: Dictionary = {}
 var _mesh: MeshInstance3D
 var _body: StaticBody3D
 var _room_body: StaticBody3D
+var _door_bar: StaticBody3D                ## w133-fixes: the vehicles-only bar across the street door (Vehicle.DOOR_BLOCK)
 var _mat: ShaderMaterial
 var _scan := 0.0
 var _floor := -99
@@ -429,6 +430,9 @@ func close() -> void:
 		return
 	_people_off()
 	_set_city_boxes((_cur["lot"] as CityLayout.Lot).index, false)
+	if is_instance_valid(_door_bar):
+		_door_bar.queue_free()
+	_door_bar = null
 	for n in [_mesh, _body, _room_body]:
 		if n != null and is_instance_valid(n):
 			if n == _mesh and PopFade.on and n.is_inside_tree():
@@ -527,6 +531,13 @@ func _build_shell() -> void:
 	_box(_body, 0.0, iv, 0.0, du - DOOR_W * 0.5, iv + WALL_T, top, true)             # street wall, left of the door
 	_box(_body, du + DOOR_W * 0.5, iv, 0.0, iu, iv + WALL_T, top, true)              # right of the door
 	_box(_body, du - DOOR_W * 0.5, iv, DOOR_H, du + DOOR_W * 0.5, iv + WALL_T, top, true)
+	if Vehicle.SEAL_ON:                                                          # w133-fixes: the street door is barred for vehicles only (a bike rode in; the hero passes)
+		_door_bar = StaticBody3D.new()
+		_door_bar.name = "TowerDoorBar"
+		_door_bar.collision_layer = Vehicle.DOOR_BLOCK
+		_door_bar.collision_mask = 0
+		add_child(_door_bar)
+		_box(_door_bar, du - DOOR_W * 0.5, iv - 0.3, 0.0, du + DOOR_W * 0.5, iv + WALL_T + 0.3, DOOR_H)
 	# slabs of floors 1..nfl and the roof (minus the stair hole)
 	for k in range(1, _levels.size()):
 		var y := _levels[k]

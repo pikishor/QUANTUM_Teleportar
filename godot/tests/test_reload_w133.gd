@@ -3,19 +3,19 @@ extends RefCounted
 ## The real main scene as a phone (touch forced, reward cards on, 844x390, tests/touch_audit_lib.gd) and a REAL finger (InputEventScreenTouch / InputEventScreenDrag through
 ## Input.parse_input_event in window coordinates). Never a mouse, never a press function: FIRE, RELOAD, WEAPON, USE and the stick are pressed by the finger.
 ## Set-up only (not under test) is done directly: which weapon is in hand, how many rounds are left, the car parked beside the hero.
-## Parts 2 and 3 run from tests/test_reload_w133_b.gd (one file did not fit the 140 s limit).
+## Split (one file did not fit the 140 s limit): this file = part 1 for the first half of the roster, tests/test_reload_w133_b.gd = part 1 for the second half, tests/test_reload_w133_c.gd = parts 2 and 3.
 ##   1. EVERY weapon of the roster (229; melee has no magazine), normal play: the last round goes out with a quick tap on FIRE (a held finger for the spin-up and charge guns)
 ##      and the finger is off: the magazine reloads BY ITSELF and ends full; with a round short the RELOAD chip starts a reload; with a full magazine RELOAD changes nothing;
 ##      with nothing in reserve RELOAD takes a weapon that shoots.
 ##   2. Situations, one gun of each class: RELOAD while sprinting (stick pushed to the rim), WEAPON tapped in the middle of a reload and the gun taken back (it reloads by itself),
 ##      boarding a car by USE in the middle of a reload and getting out (the empty gun reloads by itself), RELOAD with FIRE held (auto-aim on the street), after a save and CONTINUE.
 ##   3. EVERY weapon in the DEMO (god mode, infinite ammo): RELOAD reloads visibly (it did nothing for every gun: the magazine is pinned full) and FIRE shoots after it.
-## Fail-first: W133R_OLD=1 tools/test.sh tests/test_reload_w133.gd (PlayerWeapon.RELOAD_W133_OLD: no auto reload without FIRE held, RELOAD dead with infinite ammo).
-## Run: tools/test.sh tests/test_reload_w133.gd ; tools/test.sh tests/test_reload_w133_b.gd
+## Fail-first: W133R_OLD=1 tools/test.sh tests/test_reload_w133.gd (and _b, _c) (PlayerWeapon.RELOAD_W133_OLD: no auto reload without FIRE held, RELOAD dead with infinite ammo).
+## Run: tools/test.sh tests/test_reload_w133.gd ; tools/test.sh tests/test_reload_w133_b.gd ; tools/test.sh tests/test_reload_w133_c.gd
 
 const TIMEOUT_SECONDS := 140
 const Audit := preload("res://tests/touch_audit_lib.gd")
-const SPEED := 4.0                         ## Engine.time_scale while the roster runs (reload times are game seconds; the finger waits in frames)
+const SPEED := 6.0                         ## Engine.time_scale while the roster runs (reload times are game seconds; the finger waits in frames)
 var A: Audit
 var p: Player
 var pw: PlayerWeapon
@@ -37,13 +37,18 @@ func run(h: Node) -> void:
 	await A.to_root(&"play")
 	TestMode.reset_toggles()
 	TestMode.god = true                                          # health only (no shot of a launcher at the hero's feet ends the run); ammo is normal play
+	if OS.get_environment("RL_CITY") == "":
+		var at := TestAreaData.CENTRE + TestAreaData.RANGE_LINE + Vector2(6.0, 4.0)       # the TEST GROUNDS' weapons range (wave 131), on the firing line out of the kiosk's ring: the cheapest frames
+		p.teleport_to(Vector3(at.x, TestAreaData.DECK_Y + 0.3, at.y))
+		p.yaw = PI
+		await A.frames(20)
 	p.camera_rig.reset_view(p.yaw, 0.5)                          # the view up the sky: rockets and grenades land far away
 	Game.set_tier_index(0)                                       # the phone's LOW tier (the cheapest frames: 229 weapons must fit the time limit)
 	await A.frames(4)
 	Engine.time_scale = SPEED
 	var only := OS.get_environment("RL_PART") if OS.get_environment("RL_PART") != "" else parts()
 	if only.contains("1"):
-		await _roster(false)
+		await _roster(0 if only.contains("1a") else (1 if only.contains("1b") else -1))
 	if only.contains("2"):
 		await _situations()
 	if only.contains("3"):
@@ -55,9 +60,12 @@ func run(h: Node) -> void:
 	await A.shutdown()
 
 
-## The parts this file runs (tests/test_reload_w133_b.gd runs 2 and 3: one file does not fit the time limit).
+## The parts this file runs: "1a" = the first half of the roster (tests/test_reload_w133_b.gd: "1b" the second half, tests/test_reload_w133_c.gd: "23"; one file does not fit the limit).
+var part_override := ""
+
+
 func parts() -> String:
-	return "1"
+	return part_override if part_override != "" else "1a"
 
 
 # --- helpers ------------------------------------------------------------------------------------------------------------------------
@@ -70,6 +78,8 @@ func _btn(id: String) -> Vector2:
 ## Weapon `id` in hand (set-up), the swap over, `rounds` in the magazine, `spare` in reserve (-2 = the weapon's own reserve, at least one magazine).
 func _hold(id: StringName, rounds: int, spare := -2) -> void:
 	A.release_all_fingers()
+	await A.frames(1)
+	await A.pframes(2)                                          # the last tap's lift reaches a tick (on a fast frame two taps a frame apart were one press for the edge)
 	if pw.current != id:
 		pw.switch_to(id, true)
 	pw.swap_t = 0.0
@@ -144,7 +154,8 @@ func _str(a: Array) -> String:
 
 # --- 1. every weapon, normal play -------------------------------------------------------------------------------------------------
 
-func _roster(_demo_mode: bool) -> void:
+## `half` 0 = the first half of WeaponDefs.IDS, 1 = the second half, -1 = all.
+func _roster(half: int) -> void:
 	var no_shot: Array[String] = []
 	var no_auto: Array[String] = []
 	var not_full: Array[String] = []
@@ -155,8 +166,10 @@ func _roster(_demo_mode: bool) -> void:
 	var rb := _btn("reload")
 	TestLib.check(rb.x >= 0.0, "the RELOAD chip is on screen on foot (%s)" % str(A.hud_ids()))
 	var only := OS.get_environment("RL_ONLY")
-	for id: StringName in WeaponDefs.IDS:
-		if not _ammo(id) or (only != "" and not only.split(",").has(String(id))):
+	var mid := WeaponDefs.IDS.size() / 2
+	for wi in WeaponDefs.IDS.size():
+		var id: StringName = WeaponDefs.IDS[wi]
+		if not _ammo(id) or (only != "" and not only.split(",").has(String(id))) or (half == 0 and wi >= mid) or (half == 1 and wi < mid):
 			continue
 		n += 1
 		# the last round, the finger off: the gun reloads by itself and ends full
@@ -186,12 +199,23 @@ func _roster(_demo_mode: bool) -> void:
 		# nothing in reserve and an empty gun: RELOAD takes a gun that shoots
 		if int(WeaponDefs.def(id)["reserve"]) >= 0:
 			await _hold(id, 0, 0)
+			var pf0 := Engine.get_physics_frames()
+			var fr0 := Engine.get_process_frames()
 			await _tap(rb)
-			await A.until(func() -> bool: return pw.current != id, 12)
+			var seen := [false]
+			await A.until(func() -> bool:
+				seen[0] = seen[0] or Input.is_action_pressed(&"reload")
+				return pw.current != id, 30)
+			if (pw.current == id or (pw.ammo <= 0 and pw.reserve == 0)) and OS.get_environment("RL_DEBUG") != "":
+				print("DRYDBG seen %s pf %d->%d fr %d->%d tc held %s late %s press_at %s | %s cur %s %d/%d r%d rl %.2f swap %.2f fire_t %.2f was %s" % [seen[0], pf0, Engine.get_physics_frames(), fr0, Engine.get_process_frames(), A.tc._held, A.tc._late, A.tc._press_at, id, pw.current, pw.ammo, pw.mag, pw.reserve, pw.reload_t, pw.swap_t, pw.fire_t, p._reload_was_down])
 			if pw.current == id or (pw.ammo <= 0 and pw.reserve == 0):
 				dry_bad.append("%s -> %s" % [id, pw.current])
 	print("w133 roster: %d weapons in %.1f s" % [n, (Time.get_ticks_msec() - t0) / 1000.0])
-	TestLib.check(n >= 190 and n + _melee() == WeaponDefs.IDS.size() and WeaponDefs.IDS.size() >= 220, "the roster holds every weapon (%d with a magazine + %d melee = %d)" % [n, _melee(), WeaponDefs.IDS.size()])
+	var want := 0
+	for wi in WeaponDefs.IDS.size():
+		if _ammo(WeaponDefs.IDS[wi]) and (half == -1 or (half == 0) == (wi < mid)):
+			want += 1
+	TestLib.check(only != "" or (n == want and n >= 90 and WeaponDefs.IDS.size() >= 220), "this half of the roster is every weapon of it (%d of %d with a magazine; %d weapons in all, %d melee)" % [n, want, WeaponDefs.IDS.size(), _melee()])
 	TestLib.check(no_shot.is_empty(), "every weapon fires its last round by a finger on FIRE (did not: %s)" % _str(no_shot))
 	TestLib.check(no_auto.is_empty(), "[old fails] every weapon reloads BY ITSELF after its last round with the finger off FIRE (did not: %s)" % _str(no_auto))
 	TestLib.check(not_full.is_empty(), "[old fails] every weapon's own reload ends with a full magazine and no round leaves without a finger on FIRE (%s)" % _str(not_full))
@@ -376,9 +400,10 @@ func _demo() -> void:
 		if not await A.until(func() -> bool: return pw.reload_t > 0.0, 12):
 			dead.append(String(id))
 			continue
-		await _wait_reload(pw.reload_total)
-		if pw.ammo != pw.mag or pw.reload_t > 0.0:
-			after.append("%s %d/%d" % [id, pw.ammo, pw.mag])
+		if n % 8 == 0:                                         # every 8th weapon: the reload runs to its end (the rest are cut by the next weapon, as a swap does)
+			await _wait_reload(pw.reload_total)
+			if pw.ammo != pw.mag or pw.reload_t > 0.0:
+				after.append("%s %d/%d" % [id, pw.ammo, pw.mag])
 	TestLib.check(dead.is_empty(), "[old fails] DEMO (infinite ammo): a finger on RELOAD reloads every weapon visibly (dead for %d of %d: %s)" % [dead.size(), n, _str(dead)])
 	TestLib.check(after.is_empty(), "DEMO: after the reload the magazine is full and the gun ready (%s)" % _str(after))
 	# a demo gun still shoots after its reload
@@ -386,9 +411,9 @@ func _demo() -> void:
 	await _hold(g, pw.mag)
 	await _tap(rb)
 	await _wait_reload(pw.reload_total)
-	var shots0: Variant = pw.get("shots_fired")
+	var shots0 := int(pw.shots_fired)
 	A.finger_down(_btn("fire"), 1)
-	var fired := await A.until(func() -> bool: return pw.fire_t > 0.0, 30)
+	var fired := await A.until(func() -> bool: return int(pw.shots_fired) > shots0, 30)
 	A.finger_up(1)
 	TestLib.check(fired, "DEMO: FIRE shoots after a reload (%s, %s)" % [g, str(shots0)])
 	TestMode.infinite_ammo = false

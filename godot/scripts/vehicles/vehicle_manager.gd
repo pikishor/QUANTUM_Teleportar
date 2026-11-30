@@ -149,6 +149,8 @@ const HUSK_SMOULDER := 6.0                  ## s a husk smoulders after its flam
 func reach_car(pos: Vector3) -> Vehicle:
 	var best: Vehicle = null
 	var best_d := INF
+	if Vehicle.SEAL_ON and InteriorGameplay.active:
+		return null                          # w133-fixes: in a USE-door room no street car is in reach (the HUD's ENTER test promoted a passing near car into a real car INSIDE the room)
 	if TowerLift.instance != null and not is_instance_valid(driven) and TowerLift.instance.use_prompt() != "":
 		return null                          # wave 121 (w121-lifts): at a lift call spot or in the cabin the context slot is LIFT, never the kerb car beside it
 	if NearTraffic.instance != null and not is_instance_valid(driven):          # a near (MultiMesh) car in reach becomes a real one: any car can be taken

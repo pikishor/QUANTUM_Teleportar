@@ -147,7 +147,7 @@ func reset() -> void:
 
 
 func _process(delta: float) -> void:
-	if not simulate or not Game.is_playing():
+	if not simulate or not Game.is_playing() or (InteriorGameplay.active and Vehicle.SEAL_ON):     # w133-fixes: in a USE-door room the street is hidden AND stands still (it promoted a passing car into a real one inside the room)
 		sky.pause_siren()
 		return
 	delta = minf(delta, 0.1)

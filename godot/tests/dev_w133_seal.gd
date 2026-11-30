@@ -32,6 +32,8 @@ func run(h: Node) -> void:
 		skip.append(it)
 		var b: Rect2 = it.bounds
 		box = AABB(Vector3(b.position.x, -0.5, b.position.y), Vector3(b.size.x, 6.0, b.size.y))
+		if OS.get_environment("SEAL_WIDE") != "":
+			box = box.grow(float(OS.get_environment("SEAL_WIDE")))
 		print("ROOM %s bounds %s active %s" % [d["type"], b, InteriorGameplay.active])
 	else:
 		var tf := TowerFloors.instance
@@ -44,6 +46,8 @@ func run(h: Node) -> void:
 		box = AABB(Vector3(lot.rect.position.x, -0.5, lot.rect.position.y), Vector3(lot.rect.size.x, 6.0, lot.rect.size.y))
 		print("TOWER lot %d rect %s open %d inside %s" % [lot.index, lot.rect, TowerFloors.open_lot, TowerFloors.inside(p.global_position)])
 	Engine.time_scale = 3.0
+	if OS.get_environment("SEAL_TIER") != "":
+		Game.set_tier_index(int(OS.get_environment("SEAL_TIER")))      # the phone's frame-rate governor changes the tier while he is inside
 	var seen := {}
 	var end := Time.get_ticks_msec()
 	var t := 0.0
@@ -53,7 +57,9 @@ func run(h: Node) -> void:
 		_scan(host.get_tree().root, box, skip, seen)
 		if Game.vehicles != null:
 			for v in Game.vehicles.list:
-				if is_instance_valid(v) and (v as Node3D).visible and box.has_point((v as Node3D).global_position):
+				if is_instance_valid(v) and (v as Node3D).is_visible_in_tree() and (v as Node3D).global_position.distance_to(p.global_position) < 150.0:
+					seen["VEHICLE NEAR " + str(v.get("kind"))] = 1
+				if is_instance_valid(v) and (v as Node3D).is_visible_in_tree() and box.has_point((v as Node3D).global_position):
 					seen["VEHICLE " + str(v.get("kind"))] = int(seen.get("VEHICLE " + str(v.get("kind")), 0)) + 1
 	Engine.time_scale = 1.0
 	for k in seen:

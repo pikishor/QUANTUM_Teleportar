@@ -80,7 +80,7 @@ void fragment() {
 		float dl = min(abs(lat - lane), abs(lat + lane));
 		bool sleeper = lane >= 0.0 && dl < 1.32 && fract(UV.y / 0.66) < 0.38;
 		float stones = vnoise(wpos.xz * 7.0) * 0.5 + vnoise(wpos.xz * 21.0) * 0.5;
-		col = sleeper ? vec3(0.34, 0.31, 0.29) * (0.85 + 0.25 * grain) : col * (0.68 + 0.5 * stones);
+		col = sleeper ? vec3(0.27, 0.25, 0.23) * (0.85 + 0.25 * grain) : col * (0.68 + 0.5 * stones);      // RailKit.SLEEPER_COL / SLEEPER_PITCH / SLEEPER_HALF (w133-fixes: one track look)
 		rough = mix(0.95, 0.7, wetness * 0.5);
 	} else {
 		col *= 0.92 + 0.14 * grain;

@@ -24,6 +24,15 @@ const WOOD := Color(0.44, 0.32, 0.2, 0.0)
 const SIGN_RED := Color(0.78, 0.12, 0.1, 0.0)
 const SIGN_WHITE := Color(0.92, 0.92, 0.9, 0.0)
 const MAST_H := 6.4
+## w133-fixes (owner round 8: "railway tracks look different"): ONE track for the whole map, every tier. The numbers every track builder uses (RailKit's bed and rails, the shader's
+## sleepers in rail_kit.gdshader kind 8, the mine's spur in OutskirtsKit._mine); the water viaducts are RailKit's own viaduct (BridgeWorld draws no second trestle track over them).
+## W133RAIL_OLD=1 = the old tracks (a trestle with brown wooden sleepers every 0.85 m and round rails over RailKit's track on the water viaducts; a 1.5 m mine track, sleepers every 2 m).
+static var UNIFIED := OS.get_environment("W133RAIL_OLD") != "1"
+const SLEEPER_PITCH := 0.66                    ## metres between sleepers (the shader: fract(UV.y / 0.66))
+const SLEEPER_FILL := 0.38                     ## share of the pitch a sleeper covers (0.25 m wide)
+const SLEEPER_HALF := 1.32                     ## half length of a sleeper across the track
+const SLEEPER_COL := Color(0.27, 0.25, 0.23)   ## concrete sleeper (the shader's colour)
+const RAIL_HW := 0.05                          ## half width of the rail head
 const DECK_HW := 5.2                           ## box girder half width
 
 static var _mat: ShaderMaterial
@@ -189,7 +198,7 @@ static func _run(F: Array, i: int) -> float:
 
 
 static func _rail_seg(mb: MB, F: Array, i: int, e0: float, e1: float, org: Vector3) -> void:
-	var hw := 0.05
+	var hw := RAIL_HW
 	var h := RailNet.RAIL_TOP
 	var a0 := _o(fp(F, i, e0 - hw, h), org)
 	var a1 := _o(fp(F, i, e0 + hw, h), org)

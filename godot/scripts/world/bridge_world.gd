@@ -48,15 +48,16 @@ func _build(b: Dictionary) -> void:
 	holder.name = String(id)
 	add_child(holder)
 	_nodes.append(holder)
-	var mi := MeshInstance3D.new()
-	mi.name = "Structure"
-	mi.mesh = BridgeKit.structure(b)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	mi.visibility_range_end = SHOW_RANGE
-	tris += _tri_count(mi.mesh)
-	holder.add_child(mi)
-	PopFade.distance_fade(mi, SHOW_RANGE, 200.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
+	if b["kind"] != &"rail" or not RailKit.UNIFIED:          # w133-fixes: a water viaduct of the railway is RailKit's own viaduct (deck, piers, the one track); only its deck collider is built here
+		var mi := MeshInstance3D.new()
+		mi.name = "Structure"
+		mi.mesh = BridgeKit.structure(b)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mi.visibility_range_end = SHOW_RANGE
+		tris += _tri_count(mi.mesh)
+		holder.add_child(mi)
+		PopFade.distance_fade(mi, SHOW_RANGE, 200.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 	if b["kind"] in [&"road", &"track", &"suspension"]:
 		var rd := MeshInstance3D.new()
 		rd.name = "Road"

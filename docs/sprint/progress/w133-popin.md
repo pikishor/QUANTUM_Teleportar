@@ -29,8 +29,12 @@ FIXES DONE (switch W133P_OLD=1 = all old; PopFade = scripts/common/pop_fade.gd, 
 - Frames: pop-event pairs (W133_SHOTS) at the settlement hand-over: before / after identical; strips old/new ctown LOW (scratchpad sheets) look the same, no shader breakage.
 - Related tests (alone, low load): terrain_world, outskirts_settlements, outskirts_sites, floors_w121, lifts_w121, shops_w122, alien_world, fauna, animals_biomes, railways_ships PASS.
   Under load 12-18 (another agent's renders) several timed out; floors_w121 leak (+699 nodes) was REAL: PopFade._no_collide disabled the faded node's process -> tween never ran. Fixed (no process_mode change, tween TWEEN_PAUSE_PROCESS).
+- PERF (PERF_CHECK=1 tools/perf_report.sh 0 1 2, once, load 5-17): LOW draws=69 total=90 death=104 OK; MED 113/135 death 150 OK; HIGH NO_RESULT (bot did not finish in my 3000 s cap);
+  AIR LOW heli 118 FAIL under load -> rerun heli alone: new 109 vs W133P_OLD 108 (limit 111); MED staged new 113 = W133P_OLD 113 (the +18 vs wave 131 is not from this work).
+- test_integration times out at the same point with and without W133P_OLD (not this work); 3181 nodes.
+- HANDOFF section written.
 NEXT
-6. perf gate (running), test_integration, HANDOFF section.
+(done) report.
 3. Fix causes, test_popin_w133.gd failing on old code (switch W133P_OLD=1).
 DECISIONS
 TESTS AND PERF

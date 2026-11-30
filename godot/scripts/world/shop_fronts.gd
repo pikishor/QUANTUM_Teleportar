@@ -46,6 +46,7 @@ var _glass: MeshInstance3D
 var _facade: MultiMeshInstance3D
 var _sign: Label3D
 var _body: StaticBody3D
+var _door_bar: StaticBody3D                  ## w133-fixes: the vehicles-only bar across the door opening (Vehicle.DOOR_BLOCK)
 var _keeper: InteriorCivilian
 var _mat_room: StandardMaterial3D
 var _mat_glass: StandardMaterial3D
@@ -291,9 +292,10 @@ func close() -> void:
 		return
 	var lot: CityLayout.Lot = _cur["lot"]
 	_set_city_boxes(lot.index, false)
-	for n in [_room, _glass, _facade, _sign, _body]:
+	for n in [_room, _glass, _facade, _sign, _body, _door_bar]:
 		if is_instance_valid(n):
 			(n as Node).queue_free()
+	_door_bar = null
 	_room = null
 	_glass = null
 	_facade = null
@@ -354,6 +356,20 @@ func _build_colliders() -> void:
 			var p0 := at(s, g.x, -0.06, 0.0)
 			var p1 := at(s, g.y, 0.06, H)
 			_add_box(AABB(Vector3(minf(p0.x, p1.x), 0.0, minf(p0.z, p1.z)), Vector3(maxf(absf(p0.x - p1.x), 0.12), H, maxf(absf(p0.z - p1.z), 0.12))))
+	if Vehicle.SEAL_ON:                                           # w133-fixes: the door opening is barred for vehicles only (a car drove through it into the shop)
+		var d0 := at(s, float(s["sd"]) - DOOR_W * 0.5 - 0.1, -0.3, 0.0)
+		var d1 := at(s, float(s["sd"]) + DOOR_W * 0.5 + 0.1, 0.3, H)
+		_door_bar = StaticBody3D.new()
+		_door_bar.name = "ShopDoorBar"
+		_door_bar.collision_layer = Vehicle.DOOR_BLOCK
+		_door_bar.collision_mask = 0
+		add_child(_door_bar)
+		var bsh := BoxShape3D.new()
+		bsh.size = Vector3(maxf(absf(d0.x - d1.x), 0.6), H, maxf(absf(d0.z - d1.z), 0.6))
+		var bcs := CollisionShape3D.new()
+		bcs.shape = bsh
+		bcs.position = Vector3((d0.x + d1.x) * 0.5, H * 0.5, (d0.z + d1.z) * 0.5)
+		_door_bar.add_child(bcs)
 	# the counter
 	var c0 := at(s, float(s["s0"]) + 0.5, float(s["d"]) - 2.3, 0.0)
 	var c1 := at(s, float(s["s0"]) + 2.7, float(s["d"]) - 1.6, 1.05)
