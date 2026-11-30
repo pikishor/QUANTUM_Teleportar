@@ -93,7 +93,7 @@ func _assets() -> void:
 	var imp := load("res://assets/textures/land_impostor.webp") as Texture2D
 	tex_bytes += float(fol.get_width() * fol.get_height()) * 1.34 + float(imp.get_width() * imp.get_height()) * 1.34
 	TestLib.check(tex_bytes < 14.0e6, "the landscape textures stay small (%.1f MB estimated on the GPU)" % (tex_bytes / 1.0e6))
-	TestLib.check(VegKit.mesh("imp") != null and VegKit.tris("imp") == 4, "one cross of two quads serves every impostor")
+	TestLib.check(VegKit.mesh("imp") != null and VegKit.tris("imp") == 6, "one cross of two quads and a top card (w134-world: the crown seen from the air) serves every impostor")
 	for nm in ["g_grass1", "g_grass2", "g_dry", "g_tall", "g_daisy", "g_poppy", "g_lav", "g_clover", "g_fern1", "g_fern2", "g_bush1", "g_bush2", "g_reed"]:
 		TestLib.check(VegKit.mesh(nm) != null and VegKit.tris(nm) <= 20 and VegKit.material(nm) != null, "ground cover piece %s (%d triangles)" % [nm, VegKit.tris(nm)])
 	for nm in ["rock_a", "rock_b", "rock_c", "rock_d"]:

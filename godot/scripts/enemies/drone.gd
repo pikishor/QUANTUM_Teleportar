@@ -735,10 +735,10 @@ func _step(sx: float, sz: float) -> void:
 		var ax := signf(sx) * m
 		var az := signf(sz) * m
 		var cy := pos.y + 1.0 if TowerFloors.critic_on and TowerFloors.inside(pos) else 1.0     # w121-critic: in an open walk-in tower the walls of the enemy's own floor
-		if city.is_inside_building(Vector3(nx + ax, cy, nz + az)):
-			if city.is_inside_building(Vector3(nx + ax, cy, pos.z + az)):
+		if city.is_inside_building(Vector3(nx + ax, cy, nz + az)) or TowerFloors.walker_blocks(Vector3(nx + ax, cy, nz + az)):          # w134: and the open building's inner walls
+			if city.is_inside_building(Vector3(nx + ax, cy, pos.z + az)) or TowerFloors.walker_blocks(Vector3(nx + ax, cy, pos.z + az)):
 				nx = pos.x
-			if city.is_inside_building(Vector3(pos.x + ax, cy, nz + az)):
+			if city.is_inside_building(Vector3(pos.x + ax, cy, nz + az)) or TowerFloors.walker_blocks(Vector3(pos.x + ax, cy, nz + az)):
 				nz = pos.z
 			if nx == pos.x + sx and nz == pos.z + sz:
 				nx = pos.x

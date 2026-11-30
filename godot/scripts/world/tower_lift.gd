@@ -408,7 +408,7 @@ func _build_shaft_in(tw: Dictionary, lot: CityLayout.Lot) -> void:
 	var id := Transform3D.IDENTITY
 	var bay := TowerFloors.LIFT_BAY
 	var u0 := bay.position.x + TowerFloors.SW_T
-	var top := lot.h + CAB_H + 0.5
+	var top := TowerFloors.top_of(tw) + CAB_H + 0.5          # w134: a setback building's base ends at its terrace
 	# shaft-local frame: x along t (u), z along n (v); the base origin sits at the cabin centre
 	var cu := (u0 + bay.end.x) * 0.5
 	var cv := bay.end.y - 0.08 - cab_d * 0.5

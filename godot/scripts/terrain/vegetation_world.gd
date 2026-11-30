@@ -28,6 +28,23 @@ const BLOCK_RADIUS := 30.0
 const FADE := 0.15
 const FAR_KEEP := 0.55
 const FAR_GROW := 1.3
+## w134-world (owner round 9: "same appearing of cars happened with trees and shrubs in forest"): the dissolve of every plant is worked out on the GPU every frame from the LIVE
+## eye (global `veg_eye`, assets/shaders/veg_fade.gdshaderinc) instead of once per refill: a refill only decides WHICH plants are in the buffers (a SLACK margin all round and the
+## stretch ahead the hero will reach in LOOK_S seconds: streamed ahead in the direction of travel), each plant carries its fade BAND (VegetationWorld.band). LOD changes are complementary
+## dithered cross-fades at least BAND_MIN wide (trees, rocks, logs, driftwood), the far trees that the impostors drop thin out one by one over the THIN_SPAN m past r1 and the kept ones grow
+## smoothly into their bigger cards. `W134V_OLD=1` = the old per-refill dissolve.
+static var OLD_W134 := OS.get_environment("W134V_OLD") == "1"
+const SLACK := 5.0
+const LOOK_S := 2.0
+const LOOK_MAX := 160.0
+const MOVE_TRIGGER_W134 := 3.0
+const BAND_MIN := 3.0
+const AIR_K := [1.3, 1.5, 1.6]                     ## from the air the kept impostors reach this many m farther per m of the eye's height (land_impostor.gdshader air_k) ...
+const AIR_MAX := [700.0, 850.0, 1000.0]             ## ... up to this much (LOW MED HIGH): 6 impostor triangles per kept tree, one draw call however far
+const AIR_MARGIN := 40.0                           ## the refill covers a climb of this many m before the next one
+const SWAP_S := 0.4                                ## a LOD cross-fade lasts at least this long at the hero's speed (the band widens when flying fast)
+const THIN_SPAN := 30.0
+const THIN_BAND := 12.0
 
 static var instance: VegetationWorld = null
 static var giants_list: Array = []                 ## the ancient trees round the hero from the last job: [{pos (the top), base, height, radius, name}] (AnchorWorld.anchors_near adds them as kind &"tree")
@@ -40,6 +57,11 @@ var jobs_done := 0
 var _slots := {}                                  ## slot name -> {mi: MultiMeshInstance3D, mm: MultiMesh, cap: int, n: int, tris: int}
 var _cells := {}                                  ## worker-side cache: (layer, ci, cj) key -> PackedFloat32Array (only the running job touches it)
 var _task := -1
+var _thread: Thread = null                        ## w134-world: the refills run on a thread of their own (they waited seconds behind the terrain's jobs in the shared pool after a teleport)
+var _sem: Semaphore = null
+var _req: Array = []                              ## the next refill's arguments (under _mutex)
+var _busy := false                                ## a refill is queued or running on _thread (under _mutex)
+var _quit := false
 var _result := {}
 var _mutex := Mutex.new()
 var _center := Vector2(1.0e9, 1.0e9)
@@ -50,6 +72,17 @@ var _pool: Array[StaticBody3D] = []
 var _pool_used := 0
 var _pending_force := true
 var _tier: Dictionary = TIERS[1]
+var eye := Vector3.INF                            ## w134-world: the live eye the shaders dissolve by (published as the global `veg_eye` every frame)
+var eye_alt := 0.0                                ## w134-world: its height over the ground (veg_eye.w - 1)
+var _set_ahead := Vector2.ZERO                    ## the stretch ahead the last refill was given
+var _job_alt := 0.0                               ## eye_alt when the last refill started (a climb of AIR_MARGIN / 2 starts a new one)
+var _vy := 0.0                                    ## w134-world: the eye's vertical speed (m/s, smoothed)
+var _vel := Vector2.ZERO                          ## w134-world: the eye's ground speed (m/s, smoothed): the refill streams ahead along it
+var _last_eye := Vector3.INF
+var _job_t0 := 0
+var lag_s := 0.15                                 ## w134-world: the smoothed time from a refill's start to its buffers on screen (s): the stream-ahead reaches this far
+var lag_max := 0.0
+var job_ms := 0.0                                 ## w134-world: the last refill's own work on its thread (ms)
 var _stats := {"instances": 0, "tris": 0, "cells": 0, "jobs": 0, "colliders": 0}
 
 
@@ -75,6 +108,7 @@ func wake() -> void:
 		enabled = false
 		return
 	VegScatter.warm()
+	LandClimate.ensure()
 	_land = LandKit.available()
 	LandClimate.attach(self)
 	set_quality(quality)
@@ -86,6 +120,42 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	if _thread != null:
+		_mutex.lock()
+		_quit = true
+		_mutex.unlock()
+		_sem.post()
+		_thread.wait_to_finish()
+		_thread = null
+
+
+func _busy_now() -> bool:
+	_mutex.lock()
+	var b := _busy
+	_mutex.unlock()
+	return b
+
+
+func _wait_idle() -> void:
+	while _thread != null and _busy_now():
+		OS.delay_usec(300)
+
+
+func _thread_loop() -> void:
+	while true:
+		_sem.wait()
+		_mutex.lock()
+		var q := _quit
+		var a := _req
+		_req = []
+		_mutex.unlock()
+		if q:
+			return
+		if a.size() == 4:
+			_job(float(a[0]), float(a[1]), a[2], a[3])
+		_mutex.lock()
+		_busy = false
+		_mutex.unlock()
 
 
 func set_quality(level: int) -> void:
@@ -94,6 +164,14 @@ func set_quality(level: int) -> void:
 	if not awake:
 		return                                                                 # asleep: only the tier is remembered
 	LandKit.set_quality(quality)
+	var im := LandKit.material_for("imp") if _land else null
+	if im != null:                                                             # w134-world: the kept far trees grow smoothly on the GPU (0 = the old CPU scale)
+		im.set_shader_parameter(&"grow", 0.0 if OLD_W134 else float(_tier["imp_grow"]) - 1.0)
+		im.set_shader_parameter(&"grow_at", float(_tier["r1"]))
+		im.set_shader_parameter(&"grow_keep", float(_tier["imp_keep"]))
+		im.set_shader_parameter(&"air_k", 0.0 if OLD_W134 else float(AIR_K[quality]))
+		im.set_shader_parameter(&"air_max", float(AIR_MAX[quality]))
+		im.set_shader_parameter(&"top_on", 0.0 if OLD_W134 else 1.0)
 	_ensure_pool(int(_tier["blockers"]))
 	_pending_force = true
 
@@ -115,29 +193,85 @@ func _process(delta: float) -> void:
 			wake()
 		return
 	_t += delta
+	_publish_eye(delta)
 	_poll()
-	if _task >= 0 or _t < MIN_INTERVAL:
+	if _task >= 0 or _t < MIN_INTERVAL or (_thread != null and _busy_now()):
 		return
 	var f := _focus_point()
 	if not f.is_finite():
 		return
 	focus = f
 	var c := Vector2(f.x, f.z)
-	if not _pending_force and c.distance_to(_center) < MOVE_TRIGGER:
+	var stale := not OLD_W134 and (_ahead() - _set_ahead).length() > 3.0         # w134-world: the hero sped up or turned: the buffers' stretch ahead no longer fits (a start from rest)
+	if not _pending_force and not stale and c.distance_to(_center) < (MOVE_TRIGGER if OLD_W134 else MOVE_TRIGGER_W134) and (OLD_W134 or absf(eye_alt - _job_alt) < AIR_MARGIN * 0.5):
 		return
-	if TerrainHeight.city_distance(f.x, f.z) > float(_tier["r2"]) + 60.0 and _stats["instances"] == 0 and not _pending_force:
+	var reach := float(_tier["r2"]) + 60.0 + (minf(eye_alt * float(AIR_K[quality]), float(AIR_MAX[quality])) if not OLD_W134 else 0.0)
+	# w134-world: "deep inside" is measured INTO the city (the old test, city_distance > reach, is the distance OUTSIDE it: after a teleport from the city to a far forest
+	# nothing was drawn there until the tier changed)
+	var deep := (TerrainHeight.CITY_HALF - maxf(absf(f.x), absf(f.z)) > reach) if not OLD_W134 else (TerrainHeight.city_distance(f.x, f.z) > reach)
+	if deep and _stats["instances"] == 0 and not _pending_force:
 		return                                                             # deep inside the city: nothing to draw, nothing to compute
 	_start(c)
+
+
+## The tier's numbers for a refill plus the eye's state now: speed (the LOD cross-fades widen with it, never shorter than SWAP_S) and the impostors' reach from the air.
+func _job_tier() -> Dictionary:
+	var td := _tier.duplicate()
+	td["spd"] = _vel.length()
+	td["alt"] = eye_alt if not OLD_W134 else 0.0
+	td["alt_slack"] = 2.0 + absf(_vy) * maxf(LOOK_S, 2.0 * lag_s + 0.3)         # a dive before the next refill lands
+	td["air"] = minf((eye_alt + AIR_MARGIN) * float(AIR_K[quality]), float(AIR_MAX[quality])) if eye_alt > 2.0 and not OLD_W134 else 0.0
+	_job_alt = eye_alt
+	return td
+
+
+## w134-world: the live eye for the shaders (every frame) and its smoothed ground speed (a teleport resets it).
+func _publish_eye(delta: float) -> void:
+	var f := _focus_point()
+	if not f.is_finite():
+		return
+	if _last_eye.is_finite() and delta > 0.0:
+		var step := Vector2(f.x - _last_eye.x, f.z - _last_eye.z)
+		if step.length() > 40.0:
+			_vel = Vector2.ZERO
+			_vy = 0.0
+		else:
+			_vel = _vel.lerp(step / delta, clampf(delta * 10.0, 0.0, 1.0))
+			_vy = lerpf(_vy, (f.y - _last_eye.y) / delta, clampf(delta * 10.0, 0.0, 1.0))
+	_last_eye = f
+	eye = f
+	eye_alt = maxf(f.y - maxf(TerrainHeight.height_at(f.x, f.z), 0.0), 0.0)
+	RenderingServer.global_shader_parameter_set(&"veg_eye", Vector4(f.x, f.y, f.z, 0.0 if OLD_W134 else 1.0 + eye_alt))
+
+
+## How far ahead the next refill reaches: the travel until its buffers are replaced (two refill lags, LOOK_S at least): a refill waits behind the terrain's jobs on the worker threads.
+func _ahead() -> Vector2:
+	var a := _vel * maxf(LOOK_S, 2.0 * lag_s + 0.3)
+	return a.limit_length(LOOK_MAX)
 
 
 func _start(c: Vector2) -> void:
 	_t = 0.0
 	_center = c
 	_pending_force = false
-	if _threaded:
-		_task = WorkerThreadPool.add_task(_job.bind(c.x, c.y, _tier.duplicate()), false, "vegetation")
+	var ah := _ahead()
+	_set_ahead = ah
+	var td := _job_tier()
+	_job_t0 = Time.get_ticks_usec()
+	if _threaded and not OLD_W134:
+		if _thread == null:
+			_sem = Semaphore.new()
+			_thread = Thread.new()
+			_thread.start(_thread_loop)
+		_mutex.lock()
+		_req = [c.x, c.y, td, ah]
+		_busy = true
+		_mutex.unlock()
+		_sem.post()
+	elif _threaded:
+		_task = WorkerThreadPool.add_task(_job.bind(c.x, c.y, _tier.duplicate(), ah), false, "vegetation")
 	else:
-		_job(c.x, c.y, _tier.duplicate())
+		_job(c.x, c.y, _tier.duplicate(), ah)
 		_poll()
 
 
@@ -148,11 +282,19 @@ func _poll() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	_mutex.lock()
+	if _busy:
+		_mutex.unlock()
+		return
 	var res := _result
 	_result = {}
 	_mutex.unlock()
 	if not res.is_empty():
 		_apply(res)
+		if _job_t0 > 0:
+			var lag := float(Time.get_ticks_usec() - _job_t0) * 1.0e-6
+			lag_max = maxf(lag_max, lag)
+			lag_s = maxf(lag, lerpf(lag_s, lag, 0.08))                         # follows a slow refill at once, forgets it slowly
+			_job_t0 = 0
 
 
 ## Build everything around `p` right now (tests, teleports): same code as the worker, on this thread, waiting for a running job first.
@@ -163,13 +305,21 @@ func settle(p: Vector3) -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	_wait_idle()
 	_mutex.lock()
 	_result = {}
 	_mutex.unlock()
+	_job_t0 = 0
 	focus = p
+	eye = p
+	_last_eye = p
+	_vel = Vector2.ZERO
+	_set_ahead = Vector2.ZERO
+	eye_alt = maxf(p.y - maxf(TerrainHeight.height_at(p.x, p.z), 0.0), 0.0)
+	RenderingServer.global_shader_parameter_set(&"veg_eye", Vector4(p.x, p.y, p.z, 0.0 if OLD_W134 else 1.0 + eye_alt))
 	_center = Vector2(p.x, p.z)
 	_pending_force = false
-	_job(p.x, p.z, _tier.duplicate())
+	_job(p.x, p.z, _job_tier())
 	_poll()
 
 
@@ -179,18 +329,27 @@ static func _ckey(layer: int, ci: int, cj: int) -> int:
 	return (layer << 40) | ((ci + 4096) << 20) | (cj + 4096)
 
 
-func _cell_list(layer: int, c: Vector2, radius: float) -> Array:
+func _cell_list(layer: int, c: Vector2, radius: float, c2 := Vector2.INF) -> Array:
 	var out: Array = []
 	var cs := VegScatter.CELL
-	var i0 := int(floor((c.x - radius) / cs))
-	var i1 := int(floor((c.x + radius) / cs))
-	var j0 := int(floor((c.y - radius) / cs))
-	var j1 := int(floor((c.y + radius) / cs))
+	var two := c2.is_finite()                                                    # w134-world: the circle round the look-ahead point too (the stretch the hero heads into)
+	var lo := c - Vector2(radius, radius)
+	var hi := c + Vector2(radius, radius)
+	if two:
+		lo = Vector2(minf(lo.x, c2.x - radius), minf(lo.y, c2.y - radius))
+		hi = Vector2(maxf(hi.x, c2.x + radius), maxf(hi.y, c2.y + radius))
+	var i0 := int(floor(lo.x / cs))
+	var i1 := int(floor(hi.x / cs))
+	var j0 := int(floor(lo.y / cs))
+	var j1 := int(floor(hi.y / cs))
 	for cj in range(j0, j1 + 1):
 		for ci in range(i0, i1 + 1):
 			var mx := (float(ci) + 0.5) * cs
 			var mz := (float(cj) + 0.5) * cs
-			if Vector2(mx, mz).distance_to(c) > radius + cs * 0.75:
+			var md := Vector2(mx, mz).distance_to(c)
+			if two:
+				md = _seg_dist(Vector2(mx, mz), c, c2)
+			if md > radius + cs * 0.75:
 				continue
 			var key := _ckey(layer, ci, cj)
 			var arr: PackedFloat32Array
@@ -241,7 +400,10 @@ func _slot_name(species: int, variant: int, lod: int, variants: int) -> String:
 	return ["rock_a", "rock_b", "rock_c"][variant % 3]
 
 
-func _job(cx: float, cz: float, tier: Dictionary) -> void:
+func _job(cx: float, cz: float, tier: Dictionary, ahead := Vector2.ZERO) -> void:
+	if not OLD_W134 and _land:
+		_job_w134(cx, cz, tier, ahead)
+		return
 	var c := Vector2(cx, cz)
 	var out := {}                                                           # slot -> PackedFloat32Array (16 floats per instance)
 	var near: Array = []
@@ -392,6 +554,215 @@ func _job(cx: float, cz: float, tier: Dictionary) -> void:
 	_mutex.unlock()
 
 
+# --- w134-world: the refill with live dissolve bands ------------------------------------------------------------------------------------------
+
+## Distance from q to the segment a-b (the stretch from the refill's centre to its look-ahead point: the capsule a refill covers).
+static func _seg_dist(q: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var l2 := ab.length_squared()
+	if l2 < 1.0e-6:
+		return q.distance_to(a)
+	return q.distance_to(a + ab * clampf((q - a).dot(ab) / l2, 0.0, 1.0))
+
+
+## A fade band for INSTANCE_CUSTOM.g (veg_fade.gdshaderinc): the piece fades OUT (`out` true) or IN over [start, start + length] of the live distance from the eye.
+static func band(start: float, length: float, out: bool) -> float:
+	var s := floorf(maxf(start, 0.0))
+	var l := clampf(length + (maxf(start, 0.0) - s), 0.5, 1000.0)
+	var v := 2.0 + s + l / 1024.0
+	return v if out else -v
+
+
+## The share of a piece's pixels drawn for its dissolve codes (INSTANCE_CUSTOM.g, .a) at a live distance `d` (the shader's rule, veg_fade.gdshaderinc; for tests).
+static func shown(code: float, d: float, code_in := 0.0, shift := 0.0) -> float:
+	var p_in := 1.0
+	if absf(code_in) >= 1.5:
+		var bi := absf(code_in) - 2.0
+		p_in = clampf((d - floorf(bi)) / maxf((bi - floorf(bi)) * 1024.0, 0.5), 0.0, 1.0)
+	var a := absf(code)
+	if a < 1.5:
+		return minf(p_in, 1.0 - code if code > 0.0 else (-code if code < 0.0 else 1.0))
+	var b := a - 2.0
+	var start := floorf(b)
+	var ln := maxf((b - start) * 1024.0, 0.5)
+	var t := clampf((d - start - (shift if code > 0.0 else 0.0)) / ln, 0.0, 1.0)
+	return clampf(p_in - t, 0.0, 1.0) if code > 0.0 else minf(p_in, t)
+
+
+## A piece with LOD levels: level k fades out over [edges[k], edges[k] + lens[k]] (INSTANCE_CUSTOM.g) while level k + 1 fades in over the same band (INSTANCE_CUSTOM.a: the exact
+## complementary pixels); the last edge is the end of its range. `names` one per level. A level goes into the buffers when the eye can reach it before the next refill (d now,
+## d at the look-ahead point, SLACK). `flag` (a pebble) rides in .a of a level without a fade-in.
+static func _levels(out: Dictionary, names: Array, edges: Array, lens: Array, _d: float, dmin: float, dmax: float, x: float, y: float, z: float, yaw: float, sc: float, rnd: float, width := -1.0, hgt := -1.0, cell := 0.0, flag := 0.0) -> void:
+	var n := names.size()
+	for k in n:
+		var e: float = edges[k]
+		var l: float = lens[k]
+		# a sideways step of SLACK m before the next refill: a piece left out shows at most (SLACK - margin) / l of itself when it is put in (a wide band needs no margin);
+		# the heavy full-detail level half of it (its next level covers the band meanwhile)
+		var margin := maxf(SLACK - 0.4 * l, 0.0) * (1.0 if (k > 0 or n == 1) else 0.5)
+		if dmin > e + l + margin:
+			continue
+		var a := flag
+		if k > 0:
+			var pe: float = edges[k - 1]
+			var pl: float = lens[k - 1]
+			if dmax < pe:                                                   # (moving away, dmax is the look-ahead point's distance)
+				continue
+			a = band(pe, pl, false)
+		_put(out, String(names[k]), x, y, z, yaw, sc, rnd, band(e, l, true), width, hgt, cell, a)
+
+
+func _job_w134(cx: float, cz: float, tier: Dictionary, ahead: Vector2) -> void:
+	var us0 := Time.get_ticks_usec()
+	var c := Vector2(cx, cz)
+	var cp := c + ahead
+	var out := {}
+	var near: Array = []
+	var giants: Array = []
+	var r0: float = tier["r0"]
+	var r1: float = tier["r1"]
+	var r2: float = tier["r2"]
+	var lite: bool = tier["lite"]
+	var imp_keep: float = tier["imp_keep"]
+	var imp_grow: float = tier["imp_grow"]
+	var bmin := maxf(BAND_MIN, float(tier.get("spd", 0.0)) * SWAP_S)
+	var w0 := minf(maxf(r0 * FADE, bmin), r0 * 0.6)
+	var w1 := minf(maxf(r1 * FADE, bmin), (r1 - r0) * 0.6)
+	var w2 := maxf(r2 * FADE, BAND_MIN)
+	var grass: float = tier["grass"]
+	var shrub: float = tier["shrub"]
+	var reach := ahead.length() + SLACK
+	var alt: float = tier.get("alt", 0.0)                                     # the eye's height over the ground counts in every distance (veg_dist in the shaders)
+	var alt_s: float = tier.get("alt_slack", 0.0)
+	var a_lo := maxf(alt - alt_s, 0.0)
+	var a_hi := alt + alt_s
+	var cp_cells := cp if ahead.length() > 1.0 else Vector2.INF
+	var air: float = tier.get("air", 0.0)                                    # the farthest a kept impostor may reach out before the next refill (eye height)
+	var radii := [r2 + THIN_SPAN + 20.0 + air, shrub + 10.0, grass + 10.0, maxf(float(tier["rock"]), 420.0), r2 + 20.0, grass * 1.4 + 10.0, grass * 4.6 + 10.0]
+	for layer in VegScatter.LAYERS:
+		for arr: PackedFloat32Array in _cell_list(layer, c, float(radii[layer]) + SLACK, cp_cells):
+			var n := arr.size() / VegScatter.STRIDE
+			for k in n:
+				var o := k * VegScatter.STRIDE
+				var x := arr[o]
+				var y := arr[o + 1]
+				var z := arr[o + 2]
+				var yaw := arr[o + 3]
+				var dh := Vector2(x - cx, z - cz).length()
+				var dp := Vector2(x - cp.x, z - cp.y).length()
+				var d := sqrt(dh * dh + alt * alt)
+				var ds := _seg_dist(Vector2(x, z), c, cp)
+				var dmin := sqrt(ds * ds + a_lo * a_lo)                     # nearest the eye comes before the next refill lands (along the way it heads, sinking at most alt_slack)
+				var dmax := sqrt(maxf(dh, dp) * maxf(dh, dp) + a_hi * a_hi)
+				var sp := int(arr[o + 5])
+				var sc := arr[o + 4]
+				var rnd := arr[o + 6]
+				var variant := int(arr[o + 7])
+				if sp == VegScatter.DRIFT or sp == VegScatter.PEBBLE:
+					var lims: float = grass * (4.6 if sp == VegScatter.DRIFT else 2.0)
+					if dmin > lims + SLACK:
+						continue
+					if sp == VegScatter.DRIFT:
+						var dn := "drift_%s_" % ("a" if variant == 0 else "b")
+						if lims * 0.8 > 34.0:
+							_levels(out, [dn + "0", dn + "1"], [34.0 - bmin, lims * 0.8], [bmin, lims * 0.2], d, dmin, dmax, x, y, z, yaw, sc, rnd)
+						else:
+							_levels(out, [dn + "0"], [lims * 0.8], [lims * 0.2], d, dmin, dmax, x, y, z, yaw, sc, rnd)
+					else:
+						var pl := 9 if rnd < 0.5 else (10 if rnd < 0.8 else 4)
+						_levels(out, ["pebble_%s_0" % ["a" if variant == 0 else "c"]], [lims * 0.8], [lims * 0.2], d, dmin, dmax, x, y, z, yaw, sc, rnd, -1.0, -1.0, float(pl), 1.0)
+					continue
+				if sp == VegScatter.LOG:
+					if dmin > shrub + SLACK:
+						continue
+					var ln := "log_%s_" % ("a" if variant == 0 else "b")
+					if shrub * 0.8 > 40.0 + bmin:
+						_levels(out, [ln + "0", ln + "1"], [39.0 - bmin, shrub * 0.8], [bmin, shrub * 0.2], d, dmin, dmax, x, y, z, yaw, sc, rnd)
+					else:
+						_levels(out, [ln + "0"], [shrub * 0.8], [shrub * 0.2], d, dmin, dmax, x, y, z, yaw, sc, rnd)
+					continue
+				if TREE_NAMES.has(sp):
+					var nm: String = TREE_NAMES[sp]
+					var kept := rnd <= imp_keep
+					var e2 := r2 - w2
+					var l2 := w2
+					var reach_air := 0.0
+					if kept and air > 0.0:
+						reach_air = air * (1.0 - rnd / maxf(imp_keep, 0.01))
+					if not kept:                                                # thinned out one by one over THIN_SPAN m past r1 (not all at r1)
+						e2 = r1 + (rnd - imp_keep) / maxf(1.0 - imp_keep, 0.01) * THIN_SPAN
+						l2 = THIN_BAND
+					if dmin > e2 + l2 + SLACK + reach_air:
+						continue
+					var n0 := nm + ("_0l" if lite else "_0")
+					var n1 := nm + "_1"
+					# LOD0 and LOD1 (meshes)
+					_levels(out, [n0, n1], [r0 - w0, r1 - w1], [w0, w1], d, dmin, dmax, x, y, z, yaw, sc, rnd)
+					# the impostor: fades in over LOD1's out-band, out over [e2, e2 + l2]
+					if dmax >= r1 - w1 - SLACK:                                 # (a kept one grows by the shader: grow / grow_at / grow_keep of the impostor material)
+						var sz := LandKit.impostor_size(nm)
+						_put(out, "imp", x, y, z, yaw, sc, rnd, band(e2, l2, true), sz.x, sz.y, float(LandKit.impostor_cell(nm)), band(r1 - w1, w1, false))
+					if variant == VegScatter.GIANT and dh < 260.0:
+						var gh := LandKit.height(nm) * sc
+						giants.append({"pos": Vector3(x, y + gh * 0.92, z), "base": Vector3(x, y, z), "height": gh, "radius": LandKit.trunk_radius(nm) * sc, "name": "ANCIENT " + nm.to_upper()})
+					if dh < BLOCK_RADIUS:
+						var rad := LandKit.trunk_radius(nm) * sc * 0.9 + 0.12
+						near.append([dh, x, y, z, clampf(rad, 0.3, 1.8), 7.0 if variant != VegScatter.GIANT else 16.0])
+					continue
+				if sp == VegScatter.ROCK:
+					var lim4: float = tier["rock"] if sc < 2.4 else float(tier["rock"]) * 2.4
+					if dmin > lim4 + SLACK:
+						continue
+					var shape: String = ["a", "b", "c", "d"][int(rnd * 4.0) % 4]
+					var lod_d := 34.0 * sqrt(maxf(sc, 1.0))
+					var rlayer := 4
+					var dwq := TerrainBase.desert_weight(x, z)
+					if dwq > 0.4 or rnd > 0.84:
+						rlayer = 8 if rnd < 0.9 else 9
+					elif y > 120.0 or rnd < 0.2:
+						rlayer = 10
+					elif rnd > 0.7:
+						rlayer = 4
+					var re := lim4 * 0.85
+					var rl := lim4 * 0.15
+					if lod_d + bmin < re:
+						_levels(out, ["rock_%s" % shape, "rock_%s_1" % shape], [lod_d - bmin, re], [bmin, rl], d, dmin, dmax, x, y, z, yaw, sc, rnd, -1.0, -1.0, float(rlayer))
+					else:
+						_levels(out, ["rock_%s" % shape], [re], [rl], d, dmin, dmax, x, y, z, yaw, sc, rnd, -1.0, -1.0, float(rlayer))
+					if dh < BLOCK_RADIUS and sc > 0.9:
+						near.append([dh, x, y, z, clampf(1.15 * sc, 0.3, 4.5), 1.6 * sc])
+					continue
+				var lim := 0.0
+				var fr := 0.2
+				if sp == VegScatter.BUSH or sp == VegScatter.FERN:
+					lim = shrub
+				elif sp == VegScatter.GRASS or sp == VegScatter.TUFT or sp == VegScatter.FLOWER or sp == VegScatter.REED:
+					lim = grass * (1.4 if sp == VegScatter.REED else 1.0)
+					fr = 0.3
+				else:
+					continue
+				if dmin > lim + SLACK:
+					continue
+				_levels(out, [_slot_name(sp, variant, 0, 1)], [lim * (1.0 - fr)], [lim * fr], d, dmin, dmax, x, y, z, yaw, sc, rnd)
+	near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	if near.size() > int(tier["blockers"]):
+		near.resize(int(tier["blockers"]))
+	if _cells.size() > 4200:
+		var drop: Array = []
+		for key in _cells.keys():
+			var layer2 := int(key) >> 40
+			var ci := ((int(key) >> 20) & 0xfffff) - 4096
+			var cj := (int(key) & 0xfffff) - 4096
+			var mid := Vector2((float(ci) + 0.5) * VegScatter.CELL, (float(cj) + 0.5) * VegScatter.CELL)
+			if mid.distance_to(c) > (float(radii[layer2]) + reach) * 1.6:
+				drop.append(key)
+		for key in drop:
+			_cells.erase(key)
+	_mutex.lock()
+	_result = {"slots": out, "near": near, "cells": _cells.size(), "giants": giants, "us": Time.get_ticks_usec() - us0}
+	_mutex.unlock()
+
+
 static func _put_tree(out: Dictionary, nm: String, lod: int, lite: bool, x: float, y: float, z: float, yaw: float, sc: float, rnd: float, g: float) -> void:
 	if lod >= 2:
 		var sz := LandKit.impostor_size(nm)
@@ -436,6 +807,7 @@ func _apply(res: Dictionary) -> void:
 	_stats["tris"] = tris
 	_stats["cells"] = int(res["cells"])
 	_stats["jobs"] = jobs_done
+	job_ms = float(res.get("us", 0)) * 0.001
 	_place_blockers(res["near"])
 	giants_list = res.get("giants", [])
 

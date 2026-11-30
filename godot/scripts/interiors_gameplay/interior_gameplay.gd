@@ -246,7 +246,7 @@ func door_by_id(id: int) -> Dictionary:
 func doors_of(type: StringName, from := Vector3.ZERO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for d in doors():
-		if d["type"] == type:
+		if d["type"] == type and not (d.get("walk_in", false) and (ShopFronts.enabled or d.get("tower", false))):     # w134: a walk-in building's (or street shop's) door has no USE room
 			out.append(d)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["pos"] as Vector3).distance_to(from) < (b["pos"] as Vector3).distance_to(from))
 	return out
@@ -256,8 +256,8 @@ func nearest_door(pos: Vector3, max_dist := REACH_DOOR) -> Dictionary:
 	var best := {}
 	var bd := max_dist
 	for d in doors():
-		if d.get("walk_in", false) and ShopFronts.enabled:
-			continue                                     # wave 122 (w122-shops): a walk-in street shop (ShopFronts): no USE door, the hero walks in
+		if d.get("walk_in", false) and (ShopFronts.enabled or d.get("tower", false)):
+			continue                                     # wave 122 (w122-shops): a walk-in street shop (ShopFronts): no USE door, the hero walks in; w134: a walk-in building too
 		var p: Vector3 = d["pos"]
 		var dd := Vector2(p.x - pos.x, p.z - pos.z).length()
 		if dd < bd:
@@ -278,10 +278,15 @@ func _sync_doors() -> void:
 		_refresh_markers()
 
 
+## w134: the doors moved (TowerFloors._claim_doors): build the glowing markers again.
+func redo_markers() -> void:
+	_doors_key = -1
+
+
 func _refresh_markers() -> void:
 	var open := {}
 	for d in doors():
-		if InteriorData.mission_for(d["type"]) != &"" and not done.has(int(d["id"])):
+		if InteriorData.mission_for(d["type"]) != &"" and not done.has(int(d["id"])) and not d.get("tower", false):
 			open[int(d["id"])] = true
 	markers.refresh(open, hinted)
 
@@ -765,7 +770,7 @@ func tell_rumour() -> String:
 			from = door["pos"]
 		for d in doors():
 			var id := int(d["id"])
-			if InteriorData.mission_for(d["type"]) != &"" and not done.has(id) and not hinted.has(id):
+			if InteriorData.mission_for(d["type"]) != &"" and not done.has(id) and not hinted.has(id) and not d.get("tower", false):
 				var dd := (d["pos"] as Vector3).distance_to(from)
 				if dd < bd:
 					bd = dd

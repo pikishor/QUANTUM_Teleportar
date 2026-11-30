@@ -912,6 +912,8 @@ func collect_markers() -> Array[Dictionary]:
 		for d: Dictionary in Game.world.get("doors"):
 			var t: StringName = d["type"]
 			var kind := &""
+			if d.get("tower", false):
+				continue                                    # w134: a walk-in building (no USE room behind its door)
 			if d.get("walk_in", false) and ShopFronts.enabled:
 				kind = &"shop"                              # w122-shops: a walk-in street shop (FOOD MARKET, THREADS, GUN SHOP ...)
 			elif GARAGE_TYPES.has(t):

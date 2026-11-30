@@ -8,6 +8,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque, cull_disab
 //  wind: the whole tree leans along the global wind with the square of its height, leaves flutter on top; strength and direction come from the weather (land_common.gdshaderinc)
 //  rain: darker and glossier; snow: dusted above the snow line; night grade like the terrain.
 #include "res://assets/shaders/land_common.gdshaderinc"
+#include "res://assets/shaders/veg_fade.gdshaderinc"
 
 uniform sampler2D foliage : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D bark : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -30,6 +31,7 @@ uniform float desat = 0.0;                   // ground cover: how far the (satur
 varying float v_leaf;
 varying float v_rnd;
 varying float v_fade;
+varying float v_in;
 varying float v_snow;
 varying vec3 v_bent;
 varying float v_emit;
@@ -37,7 +39,8 @@ varying float v_emit;
 void vertex() {
 	v_leaf = COLOR.a;
 	v_rnd = INSTANCE_CUSTOM.r;
-	v_fade = INSTANCE_CUSTOM.g;
+	v_fade = veg_gone(INSTANCE_CUSTOM.g, MODEL_MATRIX[3].xyz);
+	v_in = veg_in(INSTANCE_CUSTOM.a, MODEL_MATRIX[3].xyz);
 	v_emit = UV2.y;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec4 wp0 = MODEL_MATRIX * vec4(VERTEX, 1.0);
@@ -53,6 +56,9 @@ void vertex() {
 	VERTEX += (transpose(mat3(MODEL_MATRIX)) * wd) / s2 + flut;
 	v_snow = smoothstep(snow_start, snow_full, wp0.y);
 	v_bent = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	if (veg_all_gone(v_fade, v_in)) {
+		VERTEX = vec3(0.0);                                              // w134-world: nothing left to draw: collapse (no fragments)
+	}
 }
 
 void fragment() {
@@ -61,7 +67,7 @@ void fragment() {
 	vec3 bk = texture(bark, UV * bark_scale).rgb;
 	float a = mix(1.0, tl.a, leaf);
 	float dither = lc_ign(FRAGCOORD.xy);
-	bool gone = v_fade > 0.0 ? dither < v_fade : (v_fade < 0.0 ? dither >= -v_fade : false);
+	bool gone = veg_pixel_gone(v_fade, v_in, dither);                         // w134-world: live distance dissolve (veg_fade.gdshaderinc)
 	if (a < cutoff || gone) {
 		discard;
 	}

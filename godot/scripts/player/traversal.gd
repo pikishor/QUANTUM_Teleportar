@@ -23,6 +23,7 @@ const COOLDOWN := 0.25
 const CAPSULE_RADIUS := 0.35
 
 static var zones: Array[Dictionary] = []
+static var ladder_down := OS.get_environment("W134_OLD") != "1"     ## w134-buildings: walking off a roof into the top of a ladder climbs DOWN it (before: a ladder only went up)
 
 var kind := Kind.NONE
 var last_kind := Kind.NONE                  ## what happened last (tests, animation)
@@ -35,6 +36,7 @@ var _dir := Vector3.FORWARD
 var _arc := 0.0
 var _zone := {}
 var _cooldown := 0.0
+var _down := false                          ## w134: on a ladder taken from its top: the stick pushed forward (toward the edge he walked to) goes down
 var _rq := PhysicsRayQueryParameters3D.new()
 
 
@@ -54,6 +56,7 @@ func active() -> bool:
 ## Cancel whatever runs (respawn, vehicle, teleport).
 func cancel() -> void:
 	kind = Kind.NONE
+	_down = false
 	_cooldown = 0.0
 
 
@@ -75,7 +78,7 @@ func tick(p: Player, dt: float, forward_in: float, wish: Vector3, jump: bool) ->
 	if forward_in > 0.3 and flat.length() > 0.3:
 		var dir := flat.normalized()
 		var grounded := p.is_on_floor()
-		if not zones.is_empty() and _try_ladder(p, dir):
+		if not zones.is_empty() and (_try_ladder(p, dir) or (ladder_down and grounded and _try_ladder_down(p, dir))):
 			return true
 		var want := (jump and grounded) or (not grounded and p.velocity.y < 2.5 and p.air_time > 0.08)
 		if want:
@@ -227,6 +230,35 @@ func _try_ladder(p: Player, dir: Vector3) -> bool:
 	return false
 
 
+## w134: from a roof, walking toward the edge where a ladder tops out (within a metre of it) takes the ladder downward.
+func _try_ladder_down(p: Player, dir: Vector3) -> bool:
+	var o := p.global_position
+	for z: Dictionary in zones:
+		var top_y: float = z["top_y"]
+		if absf(o.y - top_y) > 0.45:
+			continue
+		var out: Vector3 = z["out"]
+		if dir.dot(out) < 0.5:
+			continue
+		var base: Vector3 = z["base"]
+		var rel := o - base
+		var along := rel.dot(out)
+		var lateral := rel.dot(out.cross(Vector3.UP))
+		if along < -1.3 or along > 0.3 or absf(lateral) > 0.6:
+			continue
+		_zone = z
+		kind = Kind.CLIMB
+		last_kind = kind
+		count += 1
+		_dir = -out
+		_down = true
+		var axis := base + out * 0.5
+		p.global_position = Vector3(axis.x, top_y - 0.15, axis.z)
+		p.velocity = Vector3.ZERO
+		return true
+	return false
+
+
 func _climb(p: Player, dt: float, forward_in: float, jump: bool) -> bool:
 	var base: Vector3 = _zone["base"]
 	var out: Vector3 = _zone["out"]
@@ -238,18 +270,20 @@ func _climb(p: Player, dt: float, forward_in: float, jump: bool) -> bool:
 	if jump:
 		consumed_jump = true
 		kind = Kind.NONE
+		_down = false
 		_cooldown = 0.5
 		p.velocity = out * 3.5 + Vector3.UP * 3.0
 		return false
 	var v := 0.0
 	if forward_in > 0.3:
-		v = CLIMB_SPEED
+		v = -CLIMB_SPEED if _down else CLIMB_SPEED
 	elif forward_in < -0.3:
-		v = -CLIMB_SPEED
+		v = CLIMB_SPEED if _down else -CLIMB_SPEED
 	pos.y += v * dt
 	if pos.y <= base.y + 0.02 and v < 0.0:
 		pos.y = base.y
 		kind = Kind.NONE
+		_down = false
 		_cooldown = COOLDOWN
 		p.global_position = pos
 		p.velocity = Vector3.ZERO
@@ -257,6 +291,7 @@ func _climb(p: Player, dt: float, forward_in: float, jump: bool) -> bool:
 	p.global_position = pos
 	p.velocity = Vector3.ZERO
 	if pos.y >= top_y - 0.05:
+		_down = false
 		kind = Kind.MANTLE                                         # over the parapet: onto the roof
 		last_kind = kind
 		_t = 0.0

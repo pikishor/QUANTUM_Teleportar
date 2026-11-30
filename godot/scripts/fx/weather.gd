@@ -36,6 +36,32 @@ var _base_fog := -1.0
 var _base_exposure := 1.0
 
 
+## w134-world (owner round 9: "from above it looks very hazy not clear"): the haze is a ground layer. The street keeps its density; a camera AIR_START m and more above the
+## ground gets at most AIR_K / height of density (the ground straight below and the near-to-mid land stay clear: about 35 % haze at 2.5 times the height) and never less than the
+## tier's AIR_FLOOR (the far horizon still fades, and the terrain's fog culling, TerrainWorld.vis_dist = 5 / density, stays bounded: 10 km LOW, 12.5 km MED, 14 km HIGH).
+##   W134H_OLD=1 = the old haze (the same density at every height).
+static var AIR_OLD := OS.get_environment("W134H_OLD") == "1"
+const AIR_START := 30.0
+const AIR_K := 0.17
+const AIR_FLOOR := [0.0005, 0.0004, 0.00035]
+
+
+## The density cap for a camera `alt` m above the ground (INF near the ground).
+static func air_cap(alt: float, tier: int) -> float:
+	if alt <= AIR_START:
+		return INF
+	return maxf(float(AIR_FLOOR[clampi(tier, 0, 2)]), AIR_K / alt)
+
+
+func _cam_alt() -> float:
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam == null:
+		return 0.0
+	var cp := cam.global_position
+	return cp.y - maxf(TerrainHeight.height_at(cp.x, cp.z), 0.0)
+
+
 static func sight_mult() -> float:
 	return float(PRESETS[current]["sight"])
 
@@ -116,6 +142,9 @@ func _apply_env() -> void:
 			return
 		_base_fog = _env.fog_density
 		_base_exposure = _env.tonemap_exposure
-	_env.fog_density = _base_fog * fog_mult * lerpf(1.0, 0.3, TerrainWorld.fog_zone) * (1.0 + MountainWeather.fog_boost)      # thinner haze in the outskirts so the mountains read, thicker inside the cloud deck of the mountains
+	var dens := _base_fog * fog_mult * lerpf(1.0, 0.3, TerrainWorld.fog_zone)      # thinner haze in the outskirts so the mountains read
+	if not AIR_OLD:
+		dens = minf(dens, air_cap(_cam_alt(), Game.quality) * fog_mult)                 # w134-world: clear air from above (fly, heli, plane, high viewpoints)
+	_env.fog_density = dens * (1.0 + MountainWeather.fog_boost)                         # thicker inside the cloud deck of the mountains
 	var base: float = _env.get_meta(&"base_exposure", _base_exposure)
 	_env.tonemap_exposure = base * (1.0 + (0.0 if UiSettings.s_reduce_flash else 0.7) * flash)

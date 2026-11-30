@@ -37,7 +37,14 @@ const GLOW_A := 2.0               ## colour alpha that marks a light panel / scr
 const RAMP_T := 0.9               ## ramp collider thickness (solid under the treads)
 const RAMP_EXT := 0.6
 const HOUSE_H := 2.7
-const KINDS := {&"office": "OFFICE TOWER", &"apartment": "APARTMENTS", &"hotel": "HOTEL TOWER", &"house": "HOUSE"}
+const KINDS := {&"office": "OFFICE TOWER", &"apartment": "APARTMENTS", &"hotel": "HOTEL TOWER", &"house": "HOUSE", &"warehouse": "WAREHOUSE", &"shopflat": "SHOP AND FLATS"}
+const BM := preload("res://scripts/world/building_meshes.gd")
+const SETBACK: Array[StringName] = [&"offset", &"stepped", &"tiered", &"landmark", &"podium"]    ## w134: walked into through their full-footprint base (part 0); its top is a roof terrace
+const WAREHOUSE_TYPES: Array[StringName] = [&"warehouse", &"cargo_bay"]                               ## w134: a lot whose door was one of these rooms is a WAREHOUSE (halls of racks and crates)
+const SHOP_TYPES: Array[StringName] = [&"bodega", &"bar", &"club", &"clinic", &"weapons", &"tech", &"med_bay"]   ## w134: a low walk-in lot with one of these doors: a SHOP with flats above
+const KEEP_OUT := Rect2(-0.6, -0.6, 11.2, 4.9)     ## w134: (u, v) the stair house, the lift head and the roof door's apron need free of a setback building's upper parts
+const LOOT_CHANCE := 0.55                           ## w134: share of floors with a health / energy pack in a room
+const FOE_CHANCE_W134 := 0.6                        ## w134: share of walk-in buildings with armed men, on a floor chosen by the lot (any floor above the street)
 const HOUSE_MIN_H := 12.0         ## w122-rooms: every city "block" lot from this height (any district) is walked into in place; under MIN_H it is a HOUSE (2 to 4 floors)
 const ACTOR_MAX := 3              ## w122-rooms: people at work / at home on the hero's floor (pooled InteriorCivilian, one draw each, only while he is inside)
 const FOE_CHANCE := 0.4           ## w122-rooms: share of towers (not houses) whose top floor is held by armed men
@@ -45,10 +52,15 @@ const FOE_CHANCE := 0.4           ## w122-rooms: share of towers (not houses) wh
 static var enabled := true       ## FLOORS_OLD=1 in the tests: the wave 120 buildings (solid boxes, USE door only)
 static var instance: TowerFloors
 static var open_lot := -1        ## lot index of the open tower (-1: none)
+static var diag := {}            ## w134: why setback lots were left out (probe)
+static var open_top := INF       ## w134: the terrace height of an open setback building (its parts above stay the city's); INF for a block
 static var builds := 0           ## how many times a tower was opened (tests)
 static var critic_on := true
 static var shell_facade := OS.get_environment("W128CI_OLD") != "1"      ## w128-ci: the outer walls of an open tower shell are FACADES for the camera (CameraRig._is_facade reads shapes named Building*): before, a hero with his back to a tower lost the see-through-the-facade arm the moment the shell opened, and the lens snapped into his shoulder (test_hud_camera_final "walking off the wall", CI 46059341693). W128CI_OLD=1 = off
 static var crit_on := OS.get_environment("W122C_OLD") != "1"        ## w122-critic: the house hall's separator walls kept off the street door path, etc. (W122C_OLD=1 in tests/test_doors_w122c.gd: off)
+static var w134 := OS.get_environment("W134_OLD") != "1"         ## w134-buildings (owner round 8 item 4, "inside a building I still just see one room"): W134_OLD=1 = the wave 133 buildings
+                                 ## (a walk-in tower kept a glowing USE door into ONE room on its other face; offset / stepped / tiered / landmark / podium lots were USE rooms only;
+                                 ## armed men on the top floor only; no ladders, no warehouse or shop-with-flats kinds)
 static var rooms_on := true      ## w122-rooms: W122_OLD=1 in the checks = the wave 121 towers (core towers only, bare rooms, stairwell windows, no people)     ## w121-critic: W121_CRITIC_OLD=1 in the checks = the builders' code (enemies on the street under the floors, through the walls)
 
 var towers: Array[Dictionary] = []     ## candidates: {lot, b, kind, face, n, t}
@@ -73,6 +85,12 @@ var _actors: Array[InteriorCivilian] = []
 var _actor_mat: ShaderMaterial
 var _foes: Array = []
 var _peopled := -99
+var _looted := {}                 ## w134: floors that already dropped their loot in this opening
+var _zones: Array[Dictionary] = []   ## w134: the ladder zones (Traversal.zones) this opening added
+var _ladders: Array = []          ## w134: [fixed_u, at (u or v of the wall), lateral (v or u), out sign, y0, y1] of this opening's ladders (drawn in the mesh)
+var _solid: Array = []            ## w134: [Rect2 (u, v), y0, y1] of the solid room walls / furniture over 0.7 m of the built floors (walker_blocks)
+var _top_tried := false          ## w134: the wave 122 top-floor group was tried in this opening
+var foe_floor := -1               ## w134: the floor the open building's armed men hold (tests)
 
 func _ready() -> void:
 	instance = self
@@ -108,13 +126,33 @@ func _collect() -> void:
 	var city = Game.world
 	if city == null or not is_instance_valid(city) or not (&"building_data" in city):
 		return
+	if w134 and ShopFronts.enabled and ShopFronts.instance != null and not ShopFronts.instance._collected:
+		ShopFronts.instance._collect()   # w134: the walk-in street shops first (a setback lot that is a shop stays a shop)
 	var door_face := {}
+	var door_type := {}
+	var shop_lot := {}
 	for d: Dictionary in city.doors:
+		if d.get("walk_in", false) and not d.get("tower", false):
+			shop_lot[int(d["id"])] = true
 		var nn: Vector3 = d["normal"]
+		if d.has("n0"):
+			nn = d["n0"]                 # w134: a door this module moved keeps its first face (the walk-in face is still the other one)
 		door_face[int(d["id"])] = 0 if nn.x > 0.5 else (1 if nn.x < -0.5 else (2 if nn.z > 0.5 else 3))
+		door_type[int(d["id"])] = d["type"]
+	var cb: Node = city.get(&"collision_body")
 	for b in city.building_data:
 		var lot: CityLayout.Lot = b.lot
-		if b.cls != &"block" or minf(lot.w, lot.d) < SHAFT_L + LIFT_BAY.size.x + 1.5:
+		var setback := false
+		if b.cls != &"block":
+			# w134: the setback classes are walked into through their base (part 0) where it is a building of floors of its own (core colliders, a terrace roof, no street shop)
+			if not (w134 and rooms_on and SETBACK.has(b.cls)) or minf(lot.w, lot.d) < SHAFT_L + LIFT_BAY.size.x + 1.5:
+				continue
+			if shop_lot.has(lot.index):
+				continue                 # a walk-in street shop (ShopFronts) stays a shop
+			if cb == null or cb.get_node_or_null("Building%d_1" % lot.index) == null:
+				continue                 # outer districts: streamed colliders (no per-part box to switch off)
+			setback = true
+		elif minf(lot.w, lot.d) < SHAFT_L + LIFT_BAY.size.x + 1.5:
 			continue
 		if rooms_on:
 			if lot.h < HOUSE_MIN_H:
@@ -130,21 +168,141 @@ func _collect() -> void:
 		if t.x + t.z < 0.0:
 			t = -t
 		var tw := {"lot": lot, "b": b, "kind": (&"house" if lot.h < MIN_H else kind_of(b.style, lot.index)), "face": face, "n": n, "t": t}
+		if setback:
+			var top0: float = (BM.CLASSES[b.cls][0] as Array)[5] * lot.h
+			tw["h"] = top0
+			tw["kind"] = &"house" if top0 < MIN_H else tw["kind"]
+			if not _levels_ok(levels_of(lot, top0)):
+				continue                 # a podium of one tall shop floor: no floor to climb to
+			# the stair house in a back corner clear of the parts above: the other back corner, then the other street face for the door
+			var fits := false
+			for f2: int in [face, faces[0] if face == faces[1] else faces[1]]:
+				var n2: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][f2]
+				var t2 := Vector3(n2.z, 0.0, -n2.x)
+				if t2.x + t2.z < 0.0:
+					t2 = -t2
+				for sg in [1.0, -1.0]:
+					tw["face"] = f2
+					tw["n"] = n2
+					tw["t"] = t2 * sg
+					if not _upper_hits(tw):
+						fits = true
+						break
+				if fits:
+					break
+			if not fits:
+				diag["upper"] = int(diag.get("upper", 0)) + 1
+				continue
+		if w134:
+			var dt: StringName = door_type.get(lot.index, &"")
+			if WAREHOUSE_TYPES.has(dt):
+				tw["kind"] = &"warehouse"
+			elif tw["kind"] == &"house" and SHOP_TYPES.has(dt):
+				tw["kind"] = &"shopflat"
 		tw["du"] = _free_door_u(tw)
-		if rooms_on and (lot.h < MIN_H or not CityLayout.is_core_block(lot.block_i, lot.block_j)) and not _door_clear(tw, float(tw["du"])):
+		if rooms_on and (lot.h < MIN_H or setback or not CityLayout.is_core_block(lot.block_i, lot.block_j)) and not _door_clear(tw, float(tw["du"])):
+			if setback:
+				diag["door"] = int(diag.get("door", 0)) + 1
 			continue                     # w122-rooms: a new walk-in lot whose street face has no clear door spot (props everywhere) keeps its USE door only
 		towers.append(tw)
+	if w134:
+		_claim_doors(city)
+
+
+## w134: the walk-in building's own glowing door. Its USE door (city_doors.gd: a fade into ONE room at InteriorGameplay.ORIGIN) moves onto the street door the hero walks
+## through, and is a walk-in door from now on (no USE prompt, no fade: InteriorGameplay.nearest_door skips it; the map and the campaign's door lookups too).
+func _claim_doors(city: Object) -> void:
+	var by_lot := {}
+	for tw in towers:
+		by_lot[(tw["lot"] as CityLayout.Lot).index] = tw
+	var moved := 0
+	for d: Dictionary in city.doors:
+		var tw: Dictionary = by_lot.get(int(d["id"]), {})
+		if tw.is_empty() or d.get("tower", false):
+			continue
+		if not d.has("pos0"):
+			d["pos0"] = d["pos"]
+		d["n0"] = d["normal"]
+		d["name0"] = d["name"]
+		var n: Vector3 = tw["n"]
+		d["wall"] = door_pos(tw, 0.0)
+		d["pos"] = door_pos(tw, 1.3)
+		d["normal"] = n
+		d["yaw"] = atan2(n.x, n.z)
+		d["face_yaw"] = atan2(-n.x, -n.z)
+		d["walk_in"] = true
+		d["tower"] = true
+		d["name"] = "%s %s" % [InteriorData.NAME_A[int(d["id"]) % InteriorData.NAME_A.size()], KINDS[tw["kind"]]]
+		moved += 1
+	if moved > 0 and InteriorGameplay.instance != null:
+		InteriorGameplay.instance.call(&"redo_markers")
+
+
+## w134: the switch at run time (tests: W134_OLD=1 picks the buildings with the new rules, then turns them off): moved doors go back to their USE spots, the list is made again.
+func set_w134(on: bool) -> void:
+	close()
+	w134 = on
+	var city = Game.world
+	if city != null and is_instance_valid(city) and not on:
+		for d: Dictionary in city.doors:
+			if d.get("tower", false):
+				d["pos"] = d["pos0"]
+				d["normal"] = d["n0"]
+				var n: Vector3 = d["n0"]
+				d["wall"] = (d["pos0"] as Vector3) - n * 1.3
+				d["yaw"] = atan2(n.x, n.z)
+				d["face_yaw"] = atan2(-n.x, -n.z)
+				d["name"] = d["name0"]
+				for k in ["tower", "walk_in", "n0", "pos0", "name0"]:
+					d.erase(k)
+		if InteriorGameplay.instance != null:
+			InteriorGameplay.instance.redo_markers()
+	_collect()
+
+
+## w134: every storey of a setback base tall enough to stand in (a one-floor podium is not a building of floors).
+static func _levels_ok(lv: PackedFloat32Array) -> bool:
+	if lv.size() < 3:
+		return false
+	for i in lv.size() - 1:
+		if lv[i + 1] - lv[i] < 2.9:
+			return false
+	return true
+
+
+## w134: (u, v) rects of the parts above part 0 (setback lots).
+static func upper_rects(tw: Dictionary) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var b = tw["b"]
+	var lot: CityLayout.Lot = tw["lot"]
+	var parts: Array = BM.CLASSES[b.cls]
+	for i in range(1, parts.size()):
+		var p: Array = parts[i]
+		var a := uv_of(tw, Vector3(lot.cx + p[0] * lot.w, 0.0, lot.cz + p[2] * lot.d))
+		var c := uv_of(tw, Vector3(lot.cx + p[1] * lot.w, 0.0, lot.cz + p[3] * lot.d))
+		out.append(Rect2(minf(a.x, c.x), minf(a.y, c.y), absf(c.x - a.x), absf(c.y - a.y)))
+	return out
+
+
+static func _upper_hits(tw: Dictionary) -> bool:
+	var rs := upper_rects(tw)
+	return not rs.is_empty() and rs[0].intersects(KEEP_OUT)
+
+
+## The walk-in height: the roof of a block, the terrace (part 0 top) of a setback building.
+static func top_of(tw: Dictionary) -> float:
+	return float(tw.get("h", (tw["lot"] as CityLayout.Lot).h))
 
 
 ## The tower whose street door is nearest to `p` (tests and the probe): {} when none. Only lots of at least `min_h` m (the tall towers; w122 houses with min_h 0).
-func nearest(p: Vector3, min_h := MIN_H, kind: StringName = &"") -> Dictionary:
+func nearest(p: Vector3, min_h := MIN_H, kind: StringName = &"", setback := false) -> Dictionary:
 	if towers.is_empty():
 		_collect()
 	var best: Dictionary = {}
 	var bd := INF
 	for tw in towers:
-		if (tw["lot"] as CityLayout.Lot).h < min_h or (kind != &"" and tw["kind"] != kind):
-			continue
+		if (tw["lot"] as CityLayout.Lot).h < min_h or (kind != &"" and tw["kind"] != kind) or (tw.has("h") and not setback):
+			continue                     # w134: the setback buildings (base walked into, roof terrace) only when asked
 		var d := door_pos(tw).distance_to(Vector3(p.x, 0.0, p.z))
 		if d < bd:
 			bd = d
@@ -242,15 +400,17 @@ static func door_pos(tw: Dictionary, out := 1.3) -> Vector3:
 
 
 ## Floor levels: [0 (street), floor 1, ..., floor nfl, roof]. Same numbers as the facade shader, so slabs sit at the facade's floor lines.
-static func levels_of(lot: CityLayout.Lot) -> PackedFloat32Array:
-	var gh := 4.6 if lot.h < 20.0 else GROUND_H
-	var body := maxf(lot.h - gh - PARAPET_H, FLOOR_H)
+static func levels_of(lot: CityLayout.Lot, h := -1.0) -> PackedFloat32Array:
+	if h < 0.0:
+		h = lot.h                    # w134: a setback building's base passes its own top (the facade shader lays out each part by its own height)
+	var gh := 4.6 if h < 20.0 else GROUND_H
+	var body := maxf(h - gh - PARAPET_H, FLOOR_H)
 	var nfl := maxi(1, int(floor(body / FLOOR_H + 0.5)))
 	var fh := body / nfl
 	var out := PackedFloat32Array([0.0])
 	for k in nfl:
 		out.append(gh + k * fh)
-	out.append(lot.h)
+	out.append(h)
 	return out
 
 
@@ -272,7 +432,7 @@ static func current() -> Dictionary:
 	for y in instance._levels:
 		land.append(at(tw, LAND * 0.5, SHAFT_W + 0.6, y))
 	return {"lot": (tw["lot"] as CityLayout.Lot).index, "kind": tw["kind"], "name": KINDS[tw["kind"]], "levels": instance._levels, "floor": instance._floor,
-		"landing": land, "lift_bay": [at(tw, LIFT_BAY.position.x, 0.0), at(tw, LIFT_BAY.end.x, LIFT_BAY.end.y)], "door": door_pos(tw), "frame": tw}
+		"landing": land, "lift_bay": [at(tw, LIFT_BAY.position.x, 0.0), at(tw, LIFT_BAY.end.x, LIFT_BAY.end.y)], "door": door_pos(tw), "frame": tw, "top": top_of(tw)}
 
 
 ## Is p inside the open tower's walls (between the street and the roof)?
@@ -281,7 +441,7 @@ static func inside(p: Vector3) -> bool:
 		return false
 	var tw: Dictionary = instance._cur
 	var lot: CityLayout.Lot = tw["lot"]
-	return p.y > -1.0 and p.y < lot.h - 0.2 and absf(p.x - lot.cx) < lot.w * 0.5 - 0.05 and absf(p.z - lot.cz) < lot.d * 0.5 - 0.05
+	return p.y > -1.0 and p.y < top_of(tw) - 0.2 and absf(p.x - lot.cx) < lot.w * 0.5 - 0.05 and absf(p.z - lot.cz) < lot.d * 0.5 - 0.05
 
 
 ## w121-critic: (u, v) of a world point in the frame of `tw` (inverse of at()).
@@ -313,7 +473,7 @@ static func blocks(p: Vector3) -> bool:
 		return false
 	var tw: Dictionary = instance._cur
 	var lot: CityLayout.Lot = tw["lot"]
-	if p.y < 0.0 or p.y >= lot.h:
+	if p.y < 0.0 or p.y >= top_of(tw):
 		return false
 	var uv := uv_of(tw, p)
 	var iu := inner_u(tw)
@@ -321,6 +481,24 @@ static func blocks(p: Vector3) -> bool:
 	if uv.x < 0.0 or uv.x > iu or uv.y < 0.0 or uv.y > iv:
 		return not (uv.y > iv and absf(uv.x - door_u(tw)) < DOOR_W * 0.5 - 0.1 and p.y < DOOR_H)
 	return false                     # inside: free (the stairwell and the lift have real colliders; a teleport or respawn there must not be pushed out of the building)
+
+
+## w134: the inner walls of the open building for enemies and their bolts (they do not use its colliders): the stairwell and lift block, and the solid room walls and
+## furniture of the floors built around the hero. A foe hid INSIDE the stairwell's wall and the hero's rounds hit the wall (tests/test_buildings_w134.gd fight); room walls
+## are cover now. Not for the hero (safe_spot must keep him on the stairs) nor for the outer shell (blocks()).
+static func walker_blocks(p: Vector3) -> bool:
+	if not w134 or instance == null or instance._cur.is_empty():
+		return false
+	var tw: Dictionary = instance._cur
+	if p.y < 0.0 or p.y >= top_of(tw) or not inside(p):
+		return false
+	var uv := uv_of(tw, p)
+	if uv.x > -0.05 and uv.x < LIFT_BAY.end.x + 0.05 and uv.y > -0.05 and uv.y < SHAFT_W + SW_T + 0.05:
+		return true
+	for b: Array in instance._solid:
+		if p.y >= float(b[1]) and p.y <= float(b[2]) and (b[0] as Rect2).has_point(uv):
+			return true
+	return false
 
 
 ## Walk route (world points) from the street door up the stairs: [door in, lobby, landing 0, A top, B top = landing 1, ...] up to `level`; the last point steps out
@@ -373,9 +551,9 @@ func _physics_process(delta: float) -> void:
 	if not _cur.is_empty():
 		var lot: CityLayout.Lot = _cur["lot"]
 		var dc := _rect_dist(lot.rect, pp)
-		var keep := inside(pp) or (dc < FAR and pp.y < lot.h + 30.0 and not (best != _cur and bd + 3.0 < dc and bd < NEAR))
+		var keep := inside(pp) or (dc < FAR and pp.y < top_of(_cur) + 30.0 and not (best != _cur and bd + 3.0 < dc and bd < NEAR))
 		if keep:
-			var k := floor_of(pp.y) if inside(pp) or pp.y > lot.h - 1.0 else 0
+			var k := floor_of(pp.y) if inside(pp) or pp.y > top_of(_cur) - 1.0 else 0
 			if k != _floor:
 				_floor = k
 				_build_mesh()
@@ -384,7 +562,7 @@ func _physics_process(delta: float) -> void:
 				_people(inside(pp))
 			return
 		close()
-	if not best.is_empty() and bd < NEAR and pp.y < (best["lot"] as CityLayout.Lot).h + 25.0:
+	if not best.is_empty() and bd < NEAR and pp.y < top_of(best) + 25.0:
 		open(best)
 
 
@@ -399,10 +577,11 @@ func open(tw: Dictionary) -> void:
 	_cur = tw
 	var lot: CityLayout.Lot = tw["lot"]
 	open_lot = lot.index
+	open_top = top_of(tw) if tw.has("h") else INF
 	builds += 1
-	_levels = levels_of(lot)
+	_levels = levels_of(lot, top_of(tw))
 	_floor = floor_of(Game.player.global_position.y) if Game.player != null and inside(Game.player.global_position) else 0
-	_set_city_boxes(lot.index, true)
+	_set_city_boxes(lot.index, true, tw.has("h"))
 	_body = StaticBody3D.new()
 	_body.name = "TowerShell"
 	_body.collision_layer = Game.L_WORLD
@@ -420,6 +599,8 @@ func open(tw: Dictionary) -> void:
 	_mesh.set_meta(&"pop_same", true)                     # w133-popin: a floor change rebuilds the rooms inside; the outside (shell, stair house, parapet) stays the same (tests/popin_lib.gd)
 	add_child(_mesh)
 	_build_shell()
+	if w134:
+		_add_ladders()
 	_build_mesh()
 	_build_rooms()
 	PopFade.fade_in(_mesh)                               # w133-popin: ... and dissolve in (they appeared in one frame at 30-47 m, seen from the street and in flight)
@@ -429,7 +610,11 @@ func close() -> void:
 	if _cur.is_empty():
 		return
 	_people_off()
-	_set_city_boxes((_cur["lot"] as CityLayout.Lot).index, false)
+	for z in _zones:
+		Traversal.zones.erase(z)
+	_zones.clear()
+	_ladders.clear()
+	_set_city_boxes((_cur["lot"] as CityLayout.Lot).index, false, _cur.has("h"))
 	if is_instance_valid(_door_bar):
 		_door_bar.queue_free()
 	_door_bar = null
@@ -443,12 +628,14 @@ func close() -> void:
 	_mesh = null
 	_body = null
 	_room_body = null
+	_solid.clear()
 	_cur = {}
 	open_lot = -1
+	open_top = INF
 	_floor = -99
 
 
-func _set_city_boxes(idx: int, off: bool) -> void:
+func _set_city_boxes(idx: int, off: bool, base_only := false) -> void:
 	var city = Game.world
 	if city == null or not is_instance_valid(city) or city.get(&"collision_body") == null:
 		return
@@ -460,6 +647,80 @@ func _set_city_boxes(idx: int, off: bool) -> void:
 			break
 		cs.set_deferred(&"disabled", off)
 		k += 1
+		if base_only:
+			break                    # w134: a setback building: only its base (part 0) is opened; the parts above stay solid
+
+
+# --- w134: ladders -------------------------------------------------------------------------------------------------------
+## Climbing where it makes sense (owner: "allow to climb and do everything"): a ladder up the roof's stair house (the highest point, a look over the city), and on a setback
+## building one up each part above the terrace (terrace -> the next roof -> the crown). Walk into a ladder with the stick to climb it (Traversal zones, no button).
+func _add_ladders() -> void:
+	var tw := _cur
+	var H := top_of(tw)
+	_ladder(false, SHAFT_W + SW_T, LAND + 3.0, 1.0, H, H + HOUSE_H + 0.2)
+	if not tw.has("h"):
+		return
+	var lot: CityLayout.Lot = tw["lot"]
+	var parts: Array = BM.CLASSES[tw["b"].cls]
+	var rs := upper_rects(tw)
+	var below := Rect2(0.0, 0.0, inner_u(tw), inner_v(tw))
+	for i in rs.size():
+		var r: Rect2 = rs[i]
+		var y0: float = (parts[i + 1] as Array)[4] * lot.h
+		var y1: float = (parts[i + 1] as Array)[5] * lot.h
+		# the face with the widest ledge in front of it
+		var opts := [[r.position.x - below.position.x, true, r.position.x, -1.0], [below.end.x - r.end.x, true, r.end.x, 1.0],
+				[r.position.y - below.position.y, false, r.position.y, -1.0], [below.end.y - r.end.y, false, r.end.y, 1.0]]
+		opts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+		for o: Array in opts:
+			if float(o[0]) < 1.4:
+				break
+			var fixed_u: bool = o[1]
+			var lat := (r.position.y + r.end.y) * 0.5 if fixed_u else (r.position.x + r.end.x) * 0.5
+			var foot := Vector2(float(o[2]) + float(o[3]) * 0.8, lat) if fixed_u else Vector2(lat, float(o[2]) + float(o[3]) * 0.8)
+			if i == 0 and KEEP_OUT.has_point(foot):
+				lat = (r.position.y * 0.25 + r.end.y * 0.75) if fixed_u else (r.position.x * 0.25 + r.end.x * 0.75)
+			_ladder(fixed_u, float(o[2]), lat, float(o[3]), y0, y1)
+			break
+		below = r
+
+
+## One ladder on a wall plane (u = at when fixed_u, else v = at), centred on `lat` along the wall, standing out toward `sgn`, from y0 up to the roof edge y1.
+func _ladder(fixed_u: bool, at_c: float, lat: float, sgn: float, y0: float, y1: float) -> void:
+	_ladders.append([fixed_u, at_c, lat, sgn, y0, y1])
+	var tw := _cur
+	var base := at(tw, at_c, lat, y0) if fixed_u else at(tw, lat, at_c, y0)
+	var out: Vector3 = (tw["t"] if fixed_u else tw["n"]) * sgn
+	var z := {"base": base, "out": Vector3(out.x, 0.0, out.z).normalized(), "top_y": y1}
+	Traversal.zones.append(z)
+	_zones.append(z)
+
+
+## The ladders' rails and rungs (own boxes in the tower mesh).
+func _ladder_mesh() -> void:
+	_cls = 0.0
+	var c := Color(0.32, 0.34, 0.36)
+	for l: Array in _ladders:
+		var fixed_u: bool = l[0]
+		var w: float = l[1]
+		var lat: float = l[2]
+		var sg: float = l[3]
+		var y0: float = l[4]
+		var y1: float = l[5]
+		var o0 := w + sg * 0.08
+		var o1 := w + sg * 0.22
+		for side in [-0.3, 0.26]:
+			if fixed_u:
+				_mbox(minf(o0, o1), lat + side, y0, maxf(o0, o1), lat + side + 0.04, y1 + 0.9, c)
+			else:
+				_mbox(lat + side, minf(o0, o1), y0, lat + side + 0.04, maxf(o0, o1), y1 + 0.9, c)
+		var y := y0 + 0.3
+		while y < y1 + 0.1:
+			if fixed_u:
+				_mbox(minf(o0, o1), lat - 0.28, y, maxf(o0, o1), lat + 0.28, y + 0.04, c, 63)
+			else:
+				_mbox(lat - 0.28, minf(o0, o1), y, lat + 0.28, maxf(o0, o1), y + 0.04, c, 63)
+			y += 0.3
 
 
 # --- colliders -----------------------------------------------------------------------------------------------------------
@@ -518,10 +779,9 @@ func _minus_hole(u0: float, v0: float, u1: float, v1: float) -> Array[Rect2]:
 
 func _build_shell() -> void:
 	var tw := _cur
-	var lot: CityLayout.Lot = tw["lot"]
 	var iu := inner_u(tw)
 	var iv := inner_v(tw)
-	var H := lot.h
+	var H := top_of(tw)
 	var top := H - PARAPET_H
 	# outer walls (WALL_T thick, outside the inner plane), the street door a gap in the n wall
 	var du := door_u(tw)
@@ -573,10 +833,13 @@ func _build_rooms() -> void:
 	for c in _room_body.get_children():
 		_room_body.remove_child(c)
 		c.queue_free()
+	_solid.clear()
 	for k in _room_floors():
 		for b: Array in _room_boxes(k):
 			if b[6]:
 				_box(_room_body, b[0], b[1], b[2], b[3], b[4], b[5])
+				if w134 and float(b[5]) - float(b[2]) > 0.7:
+					_solid.append([Rect2(b[0], b[1], b[3] - b[0], b[4] - b[1]).grow(0.05), b[2], b[5]])
 
 
 func _room_floors() -> Array[int]:
@@ -668,20 +931,75 @@ func _people(in_now: bool) -> void:
 	if _peopled != _floor:
 		_peopled = _floor
 		_place_actors()
+		if w134:
+			_loot(_floor)
 	var tw := _cur
 	var lot: CityLayout.Lot = tw["lot"]
-	if _foes.is_empty() and tw["kind"] != &"house" and _levels.size() >= 4 and fposmod(sin(float(lot.index) * 12.9898 + 122.0 * 78.233) * 43758.5453, 1.0) < FOE_CHANCE and Game.enemies is EnemyManager:
+	if w134 and _foes.is_empty():
+		_spawn_foes()                      # w134: the men on the lot's foe floor (any floor); the wave 122 top-floor group below comes on top of them
+	if (_foes.is_empty() or (w134 and not _top_tried)) and tw["kind"] != &"house" and _levels.size() >= 4 and fposmod(sin(float(lot.index) * 12.9898 + 122.0 * 78.233) * 43758.5453, 1.0) < FOE_CHANCE and Game.enemies is EnemyManager:
 		var top := _levels.size() - 2
 		var iu := inner_u(tw)
 		var iv := inner_v(tw)
 		_foes.append(null)                 # tried once per opening (a full enemy cap does not retry every scan)
-		for f in [0.55, 0.85]:
+		_top_tried = true
+		for f in ([] if w134 and foe_floor == top else [0.55, 0.85]):
 			var d := (Game.enemies as EnemyManager).spawn(&"operative", at(tw, iu * f, SHAFT_W + 1.6 + (iv - SHAFT_W - 9.0) * 0.5, _levels[top]), false)
 			if d != null:
 				_foes.append(d)
 	for c in _actors:
 		if c.active:
 			c.tick(0.2)
+
+
+## w134: the floor the armed men of this building hold (-1: none): any floor above the street, chosen by the lot (owner: "enemies ... on any floor").
+static func foe_floor_of(tw: Dictionary) -> int:
+	var lot: CityLayout.Lot = tw["lot"]
+	var lv := levels_of(lot, top_of(tw))
+	var nfl := lv.size() - 2
+	if nfl < 1 or _h01(lot.index, 134) >= FOE_CHANCE_W134:
+		return -1
+	return 1 + mini(nfl - 1, int(_h01(lot.index, 135) * nfl))
+
+
+static func _h01(i: int, salt: int) -> float:
+	return fposmod(sin(float(i) * 12.9898 + float(salt) * 78.233) * 43758.5453, 1.0)
+
+
+## w134: two or three armed men on the building's foe floor, in its open floor between the stairwell and the rooms (furniture and the room walls are their cover and the hero's).
+func _spawn_foes() -> void:
+	var tw := _cur
+	_foes.append(null)                     # tried once per opening (a full enemy cap does not retry every scan)
+	foe_floor = foe_floor_of(tw)
+	if foe_floor < 0 or not (Game.enemies is EnemyManager):
+		return
+	var iu := inner_u(tw)
+	var iv := inner_v(tw)
+	var u_free := SHAFT_L + LIFT_BAY.size.x + SW_T + 1.2
+	var v := clampf(SHAFT_W + 1.6 + (iv - SHAFT_W - 9.0) * 0.5, SHAFT_W + 1.3, iv - 2.0)
+	var n := 3 if iu > 22.0 else 2
+	for i in n:
+		var u := lerpf(u_free, iu - 1.2, (i + 0.5) / n)
+		var d := (Game.enemies as EnemyManager).spawn(&"operative", at(tw, u, v, _levels[foe_floor]), false)
+		if d != null:
+			_foes.append(d)
+
+
+## w134: a health or energy pack in a room of floor k the first time the hero reaches it (about half the floors; the roof too).
+func _loot(k: int) -> void:
+	if _looted.has(k) or not (Game.missions is Missions):
+		return
+	_looted[k] = true
+	var tw := _cur
+	var lot: CityLayout.Lot = tw["lot"]
+	if _h01(lot.index * 31 + k, 136) >= LOOT_CHANCE:
+		return
+	var iu := inner_u(tw)
+	var iv := inner_v(tw)
+	var y := _levels[clampi(k, 0, _levels.size() - 1)]
+	var u := lerpf(SHAFT_L + LIFT_BAY.size.x + 2.0, iu - 1.5, _h01(lot.index + k, 137))
+	var v := iv - minf(7.0, iv - SHAFT_W - 5.0) - 0.8 if k < _levels.size() - 1 else iv * 0.6     # the corridor in front of the room doors (kept clear on every kind)
+	(Game.missions as Missions).drop(&"health" if _h01(lot.index + k, 138) < 0.6 else &"energy", at(tw, u, v, y + 0.4))
 
 
 func _place_actors() -> void:
@@ -701,7 +1019,7 @@ func _place_actors() -> void:
 	var u0 := SHAFT_L + LIFT_BAY.size.x + 2.0
 	for i in ACTOR_MAX:
 		var u := lerpf(u0, iu - 1.5, (i + 0.5) / ACTOR_MAX)
-		spots.append(at(tw, u, SHAFT_W + 1.4 + float(i % 2) * 1.0, y))
+		spots.append(at(tw, u, (SHAFT_W + 2.1 if w134 else SHAFT_W + 1.4) + float(i % 2) * 1.0, y))      # w134: off the walk line along the stairwell wall
 	while _actors.size() < ACTOR_MAX:
 		var c := InteriorCivilian.new()
 		c.name = "TowerPerson%d" % _actors.size()
@@ -727,6 +1045,9 @@ func _people_off() -> void:
 			mgr.release(d)
 	_foes.clear()
 	_peopled = -99
+	_looted.clear()
+	_top_tried = false
+	foe_floor = -1
 
 
 ## The people this tower holds now (tests): {actors: Array of InteriorCivilian, foes: Array of Drone}.
@@ -797,9 +1118,15 @@ func _room_boxes_w122(k: int) -> Array:
 	var y := _levels[k]
 	var ceil_y := _levels[k + 1] - SLAB
 	var out: Array = []
-	var wall_c := Color(0.62, 0.6, 0.56) if kind == &"office" else (Color(0.66, 0.55, 0.45) if kind == &"apartment" or kind == &"house" else Color(0.42, 0.4, 0.5))
+	var wall_c := Color(0.62, 0.6, 0.56) if kind == &"office" else (Color(0.66, 0.55, 0.45) if kind == &"apartment" or kind == &"house" or kind == &"shopflat" else Color(0.42, 0.4, 0.5))
 	var du := door_u(tw)
 	var u_free := SHAFT_L + LIFT_BAY.size.x + SW_T + 0.6          # beyond the stairwell and the lift bay
+	if w134 and kind == &"warehouse":
+		_hall(out, k, y, iu, iv, du, u_free)
+		return out
+	if w134 and k == 0 and kind == &"shopflat":
+		_shop(out, y, iu, iv, du, u_free)
+		return out
 	if k == 0 and kind != &"house":
 		# LOBBY: reception desk with a chair and a screen beside the door, plants by the door and the walls, benches, mail boxes on the stair wall
 		_bx(out, du + 2.2, iv - 4.2, y, du + 4.6, iv - 3.4, y + 1.05, true, WOOD, &"desk")
@@ -897,6 +1224,9 @@ func _room_boxes_w122(k: int) -> Array:
 	while gu + 1.6 < iu - 1.0 and v1 - v0 > 1.6:
 		var gv := v0 + 0.6
 		while gv + 0.8 < v1 - 0.6:
+			if w134 and gu < du + 1.5 and gu + 2.0 > du - 1.5:
+				gv += 3.2
+				continue                 # w134: the aisle from the street door / the floor's middle to the stair landing stays clear on every floor
 			match kind:
 				&"office":
 					_desk(out, gu, gv, gu + 1.6, gv + 0.8, y, row % 2 == 0)
@@ -916,6 +1246,70 @@ func _room_boxes_w122(k: int) -> Array:
 	return out
 
 
+## w134: a WAREHOUSE floor: rows of tall racks along u (an aisle at the street door's u and the corridor line kept clear), crates against the racks (cover in a fight).
+func _hall(out: Array, k: int, y: float, iu: float, iv: float, du: float, u_free: float) -> void:
+	var lot: CityLayout.Lot = _cur["lot"]
+	var aisle := iv - minf(7.0, iv - SHAFT_W - 5.0) - 0.8
+	var rv := SHAFT_W + 3.2
+	var i := 0
+	while rv + 0.9 < iv - 2.0:
+		if rv < aisle + 1.0 and rv + 0.9 > aisle - 1.0:
+			rv = aisle + 1.0
+			continue
+		var g0 := du - 1.5
+		var g1 := du + 1.5
+		if g0 - (u_free + 0.3) > 1.2:
+			_shelf(out, u_free + 0.3, g0, rv, rv + 0.9, y, 2.4)
+		if iu - 1.2 - g1 > 1.2:
+			_shelf(out, g1, iu - 1.2, rv, rv + 0.9, y, 2.4)
+		# a crate or two against the rack (1 m off it: the aisle stays 1.5 m wide)
+		for j in 2:
+			var cu := lerpf(u_free + 0.8, iu - 2.4, _h01(lot.index * 13 + k * 7 + i * 3 + j, 141))
+			if absf(cu + 0.5 - du) < 2.2 or rv + 2.0 > iv - 0.5 or (rv + 0.9 < aisle + 1.0 and rv + 1.9 > aisle - 1.0):
+				continue
+			var tall := _h01(lot.index + k + i + j, 142) < 0.4
+			_bx(out, cu, rv + 0.95, y, cu + 1.0, rv + 1.95, y + 1.05, true, Color(0.55, 0.4, 0.24), &"crate")
+			if tall:
+				_bx(out, cu + 0.1, rv + 1.05, y + 1.05, cu + 0.9, rv + 1.85, y + 1.9, true, Color(0.48, 0.36, 0.22), &"crate")
+		rv += 3.4
+		i += 1
+	# pallets and a hazard stripe by the street door (street floor), a few barrels on the floors above
+	if k == 0:
+		_bx(out, du - 1.5, iv - 0.25, y, du - 1.1, iv - 0.05, y + 1.2, false, Color(0.9, 0.75, 0.1), &"stripe")
+		_bx(out, du + 1.1, iv - 0.25, y, du + 1.5, iv - 0.05, y + 1.2, false, Color(0.9, 0.75, 0.1), &"stripe")
+	else:
+		_bx(out, iu - 1.0, iv - 1.6, y, iu - 0.3, iv - 0.9, y + 0.95, true, Color(0.25, 0.4, 0.55), &"barrel")
+
+
+## w134: the SHOP on the street floor of a shop with flats above: a counter with a till by the door, shelves on the back wall, gondola rows (an aisle in line with the door),
+## a lit cooler on the side wall.
+func _shop(out: Array, y: float, iu: float, iv: float, du: float, u_free: float) -> void:
+	var aisle := iv - minf(7.0, iv - SHAFT_W - 5.0) - 0.8
+	var cu := du + 2.6 if du + 4.2 < iu else du - 3.3
+	_bx(out, cu, iv - 4.6, y, cu + 0.7, iv - 1.8, y + 1.0, true, WOOD, &"counter")
+	_bx(out, cu - 0.03, iv - 4.65, y + 1.0, cu + 0.73, iv - 1.75, y + 1.05, false, Color(0.85, 0.8, 0.7), &"counter")
+	_bx(out, cu + 0.2, iv - 3.4, y + 1.05, cu + 0.5, iv - 3.1, y + 1.35, false, SCREEN, &"till", true)
+	if iu - 0.4 - u_free > 1.5:
+		_shelf(out, u_free + 0.2, iu - 0.4, 0.05, 0.55, y)
+	var rv := SHAFT_W + 3.2
+	var row := 0
+	while rv + 0.8 < iv - 5.0:
+		if rv < aisle + 1.0 and rv + 0.8 > aisle - 1.0:
+			rv = aisle + 1.0
+			continue
+		var g0 := du - 1.5
+		var g1 := du + 1.5
+		if g0 - (u_free + 0.5) > 1.2:
+			_shelf(out, u_free + 0.5, g0, rv, rv + 0.8, y, 1.5)
+		if iu - 1.4 - g1 > 1.2 and not (cu > g1 and cu < iu):
+			_shelf(out, g1, iu - 1.4, rv, rv + 0.8, y, 1.5)
+		rv += 2.8
+		row += 1
+	_bx(out, iu - 0.75, SHAFT_W + 3.0, y, iu - 0.1, maxf(SHAFT_W + 4.5, iv - 5.2), y + 2.0, true, Color(0.75, 0.78, 0.8), &"cooler")
+	_bx(out, iu - 0.78, SHAFT_W + 3.1, y + 0.2, iu - 0.74, maxf(SHAFT_W + 4.4, iv - 5.3), y + 1.9, false, Color(0.6, 0.9, 1.0), &"cooler", true)
+	_plant(out, 1.2, iv - 1.0, y)
+
+
 ## What a room on floor k is (office floors mix offices and a meeting room; homes mix bedrooms, a living room and a kitchen; the house's street floor keeps a storage room).
 static func _room_kind(kind: StringName, k: int, i: int) -> StringName:
 	match kind:
@@ -923,7 +1317,9 @@ static func _room_kind(kind: StringName, k: int, i: int) -> StringName:
 			return &"meeting" if i % 3 == 1 else &"office"
 		&"hotel":
 			return &"hotel"
-		&"house":
+		&"warehouse":
+			return &"storage"
+		&"house", &"shopflat":
 			return ([&"living", &"storage", &"kitchen", &"living", &"storage"] if k == 0 else [&"bedroom", &"kitchen", &"bedroom", &"storage", &"living"])[i % 5]
 		_:
 			return [&"bedroom", &"kitchen", &"living", &"bedroom", &"storage"][i % 5]
@@ -1075,13 +1471,19 @@ func _build_mesh() -> void:
 	var style: int = tw["b"].style
 	var iu := inner_u(tw)
 	var iv := inner_v(tw)
-	var top := lot.h - PARAPET_H
+	var top := top_of(tw) - PARAPET_H
 	var fu := iu + 2.0 * IN               # facade widths along u and along v
 	var fv := iv + 2.0 * IN
 	var wall_c := Color(0.72, 0.7, 0.66) if kind == &"office" else (Color(0.74, 0.62, 0.5) if kind == &"apartment" else Color(0.48, 0.46, 0.58))
 	if rooms_on:                          # w122-rooms: the office floors read near white on MED (post grade lifts them): warmer, darker walls; houses take the apartment palette
 		wall_c = Color(0.56, 0.55, 0.52) if kind == &"office" else (Color(0.66, 0.55, 0.44) if kind == &"apartment" or kind == &"house" else wall_c)
 	var floor_c := Color(0.36, 0.36, 0.38) if kind == &"office" else (Color(0.34, 0.27, 0.2) if kind == &"apartment" or (rooms_on and kind == &"house") else Color(0.3, 0.12, 0.14))
+	if w134 and kind == &"warehouse":          # w134: bare concrete halls
+		wall_c = Color(0.5, 0.5, 0.49)
+		floor_c = Color(0.33, 0.33, 0.34)
+	elif w134 and kind == &"shopflat":         # the flats' palette (the shop floor takes the lobby tiles)
+		wall_c = Color(0.66, 0.55, 0.44)
+		floor_c = Color(0.34, 0.27, 0.2)
 	var ceil_c := Color(0.82, 0.82, 0.8)
 	var shaft_c := Color(0.55, 0.56, 0.58)
 	var step_c := Color(0.5, 0.5, 0.52)
@@ -1156,7 +1558,7 @@ func _build_mesh() -> void:
 		_mbox(0.2, SHAFT_W - 0.02, y0 + 2.2, 0.9, SHAFT_W, y0 + 2.45, Color(0.1, 1.0, 0.4, GLOW_A), 4)      # the green floor sign over the stair door
 	_mbox(LAND, 0.0, 0.0, LAND + RUN, LANE - 0.06, (_levels[0] + _levels[1]) * 0.5 - 0.25, shaft_c, 1 | 2 | 4 | 8)
 	# the roof: stair house (inside and outside) with its door; the street door outside: a dark doorway with a lit lintel
-	var H := lot.h
+	var H := top_of(tw)
 	_wall(false, 0.0, 0.0, SHAFT_L, H, H + HOUSE_H, [], true, shaft_c)
 	_wall(false, -WALL_T, -WALL_T, SHAFT_L + SW_T, H, H + HOUSE_H, [], false, Color(0.4, 0.4, 0.42))
 	_wall(true, 0.0, 0.0, SHAFT_W, H, H + HOUSE_H, [], true, shaft_c)
@@ -1170,6 +1572,8 @@ func _build_mesh() -> void:
 	_mbox(du - DOOR_W * 0.5 - 0.25, fo - 0.03, 0.0, du - DOOR_W * 0.5, fo + 0.06, DOOR_H + 0.25, Color(0.15, 0.15, 0.17), 63)
 	_mbox(du + DOOR_W * 0.5, fo - 0.03, 0.0, du + DOOR_W * 0.5 + 0.25, fo + 0.06, DOOR_H + 0.25, Color(0.15, 0.15, 0.17), 63)
 	_mbox(du - DOOR_W * 0.5 - 0.25, fo - 0.03, DOOR_H, du + DOOR_W * 0.5 + 0.25, fo + 0.08, DOOR_H + 0.3, Color(1.0, 0.75, 0.3, GLOW_A), 63)
+	if w134:
+		_ladder_mesh()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = _v

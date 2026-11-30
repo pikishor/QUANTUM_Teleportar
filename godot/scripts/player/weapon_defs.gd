@@ -569,7 +569,7 @@ const DEFS0 := {
 		"silent": true, "role": "SILENT KILLS ON GUARDS  PICKS OFF A SENTRY",
 	},
 }
-static var DEFS: Dictionary = DEFS0.merged(pack_dict("defs"))
+static var DEFS: Dictionary = WeaponPowerW134.apply(DEFS0.merged(pack_dict("defs")), WeaponPowerW134.BASE_ACC.merged(pack_dict("acc")))      ## w134-weapons: owner round 9 "more damage" (scripts/player/weapon_power_w134.gd)
 
 ## Alt-fire per class (key B / the ALT touch button). kind: "heavy" = one aimed shot x mult for `cost` rounds (slug / overcharge), "volley" = `count` rounds in a rapid burst,
 ## "quick" = an instant full-charge lance shot, "cluster" = a pair of grenades thrown in a fan. cd = seconds before anything fires again.

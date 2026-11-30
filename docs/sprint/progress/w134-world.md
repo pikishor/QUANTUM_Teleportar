@@ -1,0 +1,26 @@
+# w134-world progress log
+GOAL: owner round 9 items 1-2: (1) no vegetation pop-in (trees, shrubs, grass, rocks) on foot / drive / fly low, LOW+MED, test failing on old code; (2) crisp world from the air (fog / haze by altitude, far LOD), before/after frames 50/150/400 m LOW+MED in docs/sprint/review_w134/.
+DONE
+- (start 2026-11-30) read ROUND7, OWNER_ROUND9, ROUND6 rules, HANDOFF tail, w133-popin log.
+- CAUSE (veg): VegetationWorld wrote the dissolve (INSTANCE_CUSTOM.g) once per refill (every 5 m): grass/shrub bands 4-6 m and tree LOD bands 2.5 m were crossed in ONE refill -> pops;
+  impostors: half the far trees dropped at r1 and the kept ones grew 1.25x at once; refills waited seconds in the shared WorkerThreadPool behind terrain jobs (pops when flying/driving).
+- FIX (switch W134V_OLD=1): assets/shaders/veg_fade.gdshaderinc (global veg_eye, declared in LandClimate.ensure; out band in .g, in band in .a; collapse when gone) in
+  vegetation / land_tree / land_impostor (smooth grow: grow/grow_at/grow_keep uniforms) / land_rock shaders; VegetationWorld._job_w134 (bands per LOD level, BAND_MIN 6 m, rocks/logs/
+  driftwood LOD cross-fade, dropped impostors thin over 50 m past r1), capsule inclusion c -> c + vel * max(2 s, 2 lag + 0.3) (+ SLACK 6 m), own Thread for refills (+ lag stats).
+- Tests: tests/veg_pop_lib.gd (per-plant detector), tests/forest_roam_w134.gd (body), test_popin_forest_w134.gd (LOW), _b (MED). LOW new PASS (0/0/0 walk 117 m, drive 250 m, fly 402 m).
+  OLD LOW: FAIL 115 / 280 / 501 pops (first runs; walk then was blocked by a trunk, fixed the route).
+- MED new PASS 0/0/0; OLD (W134V_OLD=1) LOW FAIL 355/455/477, MED FAIL 373/826/625 pops in view (12 s each).
+- ITEM 2 causes (frames bot tests/bot_w134_air.gd): fog density 0.0052 city / 0.00156 country is the same at any height (400 m below = 87 % fog in the city); with less fog the
+  city's building window (560 m x 0.65 LOW) showed empty lots; impostor crosses are edge-on from above (forest vanished from the air).
+- ITEM 2 fixes (switch W134H_OLD=1 haze + city window; W134V_OLD=1 veg): Weather.air_cap (density <= 0.17 / height over 30 m, floor 0.00083/0.000625/0.0005 per tier);
+  city_stream.gd Family.air (+3.2 m radius per m of camera height, 12 m steps) on Buildings_* and Skyline_* (city.gd); impostor TOP card (LandKit._make_cross, land_impostor.gdshader)
+  + kept impostors reach farther with eye height (air_k/air_max, live via veg_eye.w = 1 + height).
+- Found + fixed: VegetationWorld's "deep inside the city" skip measured the distance OUTSIDE the city: after a teleport from the city to a far forest no plant was drawn.
+- tests/air_clear_w134.gd (body) + test_air_clear_w134.gd (LOW) / _b (MED): fingers climb to 150 m over city + forest. New PASS both; OLD (W134H_OLD=1 W134V_OLD=1) LOW FAIL 3, MED FAIL 4.
+- LOW frames saved: docs/sprint/review_w134/w134_air_low_* (before/after + sheets), looked at: city whole + clear, forest drawn from 150 m.
+NEXT
+1. Before/after frames LOW+MED -> docs/sprint/review_w134/ (bot_w134_air.gd, views forest (-2440,-600) north, city (900,900) NW at 50/150/400 m).
+2. Rerun forest tests + related tests (popin_w133, landscape_dressing, outskirts_sites, w127_critic, touch_buttons_r7); perf gate at the end (max twice).
+DECISIONS
+TESTS AND PERF
+OPEN PROBLEMS

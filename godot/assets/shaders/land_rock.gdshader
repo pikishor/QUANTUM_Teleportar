@@ -5,6 +5,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque, cull_back;
 // moss grows on the sunny tops of the low rocks, snow dusts the high ones, rain darkens and glosses them, a sky fill keeps the shade readable.
 // INSTANCE_CUSTOM: r = random, g = dissolve (see land_tree.gdshader), b = the texture layer of the terrain array (4 limestone, 8 strata, 10 dark, 9 scree, 3 beach), a = 1 for a pebble.
 #include "res://assets/shaders/land_common.gdshaderinc"
+#include "res://assets/shaders/veg_fade.gdshaderinc"
 
 uniform sampler2DArray layers : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float tex_k = 1.0;
@@ -23,6 +24,7 @@ varying vec3 v_wp;
 varying float v_layer;
 varying float v_rnd;
 varying float v_fade;
+varying float v_in;
 varying float v_ao;
 varying float v_pebble;
 
@@ -60,14 +62,18 @@ void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_layer = INSTANCE_CUSTOM.b;
 	v_rnd = INSTANCE_CUSTOM.r;
-	v_fade = INSTANCE_CUSTOM.g;
+	v_fade = veg_gone(INSTANCE_CUSTOM.g, MODEL_MATRIX[3].xyz);
+	v_in = veg_in(INSTANCE_CUSTOM.a, MODEL_MATRIX[3].xyz);
 	v_ao = COLOR.r;
-	v_pebble = INSTANCE_CUSTOM.a;
+	v_pebble = abs(INSTANCE_CUSTOM.a) < 1.5 ? INSTANCE_CUSTOM.a : 0.0;
+	if (veg_all_gone(v_fade, v_in)) {
+		VERTEX = vec3(0.0);                                              // w134-world: nothing left to draw: collapse (no fragments)
+	}
 }
 
 void fragment() {
 	float dither = lc_ign(FRAGCOORD.xy);
-	bool gone = v_fade > 0.0 ? dither < v_fade : (v_fade < 0.0 ? dither >= -v_fade : false);
+	bool gone = veg_pixel_gone(v_fade, v_in, dither);                         // w134-world: live distance dissolve (veg_fade.gdshaderinc)
 	if (gone) {
 		discard;
 	}
