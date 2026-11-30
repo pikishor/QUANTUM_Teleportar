@@ -6,3 +6,8 @@
 4. Add sci-fi energy weapons, in the spirit of "Halo kind of weapons". These must be ORIGINAL designs: no names, looks or sounds copied from any existing game.
 
 Not yet scheduled; the owner decides the wave order.
+
+## Owner decision (2026-11-30)
+- Next wave (134) = BOTH together: real multi-floor buildings (round 8 item 4) + round 9 items 1-4.
+- Energy weapons, all four, original designs: plasma rifle (overheats), charge pistol (hold to charge, drains shields), energy blade (melee lunge), rail/beam rifle (long-range, pierces several enemies, heavy damage).
+- Start after the wave 133 APK is built.
