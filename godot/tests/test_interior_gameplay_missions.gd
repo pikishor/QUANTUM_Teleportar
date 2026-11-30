@@ -150,7 +150,7 @@ func _officer() -> void:
 	var d := await go(&"club")
 	var o := ig.actors.officer
 	TestLib.check(m.kind == &"assassinate" and o != null and o.max_hp >= 240.0, "the club hides an officer with %d hp" % int(o.max_hp if o != null else 0))
-	TestLib.check(o.model == null or o.model.scale.x > 1.1, "the officer is bigger than a trooper")
+	TestLib.check(o.model == null or o.model.scale.x > 1.1, "the officer is bigger than a trooper (%s)" % (("scale %s, look %s x %.2f, size %.3f, distance %.3f, active %s, dead %s" % [str(o.model.scale), str(o._look_scale), o._base_scale, o.scale_mult, o._dist_scale, str(o.active), str(o.dead)]) if o.model != null else "no model"))      # w133-ci-apk: the numbers (CI 46470448916 failed it twice, it passes here)
 	var mk := m.markers()
 	TestLib.check(mk.size() == 1 and mk[0]["kind"] == &"area", "the officer is only an area on the minimap until found")
 	TestLib.check(ig.minimap_markers().any(func(e: Dictionary) -> bool: return e["kind"] == &"area"), "the minimap layer carries the area")

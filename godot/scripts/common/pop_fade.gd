@@ -110,7 +110,15 @@ class Fader extends Node:
 
 	func _process(_delta: float) -> void:
 		var cam := get_viewport().get_camera_3d()
-		if cam == null or items.is_empty():
+		if cam == null:                                  # w133-ci-apk: no camera (the game was freed): only drop the pieces that are gone
+			for k in range(items.size() - 1, -1, -1):
+				if not is_instance_valid(items[k][0]):
+					items.remove_at(k)
+			_i = 0
+		if items.is_empty():
+			queue_free()                                 # w133-ci-apk: it lives as long as something it fades: freeing the game freed every piece and must leave no node
+			return                                       # behind under the root (test_integration counted this one, 242 -> 245 nodes; a later distance_fade makes a new one)
+		if cam == null:
 			return
 		var cp := cam.global_position
 		var n := items.size()
@@ -144,7 +152,7 @@ static func distance_fade(g: GeometryInstance3D, end: float, width: float) -> vo
 	g.visibility_range_end = end
 	g.visibility_range_end_margin = 0.0
 	g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-	if _fader == null or not is_instance_valid(_fader):
+	if _fader == null or not is_instance_valid(_fader) or _fader.is_queued_for_deletion():
 		_fader = Fader.new()
 		_fader.name = "PopFader"
 		g.get_tree().root.add_child.call_deferred(_fader)
