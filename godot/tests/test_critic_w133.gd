@@ -19,6 +19,8 @@ var tree: SceneTree
 var fg
 var p: Player
 var crowd_born_in_view: Array[String] = []
+var pin_judged := 0                     ## w133-integrator: pinned births in view judged on their first drawn frame
+var pin_wait := {}                      ## w133-integrator: slot -> [life, tier, metres] of a pinned birth in view whose buffer is not written yet
 var cars_born_in_view: Array[String] = []
 var edge_solid: Array[String] = []
 var edge_seen := 0
@@ -78,7 +80,7 @@ func run(h: Node) -> void:
 		await _walk(crowd, nt, 26.0 if q == 0 else 20.0, q)
 		fg.up_all()
 	var tag := "LOW+MED, %d frames of people sampled" % ppl_n
-	TestLib.check(crowd_born_in_view.is_empty(), "[old fails] no pedestrian is born in view within the crowd ring (%d: %s)" % [crowd_born_in_view.size(), str(crowd_born_in_view.slice(0, 5))])
+	TestLib.check(crowd_born_in_view.is_empty(), "[old fails] no pedestrian is born in view within the crowd ring (%d: %s; %d far stall / bench / stop fills judged on their first drawn frame)" % [crowd_born_in_view.size(), str(crowd_born_in_view.slice(0, 5)), pin_judged])
 	TestLib.check(ppl_edge_seen >= 5 and ppl_edge_solid.is_empty(), "[old fails] people in the last metre of the crowd ring are at least half dissolved, not cut in one frame (%d seen, %d solid: %s)" % [ppl_edge_seen, ppl_edge_solid.size(), str(ppl_edge_solid.slice(0, 4))])
 	TestLib.check(cars_born_in_view.is_empty(), "[old fails] no near street car is born in view within its draw radius (%d: %s)" % [cars_born_in_view.size(), str(cars_born_in_view.slice(0, 5))])
 	TestLib.check(edge_seen >= 5 and edge_solid.is_empty(), "[old fails] street cars in the last metre of their draw radius are at least half dissolved, not cut in one frame (%d seen, %d solid: %s)" % [edge_seen, edge_solid.size(), str(edge_solid.slice(0, 4))])
@@ -118,9 +120,25 @@ func _walk(crowd: Object, nt: NearTraffic, secs: float, q: int) -> void:
 				if d < r and d > 1.0 and cam.is_position_in_frustum(pp + Vector3(0, 1.0, 0)):
 					var cb: PackedFloat32Array = crowd.get(&"_buf")
 					var born_hide := floorf(cb[i * 20 + 19] / 8.0 + 0.001) / 15.0 if i * 20 + 19 < cb.size() and absf(cb[i * 20 + 5]) > 0.01 else 0.0
+					if crowd.is_pinned(i) and d >= r * 0.6 and not _drawn_at(cb, i, pp):
+						pin_wait[i] = [life[i], q, d]                             # w133-integrator: the pinners run after the crowd's step, so this frame's buffer still holds the slot's
+						continue                                                  # previous occupant: judge the new life on the first frame that draws him (below)
 					if crowd.is_pinned(i) and d >= r * 0.6 and born_hide >= 0.8:
 						continue                                                  # a stall / bench / stop filled far off in view: he dissolves in over a second (allowed)
 					crowd_born_in_view.append("Q%d %.0f m%s fresh %.1f" % [q, d, " pinned" if crowd.is_pinned(i) else "", float(crowd.get(&"_fresh"))])
+		for i in pin_wait.keys():                                               # w133-integrator: pinned births waiting for their first drawn frame
+			var w: Array = pin_wait[i]
+			if life[i] != int(w[0]) or alive[i] == 0:
+				pin_wait.erase(i)                                                 # gone again before he was ever drawn: nothing appeared
+				continue
+			var cw: PackedFloat32Array = crowd.get(&"_buf")
+			if not _drawn_at(cw, i, crowd.person_position(i)):
+				continue
+			pin_wait.erase(i)
+			pin_judged += 1
+			var bh := floorf(cw[i * 20 + 19] / 8.0 + 0.001) / 15.0
+			if bh < 0.8:
+				crowd_born_in_view.append("Q%d %.0f m pinned, first drawn %.2f hidden" % [int(w[1]), float(w[2]), bh])
 		# 1b. people at the ring's edge (the far crowd mesh, slot i at i x 20 floats): dissolved, not cut
 		var cbuf: PackedFloat32Array = crowd.get(&"_buf")
 		var hide_arr: PackedByteArray = crowd.get(&"_hide")
@@ -162,3 +180,10 @@ func _walk(crowd: Object, nt: NearTraffic, secs: float, q: int) -> void:
 				edge_seen += 1
 				if hide < 0.5:
 					edge_solid.append("Q%d %.1f m of %.0f hide %.2f" % [q, d3, rr, hide])
+
+
+## w133-integrator: slot i of the far crowd buffer is drawn at the person's place (written since he was pinned there), and visible (not a zero scale).
+func _drawn_at(cb: PackedFloat32Array, i: int, pp: Vector3) -> bool:
+	if i * 20 + 19 >= cb.size() or absf(cb[i * 20 + 5]) <= 0.01:
+		return false
+	return absf(cb[i * 20 + 3] - pp.x) < 0.5 and absf(cb[i * 20 + 11] - pp.z) < 0.5
