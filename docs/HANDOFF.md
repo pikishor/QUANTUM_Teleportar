@@ -1905,3 +1905,4 @@ Open follow-ups: FLY_OUT draw spike (LOW+ 140, MED 170+); PLAYER 2.1 ms on foot 
 - Shard 1 cancelled at the 45-minute job limit with no failed test: its tests took 2186 s on earlier runners (the heaviest shard) and 2454 s on this slower runner (median +5 s a test, every other shard was faster). ci.yml now runs 7 shards (`ci_shard.sh <i> 7`), 1394-1949 s a shard by the earlier times.
 - FLAKY (passed on the retry, not touched): test_superhero_hero ("the female body stands on the floor too (0.223)"), test_interior_gameplay, test_slice_life, test_reach_w120, test_life_w130_b, test_touch_audit.
 
+- Round 2 (CI 46615726100 on 6faa97dd): GREEN, 7 shards of 22-34 minutes, nothing flaky. APK: android.yml 46621516316, artifact 15473582080 (322 039 386 bytes).
