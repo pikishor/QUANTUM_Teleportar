@@ -241,8 +241,10 @@ func deactivate() -> void:
 
 
 ## Alert: this drone knows where the player is.
+var _zzp := false
 func alert() -> void:
 	aware = true
+	if not _zzp: _zzp = true; print("ZZAWARE %s line %d at %s hero %s heat %.2f t %d" % [name, 245, global_position, (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.ZERO, Game.heat, Engine.get_physics_frames()])
 
 
 ## Alert level (Stealth.Level) for the indicator.
@@ -277,6 +279,7 @@ func _tick_stealth(delta: float, d: float) -> void:
 		last_known = Vector3(_tgt.x, 0.0, _tgt.z)
 		if suspicion >= 1.0:
 			aware = true
+			if not _zzp: _zzp = true; print("ZZAWARE %s line %d at %s hero %s heat %.2f t %d" % [name, 279, global_position, (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.ZERO, Game.heat, Engine.get_physics_frames()])
 	elif not aware:
 		suspicion = maxf(suspicion - delta * Stealth.t("susp_decay"), 0.0) if search_t <= 0.0 else suspicion
 	if aware:
@@ -352,6 +355,7 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 	_unaware_hit = not aware and not mirrored
 	hp -= amount
 	aware = true
+	if not _zzp: _zzp = true; print("ZZAWARE %s line %d at %s hero %s heat %.2f t %d" % [name, 354, global_position, (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.ZERO, Game.heat, Engine.get_physics_frames()])
 	friendly = false                     # provoked: an allied camp's enemy fights back
 	_bar_t = BAR_SECONDS
 	_stagger = 0.25
@@ -528,6 +532,7 @@ func _physics_process_body(delta: float) -> void:
 	var d := maxf(sqrt(dx * dx + dz * dz), 0.001)
 	if _tgt_ok and not aware and not friendly and Game.heat > 0.0 and d < AWARE_HEAT_DIST:
 		aware = true
+		if not _zzp: _zzp = true; print("ZZAWARE %s line %d at %s hero %s heat %.2f t %d" % [name, 530, global_position, (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.ZERO, Game.heat, Engine.get_physics_frames()])
 	_tick_stealth(delta, d)
 	_mx = 0.0
 	_mz = 0.0
