@@ -46,4 +46,4 @@ Frames: `docs/sprint/review_w135/critic_*.jpg`. Switch `W135CR_OLD=1` turns off 
 - MED frames before / after the fixes: critic_MED_look_marks_before.jpg (black shapes hanging at the left), critic_MED_after_fixes.jpg (street clean, EXIT beside the lift cabin, helicopter on screen climbing beside the tower).
 
 ## Perf
-PERF_LINES
+PERF_CHECK=1 tools/perf_report.sh 0 1 2, run once at the end: LOW draws 71 / total 92, 140k prims, death 110, OK. MED 93 / 124, 274k, death 141, OK. HIGH 106 / 141, 380k, death 157, OK. AIR LOW, MED, HIGH: PASS. No limit raised, no test weakened.

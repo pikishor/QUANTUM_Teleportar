@@ -6,7 +6,7 @@ DONE:
   pellet pattern dense in the middle (player_weapon._aim_ray dense); knock once per blast after all pellets (weapon_mech._push_once / after_blast; was per pellet and moved the man out of the rest of the blast).
   test tests/test_shotgun_ttk_w135.gd: new PASS (median 0.52 s), W135S_OLD=1 FAIL 4.
 - weapon regressions PASS: balance2, weapons_v3, weapon_cards, energy_weapons_w134.
-- (c) vegetation: scripts/terrain/vegetation_world.gd (W135V_OLD=1 = old): _ahead() counts acceleration + a START prefetch along the car's/hero's facing below 8 m/s
+- (c) vegetation: scripts/terrain/vegetation_world.gd (W135G_OLD=1 = old; renamed from W135V_OLD by the integrator): _ahead() counts acceleration + a START prefetch along the car's/hero's facing below 8 m/s
   (START_ACC_CAR 6, FOOT 2); a FAN of stretches when turning (FAN_K 0.6 x turn peak x T, max 1 rad; low layers always >= 0.3 rad above 8 m/s); test hook
   VegetationWorld.test_hold (refill runs sync, held N GAME s). Test tests/test_popin_turns_w135.gd (start hold 1.0, turns 0.8): new 0/0, OLD 23/63.
 - (d) camera_rig.gd: CameraRig.lobby_old() (W135L_OLD) added, no fix yet. Test tests/test_lobby_cam_w135.gd: old FAIL (hero hidden 10-22 % of samples, 4 grey-wall samples).

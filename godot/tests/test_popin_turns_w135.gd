@@ -6,7 +6,7 @@ extends RefCounted
 ##   start    the car stands still in the forest by road 10 long enough for the refills to settle, then GAS is held from rest (full throttle) for 4 s
 ##   slalom   at speed the stick swings 0.8 left and 0.8 right every 1.3 s (sharp turns; the road pull keeps the car near the road), 9 s
 ## tests/veg_pop_lib.gd counts every plant piece whose drawn share jumps by half or more between two looks while it is on screen: zero allowed in each part.
-## W135V_OLD=1 = the wave 134 refill (no rest prefetch, no turn margin): it fails. Run: tools/test.sh tests/test_popin_turns_w135.gd
+## W135G_OLD=1 = the wave 134 refill (no rest prefetch, no turn margin): it fails. Run: tools/test.sh tests/test_popin_turns_w135.gd
 const TIMEOUT_SECONDS := 140
 const R := preload("res://tests/forest_roam_w134.gd")
 var HOLD := float(OS.get_environment("T_HOLD")) if OS.get_environment("T_HOLD") != "" else 1.0           ## the start from rest (the critic: 1.5 s at worst)

@@ -39,3 +39,5 @@ OPEN PROBLEMS
   Review doc written: docs/sprint/review_w135.md (fill MED + perf). Sheets copied to docs/sprint/review_w135/critic_*.jpg.
 - (20:11) MED run (old code, killed by its 3000 s cap after stairs 1) + MED after-fix run (cr/after): 0 of 5 wall marks hang, exit lands beside the lift cabin, heli on screen.
   Sheets critic_MED_*.jpg + critic_MED_after_fixes.jpg. Perf gate run 1 of 1 started 20:11 (cr/perf_critic.txt). NEXT: fill perf in review doc, HANDOFF section, report.
+- (20:55) PERF (run 1 of 1): LOW 71/92 death 110 OK; MED 93/124 death 141 OK; HIGH 106/141 death 157 OK; AIR LOW/MED/HIGH PASS.
+  Final tree: touch_audit PASS (alone), critic_w135, _b, _c PASS. HANDOFF section "Wave 135 CRITIC" added. DONE: report delivered. Nothing committed.

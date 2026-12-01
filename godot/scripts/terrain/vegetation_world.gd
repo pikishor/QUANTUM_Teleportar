@@ -37,12 +37,13 @@ static var OLD_W134 := OS.get_environment("W134V_OLD") == "1"
 ## w135-polish (critic w134: LOW grass popped at a start from rest while the refill lagged, and on sharp turns: the refill covers a capsule along the OLD heading):
 ## the stretch ahead counts the eye's ACCELERATION (a car pulling away: the first refill already reaches where it will be, a prefetch on start) and, while the eye turns,
 ## the capsule opens into a FAN of FAN_K x the turn the eye makes before the next refill lands, both ways (a slalom flips the turn), at most FAN_MAX rad. Straight on: as before.
-## `W135V_OLD=1` = the wave 134 capsule.
-static var OLD_W135 := OS.get_environment("W135V_OLD") == "1"
+## `W135G_OLD=1` = the wave 134 capsule.
+static var OLD_W135 := OS.get_environment("W135G_OLD") == "1"
 const FAN_K := 0.6
 const FAN_MAX := 1.0
 const FAN_MIN := 0.3                               ## the fan a fast eye always gets (rad) ...
 const FAN_MIN_V := 8.0                             ## ... above this ground speed (m/s)
+const FAN_REACH := 48.0                           ## w135-integrator: the fan's stretches reach at most this far (m): with the full look-ahead (up to LOOK_MAX) a slow refill made the fan bigger, the refill slower and so on (3 s refills under load)
 const FAN_LAYERS := [0, 1, 2, 5, 6]                ## VegScatter layers the fan covers: trees, shrubs, grass, reeds / flowers, pebbles / driftwood (radii of _job_w134)
 const ACC_MAX := 8.0
 const START_ACC_CAR := 6.0                         ## m/s2 a car pulls away with (the prefetch at rest covers 0.5 a T2 ahead of its nose) ...
@@ -283,7 +284,7 @@ func _publish_eye(delta: float) -> void:
 func _ahead() -> Vector2:
 	var tt := maxf(LOOK_S, 2.0 * lag_s + 0.3)
 	var a := _vel * tt
-	if not OLD_W135:                                                            # w135-polish: a car pulling away from rest is where its acceleration takes it, not where its speed of now does
+	if not OLD_W135 and _on_ground():                                           # w135-polish: a car pulling away from rest is where its acceleration takes it, not where its speed of now does
 		var spd := _vel.length()
 		var dirn := _vel.normalized() if spd > 0.5 else _facing()
 		var along := _acc.dot(dirn)
@@ -299,6 +300,16 @@ func _now_us() -> int:
 	if test_hold > 0.0:
 		return 1 + int(float(Engine.get_physics_frames()) * 1.0e6 / float(Engine.physics_ticks_per_second))
 	return Time.get_ticks_usec()
+
+
+## w135-integrator: the start prefetch and the turn fan are for the ground (a car, the hero on foot): in the air they doubled the pieces a refill handles (MED low flight 6k -> 12k)
+## and under a loaded CPU the refill lagged 2-3 s and whole trees popped (test_popin_forest_w134_b flying low: 194-234 pops in the suite). `W135F_OLD=1` = the w135-polish fan as it came (in the air too, unbounded, every piece).
+static var AIR_FAN_OLD := OS.get_environment("W135F_OLD") == "1"
+const GROUND_ALT := 4.0
+
+
+func _on_ground() -> bool:
+	return AIR_FAN_OLD or eye_alt < GROUND_ALT
 
 
 func _in_vehicle() -> bool:
@@ -320,7 +331,7 @@ func _facing() -> Vector2:
 ## w135-polish: the half angle (rad) of the fan the next refill covers ahead: the turn the eye makes before it lands, FAN_K of it each way.
 ## `low`: the fan of the low layers (grass, shrubs: light pieces), which a fast eye always gets at least FAN_MIN of (a turn may start any moment before the refill lands).
 func _fan(low := false) -> float:
-	if OLD_W135 or _vel.length() < 3.0:
+	if OLD_W135 or _vel.length() < 3.0 or not _on_ground():
 		return 0.0
 	var f := minf(_turn_peak * maxf(LOOK_S, 2.0 * lag_s + 0.3) * FAN_K, FAN_MAX)
 	if low and _vel.length() > FAN_MIN_V:
@@ -649,6 +660,22 @@ static func _fan_points(c: Vector2, ahead: Vector2, a: float) -> Array:
 	return [c + ahead.rotated(a), c + ahead.rotated(-a), c + ahead.rotated(a * 0.5), c + ahead.rotated(-a * 0.5)]
 
 
+## w135-integrator: distance from a point (dx, dz from the centre, r = its length) to the sector of half angle `a` round the direction `ang`, radius `l` (the fan as a whole).
+static func _sector_dist(dx: float, dz: float, r: float, ang: float, a: float, l: float) -> float:
+	if r < 0.001:
+		return 0.0
+	var phi := absf(wrapf(atan2(dz, dx) - ang, -PI, PI))
+	if phi <= a:
+		return maxf(r - l, 0.0)
+	var dl := phi - a
+	if dl >= PI * 0.5:
+		return r
+	var cs := cos(dl)
+	if r * cs <= l:
+		return r * sin(dl)
+	return sqrt(maxf(r * r + l * l - 2.0 * r * l * cs, 0.0))
+
+
 ## Distance from q to the segment a-b (the stretch from the refill's centre to its look-ahead point: the capsule a refill covers).
 static func _seg_dist(q: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
@@ -730,12 +757,16 @@ func _job_w134(cx: float, cz: float, tier: Dictionary, ahead: Vector2) -> void:
 	var a_lo := maxf(alt - alt_s, 0.0)
 	var a_hi := alt + alt_s
 	var cp_cells := cp if ahead.length() > 1.0 else Vector2.INF
-	var fan := _fan_points(c, ahead, tier.get("fan", 0.0))                   # w135-polish: a turning eye: the capsule opens into a fan both ways (trees) ...
-	var fan_low := _fan_points(c, ahead, tier.get("fan_low", 0.0))           # ... and the light low layers get one whenever the eye is fast
+	var fan_ah := ahead if AIR_FAN_OLD else ahead.limit_length(FAN_REACH)       # w135-integrator: a bounded fan (no runaway with the refill lag)
+	var fan_l := fan_ah.length()
+	var fan_ang := fan_ah.angle()
+	var fan := _fan_points(c, fan_ah, tier.get("fan", 0.0))                  # w135-polish: a turning eye: the capsule opens into a fan both ways (trees) ...
+	var fan_low := _fan_points(c, fan_ah, tier.get("fan_low", 0.0))          # ... and the light low layers get one whenever the eye is fast
 	var air: float = tier.get("air", 0.0)                                    # the farthest a kept impostor may reach out before the next refill (eye height)
 	var radii := [r2 + THIN_SPAN + 20.0 + air, shrub + 10.0, grass + 10.0, maxf(float(tier["rock"]), 420.0), r2 + 20.0, grass * 1.4 + 10.0, grass * 4.6 + 10.0]
 	for layer in VegScatter.LAYERS:
 		var lfan: Array = (fan if layer == 0 else fan_low) if FAN_LAYERS.has(layer) else []
+		var lang: float = float(tier.get("fan" if layer == 0 else "fan_low", 0.0))
 		for arr: PackedFloat32Array in _cell_list(layer, c, float(radii[layer]) + SLACK, cp_cells, lfan):
 			var n := arr.size() / VegScatter.STRIDE
 			for k in n:
@@ -748,9 +779,15 @@ func _job_w134(cx: float, cz: float, tier: Dictionary, ahead: Vector2) -> void:
 				var dp := Vector2(x - cp.x, z - cp.y).length()
 				var d := sqrt(dh * dh + alt * alt)
 				var ds := _seg_dist(Vector2(x, z), c, cp)
-				for f: Vector2 in lfan:
-					ds = minf(ds, _seg_dist(Vector2(x, z), c, f))
-					dp = maxf(dp, Vector2(x - f.x, z - f.y).length())
+				if not lfan.is_empty():
+					if AIR_FAN_OLD:
+						for f: Vector2 in lfan:
+							ds = minf(ds, _seg_dist(Vector2(x, z), c, f))
+					elif dh - fan_l < ds:                                      # w135-integrator: one sector distance instead of four stretches (the refill's own work was 3-4x the wave 134 one)
+						ds = minf(ds, _sector_dist(x - cx, z - cz, dh, fan_ang, lang, fan_l))
+					if AIR_FAN_OLD or dh + fan_l > dp:
+						for fi in (lfan.size() if AIR_FAN_OLD else 2):          # the farthest: the fan's two outer ends
+							dp = maxf(dp, Vector2(x - lfan[fi].x, z - lfan[fi].y).length())
 				var dmin := sqrt(ds * ds + a_lo * a_lo)                     # nearest the eye comes before the next refill lands (along the way it heads, sinking at most alt_slack)
 				var dmax := sqrt(maxf(dh, dp) * maxf(dh, dp) + a_hi * a_hi)
 				var sp := int(arr[o + 5])
