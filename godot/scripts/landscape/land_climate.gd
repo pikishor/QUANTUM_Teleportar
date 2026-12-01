@@ -35,6 +35,7 @@ static func ensure() -> void:
 		return
 	_declared = true
 	RenderingServer.global_shader_parameter_add(PARAM, RenderingServer.GLOBAL_VAR_TYPE_VEC4, _now)
+	RenderingServer.global_shader_parameter_add(&"veg_eye", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)   # w134-world: the live eye of the vegetation's distance dissolve (VegetationWorld)
 
 
 static func vec() -> Vector3:

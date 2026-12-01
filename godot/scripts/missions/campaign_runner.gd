@@ -1054,7 +1054,7 @@ func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var id := int(st.get("door", -1))
 	if id >= 0:
 		var d := ig.door_by_id(id)
-		if not d.is_empty():
+		if not d.is_empty() and not d.get("tower", false):       # w134: a walk-in building's door has no USE room
 			return d
 	var type := StringName(str(st.get("interior", "")))
 	if type != &"":
@@ -1064,6 +1064,8 @@ func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var best := {}
 	var bd := INF
 	for d in ig.doors():
+		if d.get("tower", false):
+			continue                                              # w134: a walk-in building's door has no USE room
 		var dp: Vector3 = d["pos"]
 		var dist := Vector2(dp.x - origin.x, dp.z - origin.z).length()
 		if dist >= 40.0 and dist < bd:

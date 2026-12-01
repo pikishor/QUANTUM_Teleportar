@@ -836,7 +836,7 @@ func _tick_bolts(delta: float) -> void:
 			continue
 		var gone := _b_life[i] <= 0.0 or pos.y < 0.0
 		if not gone and city != null:
-			gone = city.is_inside_building(pos)
+			gone = city.is_inside_building(pos) or TowerFloors.walker_blocks(pos)      # w134: an open building's inner walls and furniture stop bolts (cover)
 		if not gone and clone != null:
 			var cp := clone.global_position
 			if Vector2(pos.x - cp.x, pos.z - cp.z).length() < 0.9 and pos.y < cp.y + 1.9 and pos.y > cp.y:

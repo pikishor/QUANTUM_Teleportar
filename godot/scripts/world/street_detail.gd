@@ -167,6 +167,8 @@ func build() -> void:
 	kind_count.resize(KIND_COUNT)
 	_rng.seed = 1242123
 	var layout: CityLayout = _city.layout
+	if TowerFloors.instance != null and TowerFloors.instance.towers.is_empty():
+		TowerFloors.instance._collect()                                 # w134: the walk-in buildings first (their USE doors move onto their street doors: no storefront on a bare wall)
 	var doors: Array = _city.doors
 	var all_lanes := StreetClutter.lanes_of(doors)
 	for d: Dictionary in doors:
@@ -376,11 +378,15 @@ func _storefronts(layout: CityLayout, doors: Array) -> void:
 		var d: Dictionary = doors[di]
 		var n: Vector3 = d["normal"]
 		var w: Vector3 = d["wall"]
+		var tower: bool = d.get("tower", false)
+		if tower:
+			n = d["n0"]                                                 # w134: a walk-in building's USE door moved onto its street door: its old spot keeps the shop
+			w = (d["pos0"] as Vector3) - n * 1.3                        # front (sign, awning, windows), with a lit display where the door was (no door that leads nowhere)
 		w.y = 0.0
 		var type: StringName = d["type"]
 		var lot_i := int(d["id"])
 		var walk_in := (ShopFronts.FROM_TYPE.has(type) or ShopFronts.OTHER_TYPES.has(type)) and maxf(absf(w.x), absf(w.z)) < CityLayout.CORE_HALF + 60.0
-		if walk_in or d.has("pos0") or maxf(absf(w.x), absf(w.z)) > CityLayout.HALF + 20.0:
+		if walk_in or (d.has("pos0") and not tower) or maxf(absf(w.x), absf(w.z)) > CityLayout.HALF + 20.0:
 			continue                                                    # (the towns' house doors are in the list too: no shop front on a cottage)
 		var t := Vector3(-n.z, 0.0, n.x)
 		var yaw := atan2(n.x, n.z)
@@ -390,7 +396,12 @@ func _storefronts(layout: CityLayout, doors: Array) -> void:
 		var short := name_s.get_slice(" ", name_s.get_slice_count(" ") - 1) if name_s != "" else ""
 		if short.length() > 9:
 			short = short.substr(0, 9)
-		_add(DOOR_FRAME, w, yaw, int(h * 3.0), "", di, n)
+		var dwall: Vector3 = d["wall"]
+		if tower:
+			if Vector2(dwall.x - w.x, dwall.z - w.z).length() > 3.4:
+				_add(DISPLAY, w, yaw, int(h * 9.0) % 3, "", di, n)
+		else:
+			_add(DOOR_FRAME, w, yaw, int(h * 3.0), "", di, n)
 		var awned := h < 0.75
 		if awned:
 			_add(AWNING, w, yaw, int(_hash(lot_i, 5) * 3.0), "", di, n)
@@ -402,8 +413,8 @@ func _storefronts(layout: CityLayout, doors: Array) -> void:
 			var inside := c - n * 0.6
 			if layout.lot_at(inside.x + t.x * 1.0, inside.z + t.z * 1.0) == null or layout.lot_at(inside.x - t.x * 1.0, inside.z - t.z * 1.0) == null:
 				continue                                                # the wall does not run on that far: a corner or an alley
-			if _near_other_door(doors, di, c, 3.4):
-				continue
+			if _near_other_door(doors, di, c, 3.4) or (tower and absf(dwall.x - c.x) < 3.4 and absf(dwall.z - c.z) < 3.4):
+				continue                                                # (w134: nor over the building's own walk-in door)
 			if StreetClutter.blocks_lane(lanes, c.x + n.x * 0.25, c.z + n.z * 0.25, 0.9):
 				continue
 			var hk := _hash(lot_i, 11 + int(side + 1.0))

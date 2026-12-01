@@ -69,8 +69,9 @@ func _numbers() -> void:
 	var near := WeaponStats.damage_at(&"pistol", 5.0)
 	var mid := WeaponStats.damage_at(&"pistol", 80.0)
 	var far := WeaponStats.damage_at(&"pistol", 120.0)
-	TestLib.check(near == 22.0 and mid < near and far < mid and is_equal_approx(far, 22.0 * WeaponStats.FAR_DAMAGE), "pistol damage: full to 45 m, then down to a quarter at 120 m (%.1f %.1f %.1f)" % [near, mid, far])
-	TestLib.check(WeaponStats.damage_at(&"bolt", 400.0) == 105.0, "a bolt rifle keeps full damage at range")
+	var pd := float(WeaponDefs.def(&"pistol")["damage"])          # w134-weapons: the pistol's round of owner round 9 (27.5, was 22); the fall-off shape is what this checks
+	TestLib.check(near == pd and mid < near and far < mid and is_equal_approx(far, pd * WeaponStats.FAR_DAMAGE), "pistol damage: full to 45 m, then down to a quarter at 120 m (%.1f %.1f %.1f)" % [near, mid, far])
+	TestLib.check(WeaponStats.damage_at(&"bolt", 400.0) == float(WeaponDefs.def(&"bolt")["damage"]) and WeaponStats.damage_at(&"bolt", 400.0) >= 105.0, "a bolt rifle keeps full damage at range")
 	TestLib.check(WeaponStats.blast_share(0.0, 7.0) == 1.0 and WeaponStats.blast_share(3.5, 7.0) < 1.0 and WeaponStats.blast_share(3.5, 7.0) > WeaponStats.blast_share(7.0, 7.0) and WeaponStats.blast_share(9.0, 7.0) == 0.0, "blast damage falls from the centre to the edge and is zero outside")
 	# the crates of the map: six hold a weapon, each weapon of them is findable
 	var held := 0

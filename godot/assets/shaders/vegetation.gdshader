@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, depth_draw_opaque, cull_disabled;
+#include "res://assets/shaders/veg_fade.gdshaderinc"
 // Trees, bushes, grass and rocks of the outskirts (MultiMesh instances of scripts/terrain/veg_kit.gd's pieces). ONE shader, one material per piece:
 //  - COLOR.a = 1 is a foliage card (alpha-tested sprite from the atlas, grey ambient-occlusion ramp in COLOR.rgb, tinted per instance); COLOR.a = 0 is solid (bark, rock: COLOR.rgb is the colour);
 //  - wind: the whole piece sways with its height squared (a gust moving over the world), foliage cards flutter on top;
@@ -24,6 +25,7 @@ varying float v_leaf;
 varying float v_rnd;
 varying float v_snow;
 varying float v_fade;
+varying float v_in;
 varying vec3 v_wpos;
 
 float hash12(vec2 p) {
@@ -35,7 +37,8 @@ float hash12(vec2 p) {
 void vertex() {
 	v_leaf = COLOR.a;
 	v_rnd = INSTANCE_CUSTOM.r;
-	v_fade = INSTANCE_CUSTOM.g;
+	v_fade = veg_gone(INSTANCE_CUSTOM.g, MODEL_MATRIX[3].xyz);
+	v_in = veg_in(INSTANCE_CUSTOM.a, MODEL_MATRIX[3].xyz);
 	vec4 wp0 = MODEL_MATRIX * vec4(VERTEX, 1.0);
 	vec2 root = MODEL_MATRIX[3].xz;
 	float lever = clamp(VERTEX.y / max(height, 0.5), 0.0, 1.4);
@@ -49,6 +52,9 @@ void vertex() {
 	}
 	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_snow = smoothstep(snow_start, snow_full, wp0.y);
+	if (veg_all_gone(v_fade, v_in)) {
+		VERTEX = vec3(0.0);                                              // w134-world: nothing left to draw: collapse (no fragments)
+	}
 }
 
 void fragment() {
@@ -57,7 +63,7 @@ void fragment() {
 	float a = mix(1.0, t.a, leaf);
 	// dissolve over the last metres of the range
 	float dither = hash12(floor(FRAGCOORD.xy));
-	bool gone = v_fade > 0.0 ? dither < v_fade : (v_fade < 0.0 ? dither >= -v_fade : false);
+	bool gone = veg_pixel_gone(v_fade, v_in, dither);                         // w134-world: live distance dissolve (veg_fade.gdshaderinc)
 	if (a < cutoff || gone) {
 		discard;
 	}

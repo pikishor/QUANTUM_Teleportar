@@ -43,9 +43,11 @@ class Family extends RefCounted:
 	var top_y := 0.0               ## highest instance base of the family
 	var cell_top := PackedFloat32Array()   ## highest instance base per cell (the camera's height is counted above the cell's own top: a roof vent on a low roof goes before one on a tower)
 	var built_h := 0.0             ## the camera height the window was built for
+	var air := false               ## w134-world: the window reaches farther the higher the camera (buildings, skyline towers: a city seen from the air is not cut off)
+	var air_add := 0.0             ## metres added to the radius for the camera's height now
 
 	func fade_end() -> float:
-		return radius * scale
+		return radius * scale + air_add
 
 	func apply_lod() -> void:
 		var e := fade_end()
@@ -54,6 +56,17 @@ class Family extends RefCounted:
 
 
 var families: Array[Family] = []
+## w134-world (owner round 9: "from above it looks very hazy not clear"): with the haze thinned for a high camera (Weather.air_cap) the buildings' window grows by AIR_GROW m per m
+## of camera height over AIR_FROM (in AIR_STEP steps): the city is whole from the air. A building is 10 - 42 triangles, so even all 2,130 of them stay cheap; the draw calls do not change.
+static var AIR_OLD := OS.get_environment("W134H_OLD") == "1"
+const AIR_FROM := 30.0
+const AIR_GROW := 3.2
+const AIR_STEP := 12.0
+const AIR_MAX := 2400.0
+
+
+static func air_add_for(cam_height: float) -> float:
+	return minf(floorf(maxf(cam_height - AIR_FROM, 0.0) * AIR_GROW / AIR_STEP) * AIR_STEP, AIR_MAX)
 var cam_y := 0.0                   ## camera height (m) of the next `update` (city.gd sets it); only families with `height_fade` use it
 static var height_on := OS.get_environment("W124_OLD") != "1"     ## W124_OLD=1: the windows ignore the camera height (the old code)
 var _sel := PackedInt32Array()
@@ -118,7 +131,15 @@ static func _cell_of(f: Family, x: float, z: float) -> int:
 ## `step` metres (a few per frame; a big jump rebuilds at once); `force` rebuilds all of them now.
 func update(cam: Vector2, force := false) -> void:
 	var rebuilt := 0
+	var add := air_add_for(cam_y) if not AIR_OLD else 0.0
 	for f in families:
+		if f.air and f.air_add != add:
+			f.air_add = add
+			f.apply_lod()
+			f.sig = -1
+			rebuild(f, cam)
+			rebuilt += 1
+			continue
 		var moved := cam.distance_to(f.built_at)
 		if f.height_fade:
 			moved = maxf(moved, absf(_up_cam() - f.built_h))

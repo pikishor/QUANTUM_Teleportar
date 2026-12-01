@@ -1252,6 +1252,9 @@ func weapon_text() -> String:
 	return "%s  %s   %s" % [d["name"], d["tag"], "RESERVE INF" if w.reserve < 0 else "RESERVE %d" % w.reserve]
 
 
+var gauge_rect := Rect2()                       ## w134-weapons: where the touch charge / heat bar was drawn last (tests)
+
+
 ## 0..1 charge of the Pulse Lance (0 for the others).
 func weapon_charge() -> float:
 	var p: Object = Game.player if is_instance_valid(Game.player) else null
@@ -1816,8 +1819,19 @@ func _draw_hud_body() -> void:
 		_draw_weapon_pop(c, s, font, vp, p)
 	if touch_on and veh == null and weapon_charge() > 0.0:       # the Pulse Lance charge: a thin bar under the crosshair (the weapon plate is gone on phones)
 		var cw := 140.0 * s
-		_rect(c, Rect2(vp.x * 0.5 - cw * 0.5, vp.y * 0.5 + 58.0 * s, cw, 6.0 * s), Color(0.0, 0.03, 0.05, 0.7))
-		_rect(c, Rect2(vp.x * 0.5 - cw * 0.5, vp.y * 0.5 + 58.0 * s, cw * weapon_charge(), 6.0 * s), Color(UiUtil.CYAN, 0.95))
+		var gy := vp.y * 0.5 + 58.0 * s
+		var gl_y := gy + 26.0 * s
+		if is_instance_valid(SnakeFx.current) and not SnakeFx.current.zip_mark.is_empty() and Rect2(vp.x * 0.5 - cw * 0.5, gy - 4.0 * s, cw, 34.0 * s).intersects(SnakeFx.last_tag.grow(2.0 * s)):
+			gy = vp.y * 0.5 - 70.0 * s                              # w134-weapons: the ZIP tag sits under the crosshair: the gauge goes above it (round 9 frames had VENTING over "ZIP 33 M")
+			gl_y = gy - 8.0 * s
+		_rect(c, Rect2(vp.x * 0.5 - cw * 0.5, gy, cw, 6.0 * s), Color(0.0, 0.03, 0.05, 0.7))
+		var w134w := (p.get("weapon") as PlayerWeapon) if p.get("weapon") is PlayerWeapon else null
+		var w134l := EnergyW134.gauge_label(w134w) if w134w != null else ""          # w134-weapons: the heat bar of the SOLAR BOLTCASTER: amber while it builds, red and VENTING while locked
+		var w134c := UiUtil.CYAN if w134l == "" else (Color(1.0, 0.3, 0.2) if w134l == "VENTING" else UiUtil.AMBER.lerp(Color(1.0, 0.3, 0.2), clampf(weapon_charge() * 1.4 - 0.4, 0.0, 1.0)))
+		_rect(c, Rect2(vp.x * 0.5 - cw * 0.5, gy, cw * weapon_charge(), 6.0 * s), Color(w134c, 0.95))
+		gauge_rect = Rect2(vp.x * 0.5 - cw * 0.5, gy, cw, 6.0 * s)
+		if w134l != "":
+			_text(c, font, Vector2(vp.x * 0.5 - cw * 0.5, gl_y), w134l, HORIZONTAL_ALIGNMENT_CENTER, cw, int(18.0 * s), Color(w134c, 0.95), 1.0 * s)
 	if p.get("quantum") != null and not touch_on:
 		for i in UiUtil.ABILITIES.size():
 			var info: Dictionary = UiUtil.ABILITIES[i]

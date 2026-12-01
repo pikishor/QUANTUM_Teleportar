@@ -735,10 +735,11 @@ func _step(sx: float, sz: float) -> void:
 		var ax := signf(sx) * m
 		var az := signf(sz) * m
 		var cy := pos.y + 1.0 if TowerFloors.critic_on and TowerFloors.inside(pos) else 1.0     # w121-critic: in an open walk-in tower the walls of the enemy's own floor
-		if city.is_inside_building(Vector3(nx + ax, cy, nz + az)):
-			if city.is_inside_building(Vector3(nx + ax, cy, pos.z + az)):
+		var wr := m if TowerFloors.critic134 and not TowerFloors.walker_blocks(Vector3(pos.x, cy, pos.z), m) else -1.0     # w134-critic: the inner blocks test his whole body at the new spot (one already caught in one walks out)
+		if city.is_inside_building(Vector3(nx + ax, cy, nz + az)) or _wblock(nx, nz, ax, az, cy, wr):          # w134: and the open building's inner walls
+			if city.is_inside_building(Vector3(nx + ax, cy, pos.z + az)) or _wblock(nx, pos.z, ax, az, cy, wr):
 				nx = pos.x
-			if city.is_inside_building(Vector3(pos.x + ax, cy, nz + az)):
+			if city.is_inside_building(Vector3(pos.x + ax, cy, nz + az)) or _wblock(pos.x, nz, ax, az, cy, wr):
 				nz = pos.z
 			if nx == pos.x + sx and nz == pos.z + sz:
 				nx = pos.x
@@ -747,6 +748,13 @@ func _step(sx: float, sz: float) -> void:
 	nx = clampf(nx, -lim, lim)
 	nz = clampf(nz, -lim, lim)
 	global_position = Vector3(nx, _ground_y(nx, nz), nz)
+
+
+## w134-critic: the open building's inner blocks at (x, z): his body of radius wr there (wr < 0: the old leading-point test, x + ax, z + az).
+func _wblock(x: float, z: float, ax: float, az: float, cy: float, wr: float) -> bool:
+	if wr < 0.0:
+		return TowerFloors.walker_blocks(Vector3(x + ax, cy, z + az))
+	return TowerFloors.walker_blocks(Vector3(x, cy, z), wr)
 
 
 ## Drones hover with a bob; an operative overrides this to stand on the ground.

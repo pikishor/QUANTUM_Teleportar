@@ -29,12 +29,13 @@ import wparts as wp  # noqa: E402
 import wguns as wg  # noqa: E402
 import wexotic as we  # noqa: E402
 import wmelee as wm  # noqa: E402
+import wenergy134 as w134  # noqa: E402
 import weapon_specs as SP  # noqa: E402
 from weaponlib import G  # noqa: E402
 
 OUT_DIR = os.environ.get("QT_WEAPON_DIR", os.path.join(ROOT, "assets", "models", "weapons"))
 RECIPES = {"long": wg.longgun, "pistol": wg.pistol, "revolver": wg.revolver, "energy": we.energy_gun, "launcher": we.launcher, "rotary": we.rotary, "flamer": we.flamer,
-           "bow": we.bow, "melee": wm.melee, "device": wm.device}
+           "bow": we.bow, "melee": wm.melee, "device": wm.device, "w134": w134.build}      # w134: the four energy weapons of owner round 9 (wenergy134.py)
 
 IMPORT_TEMPLATE = """[remap]
 

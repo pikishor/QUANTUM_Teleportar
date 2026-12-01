@@ -211,7 +211,7 @@ func _registered_entry() -> void:
 	var res: Dictionary = BlastTable.apply(id, foe.global_position + Vector3(2.5, 0.2, 0.0), hero, {})
 	TestLib.check(int(res.get("enemies", 0)) >= 1, "the registered blast reaches the foe 2.5 m from its centre (%d hit)" % int(res.get("enemies", 0)))
 	var lost := 1.0e6 - foe.hp
-	var want := BlastTable.damage_at(id, &"enemy", 2.5)
+	var want := BlastTable.damage_at(id, &"enemy", 2.5) * Upgrades.damage_mult() * HeroPower.f("dmg") * WeaponPowerW134.blast_k()          # w134-integrator: the hero's own blast carries his multipliers, x1.25 since wave 134
 	TestLib.check(lost > 0.0 and absf(lost - want) < maxf(2.0, want * 0.08), "...for the damage of the table (%.1f lost, table %.1f)" % [lost, want])
 	TestLib.check(FX.explosions.active_count() > slots0 or FX.marks.total_added > marks0, "...with a pooled blast and marks on the street")
 	BlastTable.unregister(id)

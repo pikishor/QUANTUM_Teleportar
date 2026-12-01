@@ -163,13 +163,13 @@ func _effects(_host: Node) -> void:
 	var d := Fixture.add_dummy(e.root, Vector3(-23.0, 0.0, 4.0), 1.0, true)
 	await e.prep(Vector3(-30.0, 0.0, 4.0))
 	await e.shoot_dummy(d, -0.3, 1.0)
-	TestLib.check(d.hits.size() == 1 and absf(d.hits[0].x - 14.0) < 0.001, "baseline shot: 14 damage")
+	TestLib.check(d.hits.size() == 1 and absf(d.hits[0].x - PlayerWeapon.DAMAGE) < 0.001, "baseline shot: %.1f damage (14 before wave 134)" % PlayerWeapon.DAMAGE)          # w134-integrator: the carbine is 17.5 since wave 134
 	Upgrades.set_levels({&"damage": 5})
 	p.weapon.reset()
 	await e.prep(Vector3(-30.0, 0.0, 4.0))
 	d.hits.clear()
 	await e.shoot_dummy(d, -0.3, 1.0)
-	TestLib.check(d.hits.size() == 1 and absf(d.hits[0].x - 14.0 * 1.6) < 0.01, "damage level 5: %.1f per shot (x1.6)" % (d.hits[0].x if d.hits.size() > 0 else 0.0))
+	TestLib.check(d.hits.size() == 1 and absf(d.hits[0].x - PlayerWeapon.DAMAGE * 1.6) < 0.01, "damage level 5: %.1f per shot (x1.6)" % (d.hits[0].x if d.hits.size() > 0 else 0.0))
 	Upgrades.reset()
 	# magazine and reload
 	prog.add_credits(5000)

@@ -277,7 +277,7 @@ func _rifle_details() -> void:
 	await e.frames(2)
 	Input.action_release(&"fire")
 	await e.secs(0.15)
-	TestLib.check(car.hits.size() == 1 and absf(car.hits[0] - 9.0) < 0.001 and not p.last_hit_kill, "a vehicle takes 9 damage per hit and a hit on it is never a kill (%s)" % str(car.hits))
+	TestLib.check(car.hits.size() == 1 and absf(car.hits[0] - PlayerWeapon.DAMAGE_VEHICLE) < 0.001 and not p.last_hit_kill, "a vehicle takes %.2f damage per hit (9 before wave 134) and a hit on it is never a kill (%s)" % [PlayerWeapon.DAMAGE_VEHICLE, str(car.hits)])          # w134-integrator: x1.25 since wave 134 (WeaponPowerW134)
 	car.queue_free()
 	# a dead target no longer blocks or takes hits: bullets pass through
 	var d := Fixture.add_dummy(e.root, Vector3(-23.0, 0.0, 4.0), 1.0, true)

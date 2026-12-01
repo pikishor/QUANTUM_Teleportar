@@ -78,7 +78,7 @@ static func chapter_hp(chapter: int) -> float:
 
 ## Boss health curve: bosses already carry big base health, so they scale at about the troops' rate (+9 % per chapter) so a boss fight keeps its length as the hero grows.
 static func boss_hp(chapter: int) -> float:
-	return 1.0 + 0.09 * minf(float(maxi(chapter, 0)), 12.0)
+	return (1.0 + 0.09 * minf(float(maxi(chapter, 0)), 12.0)) * WeaponPowerW134.boss_hp_k()          # w134-weapons: bosses gain health as the guns gain damage (owner round 9)
 
 
 ## Total damage factor on a hit the player takes in `chapter`.

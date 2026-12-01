@@ -314,7 +314,7 @@ func is_inside_building(p: Vector3) -> bool:
 		return false
 	if lot.index == ShopFronts.open_lot:
 		return ShopFronts.blocks(p)                        # wave 122 (w122-shops): the open walk-in shop (its room is free to walk)
-	if lot.index == TowerFloors.open_lot:
+	if lot.index == TowerFloors.open_lot and p.y < TowerFloors.open_top:                  # w134: above a setback base's terrace its upper parts are solid as ever
 		return TowerFloors.blocks(p) if TowerFloors.critic_on else false     # w121-floors: the walk-in tower is open (its own walls, floors and stairs stand there); w121-critic: its walls still stop walkers
 	var b: Buildings.Building = building_data[lot.index]
 	return BM.contains(b.cls, p.x - lot.cx, p.y, p.z - lot.cz, lot.w, lot.d, lot.h)
@@ -327,13 +327,19 @@ func ground_height(x: float, z: float, from_y := 1.0e9) -> float:
 	var lot := layout.lot_at(x, z)
 	if lot == null:
 		return 0.0
+	var best := 0.0
+	var skip0 := false
 	if lot.index == TowerFloors.open_lot:
 		var fy := TowerFloors.floor_under(x, z, from_y)        # w121-critic: the open walk-in tower's floors (enemies on floor 3 stand on floor 3)
 		if not is_nan(fy):
-			return fy
+			if TowerFloors.open_top == INF:
+				return fy
+			best = fy                                            # w134: a setback base: its floors, and the city's parts above its terrace
+			skip0 = true
 	var b: Buildings.Building = building_data[lot.index]
-	var best := 0.0
-	for p: Array in BM.CLASSES[b.cls]:
+	var parts: Array = BM.CLASSES[b.cls]
+	for pi in range(1 if skip0 else 0, parts.size()):
+		var p: Array = parts[pi]
 		var top: float = p[5] * lot.h
 		if top <= from_y + 0.9 and top > best and x - lot.cx > p[0] * lot.w and x - lot.cx < p[1] * lot.w \
 				and z - lot.cz > p[2] * lot.d and z - lot.cz < p[3] * lot.d:
@@ -570,7 +576,8 @@ func _build_buildings() -> void:
 		add_multimesh("Buildings_" + String(cls), mm, _building_mat, _building_mirror_mat, true)
 		# the big city: only the buildings around the camera are submitted (the families' windows, city_stream.gd), so triangles and shadow casters stay flat
 		var bmats: Array[ShaderMaterial] = [_building_mat, _building_mirror_mat]
-		_stream.add("Buildings_" + String(cls), mm, RADIUS_BUILDINGS, Stream.mesh_triangles(mm.mesh), bmats, Stream.CITY_ORIGIN, Stream.CITY_CELL, Stream.CITY_CELLS)
+		var bf := _stream.add("Buildings_" + String(cls), mm, RADIUS_BUILDINGS, Stream.mesh_triangles(mm.mesh), bmats, Stream.CITY_ORIGIN, Stream.CITY_CELL, Stream.CITY_CELLS)
+		bf.air = true                                                    # w134-world: the whole city from the air (city_stream.gd AIR_GROW)
 
 
 func _build_misc() -> void:
@@ -612,7 +619,8 @@ func _build_skyline() -> void:
 		var mm: MultiMesh = _skyline.multimeshes[cls]
 		if mm.instance_count > 0:
 			add_multimesh("Skyline_" + String(cls), mm, mat, mirror, false, 0, 2)       # the far reflections are a HIGH-tier luxury
-			_stream.add("Skyline_" + String(cls), mm, Skyline.RADIUS, Stream.mesh_triangles(mm.mesh), mats, Skyline.GRID_ORIGIN, 80.0, Skyline.GRID_CELLS)
+			var sf := _stream.add("Skyline_" + String(cls), mm, Skyline.RADIUS, Stream.mesh_triangles(mm.mesh), mats, Skyline.GRID_ORIGIN, 80.0, Skyline.GRID_CELLS)
+			sf.air = true                                                # w134-world: the megacity's towers from the air too
 
 
 func _shader_mat(shader: Shader, priority := 0) -> ShaderMaterial:

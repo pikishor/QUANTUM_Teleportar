@@ -373,6 +373,11 @@ func _leave_anywhere() -> void:
 	if not await _enter(&"checkpoint", "leave anywhere 2"):
 		return
 	await _open_gates("leave anywhere")
+	if InteriorGameplay.prompt.begins_with("LEAVE"):                  # w134-integrator: the same step as above: a room with no gate leaves the bot at the entry point, within the door's reach (the nearest core checkpoint door changed with the wave 134 walk-in doors)
+		Input.action_press(&"move_forward")
+		await bot.frames(45)
+		bot.release()
+		await bot.frames(6)
 	m.hacking = true
 	m.progress = 0.3
 	await bot.frames(2)

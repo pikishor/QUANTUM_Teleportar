@@ -15,7 +15,7 @@ extends RefCounted
 ##   "price" (Economy.WEAPON_PRICE), "ammo_pack" (PlayerWeapon.AMMO_PACK), "acc" (BalanceModel.ACC), "stagger" (AimAssist.STAGGER), "vfx_class" (QuantumVfx.WEAPON_CLASS),
 ##   "anim_class" (HeroAnimTuning.WEAPON_CLASS), "spec" (WeaponModels.SPEC), "shop" (ShopScreen.SHOP_WEAPONS, an Array), "ladder" (WeaponLadder.LADDER rows) and "crates" (WeaponLadder.CRATES rows).
 ## A pack must not read WeaponDefs while it builds its tables (the tables are being built from it). Append your script to PACKS to add a pack; nothing else has to change.
-const PACKS: Array[Script] = [preload("res://scripts/player/weapon_defs_v3.gd"), preload("res://scripts/player/weapon_defs_blast.gd")]
+const PACKS: Array[Script] = [preload("res://scripts/player/weapon_defs_v3.gd"), preload("res://scripts/player/weapon_defs_blast.gd"), preload("res://scripts/player/weapon_defs_w134.gd")]      # w134-weapons: the four energy weapons of owner round 9
 static var _pack_tables: Array[Dictionary] = []
 
 
@@ -569,7 +569,7 @@ const DEFS0 := {
 		"silent": true, "role": "SILENT KILLS ON GUARDS  PICKS OFF A SENTRY",
 	},
 }
-static var DEFS: Dictionary = DEFS0.merged(pack_dict("defs"))
+static var DEFS: Dictionary = WeaponPowerW134.apply(DEFS0.merged(pack_dict("defs")), WeaponPowerW134.BASE_ACC.merged(pack_dict("acc")))      ## w134-weapons: owner round 9 "more damage" (scripts/player/weapon_power_w134.gd)
 
 ## Alt-fire per class (key B / the ALT touch button). kind: "heavy" = one aimed shot x mult for `cost` rounds (slug / overcharge), "volley" = `count` rounds in a rapid burst,
 ## "quick" = an instant full-charge lance shot, "cluster" = a pair of grenades thrown in a fan. cd = seconds before anything fires again.

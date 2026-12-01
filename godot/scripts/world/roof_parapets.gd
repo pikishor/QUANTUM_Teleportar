@@ -185,6 +185,11 @@ func _edge(st: SurfaceTool, b, a: Vector3, c: Vector3, out: Vector3) -> void:
 			open_here = BM.contains(b.cls, m.x - lot.cx, a.y - 0.05, m.z - lot.cz, lot.w, lot.d, lot.h)
 			if _lift_at.is_finite() and Vector2(m.x - _lift_at.x, m.z - _lift_at.z).length() < 3.2:
 				open_here = true                                # the gap at the lift's roof door
+			if TowerFloors.instance != null:
+				for z: Dictionary in TowerFloors.instance._zones:        # w134: the gap at a ladder's top (walk to it and down the ladder)
+					var zb: Vector3 = z["base"]
+					if absf(float(z["top_y"]) - a.y) < 0.3 and Vector2(m.x - zb.x, m.z - zb.z).length() < 1.2:
+						open_here = true
 		if not open_here and run0 < 0:
 			run0 = i
 		elif open_here and run0 >= 0:

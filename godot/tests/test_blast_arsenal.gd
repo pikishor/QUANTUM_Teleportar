@@ -201,7 +201,7 @@ func _falloff() -> void:
 	# the same blast with the hero's multipliers: Upgrades x HeroPower
 	var f2 := _foe(base + Vector3(1.0, 0.0, 0.0))
 	BlastTable.apply(&"gr_frag", base, _p, {"quiet": true})
-	var mult := Upgrades.damage_mult() * HeroPower.f("dmg")
+	var mult := Upgrades.damage_mult() * HeroPower.f("dmg") * WeaponPowerW134.blast_k()          # w134-integrator: wave 134 lifts the hero's blasts x1.25 (WeaponPowerW134.blast_k, owner round 9)
 	var want2 := BlastTable.damage_at(&"gr_frag", &"enemy", 1.0) * mult * Game.blast_cover(base + Vector3(0.0, 0.3, 0.0), f2.global_position + Vector3(0.0, 1.0, 0.0))
 	TestLib.check(absf((1.0e6 - f2.hp) - want2) <= maxf(0.8, want2 * 0.02), "the hero's own blast carries his damage multipliers (%.2f)" % mult)
 	_clear_foes()

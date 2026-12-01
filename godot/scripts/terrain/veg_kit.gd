@@ -49,6 +49,7 @@ static func _load_kit() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	LandClimate.ensure()                                                       # w134-world: vegetation.gdshader reads the global `veg_eye`: declared before it compiles
 	var ps := load(KIT_PATH) as PackedScene
 	if ps != null:
 		var root := ps.instantiate()

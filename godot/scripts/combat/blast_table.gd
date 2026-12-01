@@ -308,7 +308,7 @@ static func _dmg_mult(e: Dictionary, source: Variant, opts: Dictionary) -> float
 	if bool(e.get("legacy", false)):
 		return 1.0
 	if _is_hero(source, opts):
-		return Upgrades.damage_mult() * HeroPower.f("dmg")
+		return Upgrades.damage_mult() * HeroPower.f("dmg") * WeaponPowerW134.blast_k()          # w134-weapons: the hero's blasts hit harder with his guns (owner round 9)
 	return 1.0
 
 
