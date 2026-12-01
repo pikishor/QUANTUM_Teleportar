@@ -12,8 +12,14 @@ extends RefCounted
 
 const F := preload("res://tests/w116_fingers.gd")
 const ALT := 150.0
+const ALT_HIGH := 400.0
+const SUN_HOURS := [7.5, 9.0, 12.0, 15.0, 17.0]
+const ROOF_ALBEDO := 0.3                                     ## a roof's linear albedo (concrete, tar, gravel)
+const SKY_AMB := 0.35                                        ## the sky light on a roof, in sun-energy units
+const VEIL_MAX := 0.25                                       ## at most this share of a roof pixel 2.5 heights away is haze light
 
 var tiers := [0]
+var high := false                                            ## w135-polish: on up to ALT_HIGH over the city at every sun height (the forest part is skipped)
 var host: Node
 var tree: SceneTree
 var fg
@@ -74,6 +80,24 @@ func run(h: Node) -> void:
 		var need := sqrt(maxf(0.0, pow(alt * 3.5, 2.0) - alt * alt))  # the ground the camera sees up to about 3.5 heights away (horizontal)
 		print("%s city: buildings drawn whole to %.0f m from the camera (needed %.0f m)" % [tag, reach, need])
 		TestLib.check(reach >= need, "[old fails] %s: the city's buildings are whole as far as the camera sees the ground from %.0f m (%.0f >= %.0f m)" % [tag, alt, reach, need])
+		# w135-polish: the city's roofs read at every sun height, from 150 m and from 400 m
+		await _sun_hours(tag, city)
+		if not high:
+			city.day_night.set_hour(12.0)
+		for i in (3600 if high else 0):
+			await _f(1)
+			p.snake.energy = SnakePower.max_energy()
+			if not fg.held.has(1):
+				fg.press(1, &"jump")                             # on up to 400 m by the finger on JUMP
+			if p.global_position.y - maxf(TerrainHeight.height_at(p.global_position.x, p.global_position.z), 0.0) >= ALT_HIGH:
+				break
+		if high:
+			await _f(20)
+			await _sun_hours(tag, city)
+			city.day_night.set_hour(12.0)
+			fg.up_all()
+			await _f(5)
+			continue                                             # (tests/test_air_city_w135*.gd: the city only)
 		# over the forest of the west (heading north)
 		await _climb(Vector3(-2440.0, 0.0, -560.0), 0.0)
 		var vw := VegetationWorld.instance
@@ -112,6 +136,35 @@ func run(h: Node) -> void:
 	Game.state = &"menu"
 	main.queue_free()
 	await _f(3)
+
+
+## w135-polish (critic w134: "LOW: the city milky from 150 / 400 m at some sun angles, roofs only as neon outlines"). At each hour of SUN_HOURS (the real DayNight, the real sun
+## light and the real Environment the game set for this camera height): a roof 2.5 heights away shows ROOF_ALBEDO x (sun energy x the sun's height + SKY_AMB) of light through the haze
+## (1 - f) and the haze adds f x its own light (the fog colour, linear, x its energy), f = 1 - exp(-density x d). The VEIL, the haze's share of that pixel, is at most VEIL_MAX at
+## every hour [old fails: the haze kept its noon light while the low sun of the morning and the evening lit the roofs a third as much: 0.39-0.46].
+func _sun_hours(tag: String, city: City) -> void:
+	var cam := tree.root.get_viewport().get_camera_3d()
+	var alt := cam.global_position.y - maxf(TerrainHeight.height_at(cam.global_position.x, cam.global_position.z), 0.0)
+	var worst := 0.0
+	var rows: Array[String] = []
+	for hr: float in SUN_HOURS:
+		city.day_night.set_hour(hr)
+		await _f(4)                                              # the Weather's haze for this camera and hour
+		var env := tree.root.get_viewport().world_3d.environment
+		var sun: DirectionalLight3D = city.sun
+		var dens := _density()
+		var d := alt * 2.5
+		var f := 1.0 - exp(-dens * d)
+		var fogc := env.fog_light_color.srgb_to_linear()
+		var lf := fogc.get_luminance() * env.fog_light_energy
+		var up := maxf(sun.global_transform.basis.z.y, 0.0)     # the sun's height (the light travels along -Z of its node)
+		var lr := ROOF_ALBEDO * (sun.light_energy * up + SKY_AMB)
+		var veil := f * lf / maxf(f * lf + (1.0 - f) * lr, 1.0e-6)
+		worst = maxf(worst, veil)
+		rows.append("%.1f h: sun %.2f x %.2f, haze %.0f %% light %.3f, roof %.3f, veil %.2f" % [hr, sun.light_energy, up, f * 100.0, lf, lr, veil])
+	for r in rows:
+		print("   %s %.0f m: %s" % [tag, alt, r])
+	TestLib.check(alt > ALT * 0.8 and worst <= VEIL_MAX, "[old fails] %s over the city at %.0f m: the roofs read at every sun height (haze veil at most %.2f, worst %.2f)" % [tag, alt, VEIL_MAX, worst])
 
 
 static func Stream_FADE() -> float:

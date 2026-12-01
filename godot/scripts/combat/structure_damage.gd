@@ -170,15 +170,20 @@ static func apply(pos: Vector3, radius: float, level: int) -> void:
 		# chunks out of the facade: stage 3
 		if level >= 2 and pts >= AT_CHIP and chunk_walls > 0 and close > 0.3 and debris_kind != &"none":
 			chunk_walls -= 1
-			FX.marks.chip(at, n, clampf(radius * 0.4 * (0.5 + close), 0.9, 3.4))
-			chips_made += 1
+			var csz := clampf(radius * 0.4 * (0.5 + close), 0.9, 3.4)
+			if FX.marks.wall_fits(at, n, csz, csz):                          # w135-critic: only on a wall that holds the whole scar
+				FX.marks.chip(at, n, csz)
+				chips_made += 1
 			_chunks(at, n, pieces, power * (0.6 + close * 0.6), debris_kind)
 			_dust(at, n, radius, 1)
 		# a breach: stage 8, the nearest facade of the blast
 		if level >= 2 and pts >= AT_BREACH and breaches_left > 0 and close > 0.42 and debris_kind != &"none":
 			breaches_left -= 1
 			var by := clampf(at.y, 1.6, 14.0)
-			FX.marks.breach(Vector3(at.x, by, at.z), n, clampf(radius * 0.55 * (0.7 + close), 1.9, 5.8))
+			var bsz := clampf(radius * 0.55 * (0.7 + close), 1.9, 5.8)
+			if not FX.marks.wall_fits(Vector3(at.x, by, at.z), n, bsz, bsz):     # w135-critic: no hole hanging off a pole, a kiosk or the edge of a facade
+				continue
+			FX.marks.breach(Vector3(at.x, by, at.z), n, bsz)
 			breaches_made += 1
 			_chunks(Vector3(at.x, by, at.z), n, pieces + 2, power * 1.3, debris_kind)
 			_dust(Vector3(at.x, by, at.z), n, radius, 2)
@@ -200,6 +205,8 @@ static func _window(at: Vector3, n: Vector3, close: float, level: int) -> bool:
 		wh = 2.5
 	var key := Vector3i(roundi(c.x * 2.0), roundi(c.y * 2.0), roundi(c.z * 2.0))
 	if _windows.has(key):
+		return false
+	if not FX.marks.wall_fits(c, n, BAY_W * 0.88, wh):                    # w135-critic: the pane must be on the facade, not on a lamp pole or past the facade's edge
 		return false
 	_windows[key] = _now()
 	if _windows.size() > CELL_MAX * 2:

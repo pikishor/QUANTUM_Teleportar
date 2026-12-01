@@ -11,6 +11,7 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/prop_nearcar.gdshader")
 const SHADER_HI := preload("res://assets/shaders/prop_nearcar_hi.gdshader")
+const SHADER_KIND := preload("res://assets/shaders/prop_nearcar_kind.gdshader")       # w135-vehicles: the exact near car of each kind
 const MB := preload("res://scripts/world/mesh_builder.gd")
 const Districts := preload("res://scripts/world/city_districts.gd")
 
@@ -118,6 +119,18 @@ static func fade_code(d2: float, r: float) -> float:
 
 var mm: MultiMesh
 var material: ShaderMaterial
+## w135-vehicles (owner round 9 item 5, the wave 133 open item "the near car changes shape when it becomes a real car"): the HI cars are drawn with the EXACT car of their kind
+## (assets/models/cv2_near_kinds.glb: the kind's own archetype, the shape of the real car). Still ONE MultiMesh and node (NearTrafficHi, the city's family count): its mesh is the
+## kind meshes of the kinds near the camera joined (at most HI_KINDS[quality] kinds; every vertex knows its kind, prop_nearcar_kind.gdshader collapses the other kinds' vertices),
+## rebuilt only when that set changes (cached per set). A car of a further kind beyond the set is drawn by the far mesh, like a car beyond HI_CAP.
+## W135V_OLD=1: the wave 134 HI car (two shells re-proportioned per kind).
+static var kinds_on := OS.get_environment("W135V_OLD") != "1"
+const HI_KINDS: Array[int] = [2, 3, 4]       ## kinds the HI MultiMesh holds at once per tier (its triangles: the instances x the joined kinds)
+var hi_kinds_mask := 0                       ## the kinds the HI mesh holds now (bit k = KINDS[k])
+var _hi_cand_k := PackedByteArray()          ## the kind of each candidate of _hi_cand
+var _hi_allow := -1                          ## the kinds the HI cars may be this step (the nearest candidates' kinds of the last step; all before the first)
+var _hi_written := 0                         ## the kinds written to the HI MultiMesh this step (never more than HI_KINDS)
+var _combo_cache := {}
 var mm_hi: MultiMesh                     ## the nearest cars (HI mesh); its MultiMeshInstance3D is hidden while it holds none (an empty MultiMesh still costs a draw call)
 var material_hi: ShaderMaterial
 var hi_node: Node3D
@@ -229,6 +242,11 @@ func build(light_map: Texture2D) -> void:
 	mm.buffer = _buf
 	mm_hi.buffer = _buf_hi
 	mm_hi.visible_instance_count = 0
+	if kinds_on and kind_meshes().size() == KINDS.size():               # w135-vehicles: the exact kinds
+		material_hi.shader = SHADER_KIND
+		_set_hi_kinds(1)
+	else:
+		kinds_on = false
 	set_tier(quality)
 
 
@@ -354,6 +372,7 @@ func set_tier(level: int, density := 1.0) -> void:
 	_hi_thr2 = INF
 	if hi_node != null:
 		hi_node.visible = false
+	_hi_cand_k.clear()
 
 
 func reset() -> void:
@@ -684,7 +703,26 @@ func _wants_hi(x: float, z: float, kind: int) -> bool:
 	if d2 >= r * r:
 		return false
 	_hi_cand.append(d2)
+	_hi_cand_k.append(kind)
+	if kinds_on:
+		var bit := 1 << kind
+		if _hi_allow & bit == 0:
+			return false                                               # w135-vehicles: a kind the HI mesh does not hold this step: the far mesh
+		if _hi_written & bit == 0 and _popcount(_hi_written) >= HI_KINDS[quality]:
+			return false
+		if d2 <= _hi_thr2 and _nw_hi < HI_CAP[quality]:
+			_hi_written |= bit
+			return true
+		return false
 	return d2 <= _hi_thr2 and _nw_hi < HI_CAP[quality]
+
+
+static func _popcount(m: int) -> int:
+	var n := 0
+	while m != 0:
+		m &= m - 1
+		n += 1
+	return n
 
 
 ## The nearest HI_CAP cars of the last step get the HI mesh in this one (a van six metres from the camera was drawn with the flat far mesh while a car at 18 m had the HI slot: whichever was written first
@@ -697,14 +735,119 @@ func _update_hi_threshold() -> void:
 		var c := _hi_cand.duplicate()
 		c.sort()
 		_hi_thr2 = c[cap - 1] + 0.05
+	if kinds_on:                                                       # w135-vehicles: the kinds of the nearest candidates, nearest first, up to HI_KINDS
+		var order: Array = range(_hi_cand.size())
+		var dd := _hi_cand
+		order.sort_custom(func(a: int, b: int) -> bool: return dd[a] < dd[b])
+		var allow := 0
+		var nk := 0
+		for j: int in order:
+			if j >= _hi_cand_k.size() or dd[j] > _hi_thr2:
+				break
+			var bit := 1 << int(_hi_cand_k[j])
+			if allow & bit == 0:
+				if nk >= HI_KINDS[quality]:
+					continue
+				allow |= bit
+				nk += 1
+		_hi_allow = allow if not _hi_cand.is_empty() else -1
+	_hi_written = 0
 	_hi_cand.clear()
+	_hi_cand_k.clear()
 
 
 func _publish_hi() -> void:
+	if kinds_on:                                                       # w135-vehicles: the HI mesh holds exactly the kinds written this frame
+		var mask := 0
+		for i in _nw_hi:
+			mask |= 1 << clampi(int(_buf_hi[i * 16 + 13] + 0.5), 0, KINDS.size() - 1)
+		if mask != 0 and mask != hi_kinds_mask:
+			_set_hi_kinds(mask)
 	mm_hi.visible_instance_count = _nw_hi
 	mm_hi.buffer = _buf_hi
 	if hi_node != null:
 		hi_node.visible = _nw_hi > 0
+
+
+## w135-vehicles: the HI MultiMesh's mesh becomes the joined exact meshes of the kinds in `mask` (cached; a kind's vertices carry 16 x (kind + 1) in UV2.y).
+func _set_hi_kinds(mask: int) -> void:
+	hi_kinds_mask = mask
+	if not _combo_cache.has(mask):
+		if _combo_cache.size() > 48:
+			_combo_cache.clear()
+		_combo_cache[mask] = joined_kinds(mask)
+	var buf := mm_hi.buffer
+	var n := mm_hi.visible_instance_count
+	mm_hi.mesh = _combo_cache[mask]
+	mm_hi.buffer = buf
+	mm_hi.visible_instance_count = n
+
+
+## One surface of the exact meshes of the kinds in `mask`, every vertex tagged with its kind (UV2.y += 16 x (kind + 1)).
+static func joined_kinds(mask: int) -> ArrayMesh:
+	var km := kind_meshes()
+	var V := PackedVector3Array()
+	var N := PackedVector3Array()
+	var U := PackedVector2Array()
+	var U2 := PackedVector2Array()
+	var I := PackedInt32Array()
+	var mat: Material = null
+	for k in km.size():
+		if (mask >> k) & 1 == 0:
+			continue
+		var a := (km[k] as ArrayMesh).surface_get_arrays(0)
+		mat = (km[k] as ArrayMesh).surface_get_material(0)
+		var off := V.size()
+		V.append_array(a[Mesh.ARRAY_VERTEX])
+		N.append_array(a[Mesh.ARRAY_NORMAL])
+		U.append_array(a[Mesh.ARRAY_TEX_UV])
+		var u2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var tag := 16.0 * float(k + 1)
+		for j in u2.size():
+			u2[j].y += tag
+		U2.append_array(u2)
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for j in idx.size():
+			idx[j] += off
+		I.append_array(idx)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_NORMAL] = N
+	arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_TEX_UV2] = U2
+	arr[Mesh.ARRAY_INDEX] = I
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	out.surface_set_material(0, mat)
+	return out
+
+
+## w135-vehicles: the HI car the kind with index `k` is drawn with (its exact mesh; the shared HI mesh with W135V_OLD=1).
+func hi_mesh_of(k: int) -> Mesh:
+	return kind_meshes()[k] if kinds_on else mm_hi.mesh
+
+
+## w135-vehicles: the exact near cars, one per KINDS entry, from assets/models/cv2_near_kinds.glb (mesh nodes named after the kinds). Empty when the file is missing.
+static var _kind_meshes: Array = []
+
+static func kind_meshes() -> Array:
+	if _kind_meshes.is_empty() and CarV2.enabled():
+		var root := Game.load_model("cv2_near_kinds")
+		if root != null:
+			var out: Array = []
+			for k in KINDS:
+				var n := root.find_child(String(k), true, false)
+				var mi := n as MeshInstance3D
+				if mi == null and n != null:
+					mi = n.find_children("*", "MeshInstance3D", true, false).front() if not n.find_children("*", "MeshInstance3D", true, false).is_empty() else null
+				if mi == null or mi.mesh == null:
+					out.clear()
+					break
+				out.append(_without_vertex_colours(mi.mesh as ArrayMesh))
+			root.free()
+			_kind_meshes = out
+	return _kind_meshes
 
 
 ## One car for `dt` seconds: timers, the look-around (every LOOK_EVERY seconds of game time, whatever the frame rate), speed, move, and the ways a car leaves the ring.

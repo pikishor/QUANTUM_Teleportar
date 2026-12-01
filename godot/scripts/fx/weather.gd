@@ -44,6 +44,15 @@ static var AIR_OLD := OS.get_environment("W134H_OLD") == "1"
 const AIR_START := 30.0
 const AIR_K := 0.17
 const AIR_FLOOR := [0.0005, 0.0004, 0.00035]
+## w135-polish (critic w134: "LOW: the city from 150 / 400 m milky at some sun angles, rooftops only as neon outlines"): the haze's light was the same at every hour while
+## the light on the roofs follows the sun (N.L of a low morning or evening sun is a third of noon's): the veil of haze outshone the city. From the air the haze's light now follows
+## the light the ground gets (air_light: sun energy x sun height + the sky's ambient, against noon's), eased in over AIR_START .. AIR_START + AIR_BLEND m of camera height, never
+## below AIR_LIGHT_MIN. The street (ground level) keeps its haze as it was. W135H_OLD=1 = the wave 134 haze light.
+static var AIR_LIGHT_OLD := OS.get_environment("W135H_OLD") == "1"
+const AIR_BLEND := 60.0
+const AIR_LIGHT_MIN := 0.3
+const AIR_AMB := 0.35                          ## the sky's share of a roof's light (the ambient, for the sun-height term)
+const AIR_DIM := 0.6                           ## by day the haze seen from above (looking down through a thin layer) is this much dimmer than the haze along the street
 
 
 ## The density cap for a camera `alt` m above the ground (INF near the ground).
@@ -51,6 +60,27 @@ static func air_cap(alt: float, tier: int) -> float:
 	if alt <= AIR_START:
 		return INF
 	return maxf(float(AIR_FLOOR[clampi(tier, 0, 2)]), AIR_K / alt)
+
+
+## The haze light from the air at hour h: the light a roof gets (sun energy x the sun's height + the sky's ambient) against noon's (1 at noon, about 0.6 at 8 h, 0.5 at 17 h)
+## x AIR_DIM; night keeps 1 (its own haze).
+static func air_light(h: float) -> float:
+	var n := DayNight.night_amount(h)
+	var tw := DayNight.twilight(h)
+	var lit := func(hh: float, nn: float, tt: float) -> float:
+		var e := lerpf(1.35, 0.9, nn) * (1.0 - 0.35 * tt * (1.0 - nn))
+		return e * maxf(DayNight.light_dir(hh).y, 0.0) + AIR_AMB
+	var k: float = lit.call(h, n, tw) / lit.call(12.0, 0.0, 0.0)
+	return lerpf(clampf(k, AIR_LIGHT_MIN, 1.0) * AIR_DIM, 1.0, n)
+
+
+## The haze's light energy factor for a camera `alt` m over the ground at hour h (1 on the street; air_light high up).
+static func air_light_k(alt: float, h: float) -> float:
+	if AIR_LIGHT_OLD or AIR_OLD:
+		return 1.0
+	var t := clampf((alt - AIR_START) / AIR_BLEND, 0.0, 1.0)
+	t = t * t * (3.0 - 2.0 * t)
+	return lerpf(1.0, air_light(h), t)
 
 
 func _cam_alt() -> float:
@@ -146,5 +176,10 @@ func _apply_env() -> void:
 	if not AIR_OLD:
 		dens = minf(dens, air_cap(_cam_alt(), Game.quality) * fog_mult)                 # w134-world: clear air from above (fly, heli, plane, high viewpoints)
 	_env.fog_density = dens * (1.0 + MountainWeather.fog_boost)                         # thicker inside the cloud deck of the mountains
+	if not _env.has_meta(&"fog_energy_base"):
+		_env.set_meta(&"fog_energy_base", _env.fog_light_energy)
+	var city := Game.world as City
+	var hour := city.day_night.hour if city != null and city.day_night != null else 12.0
+	_env.fog_light_energy = float(_env.get_meta(&"fog_energy_base")) * air_light_k(_cam_alt(), hour)     # w135-polish: from the air the haze is lit like the ground under it
 	var base: float = _env.get_meta(&"base_exposure", _base_exposure)
 	_env.tonemap_exposure = base * (1.0 + (0.0 if UiSettings.s_reduce_flash else 0.7) * flash)

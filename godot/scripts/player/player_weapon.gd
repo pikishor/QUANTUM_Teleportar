@@ -541,11 +541,12 @@ func cone() -> float:
 
 
 ## [origin, dir] of an aim ray: the camera through the crosshair with `sp` half angle of dispersion, starting at the player's depth.
-func _aim_ray(sp: float) -> Array:
+func _aim_ray(sp: float, dense := false) -> Array:
 	var rig := _player.camera_rig
 	var cam := rig.camera
 	var cam_pos := cam.global_position
-	var dir := jitter_dir(cam.global_basis, sp, randf(), randf())
+	var u := randf()
+	var dir := jitter_dir(cam.global_basis, sp, randf(), u * u if dense else u)      # w135-polish: a pellet pattern is dense in the middle (radius ~ u, not ~ sqrt u): the rim stays the cone
 	var along := maxf(0.0, (rig.get_pivot_position() - cam_pos).dot(dir))
 	return [cam_pos + dir * along, dir]
 
@@ -596,6 +597,7 @@ func _shoot(dt: float, aiming: bool) -> void:
 		_eject_shell()
 	for i in pellets:
 		_trace_pellet()
+	mech.after_blast()                                                # w135-polish: a knock-back blast pushes once, after all its pellets landed
 	p.body.fire_flash(float(def["flash"]))
 	_recoil(aiming)
 	if def.has("twin"):
@@ -608,7 +610,7 @@ func _trace_pellet() -> void:
 	if def.has("cone"):                                                 # SONIC CANNON / KINETIC REPULSOR: a cone of force, no ray (WeaponMech)
 		mech.cone_fire()
 		return
-	var ar := _aim_ray(cone() * _alt_spread)
+	var ar := _aim_ray(cone() * _alt_spread, int(def["pellets"]) > 1 and not _alt_single and not ShotgunW135.off())
 	var origin: Vector3 = ar[0]
 	var dir: Vector3 = ar[1]
 	var range_m := float(def["range"])

@@ -748,6 +748,51 @@ func _exclude_props() -> void:
 		_prop_rids[b.get_rid()] = true
 
 
+## w135-critic: a vehicle's chase lens hangs `height` m over the vehicle and looks almost level; when a wall behind cuts the arm (a helicopter or a car parked against a
+## tower), the vehicle was left far below the bottom of the screen (the critic's helicopter climbed 50 m beside a tower without once being on screen). The lens tips down by
+## the angle the shorter arm adds, so the vehicle stays where the full arm shows it. W135CR_OLD=1 = no tilt (tests/test_critic_w135_c.gd fails with it).
+static var SHORT_TILT_W135 := OS.get_environment("W135CR_OLD") != "1"
+
+
+func _short_arm_tilt(drv: bool, height: float) -> float:
+	if not drv or not SHORT_TILT_W135 or _ratio >= 0.999 or veh_view == 2 or height <= 0.05:
+		return 0.0
+	var full := maxf(arm.spring_length, 0.5)
+	return clampf(atan2(height, maxf(full * _ratio, 0.5)) - atan2(height, full), 0.0, 1.0)
+
+
+## w135-polish: W135L_OLD=1 = the wave 134 lobby camera (tests/test_lobby_cam_w135.gd fails with it).
+static func lobby_old() -> bool:
+	return OS.get_environment("W135L_OLD") == "1"
+
+
+var _shoulder_k := 1.0                       ## w135-polish: 1 = the right shoulder, 0 = straight behind, -1 = the left shoulder (eased)
+var _shoulder_to := 1.0
+const SWAP_GAIN := 0.45                      ## another shoulder is taken when its free arm is this much longer (metres): no flicker between two near-equal ones
+const SWAP_RATE := 5.0                       ## per second (about a fifth of a second to swing over)
+
+
+## The shoulder factor for this frame: rays from the head along the arm with the shoulder on the right, in the middle and on the left; the free length of each (minus the arm's radius).
+func _shoulder_swap(aim_basis: Basis, shoulder: float, dist: float, dt: float) -> float:
+	var space := get_world_3d().direct_space_state
+	_probe.collision_mask = Game.L_WORLD
+	var full := sqrt(shoulder * shoulder + dist * dist)
+	var best_k := _shoulder_to
+	var free := {}
+	for k: float in [1.0, 0.0, -1.0]:
+		var ad := aim_basis * Vector3(shoulder * k, 0.0, dist).normalized()
+		_probe.from = _pivot_pos
+		_probe.to = _pivot_pos + ad * (full + ARM_RADIUS)
+		var hit := space.intersect_ray(_probe)
+		free[k] = minf(full, (_pivot_pos.distance_to(hit["position"]) - ARM_RADIUS) if not hit.is_empty() else full)
+	for k: float in [1.0, 0.0, -1.0]:
+		if float(free[k]) > float(free[best_k]) + SWAP_GAIN or (k == 1.0 and float(free[k]) >= float(free[best_k]) - 0.05):     # back to the right shoulder as soon as it is as good
+			best_k = k
+	_shoulder_to = best_k
+	_shoulder_k = _shoulder_to if dt <= 0.0 else move_toward(_shoulder_k, _shoulder_to, SWAP_RATE * dt)
+	return _shoulder_k
+
+
 ## A generated interior, or (w121-critic) the floors of an open walk-in tower: the tight-room camera (shorter arm, lifted lens, wider view, never in a wall).
 func _indoor() -> bool:
 	return InteriorSpace.active or (TowerFloors.critic_on and _player != null and TowerFloors.inside(_player.global_position)) or (_player != null and ShopFronts.inside(_player.global_position))      # w122-shops: a walk-in shop too
@@ -936,6 +981,12 @@ func _update_view(dt: float) -> void:
 	var aim_basis := Basis.from_euler(Vector3(pitch_t, yaw_t, 0.0), EULER_ORDER_YXZ)
 	global_transform = Transform3D(aim_basis, _pivot_pos)
 
+	# --- w135-polish SHOULDER SWAP: in a tight room / lobby / stairwell a wall right beside the hero on the shoulder side cut the arm to 0.4-0.9 m (the hero faded out and the wall filled the
+	# phone screen: critic w134, the lobby of a walk-in building). The arm swings to the middle or the other shoulder, whichever leaves the longest free arm.
+	if not drv and _indoor() and not lobby_old():
+		shoulder *= _shoulder_swap(aim_basis, shoulder, dist, dt)
+	elif _shoulder_k != 1.0:
+		_shoulder_k = 1.0
 	# --- spring arm: points from the head to the camera including the shoulder offset, so a wall beside the player pulls the camera in too
 	var a := atan2(shoulder, dist)
 	arm.rotation = Vector3(0.0, a, 0.0)
@@ -1009,7 +1060,7 @@ func _update_view(dt: float) -> void:
 	else:
 		_bob_gain = PlayerUtil.damp(_bob_gain, 1.0, 10.0, dt)
 	bob_y *= _bob_gain
-	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x, yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
+	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x - _short_arm_tilt(drv, height), yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
 	cam_pos += cam_basis * Vector3(s_off.x, s_off.y + bob_y + _bump, s_off.z + _punch)
 	if _indoor():
 		cam_pos = _keep_out_of_walls(cam_pos)           # a squeeze slide or a shake must never put the camera in a wall or a door frame of a tight room

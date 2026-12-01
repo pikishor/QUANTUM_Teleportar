@@ -109,6 +109,7 @@ var uses_model := false
 var model_name := ""                        ## the Game.load_model name that was used ("" = primitive fallback)
 var body_lod1: MeshInstance3D               ## the decimated far body (null for models without LOD1)
 var cls: StringName = &"car"
+var glow_k := 1.0                                     ## w135-vehicles: share of the paint's emissive floor (CraftLookW135 lowers it on the one-surface craft, whose dark parts it tinted purple / teal)
 var _front: Array[bool] = []                ## per wheel: steers with the handlebars / front axle
 var lights: Array[Light3D] = []             ## the model lights that were kept (the underglow omni), on only within PerfTiers.light_range() of the camera
 var lights_on := true
@@ -217,7 +218,7 @@ func build(kind: StringName, glow: Color) -> Node3D:
 				ov.clearcoat = COAT
 				ov.clearcoat_roughness = COAT_ROUGHNESS
 				ov.emission_enabled = true
-				ov.emission_energy_multiplier = paint_glow()
+				ov.emission_energy_multiplier = paint_glow() * glow_k
 				ov.metallic_specular = PAINT_SPECULAR
 				var a := src.albedo_color
 				var b := ov.albedo_color
@@ -243,6 +244,8 @@ func build(kind: StringName, glow: Color) -> Node3D:
 		_finish_car(spec)
 	if bool(spec.get("craft", false)):
 		_bind_craft(spec)
+	if CraftLookW135.on and v2 == null:                 # w135-vehicles: panel normal map, neutral fill glow, matte military paint, rubber and steel on the craft and older art
+		CraftLookW135.apply(self)
 	if body_lod1 != null and body != null:
 		_link_lod1()
 	if body != null:
@@ -637,6 +640,8 @@ func set_paint(color: Color, exact := false) -> void:
 	damage_look = 0.0
 	_flick = 0.0
 	_setup_finish()
+	if CraftLookW135.on:
+		CraftLookW135.after_paint(self)                 # w135-vehicles
 	if far != null and is_instance_valid(far):
 		far = AirDraws.far_merge(model, String(_kind))         # w129-airdraws: the far mesh wears the new paint (a husk too)
 
@@ -686,7 +691,7 @@ func shimmer(t: float, speed: float) -> void:
 		var h := fposmod(c.h + IRIS_SPAN * sin(t * 0.9 + _phase + absf(speed) * 0.05) + 0.08, 1.0)
 		var film := Color.from_hsv(h, clampf(c.s + 0.35, 0.0, 1.0), clampf(c.v + 0.25, 0.0, 1.0))
 		_body_mat.emission = film
-		_body_mat.emission_energy_multiplier = paint_glow() * (1.6 + 0.8 * sin(t * 1.7 + _phase))
+		_body_mat.emission_energy_multiplier = paint_glow() * glow_k * (1.6 + 0.8 * sin(t * 1.7 + _phase))
 		_body_mat.rim_tint = 0.2 + 0.3 * (0.5 + 0.5 * sin(t * 0.6 + _phase))
 	else:
 		var on := fposmod(t + _phase * 10.0, FLICKER_EVERY) < 0.18
@@ -695,7 +700,7 @@ func shimmer(t: float, speed: float) -> void:
 			_flick = f
 			var alt := Color.from_hsv(fposmod(c.h + 0.5, 1.0), 0.6, 0.9) if on else c
 			_body_mat.emission = alt
-			_body_mat.emission_energy_multiplier = paint_glow() * (4.0 if on else 1.0)
+			_body_mat.emission_energy_multiplier = paint_glow() * glow_k * (4.0 if on else 1.0)
 
 
 ## Wear and damage as material state: scuffed clear coat, duller flake, soot (the paint darkens as the hull goes). `frac` = 0 sound .. 1 wrecked. No glow: a hurt car is dirty, not neon.
@@ -712,7 +717,7 @@ func set_damage_look(frac: float) -> void:
 	_apply_surface()
 	if not iridescent:
 		_body_mat.emission = _base_col
-		_body_mat.emission_energy_multiplier = paint_glow() * (1.0 - 0.6 * frac)
+		_body_mat.emission_energy_multiplier = paint_glow() * glow_k * (1.0 - 0.6 * frac)
 
 
 ## Lopsided sag of a badly hurt car (a few centimetres lower, a little off level): no scaling of the model, the dents carry the shape. 0 restores it.
@@ -994,7 +999,7 @@ func repair() -> void:
 		damage_look = 0.0
 		_apply_surface()
 		_body_mat.emission = _base_col
-		_body_mat.emission_energy_multiplier = paint_glow()
+		_body_mat.emission_energy_multiplier = paint_glow() * glow_k
 
 
 ## Wet streets: a wet car is glossier (lower roughness, full clear coat). Follows the global `wetness`.
@@ -1020,6 +1025,8 @@ func _apply_surface() -> void:
 	_body_mat.clearcoat = clampf(cc * (1.0 - 0.7 * damage_look) + 0.15 * wet_look, 0.0, 1.0)
 	var soot := 1.0 - 0.45 * damage_look
 	_body_mat.albedo_color = Color(_base_col.r * _lift * soot, _base_col.g * _lift * soot, _base_col.b * _lift * soot, 1.0)
+	if CraftLookW135.on:
+		CraftLookW135.after_paint(self)                 # w135-vehicles: the matte military finish survives rain and damage
 
 
 ## The finish of the paint as numbers, whatever the material is: roughness, metallic, clearcoat, specular, glow (emission floor), albedo, rim, emission colour. The older art reads its Body

@@ -142,13 +142,15 @@ func _wake() -> void:
 
 func _build_plates() -> void:
 	for p: Dictionary in (spec["plates"] as Array):
-		var n := MeshInstance3D.new()
-		n.mesh = RosterKit.plate_mesh(StringName(p["side"]))
-		n.material_override = mat
-		n.extra_cull_margin = 3.0
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.scale = Vector3.ONE * vis
-		add_child(n)
+		var n := RosterLookW135.plate_node(self, StringName(p["side"]))      # w135-enemies: the body's own skinned plate (it moves with the chest and the arms)
+		if n == null:
+			n = MeshInstance3D.new()
+			n.mesh = RosterKit.plate_mesh(StringName(p["side"]))
+			n.material_override = mat
+			n.extra_cull_margin = 3.0
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.scale = Vector3.ONE * vis
+			add_child(n)
 		var hp_p := float(p["hp"]) * Difficulty.mult("hp")
 		plates.append({"side": StringName(p["side"]), "hp": hp_p, "max": hp_p, "node": n})
 
@@ -448,7 +450,7 @@ func _apply() -> void:
 			ck = cloak_k
 		mat.set_shader_parameter(&"cloak", ck)
 		mat.set_shader_parameter(&"shield", 0.3 if (shield_hp > 0.0 and shield_t <= 0.0) else 0.0)
-		mat.set_shader_parameter(&"far_k", (0.55 if aggro else 0.3) * smoothstep(9.0, 34.0, fd) * (0.3 if spec.has("gltf") else 1.0) if is_finite(fd) else 0.0)
+		mat.set_shader_parameter(&"far_k", (0.55 if aggro else 0.3) * smoothstep(9.0, 34.0, fd) * (0.3 if spec.has("gltf") or RosterLookW135.gltf_for(id) != &"" else 1.0) if is_finite(fd) else 0.0)
 	for p in plates:
 		var n := p["node"] as MeshInstance3D
 		if is_instance_valid(n) and float(p["hp"]) > 0.0:

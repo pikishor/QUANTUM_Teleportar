@@ -153,7 +153,7 @@ def make_stations(d, P, lod):
         if "rw" in d and d["rw"][1] > -8.0:
             ys.add(round(d["rw"][1], 4))
     for k in d["top"][1:-1]:
-        if lod < 2:
+        if lod < 2 or L.get("top_keys"):                     # w135: the exact near cars keep the roof keys (the step of a box truck's cab sits where the real car has it)
             ys.add(round(float(k[0]), 4))
     ys = sorted(y for y in ys if lo - 1e-6 <= y <= hi + 1e-6)
     out = []

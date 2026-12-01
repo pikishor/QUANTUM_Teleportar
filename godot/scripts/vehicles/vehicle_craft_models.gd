@@ -424,7 +424,23 @@ static func _lamp(parent: Node3D, nm: String, size: Vector3, pos: Vector3, color
 
 
 ## A convex (star-shaped) polygon of (z, y) points extruded from x0 to x1.
+## w135-vehicles ("some look like lego based"): a prism whose parts are big enough gets chamfered edges (its profile corners cut and both end faces bevelled) so every plate
+## catches a highlight on its edges instead of meeting the next face at a hard 90 degree crease. W135C_OLD=1: the wave 134 sharp boxes.
+const BEVEL_MIN := 0.06                        ## m: a part thinner than this keeps its sharp edges (track cleats, rivets, rails: the MultiMesh parts stay cheap)
+static var bevel_on := OS.get_environment("W135C_OLD") != "1"
+var bevel_min := BEVEL_MIN                     ## a builder of instanced running gear (MultiMesh cleats, road wheels, tyres, legs) sets INF: hundreds of copies stay cheap
+
 func _prism(surf: int, pts: Array, x0: float, x1: float) -> void:
+	if bevel_on and pts.size() >= 3 and pts.size() <= 12:
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for p: Vector2 in pts:
+			lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+			hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+		var mn := minf(absf(x1 - x0), minf(hi.x - lo.x, hi.y - lo.y))
+		if mn >= bevel_min:
+			_prism_bevel(surf, pts, minf(x0, x1), maxf(x0, x1), clampf(mn * 0.07, 0.012, 0.045))
+			return
 	var c := Vector2.ZERO
 	for p: Vector2 in pts:
 		c += p
@@ -437,6 +453,45 @@ func _prism(surf: int, pts: Array, x0: float, x1: float) -> void:
 		_tri(surf, Vector3(x0, c.y, c.x), Vector3(x0, a.y, a.x), Vector3(x0, b.y, b.x), mid)
 		_tri(surf, Vector3(x0, a.y, a.x), Vector3(x1, a.y, a.x), Vector3(x1, b.y, b.x), mid)
 		_tri(surf, Vector3(x0, a.y, a.x), Vector3(x1, b.y, b.x), Vector3(x0, b.y, b.x), mid)
+
+
+func _prism_bevel(surf: int, pts: Array, x0: float, x1: float, b: float) -> void:
+	var n := pts.size()
+	var c := Vector2.ZERO
+	for p: Vector2 in pts:
+		c += p
+	c /= float(n)
+	var cut: Array[Vector2] = []                                       # the profile with every corner cut by b
+	for i in n:
+		var p: Vector2 = pts[i]
+		var pp: Vector2 = pts[(i + n - 1) % n]
+		var pn: Vector2 = pts[(i + 1) % n]
+		var bp := minf(b, (pp - p).length() * 0.4)
+		var bn := minf(b, (pn - p).length() * 0.4)
+		cut.append(p + (pp - p).normalized() * bp)
+		cut.append(p + (pn - p).normalized() * bn)
+	var inner: Array[Vector2] = []                                     # ... and shrunk by b towards its centre (the bevelled end faces)
+	for p: Vector2 in cut:
+		var d := p - c
+		var l := d.length()
+		inner.append(c + d * maxf(0.0, 1.0 - b / maxf(l, 1e-4)))
+	var mid := Vector3((x0 + x1) * 0.5, c.y, c.x)
+	var xa := x0 + b
+	var xb := x1 - b
+	var m := cut.size()
+	for i in m:
+		var a: Vector2 = cut[i]
+		var e: Vector2 = cut[(i + 1) % m]
+		var ia: Vector2 = inner[i]
+		var ie: Vector2 = inner[(i + 1) % m]
+		_tri(surf, Vector3(xa, a.y, a.x), Vector3(xb, a.y, a.x), Vector3(xb, e.y, e.x), mid)
+		_tri(surf, Vector3(xa, a.y, a.x), Vector3(xb, e.y, e.x), Vector3(xa, e.y, e.x), mid)
+		_tri(surf, Vector3(xb, a.y, a.x), Vector3(x1, ia.y, ia.x), Vector3(x1, ie.y, ie.x), mid)
+		_tri(surf, Vector3(xb, a.y, a.x), Vector3(x1, ie.y, ie.x), Vector3(xb, e.y, e.x), mid)
+		_tri(surf, Vector3(xa, a.y, a.x), Vector3(x0, ia.y, ia.x), Vector3(x0, ie.y, ie.x), mid)
+		_tri(surf, Vector3(xa, a.y, a.x), Vector3(x0, ie.y, ie.x), Vector3(xa, e.y, e.x), mid)
+		_tri(surf, Vector3(x1, c.y, c.x), Vector3(x1, ia.y, ia.x), Vector3(x1, ie.y, ie.x), mid)
+		_tri(surf, Vector3(x0, c.y, c.x), Vector3(x0, ia.y, ia.x), Vector3(x0, ie.y, ie.x), mid)
 
 
 func _box(surf: int, centre: Vector3, size: Vector3) -> void:
@@ -454,6 +509,22 @@ func _cyl(surf: int, c: Vector3, radius: float, length: float, axis: int, segs: 
 	var a1 := ax.cross(u).normalized()
 	var a2 := ax.cross(a1).normalized()
 	var h := ax * length * 0.5
+	if bevel_on and radius * 2.0 >= bevel_min and length >= bevel_min:
+		var b := clampf(minf(radius * 2.0, length) * 0.07, 0.01, 0.04)      # w135-vehicles: a chamfered rim on both ends (a tyre shoulder, a barrel's edge)
+		var hb := ax * (length * 0.5 - b)
+		var rb := radius - b
+		for i in segs:
+			var t0 := TAU * float(i) / float(segs)
+			var t1 := TAU * float(i + 1) / float(segs)
+			var d0 := a1 * cos(t0) + a2 * sin(t0)
+			var d1 := a1 * cos(t1) + a2 * sin(t1)
+			_tri(surf, c - hb + d0 * radius, c + hb + d0 * radius, c + hb + d1 * radius, c)
+			_tri(surf, c - hb + d0 * radius, c + hb + d1 * radius, c - hb + d1 * radius, c)
+			for sg: float in [1.0, -1.0]:
+				_tri(surf, c + hb * sg + d0 * radius, c + h * sg + d0 * rb, c + h * sg + d1 * rb, c)
+				_tri(surf, c + hb * sg + d0 * radius, c + h * sg + d1 * rb, c + hb * sg + d1 * radius, c)
+				_tri(surf, c + h * sg, c + h * sg + d0 * rb, c + h * sg + d1 * rb, c)
+		return
 	for i in segs:
 		var t0 := TAU * float(i) / float(segs)
 		var t1 := TAU * float(i + 1) / float(segs)
