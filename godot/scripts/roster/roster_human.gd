@@ -51,7 +51,7 @@ static var _looped := {}
 
 
 ## A creature of tools/blender/model_foes.py (assets/models/foes/<id>.glb: one skinned mesh, clips idle walk run attack hit dead jump) on the alien shader (vertex colour paint, alpha = glow).
-static func attach_creature(c: RosterFoe, gid: StringName, spec: Dictionary) -> bool:
+static func attach_creature(c: AlienCreature, gid: StringName, spec: Dictionary) -> bool:      # w135-enemies: AlienCreature (the roster bosses too)
 	if legacy:
 		return false
 	var path := FOE_DIR + String(gid) + ".glb"
@@ -61,7 +61,7 @@ static func attach_creature(c: RosterFoe, gid: StringName, spec: Dictionary) -> 
 	if ps == null:
 		return false
 	var root := ps.instantiate() as Node3D
-	c.mat = FoeLooks.creature_material(spec["glow"], 0.5)
+	c.mat = RosterLookW135.material(spec["glow"], 0.5) if RosterLookW135.is_w135(gid) else FoeLooks.creature_material(spec["glow"], 0.5)    # w135-enemies
 	c.mat.set_shader_parameter(&"body_h", maxf(float(spec.get("hy", 1.6)), float(spec.get("cy", 1.0)) * 1.8) * c.vis)
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D

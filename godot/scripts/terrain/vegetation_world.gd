@@ -34,6 +34,20 @@ const FAR_GROW := 1.3
 ## dithered cross-fades at least BAND_MIN wide (trees, rocks, logs, driftwood), the far trees that the impostors drop thin out one by one over the THIN_SPAN m past r1 and the kept ones grow
 ## smoothly into their bigger cards. `W134V_OLD=1` = the old per-refill dissolve.
 static var OLD_W134 := OS.get_environment("W134V_OLD") == "1"
+## w135-polish (critic w134: LOW grass popped at a start from rest while the refill lagged, and on sharp turns: the refill covers a capsule along the OLD heading):
+## the stretch ahead counts the eye's ACCELERATION (a car pulling away: the first refill already reaches where it will be, a prefetch on start) and, while the eye turns,
+## the capsule opens into a FAN of FAN_K x the turn the eye makes before the next refill lands, both ways (a slalom flips the turn), at most FAN_MAX rad. Straight on: as before.
+## `W135V_OLD=1` = the wave 134 capsule.
+static var OLD_W135 := OS.get_environment("W135V_OLD") == "1"
+const FAN_K := 0.6
+const FAN_MAX := 1.0
+const FAN_MIN := 0.3                               ## the fan a fast eye always gets (rad) ...
+const FAN_MIN_V := 8.0                             ## ... above this ground speed (m/s)
+const FAN_LAYERS := [0, 1, 2, 5, 6]                ## VegScatter layers the fan covers: trees, shrubs, grass, reeds / flowers, pebbles / driftwood (radii of _job_w134)
+const ACC_MAX := 8.0
+const START_ACC_CAR := 6.0                         ## m/s2 a car pulls away with (the prefetch at rest covers 0.5 a T2 ahead of its nose) ...
+const START_ACC_FOOT := 2.0                        ## ... and the hero on foot
+const START_V := 8.0                               ## below this ground speed (m/s) the prefetch of a start holds
 const SLACK := 5.0
 const LOOK_S := 2.0
 const LOOK_MAX := 160.0
@@ -79,9 +93,17 @@ var _job_alt := 0.0                               ## eye_alt when the last refil
 var _vy := 0.0                                    ## w134-world: the eye's vertical speed (m/s, smoothed)
 var _vel := Vector2.ZERO                          ## w134-world: the eye's ground speed (m/s, smoothed): the refill streams ahead along it
 var _last_eye := Vector3.INF
+var _acc := Vector2.ZERO                          ## w135-polish: the eye's ground acceleration (m/s2, smoothed)
+var _turn := 0.0                                  ## w135-polish: the eye's turn rate (rad/s, smoothed) ...
+var _turn_peak := 0.0                             ## ... and its recent peak (a slalom keeps it)
+var _set_fan := 0.0                               ## the fan the last refill was given (rad)
 var _job_t0 := 0
 var lag_s := 0.15                                 ## w134-world: the smoothed time from a refill's start to its buffers on screen (s): the stream-ahead reaches this far
 var lag_max := 0.0
+var _holding := false
+var dbg_job: Array = []                           ## (tests) [centre, ahead, fan] of the refill running / of the buffers on screen
+var dbg_applied: Array = []
+static var test_hold := 0.0                       ## w135-polish (tests only): a refill runs at once on the main thread and its buffers wait this long (GAME seconds) from its start before they go on screen: the refill lag of a loaded phone, the same on any machine
 var job_ms := 0.0                                 ## w134-world: the last refill's own work on its thread (ms)
 var _stats := {"instances": 0, "tris": 0, "cells": 0, "jobs": 0, "colliders": 0}
 
@@ -195,14 +217,14 @@ func _process(delta: float) -> void:
 	_t += delta
 	_publish_eye(delta)
 	_poll()
-	if _task >= 0 or _t < MIN_INTERVAL or (_thread != null and _busy_now()):
+	if _task >= 0 or _t < MIN_INTERVAL or (_thread != null and _busy_now()) or _holding:
 		return
 	var f := _focus_point()
 	if not f.is_finite():
 		return
 	focus = f
 	var c := Vector2(f.x, f.z)
-	var stale := not OLD_W134 and (_ahead() - _set_ahead).length() > 3.0         # w134-world: the hero sped up or turned: the buffers' stretch ahead no longer fits (a start from rest)
+	var stale := not OLD_W134 and ((_ahead() - _set_ahead).length() > 3.0 or absf(_fan() - _set_fan) > 0.25)         # w134-world: the hero sped up or turned: the buffers' stretch ahead no longer fits (a start from rest)
 	if not _pending_force and not stale and c.distance_to(_center) < (MOVE_TRIGGER if OLD_W134 else MOVE_TRIGGER_W134) and (OLD_W134 or absf(eye_alt - _job_alt) < AIR_MARGIN * 0.5):
 		return
 	var reach := float(_tier["r2"]) + 60.0 + (minf(eye_alt * float(AIR_K[quality]), float(AIR_MAX[quality])) if not OLD_W134 else 0.0)
@@ -220,6 +242,9 @@ func _job_tier() -> Dictionary:
 	td["spd"] = _vel.length()
 	td["alt"] = eye_alt if not OLD_W134 else 0.0
 	td["alt_slack"] = 2.0 + absf(_vy) * maxf(LOOK_S, 2.0 * lag_s + 0.3)         # a dive before the next refill lands
+	td["fan"] = _fan()
+	td["fan_low"] = _fan(true)
+	_set_fan = td["fan"]
 	td["air"] = minf((eye_alt + AIR_MARGIN) * float(AIR_K[quality]), float(AIR_MAX[quality])) if eye_alt > 2.0 and not OLD_W134 else 0.0
 	_job_alt = eye_alt
 	return td
@@ -235,8 +260,16 @@ func _publish_eye(delta: float) -> void:
 		if step.length() > 40.0:
 			_vel = Vector2.ZERO
 			_vy = 0.0
+			_acc = Vector2.ZERO
+			_turn = 0.0
+			_turn_peak = 0.0
 		else:
+			var v_old := _vel
 			_vel = _vel.lerp(step / delta, clampf(delta * 10.0, 0.0, 1.0))
+			_acc = _acc.lerp((_vel - v_old) / delta, clampf(delta * 5.0, 0.0, 1.0))
+			var w := v_old.angle_to(_vel) / delta if v_old.length() > 3.0 and _vel.length() > 3.0 else 0.0
+			_turn = lerpf(_turn, w, clampf(delta * 6.0, 0.0, 1.0))
+			_turn_peak = maxf(absf(_turn), _turn_peak - delta * 0.4)
 			_vy = lerpf(_vy, (f.y - _last_eye.y) / delta, clampf(delta * 10.0, 0.0, 1.0))
 	var jumped := not _last_eye.is_finite() or Vector2(f.x - _last_eye.x, f.z - _last_eye.z).length() > 40.0
 	_last_eye = f
@@ -248,8 +281,51 @@ func _publish_eye(delta: float) -> void:
 
 ## How far ahead the next refill reaches: the travel until its buffers are replaced (two refill lags, LOOK_S at least): a refill waits behind the terrain's jobs on the worker threads.
 func _ahead() -> Vector2:
-	var a := _vel * maxf(LOOK_S, 2.0 * lag_s + 0.3)
+	var tt := maxf(LOOK_S, 2.0 * lag_s + 0.3)
+	var a := _vel * tt
+	if not OLD_W135:                                                            # w135-polish: a car pulling away from rest is where its acceleration takes it, not where its speed of now does
+		var spd := _vel.length()
+		var dirn := _vel.normalized() if spd > 0.5 else _facing()
+		var along := _acc.dot(dirn)
+		if spd < START_V:                                                        # at rest or pulling away: PREFETCH at least the stretch a start covers, along the way it faces / moves
+			along = maxf(along, START_ACC_CAR if _in_vehicle() else START_ACC_FOOT)
+		if along > 0.5 and dirn != Vector2.ZERO:
+			a += dirn * 0.5 * minf(along, ACC_MAX) * tt * tt
 	return a.limit_length(LOOK_MAX)
+
+
+## The clock refills are timed by (microseconds): the wall clock, or game time while a test holds refills back (test_hold).
+func _now_us() -> int:
+	if test_hold > 0.0:
+		return 1 + int(float(Engine.get_physics_frames()) * 1.0e6 / float(Engine.physics_ticks_per_second))
+	return Time.get_ticks_usec()
+
+
+func _in_vehicle() -> bool:
+	var p := Game.player as Player
+	return p != null and is_instance_valid(p.vehicle)
+
+
+## The way the car (or the hero on foot) faces, on the ground (zero when unknown).
+func _facing() -> Vector2:
+	var p := Game.player as Player
+	if p == null:
+		return Vector2.ZERO
+	if is_instance_valid(p.vehicle):
+		var z := (p.vehicle as Node3D).global_transform.basis.z
+		return Vector2(-z.x, -z.z).normalized()
+	return Vector2(-sin(p.yaw), -cos(p.yaw))
+
+
+## w135-polish: the half angle (rad) of the fan the next refill covers ahead: the turn the eye makes before it lands, FAN_K of it each way.
+## `low`: the fan of the low layers (grass, shrubs: light pieces), which a fast eye always gets at least FAN_MIN of (a turn may start any moment before the refill lands).
+func _fan(low := false) -> float:
+	if OLD_W135 or _vel.length() < 3.0:
+		return 0.0
+	var f := minf(_turn_peak * maxf(LOOK_S, 2.0 * lag_s + 0.3) * FAN_K, FAN_MAX)
+	if low and _vel.length() > FAN_MIN_V:
+		f = maxf(f, FAN_MIN)
+	return f if f > 0.08 else 0.0
 
 
 func _start(c: Vector2) -> void:
@@ -259,8 +335,9 @@ func _start(c: Vector2) -> void:
 	var ah := _ahead()
 	_set_ahead = ah
 	var td := _job_tier()
-	_job_t0 = Time.get_ticks_usec()
-	if _threaded and not OLD_W134:
+	_job_t0 = _now_us()
+	dbg_job = [c, ah, td.get("fan", 0.0)]
+	if _threaded and not OLD_W134 and test_hold <= 0.0:
 		if _thread == null:
 			_sem = Semaphore.new()
 			_thread = Thread.new()
@@ -270,10 +347,10 @@ func _start(c: Vector2) -> void:
 		_busy = true
 		_mutex.unlock()
 		_sem.post()
-	elif _threaded:
+	elif _threaded and test_hold <= 0.0:
 		_task = WorkerThreadPool.add_task(_job.bind(c.x, c.y, _tier.duplicate(), ah), false, "vegetation")
 	else:
-		_job(c.x, c.y, _tier.duplicate(), ah)
+		_job(c.x, c.y, td if not OLD_W134 else _tier.duplicate(), ah)
 		_poll()
 
 
@@ -284,7 +361,8 @@ func _poll() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	_mutex.lock()
-	if _busy:
+	_holding = not _busy and test_hold > 0.0 and _job_t0 > 0 and not _result.is_empty() and _now_us() >= _job_t0 and float(_now_us() - _job_t0) * 1.0e-6 < test_hold     # w135-polish: a test holds a refill back (a phone's slow refill)
+	if _busy or _holding:
 		_mutex.unlock()
 		return
 	var res := _result
@@ -292,8 +370,9 @@ func _poll() -> void:
 	_mutex.unlock()
 	if not res.is_empty():
 		_apply(res)
+		dbg_applied = dbg_job
 		if _job_t0 > 0:
-			var lag := float(Time.get_ticks_usec() - _job_t0) * 1.0e-6
+			var lag := float(_now_us() - _job_t0) * 1.0e-6
 			lag_max = maxf(lag_max, lag)
 			lag_s = maxf(lag, lerpf(lag_s, lag, 0.08))                         # follows a slow refill at once, forgets it slowly
 			_job_t0 = 0
@@ -331,7 +410,7 @@ static func _ckey(layer: int, ci: int, cj: int) -> int:
 	return (layer << 40) | ((ci + 4096) << 20) | (cj + 4096)
 
 
-func _cell_list(layer: int, c: Vector2, radius: float, c2 := Vector2.INF) -> Array:
+func _cell_list(layer: int, c: Vector2, radius: float, c2 := Vector2.INF, fan: Array = []) -> Array:
 	var out: Array = []
 	var cs := VegScatter.CELL
 	var two := c2.is_finite()                                                    # w134-world: the circle round the look-ahead point too (the stretch the hero heads into)
@@ -340,6 +419,9 @@ func _cell_list(layer: int, c: Vector2, radius: float, c2 := Vector2.INF) -> Arr
 	if two:
 		lo = Vector2(minf(lo.x, c2.x - radius), minf(lo.y, c2.y - radius))
 		hi = Vector2(maxf(hi.x, c2.x + radius), maxf(hi.y, c2.y + radius))
+	for f: Vector2 in fan:                                                       # w135-polish: the fan's edge stretches (a turning eye)
+		lo = Vector2(minf(lo.x, f.x - radius), minf(lo.y, f.y - radius))
+		hi = Vector2(maxf(hi.x, f.x + radius), maxf(hi.y, f.y + radius))
 	var i0 := int(floor(lo.x / cs))
 	var i1 := int(floor(hi.x / cs))
 	var j0 := int(floor(lo.y / cs))
@@ -351,6 +433,8 @@ func _cell_list(layer: int, c: Vector2, radius: float, c2 := Vector2.INF) -> Arr
 			var md := Vector2(mx, mz).distance_to(c)
 			if two:
 				md = _seg_dist(Vector2(mx, mz), c, c2)
+			for f: Vector2 in fan:
+				md = minf(md, _seg_dist(Vector2(mx, mz), c, f))
 			if md > radius + cs * 0.75:
 				continue
 			var key := _ckey(layer, ci, cj)
@@ -558,6 +642,13 @@ func _job(cx: float, cz: float, tier: Dictionary, ahead := Vector2.ZERO) -> void
 
 # --- w134-world: the refill with live dissolve bands ------------------------------------------------------------------------------------------
 
+## w135-polish: the ends of the fan's stretches (the capsule's own end c + ahead is not among them), none for a fan of 0.
+static func _fan_points(c: Vector2, ahead: Vector2, a: float) -> Array:
+	if a <= 0.0 or ahead.length() <= 1.0:
+		return []
+	return [c + ahead.rotated(a), c + ahead.rotated(-a), c + ahead.rotated(a * 0.5), c + ahead.rotated(-a * 0.5)]
+
+
 ## Distance from q to the segment a-b (the stretch from the refill's centre to its look-ahead point: the capsule a refill covers).
 static func _seg_dist(q: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
@@ -639,10 +730,13 @@ func _job_w134(cx: float, cz: float, tier: Dictionary, ahead: Vector2) -> void:
 	var a_lo := maxf(alt - alt_s, 0.0)
 	var a_hi := alt + alt_s
 	var cp_cells := cp if ahead.length() > 1.0 else Vector2.INF
+	var fan := _fan_points(c, ahead, tier.get("fan", 0.0))                   # w135-polish: a turning eye: the capsule opens into a fan both ways (trees) ...
+	var fan_low := _fan_points(c, ahead, tier.get("fan_low", 0.0))           # ... and the light low layers get one whenever the eye is fast
 	var air: float = tier.get("air", 0.0)                                    # the farthest a kept impostor may reach out before the next refill (eye height)
 	var radii := [r2 + THIN_SPAN + 20.0 + air, shrub + 10.0, grass + 10.0, maxf(float(tier["rock"]), 420.0), r2 + 20.0, grass * 1.4 + 10.0, grass * 4.6 + 10.0]
 	for layer in VegScatter.LAYERS:
-		for arr: PackedFloat32Array in _cell_list(layer, c, float(radii[layer]) + SLACK, cp_cells):
+		var lfan: Array = (fan if layer == 0 else fan_low) if FAN_LAYERS.has(layer) else []
+		for arr: PackedFloat32Array in _cell_list(layer, c, float(radii[layer]) + SLACK, cp_cells, lfan):
 			var n := arr.size() / VegScatter.STRIDE
 			for k in n:
 				var o := k * VegScatter.STRIDE
@@ -654,6 +748,9 @@ func _job_w134(cx: float, cz: float, tier: Dictionary, ahead: Vector2) -> void:
 				var dp := Vector2(x - cp.x, z - cp.y).length()
 				var d := sqrt(dh * dh + alt * alt)
 				var ds := _seg_dist(Vector2(x, z), c, cp)
+				for f: Vector2 in lfan:
+					ds = minf(ds, _seg_dist(Vector2(x, z), c, f))
+					dp = maxf(dp, Vector2(x - f.x, z - f.y).length())
 				var dmin := sqrt(ds * ds + a_lo * a_lo)                     # nearest the eye comes before the next refill lands (along the way it heads, sinking at most alt_slack)
 				var dmax := sqrt(maxf(dh, dp) * maxf(dh, dp) + a_hi * a_hi)
 				var sp := int(arr[o + 5])

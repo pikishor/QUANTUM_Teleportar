@@ -19,6 +19,7 @@ const ANIM_NEAR := 70.0                       ## m: animate() does nothing for a
 const PITCH := 0.42                           ## m between two track cleats
 const C_DARK := Color(0.07, 0.072, 0.078)
 const C_STEEL := Color(0.42, 0.43, 0.45)
+const C_RUBBER := Color(0.06, 0.06, 0.065)       ## w135-vehicles: the body of a moving-gear part (a tyre, a road wheel's rubber) was the pale 0.8 grey of the paint surface
 
 static var on := OS.get_environment("W127_TANKS_OLD") != "1"      ## false: the wave 126 state (nothing animates, VehicleCraft._tank steers every kind like a tank)
 static var _cache := {}
@@ -254,7 +255,7 @@ func _finish_vc() -> ArrayMesh:
 		var vv: PackedVector3Array = _v[s]
 		verts.append_array(vv)
 		norms.append_array(_n[s])
-		var col: Color = C_STEEL if s == S_CHROME else (C_DARK if s == S_TRIM else COLS[s])
+		var col: Color = C_STEEL if s == S_CHROME else (C_DARK if s == S_TRIM else (C_RUBBER if (s == S_BODY and VehicleCraftModels.bevel_on) else COLS[s]))     # w135-vehicles: tyres and wheel bodies are rubber, not pale grey
 		for i in vv.size():
 			cols.append(col)
 	var arr := []
@@ -328,9 +329,11 @@ static func _track_gear(out: Dictionary, hull: TankModels, ln: float, wid: float
 	var h := ln * 0.5
 	var hw := wid * 0.5
 	var cleat := TankModels.new()
+	cleat.bevel_min = INF                 # w135-vehicles: instanced gear keeps sharp, cheap parts
 	cleat._box(S_TRIM, Vector3.ZERO, Vector3(tw + 0.05, 0.07, 0.2))
 	cleat._box(S_CHROME, Vector3(0.0, 0.0, 0.0), Vector3(0.1, 0.09, 0.12))
 	var road := TankModels.new()
+	road.bevel_min = INF                 # w135-vehicles: instanced gear keeps sharp, cheap parts
 	road._cyl(S_TRIM, Vector3.ZERO, 1.0, 1.0, 0, 12)
 	road._cyl(S_CHROME, Vector3.ZERO, 0.62, 1.08, 0, 10)
 	road._box(S_TRIM, Vector3.ZERO, Vector3(1.12, 0.16, 1.1))                    # a spoke bar across the hub: the turning shows
@@ -364,6 +367,7 @@ static func _track_gear(out: Dictionary, hull: TankModels, ln: float, wid: float
 ## Tyres on the axles of M["axles"] (shares of the length from the middle); the first M["steer_n"] axles steer.
 static func _wheels(out: Dictionary, M: Dictionary, ln: float, wid: float, wr: float, hull: TankModels) -> void:
 	var tyre := TankModels.new()
+	tyre.bevel_min = INF                 # w135-vehicles: instanced gear keeps sharp, cheap parts
 	tyre._cyl(S_TRIM, Vector3.ZERO, 1.0, 1.0, 0, 14)
 	tyre._cyl(S_CHROME, Vector3.ZERO, 0.55, 1.06, 0, 10)
 	for k in 5:                                                                   # wheel nuts round the hub: the turning shows
@@ -390,6 +394,7 @@ static func _wheels(out: Dictionary, M: Dictionary, ln: float, wid: float, wr: f
 static func _legs(out: Dictionary, M: Dictionary, ln: float, wid: float) -> void:
 	var hip := float(M.get("hip", 2.2))
 	var leg := TankModels.new()
+	leg.bevel_min = INF                 # w135-vehicles: instanced gear keeps sharp, cheap parts
 	leg._box(S_TRIM, Vector3(0.0, -hip * 0.25, 0.0), Vector3(0.42, hip * 0.55, 0.5))                   # thigh
 	leg._box(S_CHROME, Vector3(0.0, -hip * 0.52, 0.0), Vector3(0.5, 0.3, 0.5))                         # knee
 	leg._box(S_TRIM, Vector3(0.0, -hip * 0.76, 0.1), Vector3(0.32, hip * 0.5, 0.36))                   # shin

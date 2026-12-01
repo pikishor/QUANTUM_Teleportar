@@ -304,6 +304,23 @@ def build_near_v2(out_dir=OUT_DIR):
     return paths
 
 
+def build_near_kinds(out_dir=OUT_DIR):
+    """w135: assets/models/cv2_near_kinds.glb, one exact near car per near traffic kind (carv2/near.py build_kind_hi): mesh objects named after the kinds of
+    scripts/ambient/near_traffic.gd KINDS, one surface each, the tags of the HI near car. NearTraffic draws each kind with its own MultiMesh."""
+    export.reset()
+    obs = []
+    for k in near.KINDS:
+        g = near.build_kind_hi(k)
+        g["C"] = np.ones((len(g["V"]), 4))
+        obs.append(export.mesh_object(k, {"Near": g}, ["Near"]))
+        print("NEAR KIND %-12s tris %d" % (k, len(g["I"])))
+    path = os.path.join(out_dir, "cv2_near_kinds.glb")
+    export.export_glb(path, obs)
+    tris, size, lo, hi, _js = export.report(path)
+    print("NEAR KINDS tris %d size %.1f KB" % (tris, size / 1024.0))
+    return path
+
+
 def main(argv):
     names = []
     preview = None
@@ -322,6 +339,9 @@ def main(argv):
             ao = False
         elif a == "--near":
             build_near_v2(out)
+            return
+        elif a == "--near-kinds":
+            build_near_kinds(out)
             return
         elif a == "--near-old":
             build_near("sedan", out)

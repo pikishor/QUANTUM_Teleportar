@@ -278,7 +278,7 @@ func on_hit(target: Node, hit: Vector3, crit: bool) -> void:
 	if PlayerWeapon._is_dead(target):
 		return
 	var big := _is_big(target)
-	if d.has("knock"):
+	if d.has("knock") and _push_once(target):                               # w135-polish: one push per blast, not one per pellet (a DOORKICK blast threw a man 20 m)
 		_push(target, float(d["knock"]) * (0.33 if big else 1.0))
 	if d.has("pull"):
 		_pull(target, float(d["pull"]) * (0.33 if big else 1.0))
@@ -464,6 +464,33 @@ func _track_ok(table: Dictionary, id: int) -> bool:
 
 
 ## Shove `target` `metres` away from the hero along the ground; a wall stops it short.
+## w135-polish: the knock of a pellet weapon is ONE push per blast, given after the whole blast has landed (all pellets of a blast share w.shots_fired). Before, every pellet pushed
+## (a DOORKICK blast threw a man 20 m) and the first pellet's push moved him out of the way of the rest of the blast. W135S_OLD=1: the old way.
+var _pushed_shot := -1
+var _pushed := {}                              ## instance id -> [target, metres] of the blast being fired
+func _push_once(target: Node) -> bool:
+	if ShotgunW135.off() or int(w.def.get("pellets", 1)) <= 1:
+		return true
+	if _pushed_shot != w.shots_fired:
+		_pushed_shot = w.shots_fired
+		_pushed.clear()
+	var id := target.get_instance_id()
+	if not _pushed.has(id):
+		_pushed[id] = [target, float(w.def["knock"]) * (0.33 if _is_big(target) else 1.0)]
+	return false
+
+
+## Called by PlayerWeapon._shoot after every pellet of a blast is traced: the pushes the blast earned.
+func after_blast() -> void:
+	if _pushed.is_empty() or _pushed_shot != w.shots_fired:
+		return
+	for id in _pushed:
+		var e: Array = _pushed[id]
+		if is_instance_valid(e[0]) and not PlayerWeapon._is_dead(e[0]):
+			_push(e[0], float(e[1]))
+	_pushed.clear()
+
+
 func _push(target: Node, metres: float) -> void:
 	var n3 := target as Node3D
 	if n3 == null or metres <= 0.0:

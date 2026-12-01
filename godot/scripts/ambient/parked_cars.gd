@@ -608,6 +608,8 @@ func car_near(pos: Vector3, reach: float) -> int:
 
 
 ## Swap parked car `i` for a real parked Vehicle on the same spot (null when the manager has no slot): the decor car and its hull go, the body is freed.
+static var W135_ROOM := OS.get_environment("W135V_OLD") != "1"
+
 func promote(i: int) -> Vehicle:
 	var mgr := Game.vehicles as VehicleManager
 	if mgr == null or _alive[i] != 1:
@@ -615,6 +617,8 @@ func promote(i: int) -> Vehicle:
 	var gy: float = float(_y_site.get(i, 0.0))
 	TrafficField.remove(TrafficField.PARKED, i)
 	var kind := NearTraffic.KINDS[_kind[i]]
+	if W135_ROOM and mgr.list.size() >= mgr.cap():
+		mgr._free_slot()                                       # w135-vehicles: a full manager freed no slot, so ENTER at a kerb car put the hero in another car near him (or in none)
 	var v := mgr.spawn_parked(kind, Vector3(_x[i], gy, _z[i]), _yaw[i])
 	if v == null:
 		var f := Vector2(-sin(_yaw[i]), -cos(_yaw[i]))

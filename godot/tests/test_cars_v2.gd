@@ -228,7 +228,8 @@ func _budget_and_weight() -> void:
 				total += int(fa.get_length())
 				count += 1
 	print("   cv2 models: %d files, %.1f MB" % [count, total / 1048576.0])
-	TestLib.check(count == SET.size() + 2, "the set is %d car models plus the two near traffic cars, HI and far (found %d)" % [SET.size(), count])
+	var extra := 3 if ResourceLoader.exists("res://assets/models/cv2_near_kinds.glb") else 2          # w135-vehicles: + cv2_near_kinds.glb, the exact near car of each kind
+	TestLib.check(count == SET.size() + extra, "the set is %d car models plus the near traffic cars, HI, far and the %d exact kinds (found %d)" % [SET.size(), NearTraffic.KINDS.size(), count])
 	TestLib.check(total < MAX_SET_BYTES, "the whole set weighs %.1f MB (limit %.0f MB)" % [total / 1048576.0, MAX_SET_BYTES / 1048576.0])
 	var tex_bytes := 0
 	for path in [CarV2.FLAKE_TEX, CarV2.TREAD_TEX]:

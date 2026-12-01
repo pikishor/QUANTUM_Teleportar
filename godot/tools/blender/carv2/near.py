@@ -336,3 +336,52 @@ def build_lo():
 
 def count_tris(g):
     return len(g["I"])
+
+
+# ------------------------------------------------------------------------------------------------------------------------------ w135: one exact near car per kind
+# Owner round 9 item 5 / the wave 133 open item: a street car changed its SHAPE when it became a drivable car, because the HI near car was the sedan or the box truck shell
+# re-proportioned by anchor tables, while the real car is its own archetype. build_kind_hi(kind) lofts THE archetype of the kind (the very profiles, belt, roof, windows, lamps,
+# grille, mirrors and extras of the real car, carv2/archetypes.py) at the HI ring density, so the near car, the parked car and the car you drive share one shape and one look.
+# Wheels: the base wheel group (part 6): the shader places them on the kind's own axles and track from the tables (same archetype numbers), so they still roll and steer like before.
+KIND_FX = ("head", "grille", "tail", "rev", "plate_r", "plate_f", "rect_lamps", "sweep", "tsweep", "chrome", "extras", "intake", "slats", "bars")
+
+
+def _detail_kind(d, mesh):
+    surf = kit.Surface(mesh)
+    d2 = dict(d)
+    d2["fx"] = {k: v for k, v in d["fx"].items() if k in KIND_FX}
+    det = features.Detailer(d2, surf, 1)
+    f2 = dict(d2["fx"])
+    plate_keys = {k: f2.pop(k) for k in ("plate_r", "plate_f") if k in f2}
+    d2["fx"] = f2
+    archetypes.car_details(det)
+    d2["fx"] = dict(f2, **plate_keys)
+    _plate_patches(det, d2)
+    if "mirror" in d["fx"]:
+        y, z, off = d["fx"]["mirror"]
+        a = d["W"] * 0.5
+        for sgn in (1.0, -1.0):
+            hou = kit.box((sgn * (a + off * 0.6), y, z), (0.10, 0.17, 0.10), "Details")
+            hou.style(D_PAINTED, (0.5, 0.5, 0.5))
+            det.mesh.add_mesh(hou)
+    return det
+
+
+body.LODS[7] = dict(HI_LOD_C, top_keys=True)
+body.LODS[8] = dict(HI_LOD_B, top_keys=True)
+
+
+def build_kind_hi(kind):
+    d = archetypes.get(ARCH[kind])
+    base = archetypes.get("sedan")
+    wg, _wm = _wheel_group(base, True)
+    lod = 8 if kind in FAMILY_B else 7
+    mesh, _info = body.build_body(d, lod, with_glass=True)
+    mesh = mesh.weld()
+    det = _detail_kind(d, mesh)
+    groups = kit.merge_groups([_surfaces(mesh, 40.0), _surfaces(det.mesh, 40.0)])
+    kit.bake_vertex_ao({k: v for k, v in groups.items() if k == "Paint"}, [mesh], rays=12, dist=0.9, strength=0.9)
+    shell = _to_near(groups, part=P_C)
+    L = d["L"]
+    W = d["W"]
+    return _merge([shell, wg, _under_plate(W * 0.82, -L * 0.42, L * 0.42)])
