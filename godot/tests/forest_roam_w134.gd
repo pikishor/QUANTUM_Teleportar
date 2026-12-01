@@ -54,6 +54,9 @@ func run(h: Node) -> void:
 	(Game.enemies as EnemyManager).clear()
 	if Encounters.current != null:
 		Encounters.current.enabled = false
+	if RoadTraffic.instance != null:                         # w134-ci: no road traffic: the test car drives the middle of road 10 and rammed an oncoming pickup (CI 46598818385: the
+		RoadTraffic.instance.enabled = false                 # crash threw the eye 3 m in three frames and stopped the car; the grass 11-15 m away changed its share by 0.6: 6 / 17 "pops")
+		RoadTraffic.instance.reset()
 	TestMode.god = true
 	TestMode.set_weather("CLEAR")
 	var city := Game.world as City
