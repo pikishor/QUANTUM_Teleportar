@@ -57,6 +57,7 @@ var chunks: CPUParticles3D
 var _shard_left := 0.0
 var _chunk_left := 0.0
 var total_added := 0                  ## marks placed since the start (tests)
+var placed_xf: Array[Transform3D] = []   ## w135-critic: the transform each slot was given (tests read it; a headless MultiMesh does not keep transforms)
 
 
 static func cap_long(tier: int) -> int:
@@ -128,6 +129,9 @@ func _put(i: int, xf: Transform3D, color: Color, kind: int, life: float, seed_v:
 	_kind[i] = kind
 	_seed[i] = seed_v
 	_mm.set_instance_transform(i, xf)
+	if placed_xf.size() < MAX:
+		placed_xf.resize(MAX)
+	placed_xf[i] = xf
 	_mm.set_instance_color(i, color)
 	_mm.set_instance_custom_data(i, Color(_clock, seed_v, life, float(kind)))
 	total_added += 1
@@ -278,6 +282,32 @@ func struct_live() -> int:
 
 # --- composed effects ------------------------------------------------------------------------------------------------------------
 
+## w135-critic: a mark on a wall must lie ON the wall. The critic's frames showed 2-4 m black "broken windows", cracks and soot hanging in the air beside lamp poles, kiosks
+## and the shop glass corner: the blast's wall rays hit a pooled prop collider (a pole 0.3 m wide) or the edge of a facade, and the whole quad was put there. True when the four
+## corners of a w x h quad centred at `at` (normal `n`) all touch a world surface within a few cm of its plane (a corner under the street is tested just above it). W135CR_OLD=1 = no test (tests/test_critic_w135_b.gd fails with it).
+static var FIT_W135 := OS.get_environment("W135CR_OLD") != "1"
+
+
+func wall_fits(at: Vector3, n: Vector3, w: float, h: float) -> bool:
+	if not FIT_W135:
+		return true
+	var nn := n.normalized()
+	var t := Vector3.UP.cross(nn)
+	if t.length() < 0.1:
+		return true
+	t = t.normalized()
+	var b := nn.cross(t).normalized()
+	var g := ground_under(at + nn * 0.3, maxf(at.y, 0.0) + 2.0)                # the part of a quad under the street is hidden by the street: its corners are tested just above it
+	for c: Vector2 in [Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4), Vector2(0.4, 0.4)]:
+		var p := at + t * (c.x * w) + b * (c.y * h)
+		if g != Vector3.INF:
+			p.y = maxf(p.y, g.y + 0.15)
+		var hit := _ray(p + nn * 0.35, p - nn * 0.3)
+		if hit.is_empty():
+			return false
+	return true
+
+
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	var vp := get_viewport()
 	if vp == null or vp.world_3d == null:
@@ -343,9 +373,12 @@ func blast(pos: Vector3, radius: float, element: StringName) -> void:
 			continue
 		var at: Vector3 = hit["position"]
 		var close := 1.0 - clampf(Vector2(at.x - pos.x, at.z - pos.z).length() / reach, 0.0, 1.0)
-		scorch(at, n, clampf(radius * 0.9 * (0.5 + close), 1.2, 6.0), pal["ring"])
-		cracks(at + n * 0.01, n, clampf(radius * 0.7 * (0.5 + close), 1.0, 5.0), false)
-		if element != BlastElements.FIRE and close > 0.35:
+		var ss := clampf(radius * 0.9 * (0.5 + close), 1.2, 6.0)
+		var cs := clampf(radius * 0.7 * (0.5 + close), 1.0, 5.0)
+		if wall_fits(at, n, maxf(ss, cs), maxf(ss, cs)):                 # w135-critic: never a soot / crack quad hanging off a pole or a facade edge
+			scorch(at, n, ss, pal["ring"])
+			cracks(at + n * 0.01, n, cs, false)
+		if element != BlastElements.FIRE and close > 0.35 and wall_fits(at, n, clampf(radius * 0.55 * close, 0.8, 3.5), clampf(radius * 0.55 * close, 0.8, 3.5)):
 			splat(at, n, clampf(radius * 0.55 * close, 0.8, 3.5), element)
 		if showered < 2 and close > 0.25:
 			showered += 1

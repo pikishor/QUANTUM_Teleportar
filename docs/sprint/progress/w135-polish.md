@@ -17,8 +17,10 @@ DONE:
   frames docs/sprint/review_w135/polish_air_low_*.jpg.
 - air tests PASS: air_clear_w134 / _b, air_city_w135 / _b; W135H_OLD=1 air_city FAIL 2 (veil 0.41/0.46). Frames done (also MED 17 h, LOW noon 50/150/400). Lobby frames polish_lobby_*.jpg.
 - HANDOFF section "Wave 135 POLISH" written.
-- perf run 1: LOW OK draws 68/89 death 108; MED OK 93/124 death 142; HIGH OK 106/141 death 157; AIR LOW/MED PASS; AIR HIGH cut by my shell's time limit -> run 2 (tier 2 only) running.
-NEXT: perf run 2 verdict; final report. lobby cam, (c) grass pop, (a) air haze, perf at end.
+- perf run 1: LOW OK draws 68/89 death 108; MED OK 93/124 death 142; HIGH OK 106/141 death 157; AIR LOW/MED PASS; AIR HIGH cut by my shell time limit; run 2 (tier 2): HIGH OK 106/141 death 157, AIR HIGH PASS (heli 139, flight 131 draws).
+NEXT: done (integrator: full suite). lobby cam, (c) grass pop, (a) air haze, perf at end.
 DECISIONS:
 TESTS AND PERF:
 OPEN PROBLEMS:
+  Open: test_air_clear_w134 now takes about 2 min of wall time on this loaded box (runner cap 140 s); the 400 m part is in test_air_city_w135 instead.
+  Open: fan refills cost up to ~1.5x buffer instances while turning fast; the lobby camera's swap takes 0.2 s (a few faded samples remain).

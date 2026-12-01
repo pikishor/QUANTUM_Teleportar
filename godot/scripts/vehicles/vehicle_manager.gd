@@ -1449,6 +1449,32 @@ func _spot_free(pos: Vector3, d: float) -> bool:
 	return true
 
 
+## w135-critic: the exit spot must be reachable from the seat: no wall, lift cabin or kiosk between the car and the spot, and the hero's body fits there (the critic's bike stopped
+## against a street LIFT cabin and the hero stepped off THROUGH its wall into the cabin). W135CR_OLD=1 = the wave 134 exit (tests/test_critic_w135.gd fails with it).
+static var EXIT_W135 := OS.get_environment("W135CR_OLD") != "1"
+var _exit_shape: CapsuleShape3D
+
+
+func _exit_clear(car: Vehicle, p: Vector3) -> bool:
+	if not car.is_inside_tree():
+		return true
+	var space := car.get_world_3d().direct_space_state
+	var from := car.global_position + Vector3(0.0, 0.9, 0.0)
+	var to := Vector3(p.x, from.y, p.z)
+	var q := PhysicsRayQueryParameters3D.create(from, to + (to - from).normalized() * 0.4, Game.L_WORLD)
+	if not space.intersect_ray(q).is_empty():
+		return false
+	if _exit_shape == null:
+		_exit_shape = CapsuleShape3D.new()
+		_exit_shape.radius = 0.35
+		_exit_shape.height = 1.5
+	var sq := PhysicsShapeQueryParameters3D.new()
+	sq.shape = _exit_shape
+	sq.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, p.y + 1.1, p.z))
+	sq.collision_mask = Game.L_WORLD
+	return space.intersect_shape(sq, 1).is_empty()
+
+
 ## Where the player stands after getting out: the first free side of the car (right, left, behind, ahead).
 func _exit_point(car: Vehicle) -> Vector3:
 	var base := car.global_position
@@ -1458,14 +1484,23 @@ func _exit_point(car: Vehicle) -> Vector3:
 	var side := 1.5 if car.cls == &"bike" else (2.6 if car.cls == &"hover" else 2.8)      # a bike has no doors: step off right beside it
 	side = float(car.spec.get("exit_side", side))
 	var best := base + r * side
-	for off: Vector3 in [r * side, -r * side, -f * 3.6, f * 3.6]:
+	var found := false
+	var offs: Array[Vector3] = [r * side, -r * side, -f * 3.6, f * 3.6]
+	if EXIT_W135:
+		offs.append_array([(r - f) * side * 0.8, (-r - f) * side * 0.8, (r + f) * side * 0.8, (-r + f) * side * 0.8, r * (side + 1.5), -r * (side + 1.5)])
+	for off: Vector3 in offs:
 		var p := base + off
 		if absf(p.x) > CityLayout.PLAY_HALF - 5.0 or absf(p.z) > CityLayout.PLAY_HALF - 5.0:
 			continue
 		if is_instance_valid(w) and w.has_method(&"is_inside_building") and w.call(&"is_inside_building", Vector3(p.x, 1.0, p.z)):
 			continue
+		if EXIT_W135 and not _exit_clear(car, p):
+			continue
 		best = p
+		found = true
 		break
+	if EXIT_W135 and not found and car.craft == null:                                  # w135-critic: every side walled in: onto the roof of the car, never through a wall
+		return base + Vector3(0.0, float(car.spec.get("hgt", 1.5)) + 0.15, 0.0)
 	if car.cls == &"boat" and not FloodZone.contains(base.x, base.z):                  # a boat on the real water: the hero steps onto a dock when one is in reach, else into the water
 		var dock := Harbour.exit_point(base)
 		if dock.is_finite():

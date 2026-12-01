@@ -748,6 +748,19 @@ func _exclude_props() -> void:
 		_prop_rids[b.get_rid()] = true
 
 
+## w135-critic: a vehicle's chase lens hangs `height` m over the vehicle and looks almost level; when a wall behind cuts the arm (a helicopter or a car parked against a
+## tower), the vehicle was left far below the bottom of the screen (the critic's helicopter climbed 50 m beside a tower without once being on screen). The lens tips down by
+## the angle the shorter arm adds, so the vehicle stays where the full arm shows it. W135CR_OLD=1 = no tilt (tests/test_critic_w135_c.gd fails with it).
+static var SHORT_TILT_W135 := OS.get_environment("W135CR_OLD") != "1"
+
+
+func _short_arm_tilt(drv: bool, height: float) -> float:
+	if not drv or not SHORT_TILT_W135 or _ratio >= 0.999 or veh_view == 2 or height <= 0.05:
+		return 0.0
+	var full := maxf(arm.spring_length, 0.5)
+	return clampf(atan2(height, maxf(full * _ratio, 0.5)) - atan2(height, full), 0.0, 1.0)
+
+
 ## w135-polish: W135L_OLD=1 = the wave 134 lobby camera (tests/test_lobby_cam_w135.gd fails with it).
 static func lobby_old() -> bool:
 	return OS.get_environment("W135L_OLD") == "1"
@@ -1047,7 +1060,7 @@ func _update_view(dt: float) -> void:
 	else:
 		_bob_gain = PlayerUtil.damp(_bob_gain, 1.0, 10.0, dt)
 	bob_y *= _bob_gain
-	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x, yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
+	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x - _short_arm_tilt(drv, height), yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
 	cam_pos += cam_basis * Vector3(s_off.x, s_off.y + bob_y + _bump, s_off.z + _punch)
 	if _indoor():
 		cam_pos = _keep_out_of_walls(cam_pos)           # a squeeze slide or a shake must never put the camera in a wall or a door frame of a tight room
