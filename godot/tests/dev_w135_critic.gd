@@ -652,6 +652,8 @@ func _heli() -> void:
 			var on := cam.is_position_in_frustum(c)
 			var sp := cam.unproject_position(c) if not cam.is_position_behind(c) else Vector2(-1, -1)
 			var rel := cam.global_position - car.global_position
+			if absf(t - 3.0) < 0.01:
+				await shot("heli_climb_%d" % int(turn * 10))
 			note("heli turn %+.1f t %.1f: alt %.0f, cam rel %s (dist %.1f), heli on screen %s at %s, cam pitch %.2f" % [turn, t, car.global_position.y, rel.snapped(Vector3.ONE * 0.1), rel.length(), on, sp.snapped(Vector2.ONE), cam.global_rotation.x])
 		L.fg.up_all()
 		await L.press(&"interact")

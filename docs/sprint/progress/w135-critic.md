@@ -33,3 +33,9 @@ OPEN PROBLEMS
   window/chip/breach; BlastMarks.placed_xf (slot transforms, tests). Check tests/test_critic_w135_b.gd (rocket by finger x16): new PASS (5 wall marks, 0 hang), OLD FAIL (13 of 19 hang).
 - (19:45) FOUND+FIXED 3: a helicopter beside a tower, lifted by finger: the tower cut the chase arm to 27 % while the lens stayed 6 m over the rotor looking level: heli off screen
   for the whole climb (rendered heli_1/_2 frames). Fix CameraRig._short_arm_tilt (driving only; switch W135CR_OLD=1). Check tests/test_critic_w135_c.gd: new PASS, OLD FAIL (off 10/10).
+- (19:40) related tests PASS on the new tree: vehicles, vehicle_logic, vehicle_roster, controls_w118, critic_w120, bridges_harbour_boats, director_fixes_a, garage, critic_w134, _b,
+  blast_arsenal, blastfx_w128, blasts_liquid_damage (after allowing a mark's part under the street), critic_look_w113, damage_everywhere, vfx, hud_camera_final, device_fixes,
+  vehicle_look_w135, air_w126, helis_w125, critic_w135, _b, _c. touch_audit: FAIL 4 / engine crash under 3 parallel Godots, then PASS alone (old code PASS too): flaky under load, recheck at end.
+  Review doc written: docs/sprint/review_w135.md (fill MED + perf). Sheets copied to docs/sprint/review_w135/critic_*.jpg.
+- (20:11) MED run (old code, killed by its 3000 s cap after stairs 1) + MED after-fix run (cr/after): 0 of 5 wall marks hang, exit lands beside the lift cabin, heli on screen.
+  Sheets critic_MED_*.jpg + critic_MED_after_fixes.jpg. Perf gate run 1 of 1 started 20:11 (cr/perf_critic.txt). NEXT: fill perf in review doc, HANDOFF section, report.
