@@ -136,24 +136,27 @@ func _doors() -> void:
 	marks = main.find_children("*", "DoorMarkers", true, false)
 	TestLib.check(not marks.is_empty() and (marks[0] as DoorMarkers).count == doors.size(), "one glowing marker per door (always visible, one draw call)")
 	# prompts at the nearest, the farthest and some middle doors; the farthest one really opens a room
-	var order: Array[int] = [0, doors.size() - 1, doors.size() / 2, doors.size() / 3]
+	# w134-integrator: of the USE doors: a walk-in building's street door (TowerFloors._claim_doors, d.tower) or a walk-in shop has no ENTER by design (the hero walks in)
+	var use_doors: Array = doors.filter(func(dd: Dictionary) -> bool: return not dd.get("walk_in", false))
+	TestLib.check(use_doors.size() > lots / 2, "most lots keep a USE door (%d of %d)" % [use_doors.size(), lots])
+	var order: Array[int] = [0, use_doors.size() - 1, use_doors.size() / 2, use_doors.size() / 3]
 	var farthest := 0
 	var fd := -1.0
-	for i in doors.size():
-		var l := Vector2((doors[i]["pos"] as Vector3).x, (doors[i]["pos"] as Vector3).z).length()
+	for i in use_doors.size():
+		var l := Vector2((use_doors[i]["pos"] as Vector3).x, (use_doors[i]["pos"] as Vector3).z).length()
 		if l > fd:
 			fd = l
 			farthest = i
 	order.append(farthest)
 	var prompts := 0
 	for i in order:
-		var d: Dictionary = doors[i]
+		var d: Dictionary = use_doors[i]
 		p.teleport_to((d["pos"] as Vector3) + Vector3(0.0, 0.1, 0.0))
 		var ok := await _until(func() -> bool: return InteriorGameplay.prompt.begins_with("ENTER"), 2.0)
 		if ok:
 			prompts += 1
 	TestLib.check(prompts == order.size(), "standing at a door always shows ENTER (%d of %d)" % [prompts, order.size()])
-	var fdoor: Dictionary = doors[farthest]
+	var fdoor: Dictionary = use_doors[farthest]
 	p.teleport_to((fdoor["pos"] as Vector3) + Vector3(0.0, 0.1, 0.0))
 	await frames(4)
 	TestLib.check(ig.enter(fdoor, true) and InteriorGameplay.active, "the door of the farthest outer district opens a room (%s)" % str(fdoor["name"]))

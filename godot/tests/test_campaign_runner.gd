@@ -551,7 +551,7 @@ func _kill_target() -> void:
 	# the boss alias: the Overseer, and his death counts as the chapter's boss
 	_begin([{"kind": "assassinate", "target": "boss", "pos": Vector3(0, 0, -90), "guards": 0, "obj": "Kill the Overseer"}], {"id": "ch_boss"})
 	TestLib.check(camp.state == &"active" and camp.target is Overseer, "assassinate (boss): the Vael Overseer spawns")
-	TestLib.check(camp.target.get("max_hp") == float(EnemyTypes.get_cfg(&"overseer")["hp"]) * Progress.enemy_hp_mult(), "the Overseer keeps his own health (hp_mult 1)")
+	TestLib.check(camp.target.get("max_hp") == float(EnemyTypes.get_cfg(&"overseer")["hp"]) * Progress.boss_hp_mult(), "the Overseer keeps his own health (hp_mult 1)")          # w134-integrator: a boss takes the boss curve (EnemyManager.spawn), x1.1 since wave 134
 	TestLib.check(camp.boss().get("name", "") == "VAEL OVERSEER", "the boss bar names him")
 	camp.target.set("hp", 0.0)
 	camp.tick(0.1)

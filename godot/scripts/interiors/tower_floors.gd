@@ -221,6 +221,8 @@ func _claim_doors(city: Object) -> void:
 		var tw: Dictionary = by_lot.get(int(d["id"]), {})
 		if tw.is_empty() or d.get("tower", false):
 			continue
+		if _bench_blocks(tw, door_u(tw)):
+			continue                     # w134-integrator: no street spot clear of a bench set (1 lot): it keeps its USE door where the benches were laid out round it
 		if not d.has("pos0"):
 			d["pos0"] = d["pos"]
 		d["n0"] = d["normal"]
@@ -356,7 +358,7 @@ static func _free_door_u(tw: Dictionary) -> float:
 		return mid
 	var xf: Array = pc._xf
 	var iv := inner_v(tw)
-	for k in [0.0, 2.5, -2.5, 5.0, -5.0, 7.5, -7.5]:
+	for k in ([0.0, 2.5, -2.5, 5.0, -5.0, 7.5, -7.5] + ([1.25, -1.25, 3.75, -3.75, 6.25, -6.25, 8.75, -8.75] if w134 else [])):          # w134-integrator: finer spots when a bench takes the first ones
 		var u: float = mid + k
 		if u < 3.0 or u > inner_u(tw) - 5.5:
 			continue
@@ -371,9 +373,41 @@ static func _free_door_u(tw: Dictionary) -> float:
 							clear = false
 			if not clear:
 				break
-		if clear:
+		if clear and not _bench_blocks(tw, u):
 			return u
 	return mid
+
+
+## w134-integrator: a sidewalk bench set (CityProps StreetDress, solid since w123) in front of street door u? The bench sets were slid out of the USE doors' lanes at
+## build time, but the w134 walk-in door is a new door lane (test_critic_w123 "no sidewalk bench stands in front of a door": 17 after wave 134). Same lane rule as the
+## test (StreetClutter.in_lane, the seat's set point, r 0.9). Off with W134_OLD=1.
+static var _bench_grid := {}
+static var _bench_n := -1
+
+static func _bench_blocks(tw: Dictionary, u: float) -> bool:
+	if not w134 or StreetLife.benches.is_empty():
+		return false
+	if _bench_n != StreetLife.benches.size():
+		_bench_grid.clear()
+		for b in StreetLife.benches:
+			var k := Vector2i(floori(b.x / 8.0), floori(b.z / 8.0))
+			if not _bench_grid.has(k):
+				_bench_grid[k] = []
+			(_bench_grid[k] as Array).append(Vector2(b.x, b.z - b.y * 0.1))
+		_bench_n = StreetLife.benches.size()
+	var n: Vector3 = tw["n"]
+	var w := at(tw, u, inner_v(tw) + IN)
+	w.y = 0.0
+	var kerb := StreetClutter.kerb_out(w, n)
+	for s in [0.0, 0.5, 1.0]:
+		var q: Vector3 = w + n * (kerb * float(s))
+		var kq := Vector2i(floori(q.x / 8.0), floori(q.z / 8.0))
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for bp: Vector2 in _bench_grid.get(kq + Vector2i(dx, dz), []):
+					if StreetClutter.in_lane(w, n, kerb, bp.x, bp.y, 0.9):
+						return true
+	return false
 
 
 ## w122-rooms: is the walk-in path in front of door u free of street props (the test of _free_door_u)?
