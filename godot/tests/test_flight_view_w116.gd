@@ -10,6 +10,7 @@ extends RefCounted
 const TIMEOUT_SECONDS := 140
 const Fingers := preload("res://tests/w116_fingers.gd")
 const SPOT := Vector3(-30.0, 0.0, 4.0)
+const CityEventsScript := preload("res://scripts/world/city_events.gd")
 var host: Node
 var fg: Fingers
 var p: Player
@@ -108,6 +109,9 @@ func run(h: Node) -> void:
 	mgr.clear()
 	if Encounters.current != null:
 		Encounters.current.enabled = false
+	var ev: Node = CityEventsScript.current
+	if is_instance_valid(ev):
+		ev.set_process(false)                              # w134-ci: no street event either: a city-event ambush (two strikers at 140 m) found the flying hero, one blew up, a pedestrian called the patrol (heat 0.08), the reinforcements were aware within 50 m of SPOT and the street reward card was rightly the compact FIGHT card (CI 46598818385)
 	TestMode.god = true
 	p.max_hp = 1.0e6
 	p.hp = 1.0e6
@@ -305,7 +309,7 @@ func _view(at: Atmosphere) -> void:
 	CrateReveal.request(WeaponDefs.IDS[7], "MISSION REWARD", true)
 	await _f(30)
 	card = CrateReveal.current
-	TestLib.check(card != null and not card.air and not card.compact, "standing on the street the card is the full one")
+	TestLib.check(card != null and not card.air and not card.compact, "standing on the street the card is the full one (fight %s, view needed %s, heat %.2f)" % [CrateReveal.in_combat(), FlightView.view_needed(), Game.heat])
 	await _tap(1, &"jump", 6)
 	if not CrateReveal.is_showing():                                  # (the JUMP tap closed it: a tap closes a card) show one again, already in the air
 		CrateReveal.request(WeaponDefs.IDS[7], "MISSION REWARD", true)
