@@ -18,3 +18,11 @@ OPEN PROBLEMS
 - FIXED A+B+C (switch W134C_OLD=1 = TowerFloors.critic134 off): TowerFloors.walker_blocks(p, r) (body radius, lift block to end+0.2), Drone._step/_wblock (hook w134-critic), top group v clamp; PlayerWeapon.melee_reach_clear (LOS chest->centre/head) in _melee_swing, EnergyW134.tap_lunge (LOS + |dy| <= 1.8).
 - CHECKS: tests/test_critic_w134.gd (men in block; new PASS 7/7, OLD FAIL 3: 1/128, 48/96, 32/128 looks), tests/test_critic_w134_b.gd (blade through floors; new PASS, OLD FAIL 3).
 - (artefact, not a bug) at a 1280x1132 window GRAB sat on the stick spot: always use the phone aspect.
+- (02:20-02:27, found after restart) headless LOW forest+guns (c/fg_low.log): forest pops foot 0, car 19 (11 in rerun forest_dbg: 8 g_grass1, 1 g_bush2, 1 g_grass2, 1 g_poppy over 954 m, 40 s, bursts on turns at 25 m/s, refill lag up to 1.2 s), flight 0.
+  guns: all 24 drop the trooper except m_axe (melee, 10 m away: bot does not walk in, not a bug). lobby camera probe: body visible at all 15 door points.
+- (02:35 RESTART) a rendering LOW run was killed at b4 (55 frames in scratchpad c/frames). Next: render LOW forest,air,guns + MED all, then review doc.
+- (03:05) rendered LOW forest,air,guns done (c/render_0_low_rest.log, frames c/frames/critic_LOW_*): rendered forest pops car 1129 / fly 13 (machine at a few fps: stress, headless 11/0 is the real number);
+  FOUND D: city from 150/400 m by finger flight (camera behind, horizon view) is a milky haze, rooftops only as neon outlines (forest at 400 m reads). Probing fog values (added a fog note in _climb_to).
+  guns: m_axe ALIVE = knockback 1.5 m pushes the frozen man out of reach 3.0 (bot artefact). g_twinbore needs 5 blasts / 5.2 s at 10 m (mag 2, pellets miss): weak feel, balance, not touched.
+  lobby grey frames b0/b1/b4: camera pulled to 1.0 m at the stair door, hero faded by design (TOWER fade), wall fills screen: transient, not fixed.
+- (03:45) review doc written (docs/sprint/review_w134.md), frames copied (critic_*.jpg). Perf gate run 1 started (c/perf_critic.txt). Next: rerun test_critic_w134 + _b after perf, report.

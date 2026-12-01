@@ -68,6 +68,7 @@ func run(h: Node) -> void:
 			"track": await _track()
 			"lunge": await _lunge()
 			"lobby": await _lobby()
+			"haze": await _haze()
 		note("phase %s done in %.0f s wall" % [ph, (Time.get_ticks_msec() - tp) / 1000.0])
 	note("all done in %.0f s wall" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("==== CRITIC SUMMARY %s ====" % tag)
@@ -541,6 +542,9 @@ func _climb_to(alt: float, nm: String) -> void:
 	L.fg.up(1)
 	var g2 := maxf(TerrainHeight.height_at(L.p.global_position.x, L.p.global_position.z), 0.0)
 	note("air %s: climbed to %.0f m over the ground in %.0f s" % [nm, L.p.global_position.y - g2, t])
+	var env := L.p.get_viewport().world_3d.environment
+	var cam3 := L.p.get_viewport().get_camera_3d()
+	note("  fog: density %.5f height %.1f hdens %.3f aerial %.2f weather %s fog_boost %.2f fog_zone %.2f cam y %.0f ground %.0f" % [env.fog_density, env.fog_height, env.fog_height_density, env.fog_aerial_perspective, Weather.current, MountainWeather.fog_boost, TerrainWorld.fog_zone, cam3.global_position.y, g2])
 	L.fg.look(0.0, 60.0, 6)
 	await L.f(10)
 	await shot(nm)
@@ -548,6 +552,30 @@ func _climb_to(alt: float, nm: String) -> void:
 	await L.f(10)
 	await shot(nm + "_side")
 	L.fg.look(0.0, -60.0, 6)
+
+
+## What washes the city out from 400 m: the same view with one fog term off at a time.
+func _haze() -> void:
+	if not await _fly_from(Vector3(40.0, 0.0, 60.0), 0.6):
+		return
+	await _climb_to(400.0, "haze_city_400")
+	L.fg.up_all()
+	var env := L.p.get_viewport().world_3d.environment
+	var hd := env.fog_height_density
+	env.fog_height_density = 0.0
+	await L.f(4)
+	await shot("haze_no_height")
+	env.fog_height_density = hd
+	env.fog_enabled = false
+	await L.f(4)
+	await shot("haze_no_fog")
+	env.fog_enabled = true
+	var po := get_tree_node("AtmospherePost")
+	note("haze: post node %s" % po)
+
+
+func get_tree_node(nm: String) -> Node:
+	return L.p.get_tree().root.find_child(nm, true, false)
 
 
 func _fly_from(at: Vector3, yaw: float) -> bool:
