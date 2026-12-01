@@ -35,3 +35,6 @@ Switch `W134C_OLD=1` turns off every fix in this review (TowerFloors.critic134).
   - qlink: 1.55 s.
   - m_axe: never drops the frozen man, because the 1.5 m knockback pushes him out of its 3.0 m reach. This is a bot artefact.
   Balance was not changed.
+
+## Perf (PERF_CHECK=1 tools/perf_report.sh 0 1 2, run once at the end)
+LOW draws=71 prims=138k (death 110) OK. MED 93 / 243k (death 141) OK. HIGH 106 / 326k (death 158) OK. AIR LOW, MED and HIGH: PASS.

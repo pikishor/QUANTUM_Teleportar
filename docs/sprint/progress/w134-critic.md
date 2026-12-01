@@ -26,3 +26,5 @@ OPEN PROBLEMS
   guns: m_axe ALIVE = knockback 1.5 m pushes the frozen man out of reach 3.0 (bot artefact). g_twinbore needs 5 blasts / 5.2 s at 10 m (mag 2, pellets miss): weak feel, balance, not touched.
   lobby grey frames b0/b1/b4: camera pulled to 1.0 m at the stair door, hero faded by design (TOWER fade), wall fills screen: transient, not fixed.
 - (03:45) review doc written (docs/sprint/review_w134.md), frames copied (critic_*.jpg). Perf gate run 1 started (c/perf_critic.txt). Next: rerun test_critic_w134 + _b after perf, report.
+- (04:15) PERF_CHECK=1 perf_report.sh 0 1 2 (run 1 of 2): LOW draws=71 prims=138k death 110 OK; MED 93 / 243k death 141 OK; HIGH 106 / 326k death 158 OK; AIR LOW/MED/HIGH PASS.
+  test_critic_w134 PASS, test_critic_w134_b PASS (final tree). Review doc docs/sprint/review_w134.md. DONE: report delivered. Not committed.

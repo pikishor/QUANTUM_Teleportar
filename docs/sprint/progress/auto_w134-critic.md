@@ -1,6 +1,10 @@
-# w134-critic (running)
+# w134-critic (done)
 
-agent id a6887c8a339186cd4, 219 events, first activity 2026-12-01T02:33:46.730Z, last activity 2026-12-01T03:24:53.717Z
+agent id a6887c8a339186cd4, 251 events, first activity 2026-12-01T02:33:46.730Z, last activity 2026-12-01T04:16:38.263Z
+
+## Final report
+
+w134-critic report (finger bot in the real main scene, Game.force_touch on, CrateReveal._quiet = 0, real screen touches, 1200x540 frames). All three fixes below turn off with W134C_OLD=1 (TowerFloors.critic134). FIXED: A. Armed men walked into the stairwell/lift block and stood inside the lift wall: they could not be shot and their bolts died at once (3 of 4 buildings). - Cause: Drone._step tested only the leading diagonal point. - Fix: TowerFloors.walker_blocks(p, r) tests the whole body, with the lift block extended by 0.2. B. In narrow buildings the w122 top-floor group spawned in the lift bay. Fix: clamp on v. C. Melee measured flat distance only. On floor 2 a katana killed men on floors 1 and 3, and the EMBERFANG lunge killed a man through the slab below. - Fix: PlayerWeapon.melee_reach_clear (line of sight) in _melee_swing; EnergyW134.tap_lunge needs line of sight and |dy| <= 1.8. Checks: - tests/test_critic_w134.gd covers A and B: PASS 7/7, OLD FAIL 3. - tests/test_critic_w134_b.gd covers C: PASS, OLD FAIL 3. - Both re-run on the final tree: PASS. VERIFIED OK: - Five buildings (offset hotel, office, apartment, hotel, warehouse): every floor climbed by stick and every roof reached; the fight on floor 2 worked. - Five cars driven at the doors all stopped 1.05 m short, so no car gets in. - Four energy weapons: plasma shows heat and drops the trooper in 0.55 s, charge pistol in one charged shot, blade lunge kills at 6 m, beam in 1 shot. - Most of the 20 old guns drop the trooper in 0.4-1.0 s. FOUND, NOT FIXED: - Driving through the forest: 11 grass/shrub pops over 954 m (19 in another run), in bursts on turns at 25 m/s. The refill covers a capsule along the old heading. On foot and low flight: 0 pops. - LOW city from 150/400 m: one run was milky, rooftops only as neon outlines. Another run at a different time of day was readable, with the same fog density (0.0005). My guess is sun scatter at some angles. MED is crisp. - In the lobby at the stair door (3 of 5 buildings) the camera pulls in to 1 m; the hero fades out by design and a grey wall fills the screen for a moment. - g_twinbore needs 5 blasts / 5.2 s at 10 m, which feels weak. Balance was not touched. - MED buildings were not covered by a rendered run (I stopped it to save time). FILES: - godot/scripts/interiors/tower_floors.gd - godot/scripts/enemies/drone.gd - godot/scripts/player/player_weapon.gd - godot/scripts/player/energy_w134.gd - godot/tests/test_critic_w134.gd, test_critic_w134_b.gd, dev_w134_critic.gd, dev_w134_critic_forest.gd - docs/sprint/review_w134.md - docs/sprint/review_w134/critic_*.jpg - docs/sprint/progress/w134-critic.md PERF (run once): LOW 71 draws / 138k (death 110) OK; MED 93 / 243k (death 141) OK; HIGH 106 / 326k (death 158) OK; AIR LOW/MED/HIGH PASS. Nothing committed.
 
 ## Last notes of the agent
 
@@ -9,17 +13,6 @@ agent id a6887c8a339186cd4, 219 events, first activity 2026-12-01T02:33:46.730Z,
 
 ## Recent steps (last 40)
 
-- 02:50:07 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c/sheet_air_low.jpg
-- 02:50:10 /home/user/QUANTUM_Teleportar/docs/sprint/review_w134/w134_air_low_city_sheet.jpg
-- 02:50:14 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c/frames/critic_LOW_air_city_400.jpg
-- 02:50:17 cd /home/user/QUANTUM_Teleportar; sed -n 13,24p docs/sprint/progress/w134-world.md; sed -n 32,60p docs/sprint/progress/w134-world.md
-- 02:50:22 cd /home/user/QUANTUM_Teleportar/godot; grep -rn "air_cap" scripts | head; f=$(grep -rln "func air_cap" scripts); grep -n "func air_cap" -A30 $f
-- 02:50:25 cd /home/user/QUANTUM_Teleportar/godot; sed -n 30,50p scripts/fx/weather.gd; sed -n 120,175p scripts/fx/weather.gd; grep -rn "fog_density\|fog_height\|aerial_perspecti...
-- 02:50:34 cd /home/user/QUANTUM_Teleportar/godot; grep -n "func _air" -A60 tests/dev_w134_critic.gd | head -90
-- 02:50:39 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; grep -h "m_axe\|whip\|w_fang" guns_old.log fg_low.log; grep -rn "W134...
-- 02:50:42 cd /home/user/QUANTUM_Teleportar/godot; grep -rn "\"m_axe\"\|&\"m_axe\"\|m_axe" scripts --include=*.gd | head -10
-- 02:50:47 cd /home/user/QUANTUM_Teleportar; grep -n -i "ttk\|shotgun\|twinbore\|target\|feel" docs/sprint/progress/w134-weapons.md | head -30
-- 02:50:49 cd /home/user/QUANTUM_Teleportar; sed -n 27,60p docs/sprint/progress/w134-weapons.md | grep -i "twinbore\|rampart\|anchor\|swarm\|qlink\|class\|trooper hp\|g_" | head
 - 02:50:52 cd /home/user/QUANTUM_Teleportar/godot; grep -rn "g_twinbore\|l_anchor" scripts/player/weapon_rows_v3.gd scripts/player/weapon_defs*.gd | head
 - 02:51:01 cd /home/user/QUANTUM_Teleportar/godot; grep -n "func _climb_to" -A30 tests/dev_w134_critic.gd
 - 02:51:05 /home/user/QUANTUM_Teleportar/godot/tests/dev_w134_critic.gd
@@ -49,6 +42,17 @@ agent id a6887c8a339186cd4, 219 events, first activity 2026-12-01T02:33:46.730Z,
 - 03:14:51 cd /home/user/QUANTUM_Teleportar; echo "- (03:45) review doc written (docs/sprint/review_w134.md), frames copied (critic_*.jpg). Perf gate run 1 started (c/perf_critic...
 - 03:14:55 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; until ! pgrep -f perf_report.sh >/dev/null; do sleep 15; done; grep -...
 - 03:24:53 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; until ! pgrep -f perf_report.sh >/dev/null; do sleep 15; done; grep -...
+- 03:34:50 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; tail -5 perf_critic.txt; date
+- 03:34:56 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; until ! pgrep -f perf_report.sh >/dev/null; do sleep 15; done; grep -...
+- 03:44:53 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; until ! pgrep -f perf_report.sh >/dev/null; do sleep 15; done; grep -...
+- 03:54:51 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; grep -E "RESULT|draws=|FAIL" perf_critic.txt | tail -14; tail -2 perf...
+- 03:54:56 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; until ! pgrep -f perf_report.sh >/dev/null; do sleep 15; done; grep -...
+- 03:55:00 until [ -s /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/busrdpsb3.output ] || ! pgrep -f perf_report.sh >/dev/null; do sleep ...
+- 04:04:58 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; pgrep -f perf_report.sh | head -2; grep -E "AIR tier 2|FAIL" perf_cri...
+- 04:05:02 cd /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/c; timeout 580 bash -c 'while pgrep -f perf_report.sh >/dev/null; do sle...
+- 04:14:52 cd /home/user/QUANTUM_Teleportar/godot; head -15 tools/test.sh | grep -i usage; (timeout 900 tools/test.sh tests/test_critic_w134.gd > /tmp/claude-0/-home-user-QUANTUM...
+- 04:16:26 cd /home/user/QUANTUM_Teleportar; cat >> docs/sprint/progress/w134-critic.md <<'EOF' - (04:15) PERF_CHECK=1 perf_report.sh 0 1 2 (run 1 of 2): LOW draws=71 prims=138k ...
+- 04:16:38 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
