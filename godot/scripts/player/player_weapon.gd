@@ -18,9 +18,9 @@ signal grenade_collapsed(pos: Vector3)
 const MAG_SIZE := 30
 const RELOAD_TIME := 1.3
 const FIRE_INTERVAL := 0.11
-const DAMAGE := 14.0
-const DAMAGE_CRIT := 30.0
-const DAMAGE_VEHICLE := 9.0
+static var DAMAGE: float = 14.0 * WeaponPowerW134.carbine_k()           ## w134-weapons: the carbine's round of owner round 9 (17.5; 14 with W134W_OLD=1)
+static var DAMAGE_CRIT: float = 30.0 * WeaponPowerW134.carbine_k()
+static var DAMAGE_VEHICLE: float = 9.0 * WeaponPowerW134.carbine_k()
 const RANGE := 220.0
 const CRIT_HEIGHT := 0.35                    ## of the target radius above its centre
 
@@ -97,6 +97,8 @@ var bloom := 0.0                             ## spread added by sustained fire
 var spread := SPREAD_HIP                     ## current total half angle in radians (what the crosshair shows and what the shot uses)
 var shots_fired := 0                         ## lifetime counter, for tests and stats
 var charge := 0.0                            ## Pulse Lance: 0..1 while the trigger is held
+var w134_tap := false                        ## w134-weapons: the shot in flight is the light bolt of a tap (EnergyW134, scripts/player/energy_w134.gd)
+var w134_full := false                       ## w134-weapons: the shot in flight is a full charge that breaks shields and armour
 var swap_t := 0.0                            ## seconds of the switch animation left
 
 var _player: Player
@@ -497,7 +499,8 @@ func tick(dt: float, firing: bool, reload_pressed: bool, aiming: bool, moving: b
 							else:
 								_throw()
 						"melee":
-							_melee_swing(aiming)
+							if not EnergyW134.tap_lunge(self, aiming):              # w134-weapons: the EMBERFANG lunges to a foe in reach of its dash
+								_melee_swing(aiming)
 						_:
 							_shoot(dt, aiming)
 	if _burst_left > 0 and String(def["kind"]) == "hit" and can_fire:       # the rest of a burst rides on its own short gap
@@ -828,6 +831,8 @@ func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: St
 		crit = zone == HitZones.HEAD
 		human = target is Operative or target.get(&"type") == &"operative"
 		var base_dmg := float(def["crit"]) if crit else float(def["damage"]) * (HitZones.LEG_MULT if zone == HitZones.LEGS else 1.0)
+		if w134_full:
+			k *= EnergyW134.full_hit(self, target)                     # w134-weapons: the full charge breaks the shield and hits armour harder
 		var amount := TestMode.damage(base_dmg * k * Upgrades.damage_mult() * HeroPower.f("dmg"))
 		if target.has_method(&"shield_blocks"):
 			if bool(def["pierce_shield"]) or bool(ammo_info()["pierce"]):
@@ -853,7 +858,7 @@ func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: St
 			arms.stick(target, hit)
 		mech.on_hit(target, hit, crit)
 	else:
-		target.call(&"damage", DAMAGE_VEHICLE * float(def["damage"]) / DAMAGE * k)
+		target.call(&"damage", DAMAGE_VEHICLE * float(def["damage"]) / DAMAGE * k * (EnergyW134.full_hit(self, target) if w134_full else 1.0))
 	var kill := (not is_vehicle) and _is_dead(target)
 	_last_victim_kind = &"armor" if (is_vehicle or target.get(&"drone") == true) else &"flesh"
 	_hit_sound(kill, crit)
@@ -1003,6 +1008,8 @@ func _tick_charge(dt: float, firing: bool, aiming: bool) -> void:
 		charge = 0.0
 		if c >= float(def["min_charge"]) and ammo > 0 and fire_t <= 0.0 and reload_t <= 0.0 and swap_t <= 0.0:
 			_fire_lance(c, aiming)
+		else:
+			EnergyW134.tap(self, aiming)                         # w134-weapons: a tap of the HEXCHARGE PISTOL fires a light bolt (other charge weapons: nothing, as before)
 	elif firing and ammo <= 0 and fire_t <= 0.0:
 		WeaponAudio.dry_sound(current)
 		if not start_reload() and reserve == 0:
@@ -1028,6 +1035,9 @@ func _fire_lance(c: float, aiming: bool) -> void:
 	var skip: Array[RID] = _exclude_base.duplicate()
 	var passed: Array[float] = []
 	var wall := {}
+	var mask0 := _ray_b.collision_mask
+	if def.has("pierce_n"):
+		_ray_b.collision_mask = mask0 & ~4                       # w134-weapons: a piercing beam is stopped by the world and cars, not by the first body (the enemies are found on the line below)
 	for _w in 1 + walls_left:
 		_ray_b.exclude = skip
 		wall = space.intersect_ray(_ray_b)
@@ -1041,6 +1051,7 @@ func _fire_lance(c: float, aiming: bool) -> void:
 			continue
 		break
 	_ray_b.exclude = _exclude_base
+	_ray_b.collision_mask = mask0
 	var wall_t := range_m
 	var wall_normal := Vector3.UP
 	var wall_collider: Node = null
@@ -1061,7 +1072,9 @@ func _fire_lance(c: float, aiming: bool) -> void:
 			while at > 0 and float(victims[at - 1][0]) > t:
 				at -= 1
 			victims.insert(at, [t, e, zh["zone"]])
-	var scale := lerpf(0.35, 1.0, clampf((c - float(def["min_charge"])) / (1.0 - float(def["min_charge"])), 0.0, 1.0))
+	var scale := EnergyW134.scale_of(self, c, lerpf(0.35, 1.0, clampf((c - float(def["min_charge"])) / (1.0 - float(def["min_charge"])), 0.0, 1.0)))      # w134-weapons: a tap bolt
+	victims = EnergyW134.cap_victims(self, victims)                 # w134-weapons: pierce_n
+	w134_full = EnergyW134.full_charge(self, c)
 	for _pierced in 4:                                       # the beam goes through the people of the street too
 		var civ := _civilian_ray(origin, dir, wall_t)
 		if civ.is_empty():
@@ -1091,6 +1104,8 @@ func _fire_lance(c: float, aiming: bool) -> void:
 			_hit_target(veh, end, wall_normal, scale * 3.0)
 		else:
 			_hit_world(end, wall_normal)
+	EnergyW134.beam_done(self, c, mz, end, victims, origin, dir, wall_collider)      # w134-weapons: full-charge sound, beam and impact light
+	w134_full = false
 	if def.has("splash"):                                    # the beam burns out whatever it ends on: a blast at the end point (EnergyArms)
 		if wall_collider != null:
 			arms.splash(end, 0)
@@ -1489,6 +1504,7 @@ func _tick_heat(dt: float, trigger: bool) -> void:
 	else:
 		spin = maxf(0.0, spin - dt / (up * 0.8))
 	if overheated:
+		EnergyW134.vent_tick(self, dt)                                     # w134-weapons: the SOLAR BOLTCASTER steams while it vents
 		_lock_t -= dt
 		heat = maxf(0.0, 1.0 - (1.0 - 0.3) * (1.0 - _lock_t / float(def["heat_lock"])))
 		if _lock_t <= 0.0:
@@ -1505,6 +1521,7 @@ func _overheat() -> void:
 	_lock_t = float(def["heat_lock"])
 	_burst_left = 0
 	Sfx.play(&"overheat", -2.0, 1.0)
+	EnergyW134.vent_start(self)                                        # w134-weapons
 	if _player != null and _player.body != null and _player.body.muzzle != null:
 		FX.burst(_player.body.muzzle.global_position, Color(1.0, 0.5, 0.2), 6, 2.5, 0.5, 0.0, 1.0)
 

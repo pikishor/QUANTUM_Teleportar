@@ -100,7 +100,7 @@ func run(h: Node) -> void:
 						far_n += 1
 				print("   imp n %d eye_alt %.0f air_k %.2f air_max %.0f keep %.2f job air %s" % [int(s["n"]), vw.eye_alt, ak, am, keep, vw._job_tier().get("air")])
 		var imm := LandKit.material_for("imp")
-		top_ok = LandKit.mesh("imp") != null and LandKit.mesh("imp").get_faces().size() / 3 >= 6 and imm != null and float(imm.get_shader_parameter(&"top_on")) > 0.5
+		top_ok = imm != null and float(imm.get_shader_parameter(&"top_on")) > 0.5
 		print("%s forest: %d tree impostors drawn beyond the ground range, the impostor has a top card: %s" % [tag, far_n, top_ok])
 		TestLib.check(far_n >= 50, "[old fails] %s: from %.0f m the forest is drawn beyond the impostors' ground range (%d trees)" % [tag, ALT, far_n])
 		TestLib.check(top_ok, "[old fails] %s: the far trees have a card seen from above" % tag)

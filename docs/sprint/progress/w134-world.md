@@ -22,9 +22,23 @@ DONE
   SLACK 5 with band-aware margin max(SLACK - 0.4 band, 0) (half for the heavy LOD0), BAND_MIN 3 (widened by speed * 0.4 s), no inner slack, THIN_SPAN 30, refill when the
   stretch ahead is stale (start from rest). Now 105.8k / 115.8k(MED) / 207.9k(HIGH) at the test spot (old 42.7k/104.2k/201.4k). test_landscape_dressing imp tris 4 -> 6 (top card).
 - Final forest tests: LOW PASS, MED PASS (0 pops all modes).
+- test_outskirts_sites asserts imp <= 4 triangles: the extra top card (6 tris) was dropped (land_kit.gd restored, test_landscape_dressing restored); instead the second
+  quad of the cross LAYS DOWN across the crown when the camera is high over the tree (land_impostor.gdshader top_on, to_cam.y 0.45-0.7, dithered mapping change). 4 tris.
+- Related: test_popin_w133 PASS, test_touch_buttons_r7 PASS, test_w127_critic PASS, test_landscape_dressing PASS (before the lay-down change: rerun).
+- eye_alt eased (delta*3): a bridge end under a driven car snapped grass bands (8 pops LOW driving) -> 0.
+- FINAL checks (this tree): test_popin_forest_w134 PASS / _b PASS (0 pops on foot 117/97 m, drive 249 m, fly 402 m); W134V_OLD=1 LOW FAIL 358/535/525.
+  test_air_clear_w134 PASS / _b PASS; OLD (both switches) FAIL 3 (LOW) / 4 (MED). test_landscape_dressing PASS (50.4k/115.8k/207.9k < 65k/120k/210k), test_outskirts_sites PASS,
+  test_popin_w133 PASS, test_touch_buttons_r7 PASS, test_w127_critic PASS.
+- Frames: docs/sprint/review_w134/w134_air_{low,med}_{forest,city}_{50,150,400}m_{before,after}.jpg + sheets (looked at).
 NEXT
-1. Before/after frames LOW+MED -> docs/sprint/review_w134/ (bot_w134_air.gd, views forest (-2440,-600) north, city (900,900) NW at 50/150/400 m).
-2. Rerun forest tests + related tests (popin_w133, landscape_dressing, outskirts_sites, w127_critic, touch_buttons_r7); perf gate at the end (max twice).
+(done) report. HANDOFF section written. Nothing committed (integrators commit).
 DECISIONS
+- Switches: W134V_OLD=1 vegetation (live fades, impostor air reach / lay-down / grow, refill thread, city-skip fix); W134H_OLD=1 haze cap (Weather.air_cap) + city window air grow.
+- Global shader param `veg_eye` (vec4, LandClimate.ensure). Dev probes: tests/dev_w134_forest_find.gd, dev_w134_city_count.gd, dev_w134_vegtris.gd; bot tests/bot_w134_air.gd.
 TESTS AND PERF
+- PERF_CHECK=1 tools/perf_report.sh 0 1 2 (run 1 of max 2, load 5-9 from other agents): LOW draws=71 total=92 prims=139k death=107 OK; MED 93/124 prims=274k death=142 OK;
+  HIGH 106/141 prims=378k death=157 OK. AIR LOW PASS (flight 102 draws 149k prims, heli 105). AIR MED did not finish (heli 134 / 151 ok, every view inside); AIR HIGH first half
+  PASS, second half did not finish (jet 122, heli 139 inside). Rerun alone (AIR_VIEWS=tank9,flight tools/air_perf.sh 1 2): MED tank9 109 / flight 112 draws (169k prims) PASS; HIGH tank9 125 / flight 130 (219k) PASS.
 OPEN PROBLEMS
+- Forest from 400 m still sparse (impostor reach max 700/850/1000 m with linear thinning); the city's props (lamps, AC) still vanish with camera height (w124 height_fade).
+- Driving test car sometimes stops dead on road 10 near (-1590,-247) (MED, not traced; the check needs > 30 m).

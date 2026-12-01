@@ -89,6 +89,11 @@ const SETS: Array = [
 	[&"en_spike", &"energy", &"shot_espike", &"wm_cell", &"wt_small", &"wr_energy", &"we_energy", 0.0],
 	[&"en_exotic", &"energy", &"shot_v3_exotic", &"wm_charge", &"wt_medium", &"wr_energy", &"we_energy", 0.0],
 	[&"en_arc", &"energy", &"shot_arc", &"wm_cell", &"wt_small", &"wr_energy", &"we_energy", 0.0],
+	# w134-weapons (owner round 9): the four energy weapons, own synthesis (tools/audio/make_w134_energy.py)
+	[&"en_solar", &"energy", &"shot_w134_solar", &"wm_cell", &"wt_dry", &"wr_energy", &"we_energy", -1.0],
+	[&"en_hex", &"energy", &"shot_w134_hex", &"wm_w134_hexcharge", &"wt_dry", &"wr_energy", &"we_energy", -0.5],
+	[&"en_fang", &"energy", &"shot_w134_fang", &"wm_w134_lunge", &"wt_dry", &"wr_energy", &"we_energy", 0.0],
+	[&"en_zenith", &"energy", &"shot_w134_zenith", &"wm_w134_zcharge", &"wt_medium", &"wr_energy", &"we_energy", 0.0],
 	# quantum
 	[&"qt_flux", &"quantum", &"shot_v3_quantum", &"wm_charge", &"wt_dry", &"wr_energy", &"we_energy", 0.0],
 	[&"qt_blink", &"quantum", &"shot_qblink", &"wm_charge", &"wt_dry", &"wr_energy", &"we_energy", 0.0],

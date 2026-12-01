@@ -284,7 +284,14 @@ DV("orbital", "strike", "ceramic", style="beacon", variant=3)
 DV("st_emp", "strike", "ceramic", style="tablet", variant=2)
 DV("st_supply", "strike", "desert", style="beacon", variant=1)
 
+# ------------------------------------------------------------------------------------------------------------------------------------------ wave 134: the four energy weapons of owner round 9 (wenergy134.py)
+put("w_solar", "w134", "quantum", "energy", model="solar", poly="black", accent="orange")
+put("w_hex", "w134", "quantum", "pistol", model="hex", poly="slate", accent="violet")
+put("w_fang", "w134", "quantum", "melee", model="fang", poly="black", accent="red", blade=0.78, hilt=0.24)
+put("w_zenith", "w134", "quantum", "sniper", model="zenith", poly="white", accent="teal")
+
 MISSING = [r["id"] for r in INDEX if r["id"] not in S]
 EXTRA = [k for k in S if k not in BY_ID]
 if MISSING or EXTRA:
     raise SystemExit("weapon_specs: missing %s, unknown %s" % (MISSING, EXTRA))
+

@@ -112,7 +112,7 @@ static func _load() -> void:
 	_imp_tex = load(IMPOSTOR_PATH) as Texture2D
 	_imp_mesh = _make_cross()
 	_meshes["imp"] = _imp_mesh
-	_tris["imp"] = 6
+	_tris["imp"] = 4
 	for i in SPECIES.size():
 		var sp: String = SPECIES[i]
 		if not _meta.has(sp) or (_meta[sp] as Dictionary).is_empty():
@@ -258,21 +258,12 @@ static func _count(m: Mesh) -> int:
 
 
 ## Two crossed unit quads (x in -0.5..0.5, y in 0..1): COLOR.r selects the baked view, UV 0..1 spans the cell.
-## w134-world: plus a HORIZONTAL card across the crown (COLOR.g = 1, at TOP_Y of the height): seen from the air the two upright quads are edge-on and the far forest vanished;
-## the top card draws the crown seen from above (land_impostor.gdshader maps the side view radially onto it). Collapsed by the shader unless its `top_on` is 1 (VegetationWorld; W134V_OLD=1 keeps it 0).
-const TOP_Y := 0.62
-
 static func _make_cross() -> ArrayMesh:
-	var ty := TOP_Y
-	var pos := PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(0.5, 1, 0), Vector3(-0.5, 1, 0), Vector3(0, 0, -0.5), Vector3(0, 0, 0.5), Vector3(0, 1, 0.5), Vector3(0, 1, -0.5),
-		Vector3(-0.5, ty, -0.5), Vector3(0.5, ty, -0.5), Vector3(0.5, ty, 0.5), Vector3(-0.5, ty, 0.5)])
-	var nrm := PackedVector3Array([Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 0),
-		Vector3(0, 1, 0), Vector3(0, 1, 0), Vector3(0, 1, 0), Vector3(0, 1, 0)])
-	var uv := PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0),
-		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
-	var col := PackedColorArray([Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(1, 0, 0, 1), Color(1, 0, 0, 1), Color(1, 0, 0, 1), Color(1, 0, 0, 1),
-		Color(0, 1, 0, 1), Color(0, 1, 0, 1), Color(0, 1, 0, 1), Color(0, 1, 0, 1)])
-	var idx := PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11])
+	var pos := PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(0.5, 1, 0), Vector3(-0.5, 1, 0), Vector3(0, 0, -0.5), Vector3(0, 0, 0.5), Vector3(0, 1, 0.5), Vector3(0, 1, -0.5)])
+	var nrm := PackedVector3Array([Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 0)])
+	var uv := PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+	var col := PackedColorArray([Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(0, 0, 0, 1), Color(1, 0, 0, 1), Color(1, 0, 0, 1), Color(1, 0, 0, 1), Color(1, 0, 0, 1)])
+	var idx := PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pos

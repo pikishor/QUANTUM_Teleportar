@@ -4,7 +4,7 @@ extends RefCounted
 ## vehicle rule of PlayerWeapon: 9 x damage / 14 per hit) and a boss (overseer of chapter 3 on NORMAL), and the dps next to the carbine. Run: tools/test.sh tests/dev_w134_ttk.gd
 
 const SHOW: Array[StringName] = [&"pistol", &"magnum", &"revolver", &"flux", &"vector", &"carbine", &"ranger", &"battle", &"marksman", &"dmr", &"scatter", &"breacher", &"rail", &"bolt", &"amr", &"lance",
-	&"lmg", &"minigun", &"blade", &"katana", &"knife", &"eplasma", &"erepeat", &"ebeam", &"eblade", &"railgun", &"chaingun", &"pl_rifle", &"ch_pistol", &"en_blade", &"bm_rifle"]
+	&"lmg", &"minigun", &"blade", &"katana", &"knife", &"eplasma", &"erepeat", &"ebeam", &"eblade", &"railgun", &"chaingun", &"w_solar", &"w_hex", &"w_fang", &"w_zenith"]
 
 
 func run(_host: Node) -> void:

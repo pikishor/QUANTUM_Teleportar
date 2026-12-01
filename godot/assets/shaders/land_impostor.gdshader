@@ -19,7 +19,8 @@ uniform float grow_at = 58.0;
 uniform float grow_keep = 0.5;
 uniform float air_k = 0.0;                 // w134-world: metres of impostor range per metre of the eye's height (0 = off)
 uniform float air_max = 0.0;
-uniform float top_on = 0.0;               // w134-world: 1 = the horizontal top card is drawn (VegetationWorld; 0 = collapsed, the old crossed cards only)
+uniform float top_on = 0.0;               // w134-world: 1 = the second quad lays down across the crown when seen from above (VegetationWorld; 0 = the old cross)
+const float TOP_Y = 0.62;
 uniform vec3 night_grade = vec3(0.55, 0.62, 0.85);
 uniform float snow_start = 230.0;
 uniform float snow_full = 330.0;
@@ -29,7 +30,7 @@ varying float v_rnd;
 varying float v_fade;
 varying float v_in;
 varying vec4 v_cell;                        // w134-world: the side view's cell (offset, size in atlas UV) for the top card
-varying float v_top;                        // 1 on the horizontal top card (LandKit._make_cross)
+varying float v_top;                        // how far the second quad has laid down (0 standing, 1 flat across the crown)
 varying vec2 v_local;
 varying float v_snow;
 
@@ -41,6 +42,18 @@ void vertex() {
 	float air_shift = air_u <= 1.0 ? min(veg_alt() * air_k, air_max) * (1.0 - air_u) : 0.0;
 	v_fade = veg_gone_s(INSTANCE_CUSTOM.g, MODEL_MATRIX[3].xyz, air_shift);
 	v_in = veg_in(INSTANCE_CUSTOM.a, MODEL_MATRIX[3].xyz);
+	v_top = 0.0;
+	v_local = vec2(0.0);
+	if (top_on > 0.5 && COLOR.r > 0.5) {
+		// w134-world: seen from above (the camera high over this tree) the second quad lays down across the crown at TOP_Y of the height: from the air the cross was
+		// edge-on and the far forest vanished. Same 4 triangles; it stands up again as the view comes down to the side.
+		vec3 to_cam = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+		float k = smoothstep(0.45, 0.7, to_cam.y);
+		v_local = vec2(VERTEX.y, VERTEX.z + 0.5);
+		VERTEX = mix(VERTEX, vec3(VERTEX.y - 0.5, TOP_Y, VERTEX.z), k);
+		NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), k));
+		v_top = k;
+	}
 	// w134-world: a kept far tree (INSTANCE_CUSTOM.r <= grow_keep) grows SMOOTHLY into its bigger impostor over the 60 m past grow_at (the forest keeps its mass with fewer cards)
 	if (grow > 0.0 && v_rnd <= grow_keep && veg_eye.w > 0.5) {
 		VERTEX *= 1.0 + grow * smoothstep(grow_at, grow_at + 60.0, veg_dist(MODEL_MATRIX[3].xyz));
@@ -50,31 +63,25 @@ void vertex() {
 	float row = floor(idx / cols);
 	v_uv = (vec2(col, row) * cell_px + clamp(UV, vec2(0.012), vec2(0.988)) * cell_px) / atlas_px;
 	v_cell = vec4(vec2(col, row) * cell_px / atlas_px, cell_px / atlas_px);
-	v_top = COLOR.g;
-	v_local = UV;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	float lever = VERTEX.y * VERTEX.y;
 	float w = wind.z;
 	VERTEX.x += sway * lever * (0.2 + 0.9 * w) * lc_gust(root, v_rnd, TIME) * (wind.x * 0.7 + 0.3) * 2.0;
 	v_snow = smoothstep(snow_start, snow_full, (MODEL_MATRIX * vec4(VERTEX, 1.0)).y);
-	if (veg_all_gone(v_fade, v_in) || (COLOR.g > 0.5 && top_on < 0.5)) {
+	if (veg_all_gone(v_fade, v_in)) {
 		VERTEX = vec3(0.0);                                              // w134-world: nothing left to draw: collapse (no fragments)
 	}
 }
 
 void fragment() {
 	vec2 uv = v_uv;
-	if (v_top > 0.5) {
+	if (v_top > 0.0 && lc_ign(FRAGCOORD.xy + vec2(17.0, 5.0)) < v_top) {       // a dithered change of the mapping while the card lays down
 		// the crown from above: the side view mapped radially (the middle of the card = the top of the crown, the rim = its widest part); fades in as the view looks down on it
 		vec2 q = v_local - 0.5;
 		float r = length(q) * 2.0;
 		uv = v_cell.xy + clamp(vec2(0.5 + q.x * 0.95, 0.04 + r * 0.5), vec2(0.012), vec2(0.988)) * v_cell.zw;
 	}
 	vec4 t = texture(imp, uv);
-	if (v_top > 0.5) {
-		float down = abs(dot(normalize(VIEW), (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-		t.a *= smoothstep(0.08, 0.3, down);
-	}
 	float dither = lc_ign(FRAGCOORD.xy);
 	bool gone = veg_pixel_gone(v_fade, v_in, dither);                         // w134-world: live distance dissolve (veg_fade.gdshaderinc)
 	if (t.a < cutoff || gone) {

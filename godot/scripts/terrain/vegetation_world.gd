@@ -238,9 +238,11 @@ func _publish_eye(delta: float) -> void:
 		else:
 			_vel = _vel.lerp(step / delta, clampf(delta * 10.0, 0.0, 1.0))
 			_vy = lerpf(_vy, (f.y - _last_eye.y) / delta, clampf(delta * 10.0, 0.0, 1.0))
+	var jumped := not _last_eye.is_finite() or Vector2(f.x - _last_eye.x, f.z - _last_eye.z).length() > 40.0
 	_last_eye = f
 	eye = f
-	eye_alt = maxf(f.y - maxf(TerrainHeight.height_at(f.x, f.z), 0.0), 0.0)
+	var raw_alt := maxf(f.y - maxf(TerrainHeight.height_at(f.x, f.z), 0.0), 0.0)
+	eye_alt = raw_alt if jumped else lerpf(eye_alt, raw_alt, clampf(delta * 3.0, 0.0, 1.0))     # eased: a bridge's end or a cliff edge under the hero must not snap the bands
 	RenderingServer.global_shader_parameter_set(&"veg_eye", Vector4(f.x, f.y, f.z, 0.0 if OLD_W134 else 1.0 + eye_alt))
 
 

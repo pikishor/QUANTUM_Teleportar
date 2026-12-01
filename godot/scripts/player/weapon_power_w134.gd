@@ -8,14 +8,16 @@ extends RefCounted
 ## Bosses keep their length: Difficulty.boss_hp gains BOSS_HP_K (bosses may get more health, never fewer phases). W134W_OLD=1 switches all of it off (the old numbers, for the failing check).
 
 const BOOST := 1.25
-const WEAK_BELOW := 0.85
+const WEAK_BELOW := 0.88
 const WEAK_TO := 0.95
-const WEAK_MAX := 1.35
+const WEAK_MAX := 2.0
 const HEAVY_K := 1.2
 const HEAVY_CAP := 1.6
 const BOSS_HP_K := 1.1
 ## The heavy hitters of the old roster: one big round, a slow cycle.
 const HEAVY: Array[StringName] = [&"magnum", &"revolver", &"amr", &"bolt", &"railgun", &"rail", &"scatter", &"sawn", &"xbow", &"emaul"]
+## Weapons that already drop a trooper with one round and keep their numbers.
+const KEEP: Array[StringName] = [&"lance"]
 ## The damage keys of the mechanics that scale with the round.
 const KEYS: Array[String] = ["damage", "crit", "blast_damage", "splash_dmg", "stick_dmg", "shock_dmg"]
 ## The hero accuracy of the base roster (BalanceModel.ACC0 is the source; read here without touching BalanceModel while WeaponDefs builds).
@@ -36,6 +38,10 @@ static func off() -> bool:
 	return OS.get_environment(OFF_ENV) == "1"
 
 
+static func carbine_k() -> float:
+	return 1.0 if off() else BOOST
+
+
 static func blast_k() -> float:
 	return 1.0 if off() else BOOST
 
@@ -52,6 +58,10 @@ static func apply(defs: Dictionary, acc: Dictionary) -> Dictionary:
 	var out := {}
 	for id: StringName in defs:
 		var d: Dictionary = (defs[id] as Dictionary).duplicate()
+		if KEEP.has(id):                                                     # already a one-shot weapon: it keeps its numbers
+			out[id] = d
+			factors[id] = 1.0
+			continue
 		var f := BOOST
 		if not d.has("bid") and base > 0.0:
 			var r := _dps(d, float(acc.get(id, 0.5))) / base
