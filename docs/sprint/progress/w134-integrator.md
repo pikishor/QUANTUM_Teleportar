@@ -21,3 +21,4 @@ Base: origin/main 7f7c0694. Scratch: /tmp/claude-0/-home-user-QUANTUM-Teleportar
 - visual_qa 27/27 PASS, latest.png looked at (normal). Next: final touch reruns (scratchpad final/)
 - final reruns 12/13 PASS, interior_tasks_ui 1 flaky (officer walk) then 2 PASS. HANDOFF sections written. Next: commit + push
 - committing (local main), then push
+- DONE: commit 3c5de6db pushed to origin/main (log line left uncommitted after the commit)
