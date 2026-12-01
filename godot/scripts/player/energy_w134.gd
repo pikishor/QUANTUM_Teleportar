@@ -133,6 +133,8 @@ static func tap_lunge(w: PlayerWeapon, aiming: bool) -> bool:
 			continue
 		if off.normalized().dot(fwd) < float(w.def.get("lunge_cone", 0.8)):
 			continue
+		if TowerFloors.critic134 and (absf(c.y - (origin.y + 1.0)) > 1.8 or not PlayerWeapon.melee_reach_clear(p, e as Node3D, c)):
+			continue                     # w134-critic: never at a man on the floor below / above or behind a wall (the hero dashed across his floor at a man under it)
 		best = e as Node3D
 		best_d = dist
 	if best == null:

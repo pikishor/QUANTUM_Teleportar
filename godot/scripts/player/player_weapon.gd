@@ -1559,6 +1559,19 @@ func _chain(first: Node, at: Vector3, k: float) -> void:
 
 
 ## One melee swing: the next step of the 3-hit combo (the third is the finisher, a bigger hit with more stagger). Hits every enemy in reach inside the cone in front of the camera.
+## w134-critic: can a blow from the hero reach `e` (centre c)? A clear world line from his chest to its centre or to its head (a man behind waist-high cover is still in reach).
+static func melee_reach_clear(p: Player, e: Node3D, c: Vector3) -> bool:
+	var space := p.get_world_3d().direct_space_state
+	var from := p.global_position + Vector3(0.0, 1.2, 0.0)
+	for to: Vector3 in [c, c + Vector3(0.0, 0.6, 0.0)]:
+		var q := PhysicsRayQueryParameters3D.create(from, to, Game.L_WORLD)
+		q.exclude = [p.get_rid()]
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or hit["collider"] == e:
+			return true
+	return false
+
+
 func _melee_swing(aiming: bool, mult := 1.0, reach_add := 0.0) -> int:
 	var p := _player
 	mech.on_shoot()
@@ -1588,6 +1601,8 @@ func _melee_swing(aiming: bool, mult := 1.0, reach_add := 0.0) -> int:
 		var off := Vector3(c.x - origin.x, 0.0, c.z - origin.z)
 		var dist := off.length() - _radius_of(e)
 		if dist > reach or (dist > 1.2 and off.normalized().dot(fwd) < float(def["cone"])):
+			continue
+		if TowerFloors.critic134 and not melee_reach_clear(p, e as Node3D, c):      # w134-critic: never through a floor, a ceiling or a wall (a katana killed men on the floors above and below)
 			continue
 		_melee_hit(e, c, k, finisher)
 		n += 1

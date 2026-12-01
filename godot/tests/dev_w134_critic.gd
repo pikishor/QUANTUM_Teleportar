@@ -43,6 +43,7 @@ func run(h: Node) -> void:
 		DirAccess.make_dir_recursive_absolute(shots)
 	q = int(OS.get_environment("C_Q")) if OS.get_environment("C_Q") != "" else 0
 	tag = ["LOW", "MED", "HIGH"][q]
+	tree.root.size = Vector2i(1200, 540)          # the phone's aspect (2400x1080 at half size)
 	L = Lib.new()
 	await L.start(h)
 	Game.set_quality(q)
@@ -51,6 +52,7 @@ func run(h: Node) -> void:
 		city.day_night.frozen = true
 		city.day_night.set_hour(13.0)
 	TestMode.set_weather("CLEAR")
+	Game.state_changed.connect(func(st: StringName) -> void: print("   STATE -> %s at %s (stick held %s)" % [st, L.p.global_position if L.p != null else Vector3.ZERO, L.fg.held.has(0)]))
 	b = B.new()
 	b.L = L
 	var phases := (OS.get_environment("C_PHASES") if OS.get_environment("C_PHASES") != "" else "bld,forest,air,guns").split(",")
@@ -62,6 +64,10 @@ func run(h: Node) -> void:
 			"forest": await _forest()
 			"air": await _air()
 			"guns": await _guns()
+			"lurk": await _lurk()
+			"track": await _track()
+			"lunge": await _lunge()
+			"lobby": await _lobby()
 		note("phase %s done in %.0f s wall" % [ph, (Time.get_ticks_msec() - tp) / 1000.0])
 	note("all done in %.0f s wall" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("==== CRITIC SUMMARY %s ====" % tag)
@@ -107,6 +113,8 @@ func _buildings() -> void:
 	var list := _pick()
 	var fought := false
 	for i in list.size():
+		if OS.get_environment("C_ONLY") != "" and str(i) != OS.get_environment("C_ONLY"):
+			continue
 		var tw: Dictionary = list[i]
 		var lot: CityLayout.Lot = tw["lot"]
 		var lv: PackedFloat32Array = b._levels(tw)
@@ -183,7 +191,8 @@ func _buildings() -> void:
 			L.fg.look(300.0, 0.0, 6)
 			await L.f(6)
 			await shot("%s_roof_%d" % [nm, s])
-	await _cars(list)
+	if OS.get_environment("C_ONLY") == "":
+		await _cars(list)
 
 
 func _near_foes(r: float) -> Array:
@@ -263,6 +272,13 @@ func _trace(pts: Array) -> void:
 		var cn := "-"
 		if col != null:
 			cn = "%s n%s at %s" % [(col.get_collider() as Node).name if col.get_collider() is Node else "?", col.get_normal().snapped(Vector3.ONE * 0.01), col.get_position().snapped(Vector3.ONE * 0.01)]
+		var tc := L.fg.tc
+		var at_stick := []
+		for bb: Dictionary in TouchControls.BUTTONS:
+			if tc.button_visible(bb) and (L.fg.held.get(0, Vector2.ZERO) as Vector2).distance_to(tc._button_center(bb)) < 120.0:
+				at_stick.append("%s@%s" % [bb["action"], tc._button_center(bb)])
+		print("   TRACE buttons near the stick: %s" % str(at_stick))
+		print("   TRACE input: stick_id %s held %s card %s state %s ui_hover %s" % [tc.get(&"_stick_id"), L.fg.held, CrateReveal.is_showing(), Game.state, tree.root.gui_get_hovered_control() if tree.root.has_method(&"gui_get_hovered_control") else "-"])
 		print("   TRACE to %s: hero %s vel %s floor %s fwd_in %.2f trav %s cover %s crouch %s yaw_err %.2f col %s" % [q.snapped(Vector3.ONE * 0.01), L.p.global_position.snapped(Vector3.ONE * 0.01), L.p.velocity.snapped(Vector3.ONE * 0.01), L.p.is_on_floor(), Input.get_action_strength(&"move_forward"), L.p.traversal.kind, L.p.cover.in_cover if "cover" in L.p else "?", L.p.cover.crouching if "cover" in L.p else "?", wrapf(Lib.yaw_to(L.p.global_position, q) - L.p.camera_rig.yaw, -PI, PI), cn])
 	L.fg.stick(Vector2.ZERO)
 
@@ -333,6 +349,157 @@ func _cars(list: Array) -> void:
 		await L.f(30)
 		vm._release(car)
 		await L.f(3)
+
+
+## Where the armed men go from their spawn (office lot of the pick, index C_ONLY or 1): uv + walker_blocks every 0.25 s while the hero climbs.
+func _track() -> void:
+	var list := _pick()
+	var i := int(OS.get_environment("C_ONLY")) if OS.get_environment("C_ONLY") != "" else 1
+	var tw: Dictionary = list[i]
+	var ff := TowerFloors.foe_floor_of(tw)
+	var d: Dictionary = b._city_door(tw)
+	var gpos: Vector3 = d["pos"]
+	var pts: Array = b._path(tw, maxi(ff - 1, 0))
+	await L.tp(gpos, Lib.yaw_to(gpos, pts[0]))
+	var done := [false]
+	var tracker := func() -> void:
+		var last := {}
+		while not done[0]:
+			await L.secs(0.25)
+			for f in TowerFloors.instance.people()["foes"]:
+				var fd := f as Drone
+				var gp := fd.global_position
+				var uv := TowerFloors.uv_of(tw, gp)
+				var wb := TowerFloors.walker_blocks(Vector3(gp.x, gp.y + 1.0, gp.z))
+				var key := fd.get_instance_id()
+				var s := "%s %s" % [uv.snapped(Vector2.ONE * 0.1), wb]
+				if last.get(key, "") != s:
+					last[key] = s
+					print("   FOE %d uv %s y %.2f blocked %s cover_state %s" % [key % 1000, uv.snapped(Vector2.ONE * 0.1), gp.y, wb, fd.get(&"_cover_state")])
+	tracker.call()
+	await b._follow(pts, "climb")
+	await L.secs(10.0)
+	done[0] = true
+	await L.secs(0.5)
+
+
+## The camera in the lobby at the stair door (the review frames showed a grey wall and no hero there).
+func _lobby() -> void:
+	var list := _pick()
+	for i in list.size():
+		var tw: Dictionary = list[i]
+		var d: Dictionary = b._city_door(tw)
+		var gpos: Vector3 = d["pos"]
+		var pts: Array = b._path(tw, 1)
+		await L.tp(gpos, Lib.yaw_to(gpos, pts[0]))
+		for k in 3:
+			await b._follow([pts[k]], "in")
+			await L.f(20)
+			var cam := L.p.camera_rig.camera
+			var hp := L.p.global_position
+			var space := L.p.get_world_3d().direct_space_state
+			var q := PhysicsRayQueryParameters3D.create(cam.global_position, hp + Vector3(0, 1.2, 0), Game.L_WORLD)
+			var hit := space.intersect_ray(q)
+			var pq := PhysicsPointQueryParameters3D.new()
+			pq.position = cam.global_position
+			pq.collision_mask = Game.L_WORLD
+			var inside := space.intersect_point(pq, 2)
+			note("lobby b%d pt%d: hero %s cam %s dist %.2f uv_cam %s body visible %s, lens->hero blocked by %s, lens inside %s" % [i, k, hp.snapped(Vector3.ONE * 0.01), cam.global_position.snapped(Vector3.ONE * 0.01), cam.global_position.distance_to(hp + Vector3(0, 1.2, 0)), TowerFloors.uv_of(tw, cam.global_position).snapped(Vector2.ONE * 0.01), L.p.body.visible if L.p.body != null else "?", (hit["collider"] as Node).name if not hit.is_empty() else "-", (inside[0]["collider"] as Node).name if not inside.is_empty() else "-"])
+		await shot("lobby_b%d" % i)
+
+
+## The blade through floors and walls: the hero on floor 1 of a building, a frozen trooper on the street floor below him (5 m ahead), one on the floor above, one behind the outer wall.
+func _lunge() -> void:
+	var list := _pick()
+	var tw: Dictionary = list[2]
+	var lv: PackedFloat32Array = b._levels(tw)
+	var d: Dictionary = b._city_door(tw)
+	var gpos: Vector3 = d["pos"]
+	var pts: Array = b._path(tw, 2)
+	await L.tp(gpos, Lib.yaw_to(gpos, pts[0]))
+	await b._follow(pts, "floor 2")
+	var stand := TowerFloors.at(tw, TowerFloors.LAND * 0.5 + 3.0, TowerFloors.SHAFT_W + 2.5, lv[2])
+	await b._step(stand, 6.0)
+	var em := Game.enemies as EnemyManager
+	WeaponDefs.hero_mode = true
+	for case in [["below", lv[1] - lv[2], 5.0, &"w_fang"], ["level", 0.0, 5.0, &"w_fang"], ["above", lv[3] - lv[2], 1.5, &"w_fang"], ["below_katana", lv[1] - lv[2], 1.4, &"katana"], ["above_katana", lv[3] - lv[2], 1.4, &"katana"]]:
+		em.clear()
+		L.p.weapon.switch_to(case[3], true)
+		await L.secs(0.8)
+		var fwd := Vector3(-sin(L.p.camera_rig.yaw), 0, -cos(L.p.camera_rig.yaw))
+		var at: Vector3 = L.p.global_position + fwd * float(case[2]) + Vector3(0, float(case[1]), 0)
+		var foe := em.spawn(&"operative", at, false)
+		foe.set_physics_process(false)
+		await L.f(3)
+		var hp0 := foe.hp
+		var p0 := L.p.global_position
+		var l0 := EnergyW134.lunges
+		var c0 := L.p.weapon.combo_hits
+		var pressed := true
+		for k in 3:
+			pressed = pressed and L.fg.press(6, &"fire")
+			await L.f(3)
+			L.fg.up(6)
+			await L.secs(0.7)
+		note("  swings %d (FIRE on screen %s, weapon %s)" % [L.p.weapon.combo_hits - c0, pressed, L.p.weapon.current])
+		note("lunge %s (%s): foe feet y %.1f vs hero %.1f, %.1f m ahead: lunges +%d, hero moved %.1f m, foe hp %.0f -> %.0f" % [case[0], case[3], foe.global_position.y, L.p.global_position.y, case[2], EnergyW134.lunges - l0, L.p.global_position.distance_to(p0), hp0, foe.hp if is_instance_valid(foe) else -1.0])
+		L.p.global_position = p0
+		await L.f(3)
+	em.clear()
+
+
+## The hero waits in the stairwell one floor under the armed men (a player who stops on the stairs): where do they go, can they be shot, can they shoot?
+func _lurk() -> void:
+	var list := _pick()
+	var tf := TowerFloors.instance
+	for i in list.size():
+		var tw: Dictionary = list[i]
+		var ff := TowerFloors.foe_floor_of(tw)
+		if ff < 2:
+			continue
+		var lv: PackedFloat32Array = b._levels(tw)
+		var d: Dictionary = b._city_door(tw)
+		var gpos: Vector3 = d["pos"]
+		var pts: Array = b._path(tw, ff)
+		await L.tp(gpos, Lib.yaw_to(gpos, pts[0]))
+		var ok: bool = await b._follow(pts.slice(0, 3 + 5 * (ff - 1)), "to the floor under the men")
+		var nm := "lurk%d_%s" % [i, tw["kind"]]
+		note("%s: on floor %d (ok %s) under the men of floor %d; waiting 25 s in the stairwell" % [nm, ff - 1, ok, ff])
+		Game.heat = 2.0
+		var space := L.p.get_world_3d().direct_space_state
+		var inwall := 0
+		var inshaft := 0
+		var seen := 0
+		var hp0 := L.p.hp
+		TestMode.god = false
+		L.p.max_hp = 5000.0
+		L.p.hp = 5000.0
+		for k in 50:
+			await L.secs(0.5)
+			for f in tf.people()["foes"]:
+				var fd := f as Drone
+				var c := fd.center()
+				var pq := PhysicsPointQueryParameters3D.new()
+				pq.position = c
+				pq.collision_mask = Game.L_WORLD
+				var hits := space.intersect_point(pq, 4)
+				var uv := TowerFloors.uv_of(tw, c)
+				var shaft := uv.x > -0.05 and uv.x < TowerFloors.LIFT_BAY.end.x + 0.05 and uv.y > -0.05 and uv.y < TowerFloors.SHAFT_W + TowerFloors.SW_T + 0.05 and c.y < TowerFloors.top_of(tw)
+				if not hits.is_empty():
+					inwall += 1
+					if inwall <= 4:
+						note("  %s t %.1f: a foe's centre is INSIDE %s at %s (uv %s, feet y %.2f)" % [nm, k * 0.5, (hits[0]["collider"] as Node).name, c.snapped(Vector3.ONE * 0.1), uv.snapped(Vector2.ONE * 0.1), fd.global_position.y])
+				if shaft:
+					inshaft += 1
+					if inshaft <= 4:
+						note("  %s t %.1f: a foe is in the stairwell / lift block at %s (uv %s, feet y %.2f)" % [nm, k * 0.5, c.snapped(Vector3.ONE * 0.1), uv.snapped(Vector2.ONE * 0.1), fd.global_position.y])
+				if c.distance_to(L.p.global_position) < 6.0:
+					seen += 1
+		note("  %s: foe samples inside a wall %d, in the stairwell %d, within 6 m %d; hero lost %.0f hp" % [nm, inwall, inshaft, seen, 5000.0 - L.p.hp])
+		await shot(nm)
+		TestMode.god = true
+		L.p.hp = L.p.max_hp
+		Game.heat = 0.0
 
 
 # ---------------------------------------------------------------------------------------------------------------------- forest
@@ -426,6 +593,7 @@ func _guns() -> void:
 	seed(134)
 	olds.shuffle()
 	ids.append_array(olds.slice(0, 20))
+	WeaponDefs.hero_mode = true
 	await L.tp(Vector3(12.0, 0.5, 40.0), 0.0)
 	var space := L.p.get_world_3d().direct_space_state
 	for id in ids:

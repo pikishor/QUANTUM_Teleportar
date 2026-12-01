@@ -59,6 +59,7 @@ static var critic_on := true
 static var shell_facade := OS.get_environment("W128CI_OLD") != "1"      ## w128-ci: the outer walls of an open tower shell are FACADES for the camera (CameraRig._is_facade reads shapes named Building*): before, a hero with his back to a tower lost the see-through-the-facade arm the moment the shell opened, and the lens snapped into his shoulder (test_hud_camera_final "walking off the wall", CI 46059341693). W128CI_OLD=1 = off
 static var crit_on := OS.get_environment("W122C_OLD") != "1"        ## w122-critic: the house hall's separator walls kept off the street door path, etc. (W122C_OLD=1 in tests/test_doors_w122c.gd: off)
 static var w134 := OS.get_environment("W134_OLD") != "1"         ## w134-buildings (owner round 8 item 4, "inside a building I still just see one room"): W134_OLD=1 = the wave 133 buildings
+static var critic134 := OS.get_environment("W134C_OLD") != "1"   ## w134-critic: W134C_OLD=1 = every fix of the wave 134 review off (men in the lift block, top group spawn, melee through floors)
                                  ## (a walk-in tower kept a glowing USE door into ONE room on its other face; offset / stepped / tiered / landmark / podium lots were USE rooms only;
                                  ## armed men on the top floor only; no ladders, no warehouse or shop-with-flats kinds)
 static var rooms_on := true      ## w122-rooms: W122_OLD=1 in the checks = the wave 121 towers (core towers only, bare rooms, stairwell windows, no people)     ## w121-critic: W121_CRITIC_OLD=1 in the checks = the builders' code (enemies on the street under the floors, through the walls)
@@ -486,17 +487,20 @@ static func blocks(p: Vector3) -> bool:
 ## w134: the inner walls of the open building for enemies and their bolts (they do not use its colliders): the stairwell and lift block, and the solid room walls and
 ## furniture of the floors built around the hero. A foe hid INSIDE the stairwell's wall and the hero's rounds hit the wall (tests/test_buildings_w134.gd fight); room walls
 ## are cover now. Not for the hero (safe_spot must keep him on the stairs) nor for the outer shell (blocks()).
-static func walker_blocks(p: Vector3) -> bool:
+## w134-critic: `r` > 0 = a walker of that radius centred on p (its whole body, not one point): the leading-corner test of Drone._step let a man moving diagonally slip past a
+## block's corner into the stairwell / lift block, and the block ended 0.05 m short of the lift's side wall (to end + 0.2), so men stood in it: unshootable, their bolts died at once.
+static func walker_blocks(p: Vector3, r := 0.0) -> bool:
 	if not w134 or instance == null or instance._cur.is_empty():
 		return false
 	var tw: Dictionary = instance._cur
 	if p.y < 0.0 or p.y >= top_of(tw) or not inside(p):
 		return false
 	var uv := uv_of(tw, p)
-	if uv.x > -0.05 and uv.x < LIFT_BAY.end.x + 0.05 and uv.y > -0.05 and uv.y < SHAFT_W + SW_T + 0.05:
+	var lift_end := LIFT_BAY.end.x + (0.2 if critic134 else 0.05)
+	if uv.x > -0.05 - r and uv.x < lift_end + r and uv.y > -0.05 - r and uv.y < SHAFT_W + SW_T + 0.05 + r:
 		return true
 	for b: Array in instance._solid:
-		if p.y >= float(b[1]) and p.y <= float(b[2]) and (b[0] as Rect2).has_point(uv):
+		if p.y >= float(b[1]) and p.y <= float(b[2]) and (b[0] as Rect2).grow(r).has_point(uv):
 			return true
 	return false
 
@@ -943,8 +947,11 @@ func _people(in_now: bool) -> void:
 		var iv := inner_v(tw)
 		_foes.append(null)                 # tried once per opening (a full enemy cap does not retry every scan)
 		_top_tried = true
+		var tv := SHAFT_W + 1.6 + (iv - SHAFT_W - 9.0) * 0.5
+		if critic134:
+			tv = clampf(tv, SHAFT_W + SW_T + 1.0, maxf(iv - 1.5, SHAFT_W + SW_T + 1.0))     # w134-critic: a narrow building (iv < 11.6) put this group INSIDE the stairwell / lift block
 		for f in ([] if w134 and foe_floor == top else [0.55, 0.85]):
-			var d := (Game.enemies as EnemyManager).spawn(&"operative", at(tw, iu * f, SHAFT_W + 1.6 + (iv - SHAFT_W - 9.0) * 0.5, _levels[top]), false)
+			var d := (Game.enemies as EnemyManager).spawn(&"operative", at(tw, iu * f, tv, _levels[top]), false)
 			if d != null:
 				_foes.append(d)
 	for c in _actors:
