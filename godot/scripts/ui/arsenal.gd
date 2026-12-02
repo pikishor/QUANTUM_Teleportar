@@ -17,7 +17,12 @@ const CARD_X := -30.0
 const CARD_W := 650.0
 const TOP := 78.0
 const CHIP := 64.0
-const LIST_Y := 214.0
+## Wave 137 (controls audit 11): the filter chips sat 6 px under the HERO tabs, the class row 4 px under them and the list 4 px under that: on a phone (844x390) none of the nine chips
+## answered on 44 px (82 base px), and the two arrows were 64 wide. Each row has its 82 px now (18 px between rows), the arrows are 78 wide; the list gives 40 px.
+const FILTER_Y := 90.0
+const CLASS_Y := 172.0
+const ARROW_W := 78.0
+const LIST_Y := 254.0
 const BOTTOM := 634.0
 const TILE_W := 186.0
 const TILE_H := 134.0
@@ -331,17 +336,17 @@ static func gear_rect(vp: Vector2, s: float) -> Rect2:
 static func filter_rect(vp: Vector2, s: float, i: int) -> Rect2:
 	var k := k_of(vp, s)
 	var w := maxf(114.0 * k, 64.0) * s
-	return Rect2(vp.x * 0.5 + LIST_X * k * s + float(i) * (w + 4.0 * s), TOP * s, w, CHIP * s)
+	return Rect2(vp.x * 0.5 + LIST_X * k * s + float(i) * (w + 4.0 * s), FILTER_Y * s, w, CHIP * s)
 
 
-## The class row: [previous, name, next, sort]; the arrows are 64 base px whatever the squeeze, the name and the sort chip share the rest.
+## The class row: [previous, name, next, sort]; the arrows are 78 base px whatever the squeeze, the name and the sort chip share the rest.
 static func class_rects(vp: Vector2, s: float) -> Array[Rect2]:
 	var k := k_of(vp, s)
 	var left := vp.x * 0.5 + LIST_X * k * s
 	var total := LIST_W * k * s
-	var y := (TOP + CHIP + 4.0) * s
+	var y := CLASS_Y * s
 	var gap := 4.0 * s
-	var arrow := CHIP * s
+	var arrow := ARROW_W * s
 	var rest := total - 2.0 * arrow - 3.0 * gap
 	var lw := rest * 0.55
 	var sw := rest - lw

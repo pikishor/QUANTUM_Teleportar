@@ -25,6 +25,10 @@ var ads_sens := 1.0          ## extra look multiplier at full ADS
 var hud_scale := 1.0         ## HUD / touch UI scale, HUD_MIN..HUD_MAX
 var left_hand := false       ## touch layout mirrored: stick on the right, buttons on the left
 var button_size := 1.0       ## touch button size multiplier, BTN_MIN..BTN_MAX
+var touch_always := false    ## wave 137, KEEP TOUCH BUTTONS: a controller (or a device that looks like one) never hides the touch buttons on a touchscreen
+var touch_aim := false       ## wave 137, AIM BUTTON: false = the AIM chip shows on the street with a scoped weapon in hand (SCOPED), true = with every weapon (ALWAYS)
+var touch_teleport := false  ## wave 137, TELEPORT BUTTON: the QUANTUM TELEPORT chip of its own on foot (off: the ABILITY wheel has it, a finger kept on its disc aims)
+var touch_offsets := {}      ## wave 137, MOVE BUTTONS: slot key (TouchControls.offset_key) -> Vector2 in base px, at most OFFSET_MAX each way
 var fps_cap := 60            ## one of FPS_CHOICES (0 = uncapped)
 var vibration := true
 var haptic_level := 1        ## haptic intensity 0 light, 1 normal, 2 strong (HAPTIC_NAMES)
@@ -51,6 +55,7 @@ const HUD_MIN := 0.8
 const HUD_MAX := 1.2
 const BTN_MIN := 0.8
 const BTN_MAX := 1.4
+const OFFSET_MAX := 260.0        ## base px a touch button may be moved from its place, each way
 const FPS_CHOICES: Array[int] = [30, 60, 90, 120, 0]
 const HAPTIC_NAMES: Array[String] = ["LIGHT", "NORMAL", "STRONG"]
 const HAPTIC_SCALE: Array[float] = [0.5, 1.0, 1.6]
@@ -63,6 +68,9 @@ static var s_ads := 1.0
 static var s_hud_scale := 1.0
 static var s_left_hand := false
 static var s_button_size := 1.0
+static var s_touch_aim := false      ## wave 137: AIM BUTTON ALWAYS (OPTIONS > CONTROLS > TOUCH)
+static var s_touch_teleport := false ## wave 137: TELEPORT BUTTON ON
+static var s_touch_always := false   ## wave 137: KEEP TOUCH BUTTONS (OPTIONS > CONTROLS > TOUCH): a controller never hides the touch buttons on a touchscreen
 static var s_vibration := true
 static var s_haptic := 1
 static var buzzed := 0                     ## buzzes issued (tests)
@@ -122,6 +130,10 @@ func load_file() -> void:
 	hud_scale = clampf(_f(cf.get_value("ui", "hud_scale", 1.0)), HUD_MIN, HUD_MAX)
 	left_hand = _b(cf.get_value("ui", "left_hand", false))
 	button_size = clampf(_f(cf.get_value("ui", "button_size", 1.0)), BTN_MIN, BTN_MAX)
+	touch_always = _b(cf.get_value("controls", "touch_always", false))
+	touch_aim = _b(cf.get_value("controls", "touch_aim", false))
+	touch_teleport = _b(cf.get_value("controls", "touch_teleport", false))
+	touch_offsets = sanitize_offsets(cf.get_value("controls", "touch_offsets", {}))
 	var cap := Progress._num(cf.get_value("graphics", "fps_cap", 60), 60)
 	fps_cap = cap if FPS_CHOICES.has(cap) else 60
 	vibration = _b(cf.get_value("controls", "vibration", true))
@@ -144,6 +156,18 @@ func load_file() -> void:
 	chatter = clampi(Progress._num(cf.get_value("ui", "chatter", 1), 1), 0, 2)
 
 
+## The saved button places, cleaned: text keys, finite Vector2 values inside OFFSET_MAX, nothing else (a hand-edited or damaged file never moves a button off the screen).
+static func sanitize_offsets(v: Variant) -> Dictionary:
+	var out := {}
+	if not (v is Dictionary):
+		return out
+	for k: Variant in (v as Dictionary):
+		var o: Variant = (v as Dictionary)[k]
+		if k is String and o is Vector2 and (o as Vector2).is_finite() and (o as Vector2) != Vector2.ZERO:
+			out[k] = Vector2(clampf((o as Vector2).x, -OFFSET_MAX, OFFSET_MAX), clampf((o as Vector2).y, -OFFSET_MAX, OFFSET_MAX))
+	return out
+
+
 ## Next FPS cap in FPS_CHOICES (wraps).
 func next_fps_cap() -> int:
 	return FPS_CHOICES[(maxi(FPS_CHOICES.find(fps_cap), 0) + 1) % FPS_CHOICES.size()]
@@ -157,6 +181,10 @@ func publish(engine := true) -> void:
 	s_hud_scale = hud_scale
 	s_left_hand = left_hand
 	s_button_size = button_size
+	s_touch_always = touch_always
+	s_touch_aim = touch_aim
+	s_touch_teleport = touch_teleport
+	TouchControls.touch_offsets = touch_offsets.duplicate()
 	s_vibration = vibration
 	s_haptic = haptic_level
 	ControlMap.pad_binds = pad_binds.duplicate()
@@ -237,6 +265,10 @@ func save() -> bool:
 	cf.set_value("ui", "hud_scale", hud_scale)
 	cf.set_value("ui", "left_hand", left_hand)
 	cf.set_value("ui", "button_size", button_size)
+	cf.set_value("controls", "touch_always", touch_always)
+	cf.set_value("controls", "touch_aim", touch_aim)
+	cf.set_value("controls", "touch_teleport", touch_teleport)
+	cf.set_value("controls", "touch_offsets", touch_offsets)
 	cf.set_value("graphics", "fps_cap", fps_cap)
 	cf.set_value("graphics", "res_mode", res_mode)
 	cf.set_value("controls", "vibration", vibration)

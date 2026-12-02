@@ -79,7 +79,12 @@ func run(host: Node) -> void:
 	TestLib.check(tc.perf_visible(), "the readout shows while playing once it is on")
 	tc.touch_down(4, box.get_center())
 	tc.touch_up(4)
-	TestLib.check(Game.quality == (q0 + 1) % 3, "tapping the readout cycles the tier (%d -> %d)" % [q0, Game.quality])
+	TestLib.check(Game.quality == q0, "wave 137: a tap on the readout no longer changes the graphics tier (a FLY press that landed on it did) (%d -> %d)" % [q0, Game.quality])
+	tc.errors_on = true
+	tc.touch_down(4, (tc.call("_tier_rect") as Rect2).get_center())
+	tc.touch_up(4)
+	tc.errors_on = false
+	TestLib.check(Game.quality == (q0 + 1) % 3, "the TIER button of the debug panel cycles the tier (%d -> %d)" % [q0, Game.quality])
 	Game.set_quality(1)
 
 	# the powers and USE appear only when their module exists

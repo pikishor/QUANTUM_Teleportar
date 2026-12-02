@@ -11,13 +11,13 @@ const SHOW_TIME := 6.0
 const GAP := 4.0                     ## seconds of quiet between two hints
 const HINTS: Array[Dictionary] = [
 	{"id": &"move", "kb": "MOVE WITH W A S D", "touch": "DRAG TO MOVE", "icon": &"disc", "col": Color(0.4, 0.9, 1.0)},
-	{"id": &"aim", "kb": "HOLD RIGHT MOUSE TO AIM", "touch": "HOLD TO AIM", "icon": &"ring", "col": Color(1.0, 0.8, 0.3)},
-	{"id": &"teleport", "kb": "HOLD Q TO QUANTUM TELEPORT", "touch": "HOLD TO QUANTUM TELEPORT", "icon": &"diamond", "col": Color(0.5, 0.8, 1.0)},
-	{"id": &"entangle", "kb": "PRESS E TO ENTANGLE", "touch": "TAP TO ENTANGLE", "icon": &"star", "col": Color(1.0, 0.5, 0.9)},
-	{"id": &"superposition", "kb": "PRESS R FOR SUPERPOSITION", "touch": "TAP FOR SUPERPOSITION", "icon": &"diamond", "col": Color(0.7, 1.0, 0.7)},
-	{"id": &"collapse", "kb": "PRESS C TO COLLAPSE", "touch": "TAP TO COLLAPSE", "icon": &"star", "col": Color(1.0, 0.6, 0.3)},
-	{"id": &"cover", "kb": "CROUCH BEHIND COVER", "touch": "TAP TO TAKE COVER", "icon": &"ring", "col": Color(0.8, 0.8, 0.9)},
-	{"id": &"vehicle", "kb": "PRESS F TO ENTER", "touch": "TAP USE TO ENTER", "icon": &"disc", "col": Color(1.0, 0.8, 0.3)},
+	{"id": &"aim", "kb": "HOLD RIGHT MOUSE TO AIM", "touch": "TAP AIM TO AIM", "btn": &"aim", "icon": &"ring", "col": Color(1.0, 0.8, 0.3)},
+	{"id": &"teleport", "kb": "HOLD Q TO QUANTUM TELEPORT", "touch": "ABILITY: HOLD ON QUANTUM TELEPORT", "btn": &"ability", "icon": &"diamond", "col": Color(0.5, 0.8, 1.0)},
+	{"id": &"entangle", "kb": "PRESS E TO ENTANGLE", "touch": "ABILITY: PICK ENTANGLE", "btn": &"ability", "icon": &"star", "col": Color(1.0, 0.5, 0.9)},
+	{"id": &"superposition", "kb": "PRESS R FOR SUPERPOSITION", "touch": "ABILITY: PICK SUPERPOSITION", "btn": &"ability", "icon": &"diamond", "col": Color(0.7, 1.0, 0.7)},
+	{"id": &"collapse", "kb": "PRESS C TO COLLAPSE", "touch": "ABILITY: PICK COLLAPSE", "btn": &"ability", "icon": &"star", "col": Color(1.0, 0.6, 0.3)},
+	{"id": &"cover", "kb": "CROUCH BEHIND COVER", "touch": "TAP CROUCH BEHIND COVER", "btn": &"crouch", "icon": &"ring", "col": Color(0.8, 0.8, 0.9)},
+	{"id": &"vehicle", "kb": "PRESS F TO ENTER", "touch": "TAP ENTER TO GET IN", "btn": &"interact", "icon": &"disc", "col": Color(1.0, 0.8, 0.3)},
 	{"id": &"map", "kb": "PRESS M FOR MAP", "touch": "OPEN THE MAP", "icon": &"diamond", "col": Color(0.4, 0.9, 1.0)},
 	{"id": &"side", "kb": "TAKE SIDE MISSIONS", "touch": "TAKE SIDE MISSIONS", "icon": &"star", "col": Color(1.0, 0.8, 0.3)},
 ]
@@ -52,6 +52,15 @@ func use_touch() -> bool:
 
 func current() -> Dictionary:
 	return HINTS[cur] if cur >= 0 else {}
+
+
+## Wave 137 (controls audit 8): the action of the touch button the hint on screen names (&"" none, or not on touch). TouchControls rings that button while the hint is up: the
+## old touch lines named buttons the phone did not have ("HOLD TO AIM" with no AIM button, "TAP USE" on a button that reads ENTER); tests/test_w137_touch_hints.gd holds every
+## touch line to the labels that are really on the screen.
+func button() -> StringName:
+	if cur < 0 or not use_touch():
+		return &""
+	return HINTS[cur].get("btn", &"")
 
 
 ## The label of the hint on screen for the current input method ("" none).
@@ -123,8 +132,10 @@ func _q(p: Node) -> Object:
 
 func _is_ready(id: StringName, p: Node) -> bool:
 	match id:
-		&"move", &"aim":
+		&"move":
 			return true
+		&"aim":
+			return not use_touch() or TouchControls.aim_shown           # wave 137: on a phone the hint waits for a frame that HAS an AIM button (a scoped weapon in hand, indoors, AIM BUTTON ALWAYS)
 		&"teleport", &"entangle", &"superposition":
 			return _q(p) != null
 		&"collapse":
