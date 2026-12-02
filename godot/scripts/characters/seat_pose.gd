@@ -225,8 +225,8 @@ static var open_seat := OS.get_environment("W136CR_OLD") != "1"
 
 
 static func _skiff136() -> Dictionary:
-	var r := 0.21
-	var hip := Vector3(0.0, 1.15, 0.07)
+	var r := 0.12
+	var hip := Vector3(0.0, 1.15, -0.04)                   # the front half of the pan: the wheel sits close (the arms reach it)
 	var wheel := Vector3(0.0, 1.25, -0.29)
 	var fl := Vector3(-0.13, 0.74, -0.58)
 	var fr := Vector3(0.13, 0.74, -0.58)

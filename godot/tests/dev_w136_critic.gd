@@ -220,6 +220,8 @@ func _fly() -> void:
 	for hh in hours:
 		_hour(hh)
 		for pl in _fly_places():
+			if OS.get_environment("C_PLACES") != "" and not OS.get_environment("C_PLACES").split(",").has(String(pl[0])):
+				continue
 			if not await _fly_from(pl[1], pl[2]):
 				note("fly %s: FLY did not take off" % pl[0])
 				continue

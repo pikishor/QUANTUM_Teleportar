@@ -9,9 +9,13 @@ DONE:
 - Related tests PASS after fix 1: world_look_w136, water_world, terrain_world, reach_w120, landscape_dressing.
 - First LOW full run OOM-killed (7.3 GB RSS, lavapipe) after the 18.3 h city flight; MED single run too slow -> now scratchpad cr/all.sh runs groups drive,map | fly | bank,slope,skiff | foes | veh,stairs per tier in fresh processes (log cr/all_done.txt).
 - LOW seen so far: city air fine (skyline one height), river from 150 m B, storm drake at the mountain lair = big flat blue blocky shape (C, AlienKit not rebuilt).
+- LOW all groups done (frames sheets docs/sprint/review_w136/critic_LOW_*.jpg, critic_tarn_before_after.jpg, critic_open_water.jpg). Engine memory flat (static ~570 MB, video ~270 MB): the 7-8 GB RSS is lavapipe, not a game leak.
+- FIX 2 done: SeatPose._skiff136 (the w136 open skiff drove with empty seats; hero hidden, cls hover). Check tests/test_critic_w136_b.gd new PASS 10/10, old FAIL 2. test_vehicle_look_w136 PASS; test_anim_w128 feet-drift check flaky (h_scout / t_heavy, fails with W136CR_OLD=1 too, under load).
+- NOTE: the river 'skiff' phase was my mistake: skiff is a hover car (cls hover), not a boat.
+- 10:30 skiff rendered LOW (new): hero seated, head over the seat back (critic_skiff_after.jpg). MED drive/map and fly sheets copied (critic_MED_*.jpg). all2.sh running MED_bank, MED_foes, MED_veh.
+- 11:10 MED all groups done (sheets critic_MED_ground/foes/veh_stairs.jpg); old skiff frame -> critic_skiff_before_after.jpg; perf_report run 1: LOW 78/100 139k death 112 OK, MED 99/131 278k death 147 OK, HIGH 116/153 391k death 168 OK (AIR cut by my shell timeout; air_perf.sh per tier: LOW PASS, MED/HIGH PASS). Final rerun test_critic_w136 + _b PASS. review_w136.md + HANDOFF section written.
 NEXT:
-- study dev_w135_critic.gd probe, bot_world_audit_w136.gd; build tests/dev_w136_critic.gd
-- render LOW + MED phases; look at frames; grade; fix
+- DONE. Final report sent.
 DECISIONS:
 - switch W136CR_OLD=1 = every critic fix off (planned)
 TESTS AND PERF:
