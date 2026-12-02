@@ -1,6 +1,6 @@
 # build:controls (running)
 
-agent id a59483912be0ed56a, 306 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T19:40:04.165Z
+agent id a59483912be0ed56a, 347 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T19:51:21.588Z
 
 ## Last notes of the agent
 
@@ -9,23 +9,10 @@ agent id a59483912be0ed56a, 306 events, first activity 2026-12-02T19:03:45.679Z,
 - 19:17:45 Now the scroll test.
 - 19:22:00 Now the play test.
 - 19:30:49 Now the options layout (#11 OPTIONS part) together with the hint. Let me view the band drawing and the options draw code.
+- 19:43:15 Now run the menus audit and the directly related UI tests.
 
 ## Recent steps (last 40)
 
-- 19:19:55 Check scope view, aiming, and weapon equip API
-- 19:19:59 See touch audit failures and scope test setup
-- 19:20:21 Read the audit lib's HUD press loop and the RESUME check
-- 19:20:48 Read HUD layout caching and hit test
-- 19:21:07 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p6.py
-- 19:21:23 Apply patch; see how tests enter interiors and quantum aim state
-- 19:21:54 Check camera, interior helper and w118 run flow
-- 19:21:59 Read remaining baseline-of-new-code results
-- 19:23:01 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_touch_play.gd
-- 19:23:18 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_touch_play.gd
-- 19:23:20 Find the vehicle spawn and enter API
-- 19:23:23 Read the w118 spawn helper
-- 19:23:30 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p7.py
-- 19:23:34 Run the new play test
 - 19:24:14 Fix types and rerun the play test
 - 19:25:38 Fix dummy button; inspect controller tests for axis-driven pad mode
 - 19:25:58 Read controller test timing around axis pushes
@@ -52,6 +39,20 @@ agent id a59483912be0ed56a, 306 events, first activity 2026-12-02T19:03:45.679Z,
 - 19:36:36 Find the parse error location
 - 19:36:40 Rename helper and rerun the three tests
 - 19:40:04 Run menus touch audit
+- 19:41:54 Read the audit pin and log tail
+- 19:41:59 List remaining small-target findings
+- 19:42:01 Read the Arsenal chip layout
+- 19:42:14 Read hero tabs and Arsenal vertical constants usage
+- 19:42:30 Read how the audit measures answer areas
+- 19:42:32 Read geometry check
+- 19:42:37 Check test dependence on list rows
+- 19:42:52 Re-pitch Arsenal chip rows; read gear screen layout
+- 19:43:00 Move gear loadout row; read look hue layout
+- 19:43:02 Read look screen constants and layout
+- 19:43:14 Widen the look screen control column
+- 19:43:19 Run menu audit and related UI tests
+- 19:51:08 Read failing check
+- 19:51:21 Raise the walk guard and rerun weapon list tests
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
