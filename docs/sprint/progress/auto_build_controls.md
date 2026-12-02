@@ -1,33 +1,18 @@
 # build:controls (running)
 
-agent id a59483912be0ed56a, 610 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T20:48:11.708Z
+agent id a59483912be0ed56a, 654 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T21:23:02.227Z
 
 ## Last notes of the agent
 
-- 19:22:00 Now the play test.
 - 19:30:49 Now the options layout (#11 OPTIONS part) together with the hint. Let me view the band drawing and the options draw code.
 - 19:43:15 Now run the menus audit and the directly related UI tests.
 - 19:58:38 Now apply the #8 patch.
 - 20:36:59 Good old-code proof. Waiting for the rest.
 - 20:47:12 Now the progress doc while the queue runs.
+- 21:02:40 Re-run the old-code layout test (fixed helper) in the background.
 
 ## Recent steps (last 40)
 
-- 20:22:07 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-1/godot/tests/dev_w137_probe.gd
-- 20:22:10 Probe free room per slot
-- 20:22:39 Search for a free place in the test and rerun
-- 20:23:26 Fix same-slot rule and rerun
-- 20:24:46 Remove probe, check status, count related tests
-- 20:24:53 Run all related tests under the lock in the background
-- 20:24:56 Check cache size and test runner
-- 20:25:03 Build the old-code copy with the new tests
-- 20:25:07 Build the old-code copy with the new tests
-- 20:25:16 Run the new tests against the old code copy in the background
-- 20:25:24 Check which editor strings have translations
-- 20:25:27 Check which editor strings have translations
-- 20:25:38 Add translations for the editor strings
-- 20:25:42 Check duplicate translation keys
-- 20:25:47 Check background progress
 - 20:25:51 See progress doc style
 - 20:25:57 Check whether perf counts touch UI draw calls
 - 20:25:59 Check HUD touch draw budget
@@ -53,6 +38,21 @@ agent id a59483912be0ed56a, 610 events, first activity 2026-12-02T19:03:45.679Z,
 - 20:47:58 Read the Devanagari check
 - 20:48:07 Keep on-screen button words in translated hints
 - 20:48:11 Wait for more queued results
+- 20:57:48 Read old-code failures of layout and pad tests
+- 20:57:51 Find how the map closes
+- 20:57:53 Find map open/close functions
+- 20:57:59 Fix map close in layout test, wait for old runs
+- 21:02:43 Re-run the old-code layout proof
+- 21:02:48 Wait for more related results
+- 21:12:13 Read old-code layout and controls failures
+- 21:12:22 Fill old-code results into the progress doc
+- 21:12:26 Wait for more related results
+- 21:21:59 Read hud declutter failure
+- 21:22:05 Read the declutter control count check
+- 21:22:07 Locate the control count rule
+- 21:22:51 Read wheel usage and API
+- 21:22:54 Read wheel drag, release and pick code
+- 21:23:02 Find a scoped-weapon predicate
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
