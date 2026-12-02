@@ -1,6 +1,6 @@
 # w136-leftovers (running)
 
-agent id a61128fd8ba557d71, 831 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T06:59:03.938Z
+agent id a61128fd8ba557d71, 833 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T07:08:57.593Z
 
 ## Last notes of the agent
 
@@ -13,7 +13,6 @@ agent id a61128fd8ba557d71, 831 events, first activity 2026-12-02T03:57:05.843Z,
 
 ## Recent steps (last 40)
 
-- 05:34:40 perf report process exit
 - 05:34:43 Check HANDOFF for w136 sections
 - 05:34:48 Review perf roster group code
 - 05:34:51 Read roster spawn block
@@ -53,6 +52,7 @@ agent id a61128fd8ba557d71, 831 events, first activity 2026-12-02T03:57:05.843Z,
 - 06:49:14 Controlled per-body triangle measurement
 - 06:58:58 Check perf state
 - 06:59:03 Wait for perf to finish
+- 07:08:57 Wait for perf to finish
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
