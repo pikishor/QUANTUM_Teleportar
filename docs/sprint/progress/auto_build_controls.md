@@ -1,58 +1,58 @@
 # build:controls (running)
 
-agent id a59483912be0ed56a, 347 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T19:51:21.588Z
+agent id a59483912be0ed56a, 593 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T20:47:11.340Z
 
 ## Last notes of the agent
 
-- 19:03:55 The audit is untracked in the main checkout; reading it from there.
-- 19:13:48 Now button_visible, the lib, and the pause guard in the HUD.
 - 19:17:45 Now the scroll test.
 - 19:22:00 Now the play test.
 - 19:30:49 Now the options layout (#11 OPTIONS part) together with the hint. Let me view the band drawing and the options draw code.
 - 19:43:15 Now run the menus audit and the directly related UI tests.
+- 19:58:38 Now apply the #8 patch.
+- 20:36:59 Good old-code proof. Waiting for the rest.
 
 ## Recent steps (last 40)
 
-- 19:24:14 Fix types and rerun the play test
-- 19:25:38 Fix dummy button; inspect controller tests for axis-driven pad mode
-- 19:25:58 Read controller test timing around axis pushes
-- 19:26:36 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p8.py
-- 19:26:41 Apply controller patch and read UiSettings
-- 19:27:28 Read HUD/Options integration of the controls screen
-- 19:27:31 Read options tab layout geometry and HUD press path
-- 19:28:15 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p9.py
-- 19:28:59 Apply settings patch; read options page handling and drawing helpers
-- 19:29:02 Read options back handling and generic button drawing
-- 19:29:06 Read HUD back-key handling
-- 19:29:09 Find the back key handler
-- 19:29:11 Read back_key.gd
-- 19:30:14 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-1/godot/scripts/ui/controls_screen.gd
-- 19:30:39 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p10.py
-- 19:30:47 Apply editor integration patch
-- 19:30:52 Read options band drawing and users of its geometry
-- 19:31:32 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p11.py
-- 19:31:39 Apply options layout patch and read rest of draw
-- 19:31:42 Read tail of options draw and list option tests
-- 19:31:46 Locate the remaining small-target layouts
-- 19:33:05 Run compile check tests under the shared lock
-- 19:36:34 Summarise script errors
-- 19:36:36 Find the parse error location
-- 19:36:40 Rename helper and rerun the three tests
-- 19:40:04 Run menus touch audit
-- 19:41:54 Read the audit pin and log tail
-- 19:41:59 List remaining small-target findings
-- 19:42:01 Read the Arsenal chip layout
-- 19:42:14 Read hero tabs and Arsenal vertical constants usage
-- 19:42:30 Read how the audit measures answer areas
-- 19:42:32 Read geometry check
-- 19:42:37 Check test dependence on list rows
-- 19:42:52 Re-pitch Arsenal chip rows; read gear screen layout
-- 19:43:00 Move gear loadout row; read look hue layout
-- 19:43:02 Read look screen constants and layout
-- 19:43:14 Widen the look screen control column
-- 19:43:19 Run menu audit and related UI tests
-- 19:51:08 Read failing check
-- 19:51:21 Raise the walk guard and rerun weapon list tests
+- 20:16:26 Run the controls touch test
+- 20:18:25 Print the layout problems at rest
+- 20:19:53 Exempt middle prompts from the keep-out rule and the editor
+- 20:20:00 Pass viewport to edit_slots and rerun
+- 20:21:02 Print candidate drop problems
+- 20:21:57 Check row key uniqueness; read offset_key and exclusive
+- 20:22:07 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-1/godot/tests/dev_w137_probe.gd
+- 20:22:10 Probe free room per slot
+- 20:22:39 Search for a free place in the test and rerun
+- 20:23:26 Fix same-slot rule and rerun
+- 20:24:46 Remove probe, check status, count related tests
+- 20:24:53 Run all related tests under the lock in the background
+- 20:24:56 Check cache size and test runner
+- 20:25:03 Build the old-code copy with the new tests
+- 20:25:07 Build the old-code copy with the new tests
+- 20:25:16 Run the new tests against the old code copy in the background
+- 20:25:24 Check which editor strings have translations
+- 20:25:27 Check which editor strings have translations
+- 20:25:38 Add translations for the editor strings
+- 20:25:42 Check duplicate translation keys
+- 20:25:47 Check background progress
+- 20:25:51 See progress doc style
+- 20:25:57 Check whether perf counts touch UI draw calls
+- 20:25:59 Check HUD touch draw budget
+- 20:26:04 Find canvas draw tests and chip drawing
+- 20:26:11 See how canvas draws are measured
+- 20:26:17 Measure touch HUD draws on new and old code under the lock
+- 20:26:19 select:Monitor
+- 20:26:26 Wait for the old-code proof runs to finish
+- 20:36:31 Check progress of queued runs
+- 20:36:39 List related tests and machine load
+- 20:36:41 select:TaskStop
+- 20:36:43 
+- 20:36:43 
+- 20:36:52 Run the prioritized related tests in the background
+- 20:36:58 Read old-code failures of the first two new tests
+- 20:37:02 Wait up to nine minutes for queued runs, then show results
+- 20:46:48 Read the sprite builder
+- 20:47:04 Draw chips as one batched sprite
+- 20:47:11 Re-measure touch HUD draws with the chip sprite
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
@@ -72,3 +72,8 @@ agent id a59483912be0ed56a, 347 events, first activity 2026-12-02T19:03:45.679Z,
 - .claude/worktrees/wf_5e8637df-835-1/godot/scripts/ui/controls_screen.gd
 - /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p10.py
 - /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p11.py
+- /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137controls/p12.py
+- .claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_touch_hints.gd
+- .claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_pad_phantom.gd
+- .claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_touch_layout.gd
+- .claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_controls_touch.gd
