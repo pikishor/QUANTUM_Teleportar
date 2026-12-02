@@ -75,7 +75,7 @@ static func fade_in(n: Node, secs := 0.5) -> void:
 static func fade_out_free(n: Node, secs := 0.5) -> void:
 	if n == null or not is_instance_valid(n):
 		return
-	if not on or not n.is_inside_tree():
+	if not on or not n.is_inside_tree() or _out_of_sight(n):
 		n.queue_free()
 		return
 	var list: Array[GeometryInstance3D] = []
@@ -89,6 +89,19 @@ static func fade_out_free(n: Node, secs := 0.5) -> void:
 			if is_instance_valid(g):
 				g.transparency = maxf(g.transparency, k), 0.0, 1.0, secs)
 	tw.tween_callback(n.queue_free)
+
+
+## w136-ci: the camera is far from the piece (the hero was taken into an interior room 1 km away, or teleported): nobody sees a dissolve there, so it goes
+## at once. A fading copy left behind each jump is what test_interior_gameplay counted (+3 LiftShaft_fading, +13 LiftCabin_fading on CI 46923903386).
+const UNSEEN_M := 250.0
+
+static func _out_of_sight(n: Node) -> bool:
+	if not (n is Node3D):
+		return false
+	var cam := n.get_viewport().get_camera_3d() if n.get_viewport() != null else null
+	if cam == null:
+		return true
+	return cam.global_position.distance_to((n as Node3D).global_position) > UNSEEN_M
 
 
 static func _no_collide(n: Node) -> void:
