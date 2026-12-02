@@ -105,7 +105,7 @@ def aim(c, poses):
 
 def tower_shield(c, L, sc, frame, pane, gl, h=1.5, w=1.2, curve=28.0, cells=True):
     """A real tower shield in the aim pose of Held L, centred at sc (posed Blender): a CURVED body of five thick staves (an arc, convex to the front), a heavy rim,
-    a vision slit, a boss, rivets and emitter strips. Thickness 9-12 cm: it reads as a slab, not a card. (w136 perf: rounded at segs 6 / 5, about 1k triangles.)"""
+    a vision slit, a boss, rivets and emitter strips. Thickness 9-12 cm: it reads as a slab, not a card. (w136 perf: rounded at segs 6 / 5, about 1.4k triangles.)"""
     n = 5
     seg_w = w / n
     rad = (w / 2) / math.radians(curve)          # arc radius for the half-angle `curve`
@@ -114,7 +114,7 @@ def tower_shield(c, L, sc, frame, pane, gl, h=1.5, w=1.2, curve=28.0, cells=True
         x = sc[0] + math.sin(a) * rad
         y = sc[1] - (rad - math.cos(a) * rad)         # the edges sweep back: convex to the front
         c.kind("paint")
-        L.rbox((x, y, sc[2]), (seg_w * 1.04, 0.1, h * (0.97 if i in (0, n - 1) else 1.0)), pane if i % 2 else mul(pane, 0.9), rot=(0, 0, -math.degrees(a)), e=0.14, segs=6, rings=3)
+        L.rbox((x, y, sc[2]), (seg_w * 1.04, 0.1, h * (0.97 if i in (0, n - 1) else 1.0)), pane if i % 2 else mul(pane, 0.9), rot=(0, 0, -math.degrees(a)), e=0.14, segs=8, rings=4)
     # the rim: top and bottom bands and two side bars, thicker than the staves
     for zz in (h / 2, -h / 2):
         for i in range(n):

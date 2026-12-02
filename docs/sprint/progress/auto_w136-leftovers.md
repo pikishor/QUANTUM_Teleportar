@@ -1,27 +1,18 @@
 # w136-leftovers (running)
 
-agent id a61128fd8ba557d71, 805 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T06:38:50.940Z
+agent id a61128fd8ba557d71, 831 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T06:59:03.938Z
 
 ## Last notes of the agent
 
-- 04:35:07 Now the hooks in drone.gd and operative.gd.
 - 04:38:13 Now the test.
 - 04:42:08 Now write the rover script.
 - 04:44:25 Now the skiff.
 - 05:33:48 Meanwhile, building the review sheets (no Godot needed).
 - 05:33:56 Now a short README for the sheets, the docstring fix and the progress log.
+- 06:45:27 Now the second (final) perf run.
 
 ## Recent steps (last 40)
 
-- 05:33:52 Build before/after sheets in review folder
-- 05:34:00 Write sheet README and read docstring
-- 05:34:06 Fix model_foes_w136 docstring
-- 05:34:20 /home/user/QUANTUM_Teleportar/docs/sprint/progress/w136-leftovers.md
-- 05:34:24 Check perf progress
-- 05:34:26 select:Monitor
-- 05:34:30 perf report finished
-- 05:34:32 Review tracked changes
-- 05:34:37 Read perf output
 - 05:34:40 perf report process exit
 - 05:34:43 Check HANDOFF for w136 sections
 - 05:34:48 Review perf roster group code
@@ -53,6 +44,15 @@ agent id a61128fd8ba557d71, 805 events, first activity 2026-12-02T03:57:05.843Z,
 - 06:38:35 Lighten the shield and rebuild
 - 06:38:42 Read attach_creature mesh loop
 - 06:38:50 Add LOD bias and reimport
+- 06:39:23 Run enemy tests
+- 06:41:04 Rebuild shield with middle detail
+- 06:41:37 Rerun enemy look tests
+- 06:42:42 Run camera related tests
+- 06:45:30 Final perf run on three tiers
+- 06:45:33 Wait for LOW and MED results
+- 06:49:14 Controlled per-body triangle measurement
+- 06:58:58 Check perf state
+- 06:59:03 Wait for perf to finish
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
