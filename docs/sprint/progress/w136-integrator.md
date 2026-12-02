@@ -14,3 +14,7 @@ Do NOT commit: docs/sprint/progress/auto_*.md, AUTO_INDEX.md, docs/sprint/audit_
 - to recheck quietly after suite: combat_feel, critic_w134, director_round2_b, device_fixes (HEAD timed out under load too)
 - test_release_prep: 6 new w136 car ORM/emit .import had size_limit=0 -> 1024 (images are 1024 already). Recheck after reimport.
 - test_rooms_w122 'stairwell camera faded the hero' (new 2/2): the w136 crane lifts the lens so no fade; test now repeats the swipes with W136S_OLD set at runtime when the crane faded nobody, keeping the gun check. Recheck.
+- suite DONE 396: 354 PASS, 20 FLAKY, 22 FAIL (many timeouts; my side runs overloaded it). Rerun of the 22 with 2 jobs -> suite136/rr1.txt
+- rerun of 22 FAILs (2 jobs): 18 PASS (all fixes confirmed: release_prep, rooms_w122, airfield, creature_kit, enemy_types, critic_w121, anim_w128...). planes_w126_b + popin_forest_w134_b PASS on a 2nd run (flaky). test_integration + test_full_quick time out ALONE on new AND on HEAD at the same point (environment speed, not this wave)
+- next: perf gate run 1 (bg, suite136/perf1.log)
+- perf run 1 (final code): LOW 78/100 139k death 111 OK; MED 99/131 278k death 147 OK; HIGH 116/153 391k death 169 OK; AIR L/M/H PASS (worst LOW tank9 107, MED heli 134, HIGH heli 139). Next visual_qa
