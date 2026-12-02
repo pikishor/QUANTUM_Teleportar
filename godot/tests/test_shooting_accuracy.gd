@@ -57,6 +57,7 @@ func run(host: Node) -> void:
 	_w.spread_override = 0.0
 
 	_find_spots()
+	await _confirm_spots(host)
 	TestLib.check(_spots.size() >= 6, "the city offers open lines to shoot along (%d found)" % _spots.size())
 	await _test_matrix(host)
 	await _test_weapon_sweep(host)
@@ -109,7 +110,7 @@ func _ray_clear(from: Vector3, to: Vector3) -> bool:
 	return _p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## Open lines of at least 66 m at chest height: [position, yaw, clear distance] from road points all over the map.
+## Open lines of at least 66 m at chest, waist and knee height (confirmed later with the hero on them, `_confirm_spots`): [position, yaw, clear distance] from road points all over the map.
 func _find_spots() -> void:
 	_spots.clear()
 	var city := Game.world as City
@@ -124,10 +125,34 @@ func _find_spots() -> void:
 		for k in 8:
 			var yaw := TAU * float(k) / 8.0 + 0.11 * float(tries % 5)
 			var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
-			var a := rp + Vector3(0, 1.5, 0)
-			if _ray_clear(a, a + dir * 68.0) and _ray_clear(a + Vector3(0.8, 0, 0).rotated(Vector3.UP, yaw), a + Vector3(0.8, 0, 0).rotated(Vector3.UP, yaw) + dir * 68.0):
+			if _lane_clear(rp, dir, yaw):
 				_spots.append([rp, yaw, 68.0])
 				break
+
+
+## The line is open at chest height AND low down (wave 135 CI): the projectile throws aim at the ground 12 and 25 m out and the feedback check at the legs 20 m out, all from spot 0, so a
+## knee-high street prop on the lane (a bench, a bollard, a planter: PropColliders) cut those camera lines while the chest line was clear (2 of 4 throws skipped, an empty zone at the legs).
+func _lane_clear(rp: Vector3, dir: Vector3, yaw: float) -> bool:
+	for side: float in [0.0, 0.8]:
+		for h: float in [1.5, 0.9, 0.35]:
+			var a := rp + Vector3(side, h, 0).rotated(Vector3.UP, yaw)
+			if not _ray_clear(a, a + dir * 68.0):
+				return false
+	return true
+
+
+## The street props get their colliders only within 38 m of the hero (CityColliders, a pool that follows him), so a line picked from afar looks open through every bench and
+## bollard on it: each spot is checked again with the hero standing on it, and a spot whose line a prop or a streamed chunk cuts is dropped (wave 135 CI: the camera line of
+## the throws and the legs and, at the 30 and 60 m targets, the muzzle line met a PropCollider that was not there when the spot was picked).
+func _confirm_spots(host: Node) -> void:
+	var kept: Array = []
+	for spot: Array in _spots:
+		await _stand(host, spot)
+		await TestLib.frames(host, 2)
+		if _lane_clear(spot[0], Vector3(-sin(float(spot[1])), 0.0, -cos(float(spot[1]))), float(spot[1])):
+			kept.append(spot)
+	print("  spots: %d picked, %d open with the hero on them" % [_spots.size(), kept.size()])
+	_spots = kept
 
 
 ## Put the hero on a spot looking along its line. Waits for the body (and its muzzle) to follow the teleport: the rifle is posed per rendered frame.
