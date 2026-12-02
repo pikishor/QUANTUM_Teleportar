@@ -54,7 +54,8 @@ const BUTTONS := [
 	{"action": &"more", "dx": 154.0, "dy": 118.0, "r": 41.0, "fs": 20, "label": "MORE", "need": &"more_btn", "fn": &"more", "top": true},
 	{"action": &"crouch", "dx": 62.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "CROUCH", "need": &"foot_ground", "side": &"left", "chip": true},
 	{"action": &"ability", "dx": 278.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "ABILITY", "need": &"quantum", "fn": &"wheel_ability", "side": &"left", "chip": true},
-	{"action": &"reload", "dx": 172.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "RELOAD", "need": &"reload_chip", "side": &"left", "chip": true},       # wave 119: an edge chip (the magazine also reloads by itself when empty)
+	{"action": &"reload", "dx": 172.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "RELOAD", "need": &"reload_chip", "side": &"left", "chip": true},       # wave 119: an edge chip (the magazine also reloads by itself when empty); w137-combat: in snake flight too
+	{"action": &"aim", "dx": 172.0, "dy": 452.0, "r": 42.0, "fs": 18, "label": "SCOPE", "need": &"scope_chip", "side": &"left", "chip": true},       # w137-combat: on the street a SCOPED weapon (sniper rifles, ZENITH, PULSE LANCE) gets its scope: hold = aim down the sights
 	{"action": &"horn", "dx": 62.0, "dy": 352.0, "r": 42.0, "fs": 20, "label": "HORN", "need": &"horn", "fn": &"horn", "side": &"left"},
 	{"action": &"veh_view", "dx": 168.0, "dy": 352.0, "r": 42.0, "fs": 20, "label": "VIEW", "need": &"view_ground", "side": &"left"},     # driving camera: chase / far / hood
 	{"action": &"veh_view", "dx": 382.0, "dy": 118.0, "r": 42.0, "fs": 18, "label": "VIEW", "need": &"view_air", "top": true, "chip": true},       # an aircraft: the flight instruments stand where the left row is; w126-air: a top chip beside ARMS (the MID slot is FLARE: the owner's circle count holds)
@@ -86,7 +87,7 @@ const ALL_MODES: Array[StringName] = [&"foot", &"flight", &"interior", &"car", &
 const ON_FOOT: Array[StringName] = [&"foot", &"flight", &"interior"]
 const DRIVEN: Array[StringName] = [&"car", &"boat", &"tank", &"air"]
 const NEED_MODES := {
-	&"fire": [&"foot", &"flight", &"interior", &"tank", &"air"], &"car_fire": [&"car", &"boat"], &"pedals": [&"car", &"boat"], &"foot": ON_FOOT, &"aim_btn": [&"flight", &"interior"], &"reload_chip": [&"foot", &"interior"], &"blast": [&"foot"], &"arms2": [&"tank", &"air"],
+	&"fire": [&"foot", &"flight", &"interior", &"tank", &"air"], &"car_fire": [&"car", &"boat"], &"pedals": [&"car", &"boat"], &"foot": ON_FOOT, &"aim_btn": [&"flight", &"interior"], &"reload_chip": [&"foot", &"flight", &"interior"], &"scope_chip": [&"foot"], &"blast": [&"foot"], &"arms2": [&"tank", &"air"],
 	&"jump": [&"foot", &"flight", &"interior", &"tank", &"air"], &"handbrake": [&"car"], &"snake": [&"foot", &"flight"], &"zip": [&"foot"], &"fly": [&"foot"], &"land": [&"flight"],
 	&"down": [&"flight", &"air"], &"vehicle": [&"foot", &"interior", &"car", &"boat", &"tank", &"air"], &"interior": [&"interior"], &"use_in": [&"interior"], &"weapon": ON_FOOT, &"quantum": ON_FOOT,
 	&"foot_ground": [&"foot", &"interior"], &"horn": [&"car"], &"view_ground": [&"car", &"boat", &"tank"], &"view_air": [&"air"], &"shell": [&"tank"],
@@ -698,8 +699,11 @@ func button_visible(b: Dictionary) -> bool:
 			return is_instance_valid(Game.player) and not _driving()
 		&"aim_btn":          # the AIM circle: snake flight and indoors
 			return is_instance_valid(Game.player) and not _driving() and (_flying() or InteriorGameplay.active)
-		&"reload_chip":      # the RELOAD chip: on foot, not in snake flight
-			return is_instance_valid(Game.player) and not _driving() and not _flying()
+		&"reload_chip":      # the RELOAD chip: on foot and in snake flight (w137-combat: FIRE and AIM show in flight, a half magazine could not be topped up there)
+			return is_instance_valid(Game.player) and not _driving()
+		&"scope_chip":       # w137-combat: the SCOPE chip: on the street (no AIM circle there) while the weapon in hand is scoped
+			return is_instance_valid(Game.player) and not _driving() and not _flying() and not InteriorGameplay.active and _held_weapon() != null \
+					and float(_held_weapon().def.get("zoom", 99.0)) <= ScopeView.SCOPED_FOV
 		&"blast":            # the context slot with nothing in reach: SNAKE BLAST
 			return is_instance_valid(Game.player) and not _driving() and not _flying() and not _slot_enter and InputMap.has_action(&"snake_blast") \
 					and Game.player.get("snake") != null and (Game.player.get("snake") as SnakeTraversal).button_shown()
@@ -768,6 +772,12 @@ func _label_of(b: Dictionary) -> String:
 		var wp: Object = dv.get("weapons") if dv != null else null
 		if wp != null and wp.get("alt_def") is Dictionary:
 			return String((wp.get("alt_def") as Dictionary).get("short", "ROCKET"))
+	if b["action"] == &"throw_item" and is_instance_valid(Game.player) and Game.player.get("throwables") is Throwables:
+		return "THROW %d" % (Game.player.get("throwables") as Throwables).count()          # w137-combat: what is left (THROW / 2); a refused throw says why (CombatCue)
+	if b["action"] == &"gadget" and is_instance_valid(Game.player) and Game.player.get("gadgets") is Gadgets:
+		var gcd := (Game.player.get("gadgets") as Gadgets).cooldown(Gear.gadget)
+		if gcd > 0.0:
+			return "GADGET %ds" % ceili(gcd)                 # w137-combat: still cooling (GADGET / 9s, and the sweep around the disc)
 	if b["action"] == &"skip_piece":
 		var hud := get_parent()
 		if hud != null and hud.has_method(&"step_skip_offered") and bool(hud.call(&"step_skip_offered")):
@@ -1012,6 +1022,13 @@ func _open_garage() -> void:
 	gs.open()
 
 
+## The gun in the hero's hand (null in a vehicle or without one).
+func _held_weapon() -> PlayerWeapon:
+	if not is_instance_valid(Game.player) or _driving():
+		return null
+	return Game.player.get("weapon") as PlayerWeapon
+
+
 func _driving() -> bool:
 	return is_instance_valid(Game.player) and Game.player.get("vehicle") != null
 
@@ -1221,6 +1238,11 @@ func _draw_ui_body() -> void:
 				var ef := sn.energy_fraction()
 				if ef < 0.995:
 					arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * ef, Color(UiUtil.MAGENTA if ef < 0.2 else tint, 0.9)])         # the snake energy is the ring around the button
+		if b["action"] == &"gadget" and Game.player.get("gadgets") is Gadgets and Gear.gadget != &"":
+			var gfr := (Game.player.get("gadgets") as Gadgets).ready_frac(Gear.gadget)
+			if gfr < 0.999:
+				dim = 0.6
+				arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * gfr, Color(tint, 0.9)])       # w137-combat: the GADGET cooldown sweep
 		if b["action"] == &"snake_blast":
 			SnakeBlasts.button_arcs(arcs, centre, r, s)               # wave 119 (w119-blasts): the species colour and the recharge arc
 		if _craft_class() == &"tank" and (b["action"] == &"fire" or b["action"] == &"aim" or b["action"] == &"flare"):

@@ -117,12 +117,18 @@ func use(id: StringName = &"") -> bool:
 		return false
 	if id == &"":
 		id = Gear.gadget
-	if not Gear.GADGETS.has(id) or cooldown(id) > 0.0:
+	if not Gear.GADGETS.has(id):
+		CombatCue.deny("NO GADGET")                                          # w137-combat: every refused GADGET says why (it was silent; last_denied had no reader)
+		return false
+	if cooldown(id) > 0.0:
+		last_denied = id
+		CombatCue.deny("%s  %d s" % [Gear.title(id), ceili(cooldown(id))])
 		return false
 	var d: Dictionary = Gear.GADGETS[id]
 	var cost := HeroPower.cost(float(d["energy"]))
 	if _p.energy < cost:
 		last_denied = id
+		CombatCue.deny("NO ENERGY")
 		return false
 	var ok := false
 	match id:
@@ -140,6 +146,7 @@ func use(id: StringName = &"") -> bool:
 			ok = _start_boost(d)
 	if not ok:
 		last_denied = id
+		CombatCue.deny("NO ANCHOR IN SIGHT" if id == &"grapple" else "%s  NOT HERE" % Gear.title(id))
 		return false
 	_p.energy = maxf(0.0, _p.energy - cost)
 	_cd[id] = float(d["cooldown"])

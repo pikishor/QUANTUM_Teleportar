@@ -251,7 +251,7 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 
 ## Armour: the plate on the side the hero stands soaks the hit (a blast or a melee blow passes half through); a broken plate drops off and may open the core.
 func _through_plates(amt: float, by_ray: bool) -> float:
-	var l := Basis(Vector3.UP, -heading) * (hero_pos() - global_position) if hero_pos().is_finite() else Vector3(0.0, 0.0, -1.0)
+	var l := Basis(Vector3.UP, -heading) * (real_hero_pos() - global_position) if real_hero_pos().is_finite() else Vector3(0.0, 0.0, -1.0)
 	var ang := absf(atan2(l.x, -l.z))                                      # 0 = straight ahead
 	if ang > 2.3:
 		return amt                                                         # from behind: no plate there

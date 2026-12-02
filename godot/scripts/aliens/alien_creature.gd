@@ -78,6 +78,9 @@ var _pitch := 0.0
 var _hurt_flinch := 0.0
 var _last_pos := Vector3.INF
 var _shield := 0.0
+var _lure_end := -1.0                            ## w137-combat: the clock (_clock) until which a decoy holds it (hear)
+var _lure_pos := Vector3.INF
+var _blind_end := -1.0                           ## w137-combat: the clock until which it has lost the hero (lose_target)
 var _beat := 0.0
 
 
@@ -336,7 +339,48 @@ func is_gone() -> bool:
 # --- the simulation ------------------------------------------------------------------------------------------------------------------------------
 
 func hero_pos() -> Vector3:
+	if blinded():
+		return Vector3.INF                                # w137-combat: a PHASE SHROUD / FLASH took the hero out of its senses
+	if lured():
+		return _lure_pos                                  # w137-combat: a DECOY: it goes for the hologram
+	return real_hero_pos()
+
+
+## Where the hero really is (the plates of an armoured foe face the real shooter, not the decoy).
+func real_hero_pos() -> Vector3:
 	return world.hero_pos if world != null else Vector3.INF
+
+
+## w137-combat: the gadgets of the hero work on aliens and roster foes too (only drones had ears and eyes: a DECOY and a PHASE SHROUD did nothing to them, a FLASH only froze them).
+## hear(pos, amount): a noise / hologram at `pos` draws it for a moment (a decoy calls it every half second); lose_target(sec): it loses the hero for `sec` seconds. Bosses are not fooled.
+const LURE_HOLD := 1.4
+
+func hear(pos: Vector3, amount: float) -> void:
+	if dead or family == AlienSpecies.BOSS or not pos.is_finite():
+		return
+	_lure_pos = pos
+	_lure_end = maxf(_lure_end, _clock() + LURE_HOLD * clampf(amount / 0.4, 0.5, 2.0))
+
+
+func lose_target(seconds: float) -> void:
+	if dead or family == AlienSpecies.BOSS:
+		return
+	_blind_end = maxf(_blind_end, _clock() + seconds)
+	_lure_end = -1.0
+	aggro = false
+
+
+func lured() -> bool:
+	return _clock() < _lure_end
+
+
+func blinded() -> bool:
+	return _clock() < _blind_end
+
+
+## The time base of the lure and the blind: the alien world's clock (it stops with the game), else the engine's.
+func _clock() -> float:
+	return world._time if world != null else Time.get_ticks_msec() * 0.001
 
 
 func flat_dist() -> float:
@@ -369,7 +413,7 @@ func tick(dt: float) -> void:
 		_apply()
 		return
 	var d := flat_dist()
-	if world == null or not world.hero_pos.is_finite():
+	if world == null or not hero_pos().is_finite():
 		d = INF
 	match mech:
 		&"leap": _tick_leap(dt, d)
@@ -513,7 +557,7 @@ func _hero_airborne() -> bool:
 
 
 func _hurt_hero(amount: float, at := Vector3.ZERO) -> bool:
-	if world == null:
+	if world == null or lured() or blinded():                # w137-combat: a blow at the decoy / in the blind hurts nobody
 		return false
 	var ok := world.hurt_hero(amount, global_position if at == Vector3.ZERO else at, self)
 	if ok:
