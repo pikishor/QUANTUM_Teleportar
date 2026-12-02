@@ -11,6 +11,10 @@ uniform vec4 foam_col : source_color = vec4(0.88, 0.94, 1.0, 1.0);
 uniform vec4 sky_col : source_color = vec4(0.22, 0.36, 0.52, 1.0);
 uniform float wtime = 0.0;
 uniform int detail = 2;
+// w136-world (WorldLookW136.water): 1 = the river no longer reads as a road: the bank foam is broken lace (not a white kerb line), the white streaks only on real rapids,
+// a depth gradient across the whole width (teal shallows, a dark green-blue channel), the sky of the hour (sky_col set from the Environment every frame) mirrored by a fresnel
+// that grows at grazing views, and the edge clear enough to show the bed. 0 = the wave 135 look (W136W_OLD=1).
+uniform float look136 = 0.0;
 varying vec3 wp;
 varying vec2 vrs;        // river-space coordinates in metres
 varying vec2 vsb;        // speed / 5, bank
@@ -71,16 +75,24 @@ void fragment() {
 	vec3 col = mix(shallow_col.rgb, deep_col.rgb, smoothstep(0.0, 0.8, inner));
 	float foam = smoothstep(0.80, 0.97, bank) * (0.45 + 0.7 * n1);
 	foam = max(foam, smoothstep(2.4, 4.5, spd) * smoothstep(0.62, 0.9, n1 * 0.55 + n2 * 0.55) * 0.55);
+	if (look136 > 0.5) {
+		// depth across the whole width (the bed shelves to a channel), patches of weed-dark water, lace foam where the water meets the bank and only on rapids
+		float ch = smoothstep(0.0, 1.0, inner);
+		col = mix(shallow_col.rgb * vec3(0.95, 1.05, 0.9), deep_col.rgb * vec3(0.8, 1.05, 0.95), ch);
+		col *= 0.9 + 0.2 * vnoise(p * vec2(0.035, 0.09) + 3.0);
+		float lace = smoothstep(0.6, 0.85, n2 * 0.6 + n1 * 0.5) * smoothstep(0.9, 0.985, bank) * (1.0 - smoothstep(0.985, 1.0, bank));
+		foam = lace * 0.5 + smoothstep(3.6, 5.5, spd) * smoothstep(0.8, 0.97, n1 * 0.55 + n2 * 0.55) * 0.22;
+	}
 	foam = clamp(foam, 0.0, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	col = mix(col, sky_col.rgb, fres * 0.3);
+	col = mix(col, sky_col.rgb, fres * mix(0.3, 0.75, look136));
 	col = mix(col, foam_col.rgb, foam);
 	if (!FRONT_FACING) {
 		col = deep_col.rgb * 1.5 + vec3(0.02, 0.07, 0.09);
 	}
 	ALBEDO = col;
-	ALPHA = clamp(mix(0.55, 0.93, inner) * (1.0 - smoothstep(0.93, 1.0, bank)) + foam * 0.5, 0.0, 1.0);
+	ALPHA = clamp(mix(mix(0.55, 0.3, look136), 0.93, mix(inner, smoothstep(0.0, 0.7, inner), look136)) * (1.0 - smoothstep(0.93, 1.0, bank)) + foam * 0.5, 0.0, 1.0);
 	ROUGHNESS = mix(0.08, 0.55, foam);
 	SPECULAR = 0.7;
 	EMISSION = col * 0.09 + foam * foam_col.rgb * 0.1;

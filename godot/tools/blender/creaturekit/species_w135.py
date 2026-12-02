@@ -6,6 +6,7 @@ idle walk run attack hit dead jump. Exported as assets/models/foes/r135_<id>.glb
 Blender axes: x = right, y = forward, z = up (game: x, -z, y). Facing +Y.
 """
 import math
+import os
 
 import lib
 import species
@@ -102,6 +103,51 @@ def aim(c, poses):
         c.clips[name] = (frames, wrapped, loop)
 
 
+def tower_shield(c, L, sc, frame, pane, gl, h=1.5, w=1.2, curve=28.0, cells=True):
+    """A real tower shield in the aim pose of Held L, centred at sc (posed Blender): a CURVED body of five thick staves (an arc, convex to the front), a heavy rim,
+    a vision slit, a boss, rivets and emitter strips. Thickness 9-12 cm: it reads as a slab, not a card. (w136 perf: rounded at segs 6 / 5, about 1k triangles.)"""
+    n = 5
+    seg_w = w / n
+    rad = (w / 2) / math.radians(curve)          # arc radius for the half-angle `curve`
+    for i in range(n):
+        a = math.radians(-curve + 2 * curve * (i + 0.5) / n)
+        x = sc[0] + math.sin(a) * rad
+        y = sc[1] - (rad - math.cos(a) * rad)         # the edges sweep back: convex to the front
+        c.kind("paint")
+        L.rbox((x, y, sc[2]), (seg_w * 1.04, 0.1, h * (0.97 if i in (0, n - 1) else 1.0)), pane if i % 2 else mul(pane, 0.9), rot=(0, 0, -math.degrees(a)), e=0.14, segs=6, rings=3)
+    # the rim: top and bottom bands and two side bars, thicker than the staves
+    for zz in (h / 2, -h / 2):
+        for i in range(n):
+            a = math.radians(-curve + 2 * curve * (i + 0.5) / n)
+            x = sc[0] + math.sin(a) * rad
+            y = sc[1] - (rad - math.cos(a) * rad) + 0.02
+            c.kind("steel")
+            L.rbox((x, y, sc[2] + zz), (seg_w * 1.08, 0.15, 0.1), frame, rot=(0, 0, -math.degrees(a)), e=0.2, segs=5, rings=2)
+    for sx in (-1, 1):
+        a = math.radians(sx * curve)
+        x = sc[0] + math.sin(a) * rad
+        y = sc[1] - (rad - math.cos(a) * rad) + 0.02
+        c.kind("steel")
+        L.rbox((x, y, sc[2]), (0.1, 0.15, h + 0.06), frame, rot=(0, 0, -math.degrees(a)), e=0.2, segs=5, rings=3)
+        c.kind("glow")
+        L.box((x - sx * 0.07, y + 0.08, sc[2]), (0.02, 0.02, h * 0.82), gl, glow=1.0)
+    # the vision slit near the top, the boss in the middle, rivet rows
+    c.kind("glass")
+    L.box((sc[0], sc[1] + 0.06, sc[2] + h * 0.33), (w * 0.34, 0.02, 0.06), (0.05, 0.08, 0.1), glow=0.3)
+    c.kind("steel")
+    L.ellipsoid((sc[0], sc[1] + 0.07, sc[2] - 0.05), (0.2, 0.09, 0.2), frame, segs=10, rings=4)
+    c.kind("glow")
+    L.ellipsoid((sc[0], sc[1] + 0.13, sc[2] - 0.05), (0.08, 0.03, 0.08), gl, glow=1.0, segs=10, rings=3)
+    if cells:
+        c.kind("steel")
+        for i in range(n):
+            a = math.radians(-curve + 2 * curve * (i + 0.5) / n)
+            x = sc[0] + math.sin(a) * rad
+            y = sc[1] - (rad - math.cos(a) * rad) + 0.055
+            for zz in (h * 0.42, -h * 0.42):
+                L.ellipsoid((x, y, sc[2] + zz), (0.022, 0.015, 0.022), (0.7, 0.7, 0.72), segs=6, rings=3)
+
+
 # ------------------------------------------------------------------------------------------------------------------------------------------------
 # hive infantry: the parametric biped plus each one's gear
 # ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -119,32 +165,44 @@ def shield_bearer():
         c.cone((0, -0.32 - 0.02 * k, z), (0, -0.62 - 0.03 * k, z + 0.16), 0.07, (0.3, 0.22, 0.12), ["chest", "spine"], segs=5, tip_glow=1.0, color_tip=(1.0, 0.7, 0.3))
     c.kind("glow")
     c.tube([(0, -0.3, 1.86), (0, -0.36, 1.45), (0, -0.3, 1.1)], [0.05, 0.06, 0.04], (1.0, 0.7, 0.3), ["chest", "spine"], segs=6, glow=1.0)
-    # the tower shield on the left forearm (held up in front, the aim pose): an armoured frame, a hex-celled energy pane, an emitter boss
-    L = Held(c, "l", 38.0, 30.0)
-    sc = (-0.02, max(0.88, L.hand.y + 0.12), 1.15)
-    frame = (0.18, 0.26, 0.3)
-    c.kind("paint")
-    L.plate((sc[0], sc[1], sc[2] + 0.72), (1.36, 0.16, 0.12), frame)
-    L.plate((sc[0], sc[1], sc[2] - 0.72), (1.36, 0.16, 0.12), frame)
-    for sx in (-1, 1):
+    if os.environ.get("W136_OLD") == "1":
+        # the tower shield on the left forearm (held up in front, the aim pose): an armoured frame, a hex-celled energy pane, an emitter boss
+        L = Held(c, "l", 38.0, 30.0)
+        sc = (-0.02, max(0.88, L.hand.y + 0.12), 1.15)
+        frame = (0.18, 0.26, 0.3)
         c.kind("paint")
-        L.plate((sc[0] + sx * 0.66, sc[1], sc[2]), (0.12, 0.16, 1.5), frame)
+        L.plate((sc[0], sc[1], sc[2] + 0.72), (1.36, 0.16, 0.12), frame)
+        L.plate((sc[0], sc[1], sc[2] - 0.72), (1.36, 0.16, 0.12), frame)
+        for sx in (-1, 1):
+            c.kind("paint")
+            L.plate((sc[0] + sx * 0.66, sc[1], sc[2]), (0.12, 0.16, 1.5), frame)
+            c.kind("glow")
+            L.box((sc[0] + sx * 0.6, sc[1] + 0.09, sc[2]), (0.025, 0.02, 1.3), cy, glow=1.0)
+        c.kind("glass")
+        L.box(sc, (1.2, 0.04, 1.36), (0.1, 0.26, 0.32), glow=0.18)
         c.kind("glow")
-        L.box((sc[0] + sx * 0.6, sc[1] + 0.09, sc[2]), (0.025, 0.02, 1.3), cy, glow=1.0)
-    c.kind("glass")
-    L.box(sc, (1.2, 0.04, 1.36), (0.1, 0.26, 0.32), glow=0.18)
-    c.kind("glow")
-    for i in range(5):                                                            # hex cell seams across the pane
-        for j in range(4):
-            x = sc[0] - 0.46 + 0.23 * i + (0.11 if j % 2 else 0.0)
-            z = sc[2] - 0.5 + 0.33 * j
-            if abs(x - sc[0]) < 0.58:
-                L.ring((x, sc[1] + 0.03, z), 0.1, 0.008, cy, rot=(90, 0, 0), glow=0.75, segs=6)
-    c.kind("steel")
-    L.ellipsoid((sc[0], sc[1] + 0.07, sc[2]), (0.17, 0.06, 0.17), (0.4, 0.5, 0.55), segs=12, rings=4)
-    L.tube([L.h(0, 0, 0), (L.hand.x + 0.1, sc[1] - 0.05, L.hand.z)], [0.03, 0.03], (0.3, 0.35, 0.38), segs=6)     # the grip strut
-    c.kind("glow")
-    L.ellipsoid((sc[0], sc[1] + 0.11, sc[2]), (0.1, 0.03, 0.1), cy, glow=1.0, segs=10, rings=3)
+        for i in range(5):                                                            # hex cell seams across the pane
+            for j in range(4):
+                x = sc[0] - 0.46 + 0.23 * i + (0.11 if j % 2 else 0.0)
+                z = sc[2] - 0.5 + 0.33 * j
+                if abs(x - sc[0]) < 0.58:
+                    L.ring((x, sc[1] + 0.03, z), 0.1, 0.008, cy, rot=(90, 0, 0), glow=0.75, segs=6)
+        c.kind("steel")
+        L.ellipsoid((sc[0], sc[1] + 0.07, sc[2]), (0.17, 0.06, 0.17), (0.4, 0.5, 0.55), segs=12, rings=4)
+        L.tube([L.h(0, 0, 0), (L.hand.x + 0.1, sc[1] - 0.05, L.hand.z)], [0.03, 0.03], (0.3, 0.35, 0.38), segs=6)     # the grip strut
+        c.kind("glow")
+        L.ellipsoid((sc[0], sc[1] + 0.11, sc[2]), (0.1, 0.03, 0.1), cy, glow=1.0, segs=10, rings=3)
+    else:
+        # w136-leftovers (critic w135: "a flat card with a printed hex pattern, the most lego piece left on screen"): a REAL tower shield, its own skinned node "Shield" of the glb:
+        # a curved slab of five thick staves, a heavy steel rim, a vision slit, a boss, rivets and emitter strips, held up on the left forearm (the aim pose)
+        import pbr135
+        sh = pbr135.sub_of(c, "Shield")
+        L = Held(sh, "l", 38.0, 30.0)
+        sc = (-0.02, max(0.9, L.hand.y + 0.16), 1.15)
+        tower_shield(sh, L, sc, (0.34, 0.4, 0.44), (0.2, 0.3, 0.34), cy, h=1.5, w=1.24, curve=30.0)
+        sh.kind("steel")
+        L.tube([L.h(0, 0, 0), (L.hand.x + 0.1, sc[1] - 0.06, L.hand.z)], [0.035, 0.035], (0.3, 0.35, 0.38), segs=6)     # the grip strut
+        c.extra = [sh]
     # the plasma gun on the right forearm, pointing forward in the aim pose
     G = Held(c, "r")
     c.kind("gunmetal")
@@ -929,7 +987,7 @@ def air_gunship():
     return c
 
 
-def mountain_titan():
+def _mountain_titan_w135():
     rock, dark, moss, cy = (0.7, 0.66, 0.6), (0.42, 0.4, 0.4), (0.42, 0.56, 0.3), (0.4, 0.95, 1.0)
     c = _biped("r135_mountain_titan", {"skin": mul(rock, 0.8), "skin2": rock, "dark": (0.26, 0.25, 0.26), "plate": rock, "armor": rock, "glow": cy, "hunch": 0.1,
                                         "head": (0.19, 0.2, 0.17), "head_lift": -0.04, "eyes": 2, "plates": 0, "spines": 0, "tail": False, "fist": 0.13, "arm_r": 0.1, "leg_r": 0.15,
@@ -961,6 +1019,96 @@ def mountain_titan():
     c.kind("skin")
     for k in range(5):
         c.cone((-1.4 + 0.7 * k, -1.4, 7.3), (-1.6 + 0.8 * k, -2.3, 8.4), 0.38, dark, ["chest"], segs=6)
+    return c
+
+
+def mountain_titan():
+    """w136-leftovers (critic w135: "smooth blobs and plain grey tubes for legs", B-): a second pass. The titan is a walking crag of FACETED stone: sharp-bevelled slabs (superellipsoid
+    e 0.08-0.14 instead of 0.3 pillows) stacked in strata with dark crevices between them, a split brow over two glowing eye slits, rock fists of knuckle blocks, legs of stacked
+    pillars with a knee boulder, glowing cracks running from the chest core, saturated crystal clusters (they read white before). Same size, crystals at the same weak points."""
+    if os.environ.get("W136_OLD") == "1":
+        return _mountain_titan_w135()
+    rock, rock2, dark, moss, cy = (0.56, 0.52, 0.47), (0.66, 0.6, 0.53), (0.16, 0.15, 0.15), (0.34, 0.46, 0.24), (0.25, 0.85, 1.0)
+    c = _biped("r135_mountain_titan", {"skin": (0.3, 0.28, 0.27), "skin2": (0.36, 0.33, 0.31), "dark": dark, "plate": rock, "armor": rock, "glow": cy, "hunch": 0.12,
+                                        "head": (0.17, 0.18, 0.15), "head_lift": -0.06, "eyes": 2, "plates": 0, "spines": 0, "tail": False, "fist": 0.0, "arm_r": 0.1, "leg_r": 0.15,
+                                        "shoulder": 0.34, "stance": 0.26, "chest_w": 1.6, "angular": True, "pauldrons": False, "knees": False, "s": (5.2, 4.6, 5.6), "rs": 3.6, "amp": 0.6,
+                                        "lean": 6.0, "skin_tris": 2000})
+    import random
+    rnd = random.Random(136)
+
+    def slab(cen, size, col, bones, rot=(0, 0, 0), e=None):
+        c.kind("skin")
+        c.rbox(cen, size, col, bones, rot=rot, e=e if e is not None else rnd.uniform(0.08, 0.14), segs=8, rings=6)
+
+    def jitter(a):
+        return a + rnd.uniform(-9.0, 9.0)
+    # the torso: strata of slabs round a dark core block (the crevices read as depth)
+    slab((0, 0.0, 6.1), (3.3, 2.4, 3.2), dark, ["chest", "spine"], e=0.2)
+    for (cx, cyy, cz, sx_, sy_, sz_, b) in ((-0.9, 0.55, 6.9, 1.7, 1.2, 1.1, "chest"), (0.9, 0.6, 6.85, 1.6, 1.1, 1.0, "chest"), (-1.0, 0.75, 5.7, 1.4, 1.0, 1.1, "chest"),
+                                            (1.05, 0.7, 5.75, 1.5, 1.0, 1.0, "chest"), (0.0, 0.8, 4.7, 2.2, 1.1, 0.9, "spine"), (0.0, -0.9, 7.2, 3.0, 1.2, 1.5, "chest"),
+                                            (-1.2, -0.8, 5.8, 1.3, 1.1, 1.6, "chest"), (1.2, -0.8, 5.9, 1.3, 1.1, 1.5, "chest"), (0.0, -0.6, 4.6, 2.2, 1.0, 1.0, "spine"),
+                                            (0.0, 0.1, 4.2, 2.6, 1.8, 0.8, "hips")):
+        slab((cx, cyy, cz), (sx_, sy_, sz_), rock if rnd.random() < 0.5 else rock2, [b], rot=(jitter(0), jitter(0), jitter(0)))
+    # shoulder crags: tall angled blocks with moss caps and smaller shards
+    for sx in (-1, 1):
+        sd = "l" if sx < 0 else "r"
+        slab((sx * 2.25, 0.2, 7.7), (1.6, 1.8, 1.5), rock2, ["chest", "arm_" + sd], rot=(jitter(4), jitter(0), sx * 14))
+        slab((sx * 2.45, -0.1, 8.55), (1.0, 1.1, 0.9), rock, ["chest", "arm_" + sd], rot=(jitter(10), jitter(6), sx * 30))
+        c.kind("skin")
+        c.rbox((sx * 2.2, 0.2, 8.5), (1.2, 1.3, 0.22), moss, ["chest", "arm_" + sd], rot=(jitter(0), jitter(0), sx * 10), e=0.3, segs=8, rings=4)
+        for k in range(3):
+            c.cone((sx * (1.6 + 0.4 * k), -0.6, 8.2 - 0.2 * k), (sx * (1.9 + 0.55 * k), -1.3, 9.4 - 0.25 * k), 0.34 - 0.06 * k, dark, ["chest"], segs=5)
+        # the arm: upper arm and forearm blocks along the bones, a fist of four knuckle blocks
+        a0 = c.bones["arm_" + sd]["head"]
+        a1 = c.bones["fore_" + sd]["head"]
+        a2 = c.bones["fore_" + sd]["tail"]
+        for t in (0.3, 0.75):
+            q = a0.lerp(a1, t)
+            slab((q.x, q.y, q.z), (1.0, 1.0, 1.25), rock if t < 0.5 else rock2, ["arm_" + sd], rot=(jitter(0), jitter(0), jitter(0)))
+        for t in (0.3, 0.7):
+            q = a1.lerp(a2, t)
+            slab((q.x, q.y, q.z), (0.95, 0.95, 1.15), rock2 if t < 0.5 else rock, ["fore_" + sd], rot=(jitter(0), jitter(0), jitter(0)))
+        slab((a2.x, a2.y + 0.1, a2.z - 0.2), (1.3, 1.25, 1.1), rock, ["fore_" + sd], e=0.12)
+        for k in range(4):
+            slab((a2.x + (k - 1.5) * 0.3, a2.y + 0.75, a2.z - 0.35), (0.3, 0.42, 0.5), rock2, ["fore_" + sd], e=0.14)
+        # the legs: two stacked pillars a leg and a knee boulder, a broad foot slab
+        t0 = c.bones["thigh_" + sd]["head"]
+        t1 = c.bones["shin_" + sd]["head"]
+        t2 = c.bones["foot_" + sd]["head"]
+        q = t0.lerp(t1, 0.5)
+        slab((q.x, q.y, q.z), (1.45, 1.4, 1.9), rock, ["thigh_" + sd], rot=(jitter(0), jitter(0), jitter(0)))
+        slab((t1.x, t1.y + 0.4, t1.z), (1.1, 0.9, 1.0), rock2, ["thigh_" + sd, "shin_" + sd], rot=(jitter(10), jitter(0), jitter(0)))
+        q = t1.lerp(t2, 0.5)
+        slab((q.x, q.y, q.z), (1.25, 1.2, 1.6), rock2, ["shin_" + sd], rot=(jitter(0), jitter(0), jitter(0)))
+        slab((t2.x, t2.y + 0.35, 0.3), (1.4, 1.9, 0.6), rock, ["foot_" + sd], e=0.12)
+    # the head: a heavy split brow over two glowing eye slits, a jaw slab, a crest of shards
+    hd = c.bones["head"]["head"]
+    slab((hd.x, hd.y + 0.5, hd.z + 0.55), (1.3, 1.25, 1.0), rock, ["head"], e=0.12)
+    for sx in (-1, 1):
+        slab((hd.x + sx * 0.36, hd.y + 1.0, hd.z + 0.95), (0.62, 0.5, 0.32), rock2, ["head"], rot=(-12, 0, sx * 12), e=0.1)
+        c.kind("glow")
+        c.box((hd.x + sx * 0.33, hd.y + 1.15, hd.z + 0.7), (0.36, 0.06, 0.08), cy, ["head"], rot=(0, 0, sx * 10), glow=1.0)
+    slab((hd.x, hd.y + 0.8, hd.z + 0.05), (1.0, 0.8, 0.45), dark, ["head", "jaw"], e=0.14)
+    for k in range(4):
+        c.kind("skin")
+        c.cone((hd.x - 0.45 + 0.3 * k, hd.y + 0.2, hd.z + 1.0), (hd.x - 0.5 + 0.33 * k, hd.y - 0.2, hd.z + 1.75 + 0.15 * (k % 2)), 0.2, rock2, ["head"], segs=5)
+    # the chest core with glowing cracks running out through the crevices
+    c.kind("glow")
+    c.ellipsoid((0, 1.25, 6.0), (0.62, 0.14, 0.8), cy, ["chest"], glow=1.0, segs=14, rings=6)
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + 0.4
+        p0 = (math.cos(a) * 0.4, 1.28, 6.0 + math.sin(a) * 0.5)
+        p1 = (math.cos(a) * 1.0, 1.2, 6.0 + math.sin(a) * 1.1)
+        p2 = (math.cos(a + 0.3) * 1.5, 1.0, 6.0 + math.sin(a + 0.3) * 1.5)
+        c.tube([p0, p1, p2], [0.07, 0.06, 0.035], cy, ["chest"], segs=5, glow=0.9)
+    # the three crystals (weak, game (-1.9, 8.2, 1.7), (1.9, 8.2, 1.7), (0, 6.0, 2.5)): saturated cyan clusters, dark-rooted
+    for (gx, gy, gz) in ((-1.9, 8.2, 1.7), (1.9, 8.2, 1.7), (0.0, 6.0, 2.5)):
+        b = g2b((gx, gy, gz))
+        c.kind("glass")
+        c.cone((b[0], b[1], b[2] - 0.9), (b[0], b[1] - 0.4, b[2] + 1.1), 0.62, (0.05, 0.4, 0.55), ["chest"], segs=6, glow=0.55, tip_glow=1.0, color_tip=cy)
+        c.cone((b[0] + 0.3, b[1], b[2] - 0.7), (b[0] + 0.9, b[1] - 0.6, b[2] + 0.6), 0.34, (0.05, 0.4, 0.55), ["chest"], segs=6, glow=0.5, tip_glow=1.0, color_tip=cy)
+        c.cone((b[0] - 0.3, b[1] + 0.1, b[2] - 0.6), (b[0] - 0.8, b[1] - 0.3, b[2] + 0.4), 0.28, (0.05, 0.4, 0.55), ["chest"], segs=6, glow=0.5, tip_glow=1.0, color_tip=cy)
+        slab((b[0], b[1] + 0.1, b[2] - 0.95), (1.0, 0.8, 0.4), dark, ["chest"], e=0.14)
     return c
 
 

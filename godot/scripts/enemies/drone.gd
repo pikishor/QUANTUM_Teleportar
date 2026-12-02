@@ -860,7 +860,9 @@ func _humanoid_model() -> Node3D:
 
 
 func _build_visual() -> void:
-	var m: Node3D = _humanoid_model()
+	var m: Node3D = EmLookW136.make(type, cfg["color"])      # w136-leftovers: the monsters' and bosses' own Blender bodies (else as before)
+	if m == null:
+		m = _humanoid_model()
 	if m == null:
 		m = CharacterImport.instantiate(String(cfg["body"])) if cfg.has("body") else Game.load_model(String(cfg["model"]))   # "body": imported creature kit (assets_incoming/characters), falls back to the model
 	uses_model = m != null

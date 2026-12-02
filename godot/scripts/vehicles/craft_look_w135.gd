@@ -66,6 +66,8 @@ static func apply(vis: VehicleVisual) -> void:
 
 ## One material: the triplanar plate normal map (object space), and on non-lacquer parts the roughness variation.
 static func dress(m: BaseMaterial3D, paint: bool, armour := false) -> void:
+	if m.albedo_texture != null and m.normal_texture != null and m.normal_enabled and VehicleSpecs.w136_on:
+		return                                                    # w136-leftovers: a baked atlas (its own UVs, normal map and ORM): triplanar tiling would smear the atlas islands over the hull
 	m.normal_enabled = true
 	m.normal_texture = NORMAL_TEX
 	m.normal_scale = NORMAL_PAINT if paint else NORMAL_OTHER

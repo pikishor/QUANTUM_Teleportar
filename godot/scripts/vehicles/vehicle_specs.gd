@@ -613,11 +613,19 @@ static func cls_of(kind: StringName) -> StringName:
 	return StringName(SPECS[kind].get("cls", &"car")) if SPECS.has(kind) else &"car"
 
 
+## w136-leftovers (critic w135: "skiff, rover: old chunky art", grade C / C+): own-made Blender remodels (tools/blender/model_car_rover_w136.py, model_car_skiff_w136.py) lead for
+## these kinds, the same model near, far and driven (one glb with its LOD1). W136V_OLD=1: the old art.
+const W136_MODEL := {&"rover": "car_rover_w136", &"skiff": "car_skiff_w136"}
+static var w136_on := OS.get_environment("W136V_OLD") != "1"
+
+
 ## Every Game.load_model name of a kind, best first.
 static func model_names(kind: StringName) -> Array[String]:
 	var out: Array[String] = []
 	if not SPECS.has(kind):
 		return out
+	if w136_on and W136_MODEL.has(kind):
+		out.append(String(W136_MODEL[kind]))
 	var v2 := CarV2.model_of(kind)                        # round 6: the Blender-built high-detail set leads when it exists (QT_CARS_V2=0 brings the older art back)
 	if v2 != "":
 		out.append(v2)

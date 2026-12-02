@@ -1,6 +1,10 @@
-# w135-integrator (running)
+# w135-integrator (done)
 
-agent id afe8874099c265a34, 225 events, first activity 2026-12-01T20:56:20.127Z, last activity 2026-12-01T23:16:42.888Z
+agent id afe8874099c265a34, 251 events, first activity 2026-12-01T20:56:20.127Z, last activity 2026-12-01T23:24:53.528Z
+
+## Final report
+
+4739ede6 I committed wave 135 and pushed it to origin/main. Main had not moved since 44f1575e, so no rebase was needed. The commit leaves out the auto_*.md logs, AUTO_INDEX.md and wave_runner.js. Fixed: 1. **Pop-in regression from this wave.** test_popin_forest_w134_b failed in the full suite: 194-234 trees popped in while flying low on MED, and a refill took 3 s. With 3 tests running at once, the new tree failed 2 of 2 and the HEAD copy passed 2 of 2. - Cause: the w135-polish turn fan and start prefetch also ran in the air. The fan reached up to 160 m and grew when a refill was slow, which made the next refill slower. Each plant also cost 4 extra distance checks. A refill took 3-4 times as long. - Fix in godot/scripts/terrain/vegetation_world.gd: the fan and prefetch work on the ground only, the fan reaches at most 48 m, and each plant gets one cheap check. W135F_OLD=1 turns the old version back on. - Proof, under the same 3-parallel load: PASS, PASS, and one run failed on 1 fern pop. Before the fix it failed 2 of 2; an earlier version of my fix failed 3 of 3 with 157-343 pops while driving. - test_popin_turns_w135 still gets 0/0 pops, and fails with the old switch on (25/66). test_popin_forest_w134 on LOW passes. 2. **Switch name clash.** w135-polish's vegetation switch had the same name as w135-vehicles' (W135V_OLD). It is now W135G_OLD; the docs are updated. Full suite (390 files, 3 jobs, clean data folder per test, one retry): - 381 PASS. - 8 FLAKY: interior_gameplay, popin_forest_w134, railways_ships, real_fight, reach_w120, shotgun_ttk_w135 (a time limit under load; passes quietly), soak_quick, tankmis_w129 (2 runs on the new tree and 1 on HEAD all pass). - 1 FAIL: the pop-in test, fixed above. - test_integration and test_full_quick passed this time. Perf (PERF_CHECK=1 tools/perf_report.sh 0 1 2, run once on the final code; no limit raised): | Tier | Draws (visible / total) | Prims | Death | Verdict | |---|---|---|---|---| | LOW | 71 / 92 | not noted | 106 | OK | | MED | 93 / 124 | 242k | 141 | OK | | HIGH | 106 / 141 | 380k | 157 | OK | AIR LOW, MED and HIGH all PASS (worst: LOW tank9 107 of 111, MED heli 134 of 151). - **Visual QA:** 27/27 PASS. I looked at docs/shots/latest.png and it looks normal. My pop-in fix is measured by the test only; I did not render frames of it. - **Touch tests on the final tree:** all 16 PASS (2 jobs): enemy_look, vehicle_look, shotgun_ttk, popin_turns, lobby_cam, air_city and _b, critic and _b, _c (all w135), touch_buttons_r7, popin_forest_w134 and _b, air_clear_w134 and _b, cars_v2. Found, not fixed: - The vegetation fan still adds some work on the ground under load (the 1 fern pop above). - Still poor-looking: the cartoon monsters, the AlienKit bodies and the alien wildlife; the five bosses share one model; mountain titan is blobby; sea leviathan was not seen in frames; the shield bearer's shield is a flat card. - Street cars at 15-42 m are one stretched sedan shell; the real cars, skiff and rover were ...
 
 ## Last notes of the agent
 
@@ -13,13 +17,6 @@ agent id afe8874099c265a34, 225 events, first activity 2026-12-01T20:56:20.127Z,
 
 ## Recent steps (last 40)
 
-- 21:24:13 Wait for more results
-- 21:32:17 Log and wait
-- 21:39:40 Wait for more results
-- 21:49:24 Inspect popin_forest failure logs
-- 21:49:30 Log and wait
-- 21:59:23 Check shotgun flake, wait
-- 22:06:08 Wait for suite done
 - 22:13:51 Wait for runner completion
 - 22:13:57 Compare popin_forest_w134_b new vs HEAD
 - 22:16:22 3-parallel load compare new vs HEAD
@@ -53,6 +50,13 @@ agent id afe8874099c265a34, 225 events, first activity 2026-12-01T20:56:20.127Z,
 - 23:16:38 Start final touch reruns in background
 - 23:16:39 Check HANDOFF end and THIRD_PARTY diff
 - 23:16:42 Wait for final reruns
+- 23:24:05 Check modified tracked files and disk
+- 23:24:21 Write HANDOFF integration section
+- 23:24:25 Stage wave files excluding auto logs
+- 23:24:29 Commit and fetch origin
+- 23:24:32 Push to origin main
+- 23:24:37 Final log line and scratch cleanup
+- 23:24:53 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 

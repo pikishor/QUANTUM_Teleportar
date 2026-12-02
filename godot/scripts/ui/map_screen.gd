@@ -84,6 +84,8 @@ var scan_log: Array[Dictionary] = []                 ## tests: {text, rect} of e
 var scan_on := false
 static var label_fix := true                         ## w119-hud5: false = the wave 118 labels (glyph names written over others, labels under the title row)
 var _placed: Array[Rect2] = []                      ## label boxes already drawn this frame (a new label that would overlap one is skipped)
+var _glyph_names := {}                               ## w136-world: name -> [screen points] of the place names drawn this frame (two helipads on one roof wrote CITY ROOF PAD twice)
+static var name_dedupe := OS.get_environment("W136W_OLD") != "1"
 var _town_boxes := {}                               ## WORLD view: town name -> the box reserved for it before the region names (the town takes it back when it draws its own name)
 var drawn := {}                                      ## tests: what the last draw produced {roads, lots, markers, labels, route, you, danger}
 
@@ -1140,6 +1142,17 @@ func route_points() -> PackedVector3Array:
 # drawing (paused screen: redrawn at 5 Hz while open, lots and roads are culled to the view)
 # ---------------------------------------------------------------------------------------------------------------------
 
+## w136-world: true when `text` was already drawn as a place name within `r` pixels of `c` this frame; else records it.
+func _named_near(text: String, c: Vector2, r: float) -> bool:
+	var pts: Array = _glyph_names.get(text, [])
+	for q: Vector2 in pts:
+		if q.distance_to(c) < r:
+			return true
+	pts.append(c)
+	_glyph_names[text] = pts
+	return false
+
+
 func _label_out(font: Font, pos: Vector2, text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_CENTER, avoid := false) -> bool:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x := pos.x - w * 0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else pos.x
@@ -1389,6 +1402,7 @@ func _draw_map() -> void:
 	var pm := ppm()                                        # screen px per metre
 	var origin := _view_origin()
 	_placed.clear()
+	_glyph_names.clear()                                    # w136-world
 	if label_fix:
 		_placed.append(Rect2(0.0, 0.0, sz.x, 52.0 * UiUtil.ui_scale(sz)))      # w119-hud5: the title row (MAP + the charted / route line) is drawn last: no map label is written under it
 	if scan_on:
@@ -1630,6 +1644,8 @@ func _draw_map() -> void:
 					_placed.erase(_town_boxes[gname])                                         # (its own reserved box must not block it)
 				if not _label_out(font, c2 + Vector2(0.0, maxf(rr * 0.9, 19.0 * s) + 20.0 * s), gname, int(20.0 * s), gcol, HORIZONTAL_ALIGNMENT_CENTER, true):
 					_label_out(font, c2 - Vector2(0.0, maxf(rr * 0.9, 19.0 * s) + 8.0 * s), gname, int(20.0 * s), gcol, HORIZONTAL_ALIGNMENT_CENTER, true)
+			elif name_dedupe and _named_near(gname, c2, 170.0 * s):
+				pass                                                                             # w136-world: the same name is already written beside this spot (one roof, two pads)
 			else:
 				var reserved := label_fix and _town_boxes.has(gname)
 				if reserved:

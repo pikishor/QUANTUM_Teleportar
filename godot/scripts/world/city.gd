@@ -396,6 +396,7 @@ func set_quality(level: int) -> void:
 	_apply_surfaces()
 	_building_mat.set_shader_parameter(&"far_fade_start", 240.0 if quality >= 1 else 110.0)
 	_building_mat.set_shader_parameter(&"far_fade_end", 800.0 if quality >= 1 else 420.0)
+	WorldLookW136.buildings(_building_mat)                          # w136-world: windows as floor bands from the air
 	_apply_low_plus(quality == 0 and LowPlus.on())
 
 

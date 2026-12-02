@@ -12,3 +12,5 @@ Base: HEAD 44f1575e. Scratch: /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9
 - popin_turns_w135 new PASS 0/0, W135G_OLD FAIL 25/66; popin_forest_w134 LOW PASS; tankmis 2 new + 1 HEAD PASS (flake). Next: perf run 1 (bg, scratchpad perf135.log)
 - perf run 1: LOW 71/92 death 106 OK; MED 93/124 prims 242k death 141 OK; HIGH 106/141 death 157 OK; AIR L/M/H PASS (worst LOW tank9 107, MED heli 134). EXIT 0. Next visual_qa
 - visual_qa 27/27 PASS, latest.png looked at (normal). Next: final touch reruns (2 jobs, scratchpad final135/)
+- final reruns 16/16 PASS; HANDOFF section written. Next: commit + push
+- DONE: commit 4739ede6 pushed to origin/main (this line left uncommitted)

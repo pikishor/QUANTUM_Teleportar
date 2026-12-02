@@ -58,6 +58,7 @@ static var builds := 0           ## how many times a tower was opened (tests)
 static var critic_on := true
 static var shell_facade := OS.get_environment("W128CI_OLD") != "1"      ## w128-ci: the outer walls of an open tower shell are FACADES for the camera (CameraRig._is_facade reads shapes named Building*): before, a hero with his back to a tower lost the see-through-the-facade arm the moment the shell opened, and the lens snapped into his shoulder (test_hud_camera_final "walking off the wall", CI 46059341693). W128CI_OLD=1 = off
 static var crit_on := OS.get_environment("W122C_OLD") != "1"        ## w122-critic: the house hall's separator walls kept off the street door path, etc. (W122C_OLD=1 in tests/test_doors_w122c.gd: off)
+static var stair_tex := OS.get_environment("W136S_OLD") != "1"   ## w136-leftovers: the stairwell walls / landings / steps take the shader's stair classes 4 (painted block) and 5 (concrete steps), not flat class 0
 static var w134 := OS.get_environment("W134_OLD") != "1"         ## w134-buildings (owner round 8 item 4, "inside a building I still just see one room"): W134_OLD=1 = the wave 133 buildings
 static var critic134 := OS.get_environment("W134C_OLD") != "1"   ## w134-critic: W134C_OLD=1 = every fix of the wave 134 review off (men in the lift block, top group spawn, melee through floors)
                                  ## (a walk-in tower kept a glowing USE door into ONE room on its other face; offset / stepped / tiered / landmark / podium lots were USE rooms only;
@@ -1584,20 +1585,33 @@ func _build_mesh() -> void:
 				_cls = 2.0 if b.size() > 9 and b[9] == &"wall" else 0.0
 				_mbox(b[0], b[1], b[2], b[3], b[4], b[5], col)
 		_cls = 0.0
-		# the stairwell of this level: walls, lane divider, mid landing, steps
+		# the stairwell of this level: walls, lane divider, mid landing, steps (w136: painted block walls class 4, concrete steps and landings class 5; the room sides plaster class 2)
+		var c_w := 4.0 if stair_tex else 0.0
+		var c_s := 5.0 if stair_tex else 0.0
+		var c_r := 2.0 if stair_tex else 0.0
 		var yn := _levels[k + 1]
 		var ym := (y0 + yn) * 0.5
+		_cls = c_w
 		_wall(false, SHAFT_W, LAND, SHAFT_L, y0, yn, [], false, shaft_c)            # inside of the long wall
+		_cls = c_r
 		_wall(false, SHAFT_W + SW_T, LAND, SHAFT_L, y0, yn, [], true, wall_c)       # its room side
+		_cls = c_w
 		_mbox(0.0, SHAFT_W, y0 + DOOR_H, LAND, SHAFT_W + SW_T, yn, shaft_c, 4 | 8 | 16)
 		_mbox(LAND, LANE - 0.06, y0, LAND + RUN, LANE + 0.06, ym + 1.0, shaft_c, 4 | 8 | 1 | 32)
+		_cls = c_s
 		_mbox(LAND + RUN, 0.0, ym - SLAB, SHAFT_L, SHAFT_W, ym, step_c, 32 | 16 | 1)
+		_cls = c_w
 		_wall(true, SHAFT_L, 0.0, SHAFT_W, y0, yn, [], false, shaft_c)
+		_cls = c_r
 		_wall(true, SHAFT_L + SW_T, 0.0, SHAFT_W, y0, yn, [], true, wall_c)
+		_cls = c_s
 		_steps(LAND, y0, LAND + RUN, ym, LANE, SHAFT_W, step_c)
 		_steps(LAND + RUN, ym, LAND, yn, 0.0, LANE, step_c)
+		_cls = 0.0
 		_mbox(0.2, SHAFT_W - 0.02, y0 + 2.2, 0.9, SHAFT_W, y0 + 2.45, Color(0.1, 1.0, 0.4, GLOW_A), 4)      # the green floor sign over the stair door
+	_cls = 4.0 if stair_tex else 0.0
 	_mbox(LAND, 0.0, 0.0, LAND + RUN, LANE - 0.06, (_levels[0] + _levels[1]) * 0.5 - 0.25, shaft_c, 1 | 2 | 4 | 8)
+	_cls = 0.0
 	# the roof: stair house (inside and outside) with its door; the street door outside: a dark doorway with a lit lintel
 	var H := top_of(tw)
 	_wall(false, 0.0, 0.0, SHAFT_L, H, H + HOUSE_H, [], true, shaft_c)

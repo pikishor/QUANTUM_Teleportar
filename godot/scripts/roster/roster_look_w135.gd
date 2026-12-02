@@ -21,11 +21,13 @@ const DETAIL_SKIN := preload("res://assets/textures/foe_w135_detail_skin.png")
 
 ## The Blender body id of a roster species (&"" = none: the species keeps what it had).
 static func gltf_for(sid: StringName) -> StringName:
+	if on and EmLookW136.on and EmLookW136.ROSTER.has(sid):          # w136-leftovers: the shield bearer's real tower shield, the mountain titan's second pass
+		return EmLookW136.ROSTER[sid]
 	return BODY.get(sid, &"") if on else &""
 
 
 static func is_w135(gid: StringName) -> bool:
-	return String(gid).begins_with("r135_")
+	return String(gid).begins_with("r135_") or String(gid).begins_with("r136_")
 
 
 ## The material of a rebuilt body: the creature look rules (glow mask, dissolve, cloak, shield, damage states) plus metallic / roughness and the detail normal maps.

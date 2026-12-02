@@ -39,7 +39,8 @@ var _spikes: MeshInstance3D
 
 func setup(t: StringName) -> void:
 	super.setup(t)
-	_build_spikes()
+	if model == null or not model.has_meta(&"em136"):          # w136-leftovers: the overseer's own body has its crest helm and halo
+		_build_spikes()
 
 
 func _on_activate() -> void:

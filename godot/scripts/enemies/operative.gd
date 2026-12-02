@@ -44,6 +44,10 @@ var _flinch := 0.0
 var _clock := 0.0
 var _buckle := 0.0
 var loco: Locomotion
+var em_ap: AnimationPlayer                 ## w136-leftovers: the clip player of an EmLookW136 body (null for the trooper rig and the old bodies)
+var _em_clip := &""
+var _em_hit_t := 0.0
+var _em_atk_t := 0.0
 var _last_pos := Vector3.ZERO
 var _have_last := false
 var _fdir := Vector2.ZERO               ## where the last hit came from, body space (x right, y forward)
@@ -125,7 +129,8 @@ func hit_ray(o: Vector3, d: Vector3) -> Dictionary:
 
 func _build_visual() -> void:
 	super._build_visual()
-	rig = CharacterRig.find(model) if uses_model else null
+	em_ap = EmLookW136.player_of(model)
+	rig = CharacterRig.find(model) if uses_model and em_ap == null else null
 	loco = Locomotion.new(rig) if rig != null else null
 	if loco != null:
 		loco.scale_amp = 0.9
@@ -259,6 +264,12 @@ func _on_activate() -> void:
 	_death_kind = 0
 	_rest_drop = 0.0
 	_have_last = false
+	_em_clip = &""
+	_em_hit_t = 0.0
+	_em_atk_t = 0.0
+	if em_ap != null and em_ap.has_animation(&"idle"):
+		em_ap.speed_scale = 1.0
+		em_ap.play(&"idle")
 	if loco != null:
 		loco.reset()
 	if hanim != null:
@@ -955,6 +966,9 @@ func _shoot(d: float) -> void:
 
 
 func _animate(delta: float) -> void:
+	if em_ap != null:
+		_animate_clips(delta)
+		return
 	if rig == null:
 		_animate_legs_only(delta)
 		return
@@ -1029,6 +1043,40 @@ func _sync_hanim(delta: float, want_pitch: float) -> void:
 	hanim.update(delta, want_pitch)
 
 
+## w136-leftovers: an EmLookW136 body plays its own clips: walk / run by the real speed (the clip speed follows it), idle when standing, hit on a flinch, the attack clip
+## at each attack of a melee body (the gunners keep their aim pose).
+func _animate_clips(delta: float) -> void:
+	_em_hit_t = maxf(0.0, _em_hit_t - delta)
+	_em_atk_t = maxf(0.0, _em_atk_t - delta)
+	if _flinch > 0.6 and _em_hit_t <= 0.0 and _em_atk_t <= 0.0:
+		_em_hit_t = 0.45
+		_em_play(&"hit", 1.0)
+		return
+	var firing := _aim_t > 0.0 or _burst_left > 0
+	if firing and _em_atk_t <= 0.0 and _em_hit_t <= 0.0 and EmLookW136.is_melee(model):
+		_em_atk_t = 0.8
+		_em_play(&"attack", 1.0)
+		return
+	if _em_hit_t > 0.0 or _em_atk_t > 0.0:
+		return
+	var sp := float(cfg["speed"])
+	if _moved > 0.15:
+		var run := _moved > sp * 0.75
+		_em_play(&"run" if run else &"walk", clampf(_moved / (sp * (1.0 if run else 0.5)), 0.5, 1.8))
+	else:
+		_em_play(&"idle", 1.0)
+
+
+func _em_play(clip: StringName, rate: float) -> void:
+	em_ap.speed_scale = rate
+	if _em_clip == clip and em_ap.is_playing():
+		return
+	if not em_ap.has_animation(clip):
+		return
+	_em_clip = clip
+	em_ap.play(clip, 0.15)
+
+
 ## The primitive operative (no model): legs swing with the real speed, the body leans when staggered.
 func _animate_legs_only(delta: float) -> void:
 	if leg_l == null or leg_r == null:
@@ -1074,7 +1122,13 @@ func _tick_dead(delta: float) -> void:
 		if leg_l != null:
 			leg_l.basis = Basis.from_euler(Vector3(rig.hip_l.x, 0.0, rig.hip_l.y))
 	var fall := e * PI * 0.5
-	match _death_kind:
+	if em_ap != null:                                          # w136-leftovers: the body's own dead clip (it falls and lies there)
+		if _em_clip != &"dead":
+			_em_clip = &"dead"
+			em_ap.speed_scale = 1.0
+			em_ap.play(&"dead", 0.1)
+		fall = 0.0
+	match _death_kind if em_ap == null else -1:
 		1:
 			model.rotation = Vector3(-fall, 0.0, 0.0)
 			model.position = Vector3(0.0, 0.0, 0.55 * e)

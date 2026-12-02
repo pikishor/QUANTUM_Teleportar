@@ -16,6 +16,12 @@ uniform vec3 tint = vec3(0.86, 0.9, 0.98);  // night grade of the albedo
 uniform vec3 flat_col[11];
 uniform float sea_y = -2.0;                 // y of the sea surface (TerrainHeight.SEA_LEVEL)
 uniform float uv_scale = 0.16;              // 1 / metres of one texture repeat (6.25 m)
+// w136-world (owner round 9 item 6, WorldLookW136): 1 = LOW cliffs take the rock from the plane the face looks along (dominant-axis projection: no smear down a cliff, the same one
+// texture tap), snow sits on ledges and gentle ground only (snow_slope), breaks into patches near the line (snow_patch) and the rock shows through on the ridges; macro variation
+// on every tier (ALU only). 0 = the wave 135 look (W136W_OLD=1).
+uniform float look136 = 0.0;
+uniform vec2 snow_slope = vec2(0.3, 0.6);
+uniform float snow_patch = 0.0;
 global uniform float wetness;
 global uniform float night;
 
@@ -101,8 +107,9 @@ void fragment() {
 	vec3 py = dFdy(wpos) * uv_scale;
 	vec2 gx = px.xz;
 	vec2 gy = py.xz;
-	float macro = detail > 0.5 ? vnoise(wpos.xz * 0.011) : 0.5;
-	float macro2 = detail > 0.5 ? vnoise(wpos.xz * 0.043 + 17.0) : 0.5;
+	bool mac = detail > 0.5 || look136 > 0.5;
+	float macro = mac ? vnoise(wpos.xz * 0.011) : 0.5;
+	float macro2 = mac ? vnoise(wpos.xz * 0.043 + 17.0) : 0.5;
 
 	// ground: grass in the middle, forest floor, desert, shoreline sand
 	float wf = clamp(wcol.r, 0.0, 1.0);
@@ -146,17 +153,22 @@ void fragment() {
 	if (rock_w > 0.01) {
 		vec3 rock;
 		if (detail > 0.5 && slope > 0.2) {
+			float rbk = 1.0 + look136 * 3.0 * smoothstep(60.0, 400.0, -VERTEX.z);     // w136: far rock from a blurrier mip (the tri-planar weave showed as a checker from 500 m)
+			vec3 rpx = px * rbk;
+			vec3 rpy = py * rbk;
+			vec2 rgx = gx * rbk;
+			vec2 rgy = gy * rbk;
 			vec3 bw = pow(abs(n), vec3(5.0));
 			bw /= (bw.x + bw.y + bw.z + 0.0001);
 			vec2 uzy = wpos.zy * uv_scale * 0.7;
 			vec2 uxy = wpos.xy * uv_scale * 0.7;
-			vec3 r_lime = lay(4, uzy, px.zy * 0.7, py.zy * 0.7) * bw.x + lay(4, wpos.xz * uv_scale * 0.7, gx * 0.7, gy * 0.7) * bw.y + lay(4, uxy, px.xy * 0.7, py.xy * 0.7) * bw.z;
+			vec3 r_lime = lay(4, uzy, rpx.zy * 0.7, rpy.zy * 0.7) * bw.x + lay(4, wpos.xz * uv_scale * 0.7, rgx * 0.7, rgy * 0.7) * bw.y + lay(4, uxy, rpx.xy * 0.7, rpy.xy * 0.7) * bw.z;
 			float sw = (vnoise(wpos.xz * 0.045) - 0.5) * 2.4 + (vnoise(wpos.xz * 0.19 + 5.0) - 0.5) * 0.8;     // the strata bend and thin out across the mountain: a regular stripe pattern read as terraced fields
 			float sk = 0.8 + 0.35 * (vnoise(wpos.xz * 0.021 + 9.0) - 0.5);
-			vec3 r_str = lay(8, vec2(uzy.x, uzy.y * sk + sw) * 0.8, px.zy * 0.56, py.zy * 0.56) * bw.x + lay(8, wpos.xz * uv_scale * 0.56, gx * 0.56, gy * 0.56) * bw.y + lay(8, vec2(uxy.x, uxy.y * sk + sw) * 0.8, px.xy * 0.56, py.xy * 0.56) * bw.z;
+			vec3 r_str = lay(8, vec2(uzy.x, uzy.y * sk + sw) * 0.8, rpx.zy * 0.56, rpy.zy * 0.56) * bw.x + lay(8, wpos.xz * uv_scale * 0.56, rgx * 0.56, rgy * 0.56) * bw.y + lay(8, vec2(uxy.x, uxy.y * sk + sw) * 0.8, rpx.xy * 0.56, rpy.xy * 0.56) * bw.z;
 			rock = mix(r_lime, r_str, strata_k);
 			if (dark_k > 0.02) {
-				vec3 r_dark = lay(10, uzy * 0.9, px.zy * 0.63, py.zy * 0.63) * bw.x + lay(10, uxy * 0.9, px.xy * 0.63, py.xy * 0.63) * (1.0 - bw.x);
+				vec3 r_dark = lay(10, uzy * 0.9, rpx.zy * 0.63, rpy.zy * 0.63) * bw.x + lay(10, uxy * 0.9, rpx.xy * 0.63, rpy.xy * 0.63) * (1.0 - bw.x);
 				rock = mix(rock, r_dark, dark_k);
 			}
 		} else {
@@ -164,7 +176,20 @@ void fragment() {
 			// (ALU only, no texture sample) and give it a smaller share
 			vec2 sw_low = (vec2(vnoise(wpos.xz * 0.05), vnoise(wpos.xz * 0.05 + 7.0)) - 0.5) * 3.2;
 			float blur_k = 1.0 + 2.2 * smoothstep(35.0, 200.0, -VERTEX.z);           // far rock is read from a blurrier mip: the repeat of the scanned texture showed as a regular fish-scale weave on every mountain
-			rock = mix(lay(4, wpos.xz * uv_scale * 0.7, gx * 0.7 * blur_k, gy * 0.7 * blur_k), lay(8, wpos.xz * uv_scale * 0.56 + sw_low, gx * 0.56 * blur_k, gy * 0.56 * blur_k), strata_k * 0.45);
+			blur_k *= 1.0 + look136 * 2.5 * smoothstep(100.0, 500.0, -VERTEX.z);    // w136: the bare rock patches between the snow still showed that weave from 500 m
+			vec2 ruv = wpos.xz;
+			vec2 rgx = gx;
+			vec2 rgy = gy;
+			if (look136 > 0.5 && slope > 0.2) {
+				// w136: the plane the face looks along (one tap, as before): a cliff no longer smears the top-down texture down its whole height
+				vec3 an = abs(n);
+				if (an.x > an.y && an.x >= an.z) {
+					ruv = wpos.zy; rgx = px.zy; rgy = py.zy;
+				} else if (an.z > an.y) {
+					ruv = wpos.xy; rgx = px.xy; rgy = py.xy;
+				}
+			}
+			rock = mix(lay(4, ruv * uv_scale * 0.7, rgx * 0.7 * blur_k, rgy * 0.7 * blur_k), lay(8, ruv * uv_scale * 0.56 + sw_low, rgx * 0.56 * blur_k, rgy * 0.56 * blur_k), strata_k * 0.45);
 		}
 		ground = mix(ground, rock, rock_w);
 		bump_k = mix(bump_k, 1.0, rock_w);
@@ -176,10 +201,17 @@ void fragment() {
 	}
 	// snow with a ragged line, kept off the steep faces
 	float sl = snow_line + (macro - 0.5) * 70.0 + (macro2 - 0.5) * 30.0;
-	float snow_w = smoothstep(sl - 25.0, sl + 40.0, wpos.y) * (1.0 - smoothstep(0.3, 0.6, slope));
+	float snow_w = smoothstep(sl - 25.0, sl + 40.0, wpos.y) * (1.0 - smoothstep(snow_slope.x, snow_slope.y, slope + (macro2 - 0.5) * 0.12 * look136));
+	if (snow_patch > 0.0 && snow_w > 0.01) {
+		// w136: drifts, not a sheet: near the line the snow lies in patches (wind-blown, in hollows); higher up it closes, the rock ribs stay bare
+		float pn = vnoise(wpos.xz * 0.021 + 31.0) * 0.65 + vnoise(wpos.xz * 0.083 + 5.0) * 0.35;
+		float up = clamp((wpos.y - sl) / 220.0, 0.0, 1.0);
+		snow_w *= mix(1.0, smoothstep(0.62 - up * 0.55, 0.78 - up * 0.5, pn), snow_patch);
+	}
 	if (snow_w > 0.01) {
 		vec3 sn = lay(5, uv * 0.8, gx * 0.8, gy * 0.8);
 		sn = mix(sn, vec3(0.80, 0.84, 0.92), 0.55) * 1.12;                          // the scanned snow has dark squiggles that tile: pale them down so the repeat is not read
+		sn *= mix(vec3(1.0), (0.84 + 0.16 * macro2) * mix(vec3(0.9, 0.94, 1.02), vec3(1.0), smoothstep(0.0, 0.25, slope)), look136);   // w136: shaded drifts, a cold tone, never one flat white
 		ground = mix(ground, sn, snow_w);
 	}
 	// gravel verge of the roads

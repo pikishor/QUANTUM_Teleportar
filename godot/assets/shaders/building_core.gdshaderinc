@@ -42,6 +42,7 @@ uniform sampler2D srf_roof_n : filter_linear_mipmap_anisotropic, repeat_enable, 
 #endif
 uniform float far_fade_start = 240.0;                   // windows melt into an average colour beyond this distance
 uniform float far_fade_end = 800.0;
+uniform float far_bands = 0.0;                          // w136-world (WorldLookW136): beyond far_fade_start the windows stay as box-filtered floor bands and columns (no shimmer: the average of a pixel's footprint), not one flat tone
 #ifdef FAR
 uniform vec2 lod_range = vec2(100000.0, 110000.0);      // distance LOD: a far tower sinks into the ground between these distances (ground plane)
 #endif
@@ -806,6 +807,21 @@ void fragment() {
 			float avg = lit_p * 0.42;
 			vec3 avg_col = mix(vec3(0.9, 0.62, 0.42), vec3(0.5, 0.7, 1.0), pal * 0.25) * avg * 0.9;
 			float cover = 0.45;
+			if (far_bands > 0.5) {
+				// w136: the integral of the window pattern over the pixel's footprint along the floors (av) and the columns (au): sharp strips at 150 m, the plain average where a pixel spans floors
+				float avf = max(av, 0.001);
+				float auf = max(au, 0.001);
+				float dy = w1.y - w0.y;
+				float dx = w1.x - w0.x;
+				float y0 = yv - avf * 0.5;
+				float y1 = yv + avf * 0.5;
+				float by = ((floor(y1) * dy + clamp(fract(y1) - w0.y, 0.0, dy)) - (floor(y0) * dy + clamp(fract(y0) - w0.y, 0.0, dy))) / avf;
+				float x0 = cu - auf * 0.5;
+				float x1 = cu + auf * 0.5;
+				float bx = ((floor(x1) * dx + clamp(fract(x1) - w0.x, 0.0, dx)) - (floor(x0) * dx + clamp(fract(x0) - w0.x, 0.0, dx))) / auf;
+				float inside = smoothstep(-avf, 0.0, yv) * (1.0 - smoothstep(nfl - avf, nfl, yv));
+				cover = clamp(by * mix(bx, dx, 0.35), 0.0, 1.0) * inside;
+			}
 			albedo = mix(albedo, mix(wall, glass, cover), far_k);
 			emit = mix(emit, avg_col * 1.2 * cover + neon * 0.02, far_k * step(gh, y));
 		}
