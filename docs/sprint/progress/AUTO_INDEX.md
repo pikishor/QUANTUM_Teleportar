@@ -12,7 +12,7 @@ Written by godot/tools/sprint_digest.py at 2026-12-02 21:23Z. Status 'running' m
 
 ## workflow run wf_5e8637df-835
 
-- build:controls [Build] running: 654 events, 19:03:45 -> 21:23:02
+- build:controls [Build] running: 657 events, 19:03:45 -> 21:23:11
 - build:combat [Build] done: 540 events, 19:03:47 -> 20:20:45
 - build:vehicles [Build] running: 708 events, 20:20:47 -> 21:21:30
 

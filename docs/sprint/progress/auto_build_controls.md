@@ -1,6 +1,6 @@
 # build:controls (running)
 
-agent id a59483912be0ed56a, 654 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T21:23:02.227Z
+agent id a59483912be0ed56a, 657 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T21:23:11.508Z
 
 ## Last notes of the agent
 
@@ -13,7 +13,6 @@ agent id a59483912be0ed56a, 654 events, first activity 2026-12-02T19:03:45.679Z,
 
 ## Recent steps (last 40)
 
-- 20:25:51 See progress doc style
 - 20:25:57 Check whether perf counts touch UI draw calls
 - 20:25:59 Check HUD touch draw budget
 - 20:26:04 Find canvas draw tests and chip drawing
@@ -53,6 +52,7 @@ agent id a59483912be0ed56a, 654 events, first activity 2026-12-02T19:03:45.679Z,
 - 21:22:51 Read wheel usage and API
 - 21:22:54 Read wheel drag, release and pick code
 - 21:23:02 Find a scoped-weapon predicate
+- 21:23:11 Check options geometry, hint triggers, settings uses
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
