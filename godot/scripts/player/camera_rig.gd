@@ -777,6 +777,8 @@ const CRANE_ARM := 2.2                       ## the crane starts when the free a
 const CRANE_FULL := 1.4                      ## ... and is fully up at this arm
 const CRANE_PITCH_MIN := 0.95                ## the lens never looks down more than this (radians) with the crane's tilt added: no top-down view
 const CRANE_LIFT := 1.35                     ## the most the lens rises over the head (less under a low ceiling)
+const CRANE_FADE_FLOOR := 0.3               ## w136-integrator: the tower fade keeps at least this much of TOWER_FADE_MORE under the crane: the fade midpoint stays beyond 1 m from the head
+static var crane_fade_old := OS.get_environment("W136I_OLD") == "1"     ## w136-integrator: true = the crane fade as w136-leftovers left it
 
 
 ## w136-leftovers (critic w135 "found, not fixed"): on the landing of a walk-in tower's stairwell (a 2.6 m shaft) a look swipe toward a wall cut the arm to 0.6-1.0 m, the hero faded out
@@ -844,6 +846,8 @@ func _indoor() -> bool:
 func _update_fade(cam_dist: float, driving: bool) -> void:
 	var tower := TowerFloors.critic_on and _player != null and TowerFloors.inside(_player.global_position)     # w121-critic: in the 2.6 m stairwell of a walk-in tower a lens 1.0 to 1.4 m from the head filled the phone screen with the back of his head
 	var more := TOWER_FADE_MORE * (1.0 - _crane_k)          # w136-leftovers: a crane lens looks down past the head (the back of the head no longer fills the screen)
+	if not crane_fade_old:
+		more = maxf(more, CRANE_FADE_FLOOR)                  # w136-integrator: ... but a lens under 1 m from the head still hides him (test_critic_w121 "cam": 1 opaque view on the stairs)
 	var f0 := FADE_START + (more if tower else 0.0)
 	var f1 := FADE_END + (more if tower else 0.0)
 	var f := 0.0 if driving else clampf((f0 - cam_dist) / (f0 - f1), 0.0, 1.0)

@@ -426,8 +426,17 @@ func _caps_and_budget() -> void:
 	for t: StringName in counts:
 		budget_ok = budget_ok and counts[t] <= base + 1
 	TestLib.check(budget_ok, "no specialist adds more than one mesh over an operative (%s)" % str(counts))
-	TestLib.check(counts[&"shield"] == base + 1 and counts[&"flanker"] == base + 1 and counts[&"sniper"] == base + 1 and counts[&"brute"] == base + 1,
-			"each specialist adds exactly ONE mesh: the shield plate, or the emissive tell (streaks / laser eye / heat cracks)")
+	# w136-integrator: since wave 136 the brute wears its own skinned body (EmLookW136, em136_brute: plates and glow pieces in its own meshes), not the operative trooper plus a
+	# heat-crack tell, so "operative + 1" no longer describes it; the draw budget above still holds for it, and it must be that own body. W136E_OLD=1 checks it as before.
+	var brute_own := EmLookW136.body_for(&"brute") != &""
+	TestLib.check(counts[&"shield"] == base + 1 and counts[&"flanker"] == base + 1 and counts[&"sniper"] == base + 1 and (brute_own or counts[&"brute"] == base + 1),
+			"each specialist adds exactly ONE mesh: the shield plate, or the emissive tell (streaks / laser eye / %s)" % ("brute: its own w136 body" if brute_own else "heat cracks"))
+	if brute_own:
+		var bd := em.spawn(&"brute", Vector3(60.0, 0.0, 60.0), false)
+		bd.set_physics_process(false)
+		TestLib.check(bd.model != null and bd.model.get_meta(&"em136", &"") == &"em136_brute" and counts[&"brute"] <= base + 1,
+				"the brute is told apart by its own em136 body (%d meshes, operative %d)" % [counts[&"brute"], base])
+		em.release(bd)
 	for t: StringName in [&"flanker", &"sniper", &"brute"]:
 		var tm := EnemyTells.mesh_for(t)
 		TestLib.check(tm != null and tm.get_surface_count() == 1 and tm.surface_get_array_len(0) > 0 and tm.surface_get_array_len(0) < 400, "%s tell: one surface, a handful of triangles (%d vertices)" % [t, tm.surface_get_array_len(0) if tm != null else -1])

@@ -58,12 +58,22 @@ func _vehicles() -> void:
 		TestLib.check(VehicleSpecs.SPECS.has(kind) and kind in VehicleSpecs.STREAM_KINDS, "%s is a vehicle kind in the traffic mix" % kind)
 		var v := VehicleVisual.new()
 		var root := v.build(kind, Color(0.2, 0.9, 1.0))
-		TestLib.check(v.uses_model and v.model_name == String(VehicleSpecs.SPECS[kind]["model"]), "%s uses its glb (%s)" % [kind, v.model_name])
+		# w136-integrator: wave 136 remodelled rover and skiff (VehicleSpecs.W136_MODEL, tests/test_vehicle_look_w136.gd: near model >= 7500 triangles + its Body_LOD1), as the
+		# Cars v2 set had replaced the other kit cars (6.7-8.6k near, 1.6-2.4k far). With the remodel on, the kit's own 2000 cap holds for the far body that a street of them draws,
+		# and the near body keeps the Cars v2 class (<= 10000); W136V_OLD=1 checks the kit art exactly as before.
+		var w136: bool = VehicleSpecs.w136_on and VehicleSpecs.W136_MODEL.has(kind)
+		var want := String(VehicleSpecs.W136_MODEL[kind]) if w136 else String(VehicleSpecs.SPECS[kind]["model"])
+		TestLib.check(v.uses_model and v.model_name == want, "%s uses its glb (%s)" % [kind, v.model_name])
 		TestLib.check(v.body != null, "%s has a Body mesh for the paint" % kind)
 		var tris := CharacterImport.tri_count(v.body.mesh) if v.body != null else 0
 		for w in v.wheels:
 			tris += CharacterImport.tri_count((w as MeshInstance3D).mesh)
-		TestLib.check(tris > 100 and tris <= 2000, "%s triangle count %d within 2000" % [kind, tris])
+		if w136:
+			var far := CharacterImport.tri_count(v.body_lod1.mesh) if v.body_lod1 != null and v.body_lod1.mesh != null else 0
+			TestLib.check(far > 100 and far <= 2400, "%s far body (Body_LOD1) %d triangles within the Cars v2 street class 2400" % [kind, far])
+			TestLib.check(tris > 100 and tris <= 10000, "%s near triangle count %d within the Cars v2 class 10000" % [kind, tris])
+		else:
+			TestLib.check(tris > 100 and tris <= 2000, "%s triangle count %d within 2000" % [kind, tris])
 		TestLib.check(v.wheels.size() == (4 if VehicleSpecs.cls_of(kind) == &"car" else 0), "%s wheels: %d" % [kind, v.wheels.size()])
 		root.free()
 	TestLib.check(absf(VehicleSpecs.STREAM_WEIGHTS.reduce(func(a, b): return a + b) - 1.0) < 0.001, "stream weights still add up to 1")
@@ -119,8 +129,13 @@ func _enemies(host: Node) -> void:
 		d.set_physics_process(false)
 		await e.frames(2)
 		var op := d as Operative
-		TestLib.check(op != null and op.uses_model and op.rig != null, "%s spawns with the imported rigged body" % t)
-		TestLib.check(d.model != null and d.model.name == &"ImportedCharacter", "%s model is the imported character" % t)
+		if EmLookW136.body_for(t) != &"":
+			# w136-integrator: wave 136 gave these types their own skinned Blender bodies (EmLookW136, tests/test_enemy_look_w136.gd); W136E_OLD=1 checks the kit bodies as before
+			TestLib.check(op != null and op.em_ap != null and op.em_ap.has_animation(&"walk") and op.em_ap.has_animation(&"dead"), "%s spawns with its own w136 skinned body and clips" % t)
+			TestLib.check(d.model != null and d.model.get_meta(&"em136", &"") == EmLookW136.body_for(t), "%s model is its em136 body (%s)" % [t, EmLookW136.body_for(t)])
+		else:
+			TestLib.check(op != null and op.uses_model and op.rig != null, "%s spawns with the imported rigged body" % t)
+			TestLib.check(d.model != null and d.model.name == &"ImportedCharacter", "%s model is the imported character" % t)
 		var tris := 0
 		var shown := 0
 		for mi in DynamicFill._meshes(d.model):
