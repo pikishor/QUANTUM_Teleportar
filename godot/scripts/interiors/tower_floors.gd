@@ -480,6 +480,16 @@ static func inside(p: Vector3) -> bool:
 	return p.y > -1.0 and p.y < top_of(tw) - 0.2 and absf(p.x - lot.cx) < lot.w * 0.5 - 0.05 and absf(p.z - lot.cz) < lot.d * 0.5 - 0.05
 
 
+## w136-ci: is p in the stairwell shaft of the open tower (its flights, landings and the stair door frame), not out on a floor? The stairwell crane of CameraRig is for this
+## 2.6 m shaft only: on an open floor it tipped the lens (and the screen-centre aim with it) 0.5-0.7 rad down at the floor, so a held FIRE hit the floor in front of the armed men
+## (test_buildings_w134 "fight", CI 46923903386, both attempts).
+static func in_stairwell(p: Vector3) -> bool:
+	if not inside(p):
+		return false
+	var uv := uv_of(instance._cur, p)
+	return uv.x > -0.2 and uv.x < SHAFT_L + SW_T + 0.1 and uv.y > -0.2 and uv.y < SHAFT_W + SW_T + 0.1
+
+
 ## w121-critic: (u, v) of a world point in the frame of `tw` (inverse of at()).
 static func uv_of(tw: Dictionary, p: Vector3) -> Vector2:
 	var lot: CityLayout.Lot = tw["lot"]

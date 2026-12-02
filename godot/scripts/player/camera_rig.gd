@@ -786,7 +786,7 @@ static var crane_fade_old := OS.get_environment("W136I_OLD") == "1"     ## w136-
 ## far, never into the slab) and tips down at him: a high stairwell shot that shows the hero and the steps. Walking and aiming keep the same yaw; only the tilt and the height change.
 func _stair_crane(cam_pos: Vector3, ad: Vector3, arm_len: float, drv: bool, dt: float) -> Vector3:
 	var want := 0.0
-	if not drv and not stair_old() and _player != null and TowerFloors.critic_on and TowerFloors.inside(_player.global_position):
+	if not drv and not stair_old() and _player != null and TowerFloors.critic_on and TowerFloors.in_stairwell(_player.global_position):     # w136-ci: the shaft only, not the open floors
 		want = smoothstep(CRANE_ARM, CRANE_FULL, arm_len * _ratio)
 	_crane_k = want if (dt <= 0.0 or want > _crane_k + 0.5) else PlayerUtil.damp(_crane_k, want, 6.0, dt)
 	if _crane_k < 0.01:
