@@ -1,6 +1,6 @@
 # w136-leftovers (running)
 
-agent id a61128fd8ba557d71, 833 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T07:08:57.593Z
+agent id a61128fd8ba557d71, 852 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T07:48:58.583Z
 
 ## Last notes of the agent
 
@@ -13,14 +13,6 @@ agent id a61128fd8ba557d71, 833 events, first activity 2026-12-02T03:57:05.843Z,
 
 ## Recent steps (last 40)
 
-- 05:34:43 Check HANDOFF for w136 sections
-- 05:34:48 Review perf roster group code
-- 05:34:51 Read roster spawn block
-- 05:34:56 perf report process exit (rearm)
-- 05:35:00 Check running Godot processes
-- 05:35:03 Read perf log so far
-- 05:35:12 MED perf result line
-- 05:35:15 Check existing LOD bias use
 - 05:35:19 MED perf result line (wait)
 - 05:35:25 Wait for MED perf result
 - 05:37:23 Check roster shadow settings
@@ -53,6 +45,14 @@ agent id a61128fd8ba557d71, 833 events, first activity 2026-12-02T03:57:05.843Z,
 - 06:58:58 Check perf state
 - 06:59:03 Wait for perf to finish
 - 07:08:57 Wait for perf to finish
+- 07:18:51 Wait for perf to finish
+- 07:28:45 Wait for perf to finish
+- 07:38:38 
+- 07:38:39 Make sure perf processes ended
+- 07:38:47 Identify remaining Godot processes
+- 07:38:51 Controlled per-body triangle measurement
+- 07:38:54 Wait for measurement
+- 07:48:58 Wait for measurement
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 

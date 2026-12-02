@@ -1,6 +1,6 @@
 # Sprint agents (automatic digest)
 
-Written by godot/tools/sprint_digest.py at 2026-12-02 07:15Z. Status 'running' means no final report had been written when the digest was made.
+Written by godot/tools/sprint_digest.py at 2026-12-02 07:57Z. Status 'running' means no final report had been written when the digest was made.
 
 ## workflow run wf_517a602c-b7c
 
@@ -14,10 +14,25 @@ Written by godot/tools/sprint_digest.py at 2026-12-02 07:15Z. Status 'running' m
 ## workflow run wf_7b789549-0be
 
 - w136-world [Build] done: 456 events, 03:57:03 -> 05:27:09
-- w136-leftovers [Build] running: 833 events, 03:57:05 -> 07:08:57
+- w136-leftovers [Build] running: 852 events, 03:57:05 -> 07:48:58
 
 ## workflow run wf_860106d9-012
 
-- audit:controls [Audit] running: 21 events, 07:15:23 -> 07:15:30
-- audit:combat [Audit] running: 22 events, 07:15:24 -> 07:15:29
+- audit:controls [Audit] done: 137 events, 07:15:23 -> 07:23:03
+- audit:combat [Audit] done: 167 events, 07:15:24 -> 07:21:31
+- audit:vehicles [Audit] done: 175 events, 07:21:31 -> 07:29:31
+- audit:missions [Audit] done: 225 events, 07:23:04 -> 07:32:02
+- audit:world [Audit] done: 216 events, 07:29:31 -> 07:41:50
+- audit:ui [Audit] done: 176 events, 07:32:02 -> 07:37:37
+- audit:stability [Audit] done: 138 events, 07:37:37 -> 07:42:50
+- audit:audio [Audit] done: 147 events, 07:41:50 -> 07:46:44
+- verify:combat [Verify] done: 35 events, 07:42:51 -> 07:44:03
+- verify:controls [Verify] done: 37 events, 07:44:03 -> 07:45:33
+- verify:vehicles [Verify] done: 39 events, 07:45:33 -> 07:46:56
+- verify:missions [Verify] done: 129 events, 07:46:44 -> 07:49:35
+- verify:ui [Verify] done: 31 events, 07:46:56 -> 07:47:58
+- verify:world [Verify] done: 83 events, 07:47:58 -> 07:50:07
+- verify:stability [Verify] done: 60 events, 07:49:35 -> 07:51:04
+- verify:audio [Verify] done: 60 events, 07:50:07 -> 07:51:50
+- snakes-spec [Snakes] done: 146 events, 07:51:50 -> 07:57:02
 
