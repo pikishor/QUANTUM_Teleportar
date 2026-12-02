@@ -53,6 +53,8 @@ static func measure(kind: StringName, cls: StringName, model: Node3D) -> Diction
 		return {}
 	if ASTRIDE.has(kind):
 		return _astride(kind)
+	if kind == &"skiff" and open_seat and VehicleSpecs.w136_on:
+		return _skiff136()
 	var tur := model.get_node_or_null("Turret") as MeshInstance3D
 	if tur != null and tur.mesh != null:
 		return _hatch(tur)
@@ -214,6 +216,22 @@ static func _roof(mesh: Mesh, ab: AABB) -> float:
 		if key > best and float(bins[key]) >= best_a * 0.35:
 			best = key
 	return float(best) * 0.05 if best_a > 0.0 else top
+
+
+## w136-critic: the wave 136 SKIFF (tools/blender/model_car_skiff_w136.py) is an open hull with two bucket seats behind a low windscreen and a wheel on a column: the hero sat
+## nowhere (cls hover: hidden), so the skiff raced about with both seats empty in plain sight of the chase camera. He now sits in the front seat, hands on the wheel (Blender seat pan
+## top z 1.09 at y 0, backrest at y -0.28 tilted 12 degrees, wheel rim r 0.15 at (0, 0.28, 1.24); Godot model space = (x, z, -y)). W136CR_OLD=1: hidden as before.
+static var open_seat := OS.get_environment("W136CR_OLD") != "1"
+
+
+static func _skiff136() -> Dictionary:
+	var r := 0.21
+	var hip := Vector3(0.0, 1.15, 0.07)
+	var wheel := Vector3(0.0, 1.25, -0.29)
+	var fl := Vector3(-0.13, 0.74, -0.58)
+	var fr := Vector3(0.13, 0.74, -0.58)
+	return {"style": &"cockpit", "hip": hip, "recline": r, "feet": [fl, fr], "hands": [wheel + Vector3(-0.13, 0.02, 0.0), wheel + Vector3(0.13, 0.02, 0.0)], "node": "",
+		"top": hip.y + HEAD_D, "head": hip + Vector3(0.0, HEAD_D * cos(r), HEAD_D * sin(r)), "controls": &"yoke"}
 
 
 ## The riders of the procedural two- and four-wheelers and the jet ski (VehicleCraftModels: saddle and grips in model space).

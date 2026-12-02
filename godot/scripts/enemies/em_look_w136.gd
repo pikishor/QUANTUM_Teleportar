@@ -30,8 +30,8 @@ const ROSTER := {&"shield_bearer": &"r136_shield_bearer", &"mountain_titan": &"r
 const MELEE: Array[StringName] = [&"em136_stalker", &"em136_pouncer", &"em136_hound", &"em136_brute"]
 
 ## Mesh LOD bias of the wave 136 bodies (and the r136 roster bodies, RosterHuman.attach_creature): < 1 steps to the importer's lower LODs sooner. The bodies are 4-6k
-## triangles up close; at the 15-25 m of a street fight their halves read the same (the perf scene's roster group measured MED over the triangle budget at bias 1).
-const LOD_BIAS := 0.5
+## triangles up close; at the 15-25 m of a street fight their halves read the same (the perf scene's roster group: MED 282 121 total triangles at bias 1, 280 063 at 0.5, budget 280 000; 0.25 takes about 1-2k more per body off).
+const LOD_BIAS := 0.25
 
 static var _scenes := {}
 static var _looped := {}

@@ -140,6 +140,7 @@ static func far_cover(m: ShaderMaterial, yv: float, cu: float, av: float, au: fl
 const BANK_PAD := 0.9
 const BANK_CAP := 2.6
 const BANK_STEP := 0.75
+static var bank_fix := OS.get_environment("W136CR_OLD") != "1"     ## w136-critic: false = the strip reached the cap even where no bank was found
 
 
 static func bank_widths(c: Vector2, nrm: Vector2, surface: float, hw: float) -> Vector2:
@@ -157,6 +158,13 @@ static func bank_widths(c: Vector2, nrm: Vector2, surface: float, hw: float) -> 
 				break
 			d += BANK_STEP
 		var w := clampf(d + BANK_PAD, base, cap)
+		if bank_fix:
+			if d >= cap:
+				w = base                               # w136-critic: no wet bank within reach (a perched stretch, a fall): the strip widened out to the cap hung over the falling ground
+			else:
+				var qp := c + nrm * side * (d + BANK_PAD)
+				if TerrainHeight.height_at(qp.x, qp.y) < surface - 0.5:
+					w = clampf(d, base, cap)           # a narrow crest (a levee): the pad would hang over its far side
 		if k == 0:
 			out.x = w
 		else:

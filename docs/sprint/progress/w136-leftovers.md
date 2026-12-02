@@ -13,12 +13,14 @@ DONE:
 - (e) tests/bot_perf.gd: roster group (hiveling + shield_bearer via AlienWorld.spawn_group, an awake em stalker); PERF RESULT gains roster=N; PERF_NO_ROSTER=1 skips.
 - leviathan look bot tests/bot_leviathan_w136.gd (frames at lair_deep).
 - sheets: docs/sprint/review_w136/leftovers_*.jpg + leftovers_README.md.
+- perf optimisation: tower shield 2052 -> 1140 tris (r136_shield_bearer, em136_bulwark rebuilt), EmLookW136.LOD_BIAS on em136 + r136 bodies (0.5, then 0.25).
 NEXT:
-- perf run (one), related tests (enemy_look_w135, enemy_roster2, lobby_cam_w135), HANDOFF report.
+- integrator: re-run PERF_CHECK=1 tools/perf_report.sh 0 1 2 (no run left here after LOD_BIAS 0.25).
 DECISIONS:
 - switches: W136S_OLD (stairwell), W136E_OLD (enemy bodies), W136V_OLD (rover/skiff + craft triplanar). EM body ids em136_<type>, roster r136_<species>.
 TESTS AND PERF:
-- see DONE; perf pending.
+- PASS: stairwell_w136, enemy_look_w136, enemy_look_w135, enemy_roster2, vehicle_look_w136, vehicle_look_w135, lobby_cam_w135, buildings_w134.
+- perf run 1 (bias 1): LOW OK 100/142k d112; MED OVER 282 121; HIGH OK 153/398k d169. run 2 (bias 0.5, light shield): LOW OK 100/139 598 d112; MED OVER 280 063 (63 over); HIGH OK 153/391 763 d169; AIR LOW/MED PASS.
 OPEN PROBLEMS (found, not fixed):
 - sea leviathan: reads as a glassy spiked dome + striped (some red/white) tentacles when surfaced; needs a remodel.
 - AlienKit bodies and alien wildlife not rebuilt; Cars v2 street LO shell (one 426-tri MultiMesh shell for 244 instances) not remodelled (prims budget); trains not audited.

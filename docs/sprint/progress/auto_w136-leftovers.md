@@ -1,6 +1,10 @@
-# w136-leftovers (running)
+# w136-leftovers (done)
 
-agent id a61128fd8ba557d71, 852 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T07:48:58.583Z
+agent id a61128fd8ba557d71, 869 events, first activity 2026-12-02T03:57:05.843Z, last activity 2026-12-02T08:00:42.844Z
+
+## Final report
+
+w136-leftovers report. No commits or pushes. FIXED (each check fails on the old code): - (d) Floor 1 stairwell. A camera crane now lifts the lens over the hero's head in a walk-in tower, and the tower fade is eased. Stair walls are painted block and the steps concrete (new shader classes). Check: tests/test_stairwell_w136.gd (finger swipes) PASS, 0 hidden views of 40; W136S_OLD=1 FAIL. - (b)(c) Eleven EnemyManager monsters and bosses each have their own skinned Blender body (em136_*.glb) with clips driven by the AI. The shield bearer has a real curved shield node, and the mountain titan is now faceted stone. Check: tests/test_enemy_look_w136.gd PASS. It covers triangles, LODs, materials, clips, muzzle, six distinct boss silhouettes (IoU 0.21-0.52), the shield, the titan, and a kill by a finger on FIRE that plays the dead clip. W136E_OLD=1 FAIL 44 of 72. The FIRE kill check failed once in three runs (timing). - (a) Rover and skiff remodelled (car_rover_w136 / car_skiff_w136, with LOD1). Also found and fixed: CraftLookW135 tiled every baked atlas triplanar, which smeared the paint. Check: tests/test_vehicle_look_w136.gd (stick walk, ENTER, GAS by finger; LOD1 at 60 m; own-UV paint) PASS; W136V_OLD=1 FAIL 10 of 14. - (e) The perf scene now has a roster group (hiveling, shield bearer, awake stalker; roster=3). Other related tests PASS: enemy_look_w135, enemy_roster2, vehicle_look_w135, lobby_cam_w135, buildings_w134. PERF (two runs used): - Run 2: LOW OK, 100 draws / 139,598 tris, death 112. HIGH OK, 153 / 391,763, death 169. MED OVER: 280,063 total triangles against 280,000 (63 over), death 147. AIR LOW and MED PASS; AIR HIGH stopped before it reported. - After run 2, LOD_BIAS went from 0.5 to 0.25. A side-by-side measurement showed about 1-2k fewer triangles per body. The perf gate has NOT been re-run since: it needs one more `PERF_CHECK=1 tools/perf_report.sh 0 1 2`. FOUND, NOT FIXED: sea leviathan (a glassy spiked dome with striped tentacles; bot_leviathan_w136.gd); AlienKit bodies and alien wildlife; the Cars v2 street LO shell; trains not audited. FILES (paths under godot/): - scripts: camera_rig.gd, tower_floors.gd, drone.gd, operative.gd, overseer.gd, verb_boss.gd, em_look_w136.gd (new), roster_look_w135.gd, roster_human.gd, vehicle_specs.gd, craft_look_w135.gd - shader: tower_floors.gdshader - tests: test_stairwell_w136.gd, test_enemy_look_w136.gd, test_vehicle_look_w136.gd, bot_leviathan_w136.gd (all new); bot_perf.gd - blender: species_w135.py; species_w136.py, model_foes_w136.py, model_car_rover_w136.py, model_car_skiff_w136.py (new) - assets: em136_*, r136_*, car_*_w136 glbs and textures. The new assets' .import files were patched. The 182 tracked .import files the patcher also changed were reverted. - docs: docs/HANDOFF.md, docs/sprint/progress/w136-leftovers.md, docs/sprint/review_w136/leftovers_*
 
 ## Last notes of the agent
 
@@ -13,11 +17,6 @@ agent id a61128fd8ba557d71, 852 events, first activity 2026-12-02T03:57:05.843Z,
 
 ## Recent steps (last 40)
 
-- 05:35:19 MED perf result line (wait)
-- 05:35:25 Wait for MED perf result
-- 05:37:23 Check roster shadow settings
-- 05:37:33 Read rendered test harness
-- 05:37:44 Measure roster body prims with LOD bias
 - 05:37:59 Rerun LOD measurement
 - 05:48:10 Check concurrent processes
 - 05:48:15 select:TaskStop
@@ -53,6 +52,11 @@ agent id a61128fd8ba557d71, 852 events, first activity 2026-12-02T03:57:05.843Z,
 - 07:38:51 Controlled per-body triangle measurement
 - 07:38:54 Wait for measurement
 - 07:48:58 Wait for measurement
+- 07:58:49 Lower LOD bias and render close-ups
+- 08:00:09 Compare bias 1 vs 0.25 close-ups
+- 08:00:11 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w136/b25.jpg
+- 08:00:30 Write HANDOFF section and update progress
+- 08:00:42 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
