@@ -36,9 +36,19 @@ func _tap(action: StringName) -> bool:
 	if not fg.press(6, action):
 		return false
 	await _f(3)
+	await _engine_frames(2)
 	fg.up(6)
 	await _f(3)
+	await _engine_frames(2)
 	return true
+
+
+## Whole engine frames: the input buffer is flushed once a frame and _f waits physics ticks (several fit in one frame on a loaded machine): the lift must be handled
+## before the check (w136-integrator, as test_touch_buttons_r7._tap; the same late press failed test_airfield_w129's PLANES tap 5 of 6 loaded runs).
+func _engine_frames(n: int) -> void:
+	for i in n:
+		await host.get_tree().physics_frame
+		await host.get_tree().process_frame
 
 
 func run(h: Node) -> void:
@@ -113,7 +123,7 @@ func _board(kind: StringName, at: Vector3) -> Vehicle:
 	if ok:
 		await _tap(&"interact")
 		await _f(30)
-	TestLib.check(p.vehicle == v, "a finger on ENTER boards the %s" % VehicleSpecs.name_of(kind))
+	TestLib.check(p.vehicle == v, "a finger on ENTER boards the %s (ENTER shown: %s)" % [VehicleSpecs.name_of(kind), ok])
 	return v if p.vehicle == v else null
 
 

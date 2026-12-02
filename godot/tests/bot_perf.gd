@@ -25,6 +25,8 @@ var _death_frame := -1
 var _series: PackedInt32Array = PackedInt32Array()
 var _hud_nodes: Array[CanvasLayer] = []
 var _tier := 1
+var _roster: Array = []             ## w136-leftovers: the representative group of rebuilt bodies (roster foes + an EM monster), alive through the death
+const ROSTER_GROUP: Array[StringName] = [&"hiveling", &"shield_bearer"]
 
 
 func _init() -> void:
@@ -70,6 +72,18 @@ func _setup() -> void:
 	for i in 4:
 		var off := Vector3(14.0 + 3.0 * i, 0.0, -6.0 + 4.0 * i) if not far else Vector3(55.0 + 3.0 * i, 0.0, -6.0 + 4.0 * i)
 		_drones.append(_em.spawn(types[i], Game.SPAWN + off, true))
+	# w136-leftovers (measurement fix, not a limit change): the staged view had no roster foe and none of the rebuilt bodies, so the gate never measured them. A representative
+	# group stands in view too: two roster foes of the AlienWorld (a wave 135 skinned body, the wave 136 shield bearer with its own shield node) and a wave 136 EnemyManager monster.
+	# They stay alive through the death (the 4-enemy death is unchanged). PERF_NO_ROSTER=1 leaves them out (A / B).
+	if OS.get_environment("PERF_NO_ROSTER") != "1":
+		var w := AlienWorld.instance
+		for k in ROSTER_GROUP.size():
+			var at := Game.SPAWN + (Vector3(19.0 + 2.5 * k, 0.0, 3.0 - 4.0 * k) if not far else Vector3(58.0 + 2.5 * k, 0.0, 3.0 - 4.0 * k))
+			if w != null:
+				_roster.append_array(w.spawn_group(ROSTER_GROUP[k], at, 1, &"", 0.0, false))
+		var m := _em.spawn(&"stalker", Game.SPAWN + (Vector3(16.0, 0.0, 6.0) if not far else Vector3(56.0, 0.0, 6.0)), true)
+		if m != null:
+			_roster.append(m)
 	for n in Game.vehicles.get_parent().get_children():
 		if n is Hud:
 			_hud_nodes.append(n)
@@ -212,9 +226,9 @@ func step(_t: float, _delta: float) -> bool:
 		var bad := PerfProbe.violations(_stage, _tier, _death, Game.low_plus)
 		if Game.force_touch and hud_draws > PerfProbe.HUD_TOUCH_MAX_DRAWS + 8:
 			bad.append("canvas draws %d" % hud_draws)
-		print("PERF RESULT tier=%d label=%s renderer=%s touch=%d draws=%d prims=%d total_draws=%d total_prims=%d nodes=%d tex_mb=%.0f lights=%d hud_draws=%d death_draws=%d death_prims=%d enemies=%d verdict=%s %s" % [
+		print("PERF RESULT tier=%d label=%s renderer=%s touch=%d draws=%d prims=%d total_draws=%d total_prims=%d nodes=%d tex_mb=%.0f lights=%d hud_draws=%d death_draws=%d death_prims=%d enemies=%d roster=%d verdict=%s %s" % [
 			_tier, Game.tier_label(), RenderingServer.get_current_rendering_method(), 1 if Game.force_touch else 0,
 			_stage.get("draws", 0), _stage.get("prims", 0), _stage.get("total_draws", 0), _stage.get("total_prims", 0), _stage.get("nodes", 0), _stage.get("tex_mb", 0.0), lights.size(), hud_draws,
-			_death.get("total_draws", 0), _death.get("total_prims", 0), _drones.size(), "OVER" if not bad.is_empty() else "OK", ";".join(bad)])
+			_death.get("total_draws", 0), _death.get("total_prims", 0), _drones.size(), _roster.size(), "OVER" if not bad.is_empty() else "OK", ";".join(bad)])
 		return true
 	return false

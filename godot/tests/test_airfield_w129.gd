@@ -153,8 +153,10 @@ func _tap(action: StringName) -> bool:
 	if not fg.press(2, action):
 		return false
 	await _f(4)
+	await _engine_frames(2)
 	fg.up(2)
 	await _f(6)
+	await _engine_frames(2)                                                     # the lift is handled before the next tap (a late lift made VIEW cycle past the cockpit)
 	return true
 
 
@@ -238,8 +240,18 @@ func _pad_clear(hc: HeliCockpit, hv: Vehicle, win: Vector2i) -> void:
 func _tap_at(pos: Vector2) -> void:
 	fg.down(2, pos)
 	await _f(3)
+	await _engine_frames(2)
 	fg.up(2)
 	await _f(4)
+	await _engine_frames(2)
+
+
+## Whole engine frames: the input buffer is flushed once a frame, and _f waits physics ticks (several fit in one frame on a loaded machine), so a finger's lift could
+## arrive after the check (w136-integrator: "a finger on PLANES opens the list" failed 5 of 6 loaded runs, the press reached TouchButtons 2-3 ticks late; as test_touch_buttons_r7._tap).
+func _engine_frames(n: int) -> void:
+	for i in n:
+		await host.get_tree().physics_frame
+		await host.get_tree().process_frame
 
 
 func _picker() -> void:

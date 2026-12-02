@@ -260,11 +260,13 @@ static func build_inland_mesh(skip: int, cross: int, lake_segments: int) -> Arra
 			var si: int = picks[ri]
 			var d := dir[si]
 			var nrm := Vector2(-d.y, d.x)
+			var bw := WorldLookW136.bank_widths(pos[si], nrm, surf[si], hw[si])            # w136-world: each side reaches the wet bank (it stopped at 1.12 x the half width: a cut edge over low banks)
 			for c in cross:
 				var v := lerpf(-1.0, 1.0, float(c) / float(cross - 1))
-				var q := pos[si] + nrm * (v * hw[si] * 1.12)
+				var sw := bw.x if v < 0.0 else bw.y
+				var q := pos[si] + nrm * (v * sw)
 				verts.append(Vector3(q.x, surf[si], q.y))
-				uv1.append(Vector2(acc[si], v * hw[si] * 1.12))
+				uv1.append(Vector2(acc[si], v * sw))
 				uv2.append(Vector2(clampf(spd[si] / 5.0, 0.0, 1.0), absf(v)))
 				tans.append_array([d.x, 0.0, d.y, 1.0])
 		for ri in picks.size() - 1:
@@ -335,6 +337,7 @@ func _ready() -> void:
 	inland_mat = ShaderMaterial.new()
 	inland_mat.shader = SHADER_INLAND
 	inland_mat.render_priority = 1
+	WorldLookW136.water_setup(inland_mat)                          # w136-world: the river no longer reads as a road
 	ocean = MeshInstance3D.new()
 	ocean.name = "Ocean"
 	ocean.material_override = ocean_mat
@@ -397,6 +400,8 @@ func _process(delta: float) -> void:
 	ocean_mat.set_shader_parameter(&"wtime", clock)
 	inland_mat.set_shader_parameter(&"wtime", clock)
 	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		WorldLookW136.water_sky(inland_mat, cam.get_world_3d().environment if cam.get_world_3d() != null else null)   # w136-world: the sky of the hour on the water
 	if cam != null:
 		var cp := cam.global_position
 		ocean.global_position = Vector3(cp.x, TerrainHeight.SEA_LEVEL, cp.z)

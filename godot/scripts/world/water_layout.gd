@@ -42,6 +42,7 @@ static var _s_depth := PackedVector2Array()
 static var _s_reach := PackedVector2Array()     ## influence radius at start / end
 static var _s_speed := PackedFloat32Array()
 static var _grid := {}
+static var river_bed_kept := OS.get_environment("W136CR_OLD") != "1"     ## w136-critic: false = the wave 135 carve (a lake bowl could dig under a river and leave its water in the air)
 
 
 static func _key(cx: int, cz: int) -> int:
@@ -273,6 +274,8 @@ static func _query(x: float, z: float) -> PackedFloat32Array:
 static func carve(x: float, z: float, h: float) -> float:
 	ensure()
 	var q := _query(x, z)
+	var river_t := 0.0
+	var river_b := 0.0
 	if q.size() > 0:
 		var d := q[0]
 		var hw := q[1]
@@ -285,6 +288,8 @@ static func carve(x: float, z: float, h: float) -> float:
 		else:
 			target = s + (d - hw) * 0.22
 		h = lerpf(h, target, beta)
+		river_t = target
+		river_b = beta
 	for i in LAKES.size():
 		var c: Vector2 = LAKES[i]["c"]
 		var dx := x - c.x
@@ -303,7 +308,10 @@ static func carve(x: float, z: float, h: float) -> float:
 			target = L - float(LAKES[i]["depth"]) * (1.0 - k * k)
 		else:
 			target = L + (d - r) * 0.3
-		h = minf(h, lerpf(h, target, beta))               # a lake only digs: no berm round it where the land falls away
+		var lake_h := lerpf(h, target, beta)
+		if river_bed_kept and river_b > 0.0 and d > r:
+			lake_h = maxf(lake_h, lerpf(lake_h, river_t, river_b))     # w136-critic: the bowl round a lake never digs under a river's own bed and banks (HIGH TARN dug 24 m under the HIGHLINE RIVER's head: the water hung in the air)
+		h = minf(h, lake_h)                               # a lake only digs: no berm round it where the land falls away
 	return h
 
 

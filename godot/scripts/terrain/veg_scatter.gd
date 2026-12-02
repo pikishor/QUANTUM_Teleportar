@@ -370,7 +370,7 @@ static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 				# a road cut is a sharp edge the coarse terrain mesh cannot follow: boulders keep clear of the whole bench, trees and shrubs of the carriageway and a margin
 				var need := 5.0
 				if layer == T_TREES:
-					need = 13.0
+					need = WorldLookW136.tree_road_need(scale)                       # w136-world: a big crown keeps off the carriageway too (a 3.35x ancient fir hung over PASS ROAD)
 				elif layer == T_SHRUBS:
 					need = 9.0
 				elif species == ROCK:

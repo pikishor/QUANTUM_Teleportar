@@ -92,7 +92,7 @@ func setup(t: StringName) -> void:
 	if mode == &"shield":
 		_build_shield()
 		shield_node.scale = Vector3(2.0, 2.0, 2.0)
-	elif mode == &"hover":
+	elif mode == &"hover" and (model == null or not model.has_meta(&"em136")):      # w136-leftovers: the skimmer's own body rides its hover sled
 		_build_platform()
 
 

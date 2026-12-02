@@ -68,6 +68,8 @@ static func attach_creature(c: AlienCreature, gid: StringName, spec: Dictionary)
 		mi.material_override = c.mat
 		mi.extra_cull_margin = 2.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if String(gid).begins_with("r136_") and EmLookW136.on:
+			mi.lod_bias = EmLookW136.LOD_BIAS                                   # w136-leftovers: the denser wave 136 bodies step to their lower LODs sooner
 	var ap: AnimationPlayer = null
 	for n in root.find_children("*", "AnimationPlayer", true, false):
 		ap = n as AnimationPlayer

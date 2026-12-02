@@ -84,4 +84,5 @@ static func make_material(mirror := false) -> ShaderMaterial:
 	m.shader = FAR_MIRROR_SHADER if mirror else FAR_SHADER
 	m.set_shader_parameter(&"far_fade_start", 140.0)
 	m.set_shader_parameter(&"far_fade_end", 520.0)
+	WorldLookW136.buildings(m)                          # w136-world: windows as floor bands from the air
 	return m

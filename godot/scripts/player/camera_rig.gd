@@ -766,6 +766,50 @@ static func lobby_old() -> bool:
 	return OS.get_environment("W135L_OLD") == "1"
 
 
+## w136-leftovers: W136S_OLD=1 = the wave 135 stairwell camera and flat stair walls (tests/test_stairwell_w136.gd fails with it).
+static func stair_old() -> bool:
+	return OS.get_environment("W136S_OLD") == "1"
+
+
+var _crane_k := 0.0                          ## w136-leftovers: 0..1 eased weight of the stairwell crane (see _stair_crane)
+var _crane_tilt := 0.0                       ## radians the lens tips down to keep the head in the middle of the picture
+const CRANE_ARM := 2.2                       ## the crane starts when the free arm is shorter than this (metres) ...
+const CRANE_FULL := 1.4                      ## ... and is fully up at this arm
+const CRANE_PITCH_MIN := 0.95                ## the lens never looks down more than this (radians) with the crane's tilt added: no top-down view
+const CRANE_LIFT := 1.35                     ## the most the lens rises over the head (less under a low ceiling)
+const CRANE_FADE_FLOOR := 0.3               ## w136-integrator: the tower fade keeps at least this much of TOWER_FADE_MORE under the crane: the fade midpoint stays beyond 1 m from the head
+static var crane_fade_old := OS.get_environment("W136I_OLD") == "1"     ## w136-integrator: true = the crane fade as w136-leftovers left it
+
+
+## w136-leftovers (critic w135 "found, not fixed"): on the landing of a walk-in tower's stairwell (a 2.6 m shaft) a look swipe toward a wall cut the arm to 0.6-1.0 m, the hero faded out
+## and the phone screen was a flat grey wall (tests/test_stairwell_w136.gd, 5-8 of 10 views). The shaft is open upward, so with a short arm the lens rises over the head (a ray up says how
+## far, never into the slab) and tips down at him: a high stairwell shot that shows the hero and the steps. Walking and aiming keep the same yaw; only the tilt and the height change.
+func _stair_crane(cam_pos: Vector3, ad: Vector3, arm_len: float, drv: bool, dt: float) -> Vector3:
+	var want := 0.0
+	if not drv and not stair_old() and _player != null and TowerFloors.critic_on and TowerFloors.inside(_player.global_position):
+		want = smoothstep(CRANE_ARM, CRANE_FULL, arm_len * _ratio)
+	_crane_k = want if (dt <= 0.0 or want > _crane_k + 0.5) else PlayerUtil.damp(_crane_k, want, 6.0, dt)
+	if _crane_k < 0.01:
+		_crane_tilt = 0.0
+		return cam_pos
+	var space := get_world_3d().direct_space_state
+	_probe.collision_mask = Game.L_WORLD
+	_probe.from = _pivot_pos
+	_probe.to = _pivot_pos + Vector3.UP * (CRANE_LIFT + 0.35)
+	var hit := space.intersect_ray(_probe)
+	var up_free := (_pivot_pos.distance_to(hit["position"]) - 0.35) if not hit.is_empty() else CRANE_LIFT
+	var lift := clampf(up_free, 0.0, CRANE_LIFT)
+	var top := _pivot_pos + Vector3.UP * lift
+	var flat := Vector3(ad.x, 0.0, ad.z).normalized() if Vector2(ad.x, ad.z).length() > 0.01 else ad
+	_probe.from = top
+	_probe.to = top + flat * (arm_len + ARM_RADIUS)
+	var h2 := space.intersect_ray(_probe)
+	var back := clampf(((top.distance_to(h2["position"]) - ARM_RADIUS) if not h2.is_empty() else arm_len), 0.15, arm_len)
+	var crane_pos := top + flat * back
+	_crane_tilt = minf(clampf(atan2(lift, maxf(back, 0.3)) * 0.85, 0.0, 1.0) * _crane_k, maxf(0.0, pitch + recoil_pitch + CRANE_PITCH_MIN))     # never steeper than CRANE_PITCH_MIN in all
+	return cam_pos.lerp(crane_pos, _crane_k)
+
+
 var _shoulder_k := 1.0                       ## w135-polish: 1 = the right shoulder, 0 = straight behind, -1 = the left shoulder (eased)
 var _shoulder_to := 1.0
 const SWAP_GAIN := 0.45                      ## another shoulder is taken when its free arm is this much longer (metres): no flicker between two near-equal ones
@@ -801,8 +845,11 @@ func _indoor() -> bool:
 ## Smooth hero fade for a camera that is close to the head (a wall at the back, a corner): 0 at FADE_START metres, 1 at FADE_END.
 func _update_fade(cam_dist: float, driving: bool) -> void:
 	var tower := TowerFloors.critic_on and _player != null and TowerFloors.inside(_player.global_position)     # w121-critic: in the 2.6 m stairwell of a walk-in tower a lens 1.0 to 1.4 m from the head filled the phone screen with the back of his head
-	var f0 := FADE_START + (TOWER_FADE_MORE if tower else 0.0)
-	var f1 := FADE_END + (TOWER_FADE_MORE if tower else 0.0)
+	var more := TOWER_FADE_MORE * (1.0 - _crane_k)          # w136-leftovers: a crane lens looks down past the head (the back of the head no longer fills the screen)
+	if not crane_fade_old:
+		more = maxf(more, CRANE_FADE_FLOOR)                  # w136-integrator: ... but a lens under 1 m from the head still hides him (test_critic_w121 "cam": 1 opaque view on the stairs)
+	var f0 := FADE_START + (more if tower else 0.0)
+	var f1 := FADE_END + (more if tower else 0.0)
 	var f := 0.0 if driving else clampf((f0 - cam_dist) / (f0 - f1), 0.0, 1.0)
 	f = f * f * (3.0 - 2.0 * f)
 	if absf(f - hero_fade) < 0.002 and f != 1.0 and f != 0.0:
@@ -1013,6 +1060,7 @@ func _update_view(dt: float) -> void:
 	else:
 		_ratio = PlayerUtil.damp(_ratio, free_ratio, 5.0, dt)    # and let it out gently
 	var cam_pos := _pivot_pos + (aim_basis * Vector3(sin(a), 0.0, cos(a))) * (arm.spring_length * _ratio)
+	cam_pos = _stair_crane(cam_pos, aim_basis * Vector3(sin(a), 0.0, cos(a)), arm.spring_length, drv, dt)     # w136-leftovers: a short arm in a walk-in tower lifts the lens over the head
 
 	if not _props_excluded:
 		_exclude_props()
@@ -1060,7 +1108,7 @@ func _update_view(dt: float) -> void:
 	else:
 		_bob_gain = PlayerUtil.damp(_bob_gain, 1.0, 10.0, dt)
 	bob_y *= _bob_gain
-	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x - _short_arm_tilt(drv, height), yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
+	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x - _short_arm_tilt(drv, height) - _crane_tilt, yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
 	cam_pos += cam_basis * Vector3(s_off.x, s_off.y + bob_y + _bump, s_off.z + _punch)
 	if _indoor():
 		cam_pos = _keep_out_of_walls(cam_pos)           # a squeeze slide or a shake must never put the camera in a wall or a door frame of a tight room

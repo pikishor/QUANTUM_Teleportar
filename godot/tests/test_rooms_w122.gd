@@ -225,17 +225,28 @@ func _rain_and_gun(tw: Dictionary) -> void:
 	var body := L.p.body as PlayerBody
 	var worst := 0.0
 	var seen_fade := 0.0
-	for s in 24:
-		L.fg.look(70.0, 25.0 if s % 2 == 0 else -25.0, 4)
-		await L.f(4)
-		var f := L.p.camera_rig.hero_fade
-		if f < 0.5:
-			continue
-		seen_fade = maxf(seen_fade, f)
-		for n in body.muzzle.find_children("*", "GeometryInstance3D", true, false):
-			var g := n as GeometryInstance3D
-			if g.is_visible_in_tree() and g.layers != 0 and g.transparency < 0.9:
-				worst = maxf(worst, f)
+	# w136-integrator: since wave 136 a short arm in the stairwell lifts the lens over the head (CameraRig._stair_crane) instead of fading the hero against the wall, so the
+	# swipes may fade nobody. Then the same swipes run again with the wave 135 lens (W136S_OLD, read by CameraRig.stair_old at each frame) to check what this test is for: the gun
+	# never stays drawn alone while the hero is faded.
+	var crane := not CameraRig.stair_old()
+	for pass_i in 2:
+		for s in 24:
+			L.fg.look(70.0, 25.0 if s % 2 == 0 else -25.0, 4)
+			await L.f(4)
+			var f := L.p.camera_rig.hero_fade
+			if f < 0.5:
+				continue
+			seen_fade = maxf(seen_fade, f)
+			for n in body.muzzle.find_children("*", "GeometryInstance3D", true, false):
+				var g := n as GeometryInstance3D
+				if g.is_visible_in_tree() and g.layers != 0 and g.transparency < 0.9:
+					worst = maxf(worst, f)
+		if seen_fade >= 0.5 or not crane:
+			break
+		print("  rooms: the crane lens faded nobody in 24 swipes; again with the wave 135 stairwell lens")
+		OS.set_environment("W136S_OLD", "1")
+	if crane:
+		OS.unset_environment("W136S_OLD")
 	TestLib.check(seen_fade >= 0.5, "the stairwell camera faded the hero by the fingers' swipes (max fade %.2f)" % seen_fade)
 	TestLib.check(seen_fade >= 0.5 and worst == 0.0, "no gun drawn alone while the hero is faded (gun seen at fade %.2f) [old fails]" % worst)
 	atm.set_weather(0.0, 0.3, true)
