@@ -1,24 +1,18 @@
 # build:controls (running)
 
-agent id a59483912be0ed56a, 593 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T20:47:11.340Z
+agent id a59483912be0ed56a, 610 events, first activity 2026-12-02T19:03:45.679Z, last activity 2026-12-02T20:48:11.708Z
 
 ## Last notes of the agent
 
-- 19:17:45 Now the scroll test.
 - 19:22:00 Now the play test.
 - 19:30:49 Now the options layout (#11 OPTIONS part) together with the hint. Let me view the band drawing and the options draw code.
 - 19:43:15 Now run the menus audit and the directly related UI tests.
 - 19:58:38 Now apply the #8 patch.
 - 20:36:59 Good old-code proof. Waiting for the rest.
+- 20:47:12 Now the progress doc while the queue runs.
 
 ## Recent steps (last 40)
 
-- 20:16:26 Run the controls touch test
-- 20:18:25 Print the layout problems at rest
-- 20:19:53 Exempt middle prompts from the keep-out rule and the editor
-- 20:20:00 Pass viewport to edit_slots and rerun
-- 20:21:02 Print candidate drop problems
-- 20:21:57 Check row key uniqueness; read offset_key and exclusive
 - 20:22:07 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-1/godot/tests/dev_w137_probe.gd
 - 20:22:10 Probe free room per slot
 - 20:22:39 Search for a free place in the test and rerun
@@ -53,6 +47,12 @@ agent id a59483912be0ed56a, 593 events, first activity 2026-12-02T19:03:45.679Z,
 - 20:46:48 Read the sprite builder
 - 20:47:04 Draw chips as one batched sprite
 - 20:47:11 Re-measure touch HUD draws with the chip sprite
+- 20:47:47 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-1/docs/sprint/progress/w137-controls.md
+- 20:47:50 Check whether touch labels are translated at draw
+- 20:47:56 Read the Hindi script rule
+- 20:47:58 Read the Devanagari check
+- 20:48:07 Keep on-screen button words in translated hints
+- 20:48:11 Wait for more queued results
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
@@ -77,3 +77,4 @@ agent id a59483912be0ed56a, 593 events, first activity 2026-12-02T19:03:45.679Z,
 - .claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_pad_phantom.gd
 - .claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_touch_layout.gd
 - .claude/worktrees/wf_5e8637df-835-1/godot/tests/test_w137_controls_touch.gd
+- .claude/worktrees/wf_5e8637df-835-1/docs/sprint/progress/w137-controls.md
