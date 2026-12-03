@@ -16,8 +16,8 @@ extends RefCounted
 const NO_WATER := -1.0e9
 const POOL_DEPTH := 3.2
 const FALL_REGIONS := [
-	{"name": "HIGHLINE FALLS", "src": &"river", "idx": 0, "at": 96, "r": 190.0, "hint": Vector2(150.5, -1874.4)},
-	{"name": "EASTWATER FALLS", "src": &"river", "idx": 1, "at": 58, "r": 200.0, "hint": Vector2(1999.0, 86.1)},
+	{"name": "HIGHLINE FALLS", "src": &"river", "idx": 0, "at": 96, "r": 190.0, "hint": Vector2(108.5, -1986.4), "hint_old": Vector2(150.5, -1874.4)},       # w137: hint = the cliff found with the pool clear of river water; hint_old = the wave 136 one (W137L_OLD=1)
+	{"name": "EASTWATER FALLS", "src": &"river", "idx": 1, "at": 58, "r": 200.0, "hint": Vector2(2041.0, -11.9), "hint_old": Vector2(1999.0, 86.1)},
 	{"name": "MIRROR CASCADE", "src": &"point", "c": Vector2(-1280.0, -2150.0), "r": 230.0, "hint": Vector2(-1322.0, -2192.0)},
 	{"name": "NORTH FALLS", "src": &"point", "c": Vector2(900.0, -3560.0), "r": 270.0, "hint": Vector2(634.0, -3546.0)},
 	{"name": "FAR EAST FALLS", "src": &"point", "c": Vector2(3700.0, 80.0), "r": 230.0, "hint": Vector2(3742.0, 108.0)},
@@ -76,7 +76,7 @@ static func ensure() -> void:
 	_sbound = PackedFloat32Array()
 	for reg: Dictionary in FALL_REGIONS:
 		var c := _region_centre(reg)
-		var f := _find_fall(c, float(reg["r"]), String(reg["name"]), reg.get("hint", Vector2.INF))
+		var f := _find_fall(c, float(reg["r"]), String(reg["name"]), reg.get("hint", Vector2.INF) if WaterLayout.w137 else reg.get("hint_old", reg.get("hint", Vector2.INF)))
 		if not f.is_empty():
 			var dup := false
 			for g: Dictionary in _falls:
@@ -251,6 +251,8 @@ static func _search_fall(c: Vector2, rad: float, step: float, label: String) -> 
 				continue
 			if _h(pool_c.x, pool_c.y) < TerrainHeight.SEA_LEVEL + 6.0 or TerrainHeight.water_level_for(pool_c.x, pool_c.y, _h(pool_c.x, pool_c.y)) != TerrainHeight.NO_WATER:
 				continue
+			if WaterLayout.w137 and WaterLayout.inland_distance(pool_c.x, pool_c.y, 64.0) < 30.0:
+				continue                                        # w137: the pool, its rim and the foot of the face keep clear of river and lake water (the EASTWATER FALLS pool sat ON the river: a dam, a pit 5.8 m under the water line and stepped slabs of water)
 			var peak := 0.0
 			for k in range(top, bot):
 				peak = maxf(peak, (prof[k] - prof[k + 1]) / 2.0)

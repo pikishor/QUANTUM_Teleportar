@@ -510,6 +510,145 @@ static func beam_mesh() -> ArrayMesh:
 
 
 static func ramp_mesh() -> ArrayMesh:
+	if not FreedomData.solid_ramps:
+		return _ramp_mesh_old()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := FreedomData.RAMP_WID * 0.5
+	var l := FreedomData.RAMP_LEN
+	var h := FreedomData.RAMP_H
+	var white := Color(1, 1, 1)
+	# local frame: the ramp rises along -Z (yaw 0 = direction -Z), low end at z = 0. Atlas (ramp_textures): deck u 0..0.5, panels u 0.5..1 v 0..0.7, kerb u 0.5..1 v 0.75..1
+	var a := Vector3(-hw, 0.0, 0.0)
+	var b := Vector3(hw, 0.0, 0.0)
+	var c := Vector3(hw, h, -l)
+	var d := Vector3(-hw, h, -l)
+	var e := Vector3(hw, 0.0, -l)
+	var f := Vector3(-hw, 0.0, -l)
+	_quad(st, a, b, c, d, Rect2(0.0, 0.0, 0.5, 1.0), white, true)                                    # the deck: steel tread plate, chevrons, hazard bands
+	_tri(st, b, e, c, Vector2(0.5, 0.7), Vector2(1.0, 0.7), Vector2(1.0, 0.0), white)                  # the two side panels
+	_tri(st, f, a, d, Vector2(1.0, 0.7), Vector2(0.5, 0.7), Vector2(1.0, 0.0), white)
+	_quad(st, e, f, d, c, Rect2(0.5, 0.0, 0.5, 0.7), white, true)                                    # the back panel
+	# a raised kerb along both edges of the deck (lit strip on top): it reads as a built thing, not a slab
+	var kw := 0.32
+	var kh := 0.2
+	var up := Vector3(0.0, kh, 0.0)
+	for sx: float in [-1.0, 1.0]:
+		var o0 := Vector3(hw * sx, 0.0, 0.0)
+		var o1 := Vector3(hw * sx, h, -l)
+		var i0 := Vector3((hw - kw) * sx, 0.0, 0.0)
+		var i1 := Vector3((hw - kw) * sx, h, -l)
+		var top := Rect2(0.5, 0.75, 0.5, 0.25)
+		var dark := Rect2(0.5, 0.02, 0.5, 0.1)
+		if sx > 0.0:
+			_quad(st, i0 + up, o0 + up, o1 + up, i1 + up, top, white, false)
+			_quad(st, i0, o0, o0 + up, i0 + up, dark, white, false)                                   # end caps
+			_quad(st, o1, i1, i1 + up, o1 + up, dark, white, false)
+			_quad(st, i1, i0, i0 + up, i1 + up, dark, white, false)                                   # inner face
+			_quad(st, o0, o1, o1 + up, o0 + up, dark, white, false)                                   # outer face
+		else:
+			_quad(st, o0 + up, i0 + up, i1 + up, o1 + up, top, white, false)
+			_quad(st, o0, i0, i0 + up, o0 + up, dark, white, false)
+			_quad(st, i1, o1, o1 + up, i1 + up, dark, white, false)
+			_quad(st, i0, i1, i1 + up, i0 + up, dark, white, false)
+			_quad(st, o1, o0, o0 + up, o1 + up, dark, white, false)
+	return st.commit()
+
+
+## A quad p0..p3 (counter-clockwise seen from outside) with the atlas rectangle `r`; `lengthways` runs v along p0 -> p3 (else u).
+static func _quad(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, r: Rect2, col: Color, lengthways: bool) -> void:
+	var uv0 := Vector2(r.position.x, r.end.y)
+	var uv1 := Vector2(r.end.x, r.end.y)
+	var uv2 := Vector2(r.end.x, r.position.y)
+	var uv3 := Vector2(r.position.x, r.position.y)
+	if not lengthways:
+		uv1 = Vector2(r.position.x, r.position.y)
+		uv3 = Vector2(r.end.x, r.end.y)
+	_tri(st, p0, p1, p2, uv0, uv1, uv2, col)
+	_tri(st, p0, p2, p3, uv0, uv2, uv3, col)
+
+
+## One triangle, counter-clockwise seen from outside (Godot's front face is clockwise: emitted reversed, the normal points out).
+static func _tri(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, uv0: Vector2, uv1: Vector2, uv2: Vector2, col: Color) -> void:
+	var n := (p1 - p0).cross(p2 - p0).normalized()
+	var ps: Array[Vector3] = [p0, p2, p1]
+	var us: Array[Vector2] = [uv0, uv2, uv1]
+	for k in 3:
+		st.set_color(col)
+		st.set_normal(n)
+		st.set_uv(us[k])
+		st.add_vertex(ps[k])
+
+
+## The ramp's pictures, painted once (256 x 256, about 10 ms): [albedo, emission]. Deck (left half): steel tread plate with three hazard chevrons that point up the ramp and
+## a yellow / black band at both ends. Panels (right, top 70 %): dark plate with a brace, rivets and a hazard stripe under the deck. Kerb (right, bottom): the lit cyan strip.
+static func ramp_textures() -> Array:
+	var n := 256
+	var alb := Image.create(n, n, true, Image.FORMAT_RGB8)
+	var emi := Image.create(n, n, true, Image.FORMAT_RGB8)
+	var steel := Color(0.36, 0.38, 0.41)
+	var dark := Color(0.13, 0.14, 0.16)
+	var yel := Color(0.95, 0.72, 0.08)
+	var blk := Color(0.06, 0.06, 0.07)
+	var cyan := Color(0.3, 0.9, 1.0)
+	for y in n:
+		for x in n:
+			var c := steel
+			var em := Color(0, 0, 0)
+			var hsh := fposmod(sin(float(x) * 12.9898 + float(y) * 78.233) * 43758.5453, 1.0)
+			if x < n / 2:
+				var u := float(x) / float(n / 2)                # 0..1 across the deck
+				var v := float(y) / float(n)                    # 0 = the high end, 1 = the low end
+				# tread plate: short raised dashes in a herringbone
+				var cx := x % 16
+				var cy := y % 16
+				var dash := (absi(cx - cy) <= 1 and cx > 2 and cx < 13) if ((x / 16 + y / 16) % 2 == 0) else (absi(cx + cy - 15) <= 1 and cx > 2 and cx < 13)
+				c = steel.lightened(0.16) if dash else steel.darkened(0.05 + 0.1 * hsh)
+				# wheel wear: two darker rubbed tracks
+				var track := maxf(0.0, 1.0 - absf(absf(u - 0.5) - 0.27) / 0.09)
+				c = c.darkened(0.28 * track * (0.6 + 0.4 * hsh))
+				# three chevrons that point up the ramp
+				var ch := fposmod(v * 3.0 - absf(u - 0.5) * 1.1, 1.0)
+				if ch < 0.2 and v > 0.1 and v < 0.9 and absf(u - 0.5) < 0.4:
+					c = yel.darkened(0.18 * hsh)
+					em = yel * 0.1
+				# hazard bands at both ends
+				if v < 0.065 or v > 0.935:
+					c = yel if fposmod(float(x + y) / 20.0, 1.0) < 0.5 else blk
+				# seams of the plates
+				if y % 64 == 0 or x == n / 4:
+					c = c.darkened(0.45)
+			elif y < int(n * 0.72):
+				var u2 := float(x - n / 2) / float(n / 2)
+				var v2 := float(y) / (float(n) * 0.7)             # 0 = top, 1 = road
+				c = dark.lightened(0.06 * hsh)
+				if v2 < 0.12:                                    # under the kerb: plain dark band
+					c = dark.darkened(0.2)
+				elif v2 < 0.2:                                   # hazard stripe
+					c = yel.darkened(0.12) if fposmod(float(x + y) / 18.0, 1.0) < 0.5 else blk
+				# ribs and a diagonal brace
+				if (x - n / 2) % 32 <= 1 or absf(fposmod(u2 * 4.0, 1.0) - (1.0 - fposmod(v2, 1.0))) < 0.03 and v2 > 0.2:
+					c = c.lightened(0.14)
+				# rivets
+				if (x - n / 2) % 32 >= 5 and (x - n / 2) % 32 <= 7 and y % 24 >= 10 and y % 24 <= 12 and v2 > 0.2:
+					c = steel.lightened(0.2)
+				if v2 > 0.93:                                    # road grime at the foot
+					c = c.darkened(0.3)
+			else:
+				var seg := (x - n / 2) % 32
+				c = cyan if seg > 3 else dark
+				em = cyan * (1.0 if seg > 3 else 0.0)
+				if y < int(n * 0.77) or y > n - 6:
+					c = dark
+					em = Color(0, 0, 0)
+			alb.set_pixel(x, y, c)
+			emi.set_pixel(x, y, em)
+	alb.generate_mipmaps()
+	emi.generate_mipmaps()
+	return [ImageTexture.create_from_image(alb), ImageTexture.create_from_image(emi)]
+
+
+static func _ramp_mesh_old() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hw := FreedomData.RAMP_WID * 0.5
@@ -630,12 +769,24 @@ func _cull_visuals() -> void:
 func _build_ramps() -> void:
 	var n := FreedomData.RAMPS.size()
 	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.55
-	mat.metallic = 0.4
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.emission_enabled = true
-	mat.emission = Color(0.05, 0.22, 0.28)
+	if FreedomData.solid_ramps:                           # w137-w136left: a painted steel ramp (tread plate, chevrons, hazard bands, panels, a lit kerb), not a flat vertex-coloured wedge
+		var tx := ramp_textures()
+		mat.albedo_texture = tx[0]
+		mat.roughness = 0.62
+		mat.metallic = 0.35
+		mat.emission_enabled = true
+		mat.emission = Color(1, 1, 1)
+		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY      # the emission picture alone glows (the lit kerb strip, a trace on the chevrons); with ADD the white colour lit the whole ramp
+		mat.emission_texture = tx[1]
+		mat.emission_energy_multiplier = 1.4
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	else:
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.55
+		mat.metallic = 0.4
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.emission_enabled = true
+		mat.emission = Color(0.05, 0.22, 0.28)
 	var mesh := ramp_mesh()
 	mesh.surface_set_material(0, mat)
 	var mm := MultiMesh.new()
@@ -652,6 +803,25 @@ func _build_ramps() -> void:
 	_ramps_mmi.custom_aabb = AABB(Vector3(-1300, -2, -1300), Vector3(2600, 20, 2600))
 	_ramps_mmi.top_level = true
 	add_child(_ramps_mmi)
+	if not FreedomData.solid_ramps:
+		return
+	# the hero walks UP a ramp, he does not walk through it: one wedge collider per ramp on FreedomData.RAMP_LAYER (only the hero's mask holds it; a car is lifted over the ramp by _tick_ramps)
+	var hw := FreedomData.RAMP_WID * 0.5
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = PackedVector3Array([Vector3(-hw, 0.0, 0.0), Vector3(hw, 0.0, 0.0), Vector3(hw, FreedomData.RAMP_H, -FreedomData.RAMP_LEN), Vector3(-hw, FreedomData.RAMP_H, -FreedomData.RAMP_LEN),
+		Vector3(hw, -0.3, -FreedomData.RAMP_LEN), Vector3(-hw, -0.3, -FreedomData.RAMP_LEN), Vector3(-hw, -0.3, 0.0), Vector3(hw, -0.3, 0.0)])
+	for i in n:
+		var r := FreedomData.ramp(i)
+		var body := StaticBody3D.new()
+		body.name = "StuntRampBody%d" % i
+		body.collision_layer = FreedomData.RAMP_LAYER
+		body.collision_mask = 0
+		body.top_level = true
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		body.add_child(cs)
+		add_child(body)
+		body.global_transform = Transform3D(Basis(Vector3.UP, float(r["yaw"])), r["pos"])
 
 
 func _show_goal() -> void:

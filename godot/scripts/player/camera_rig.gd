@@ -1061,6 +1061,7 @@ func _update_view(dt: float) -> void:
 		_ratio = PlayerUtil.damp(_ratio, free_ratio, 5.0, dt)    # and let it out gently
 	var cam_pos := _pivot_pos + (aim_basis * Vector3(sin(a), 0.0, cos(a))) * (arm.spring_length * _ratio)
 	cam_pos = _stair_crane(cam_pos, aim_basis * Vector3(sin(a), 0.0, cos(a)), arm.spring_length, drv, dt)     # w136-leftovers: a short arm in a walk-in tower lifts the lens over the head
+	cam_pos = FreedomData.ramp_clear(cam_pos)                    # w137-w136left: the lens never sits inside a stunt ramp (on foot or in the chase view): it rides over the deck
 
 	if not _props_excluded:
 		_exclude_props()
