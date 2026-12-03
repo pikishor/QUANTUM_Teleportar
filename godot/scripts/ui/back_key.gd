@@ -10,6 +10,8 @@ static var enabled := true                ## false = the old behaviour: nothing 
 static var handled := 0                   ## requests answered (tests)
 static var last := &""                    ## what the last request did (tests): &"map", &"screen", &"resume", &"pause", &"quit" ...
 static var quits := 0                     ## times BACK asked to leave the app from the title (the tests run with Game.autostart and never quit)
+## w137-stability: BACK answers the death, win and cutscene screens and closes the lift panel and the CALL IN list before it pauses. W137S_OLD=1: the old match.
+static var fixes := OS.get_environment("W137S_OLD") != "1"
 
 
 static func ensure(tree: SceneTree) -> void:
@@ -104,7 +106,30 @@ func go_back() -> StringName:
 			hud._screen.queue_redraw()
 			Sfx.play(&"ui_back")
 			return &"screen"
+		&"dead", &"win":
+			if not fixes:
+				return &""
+			var main_id := &"respawn" if Game.state == &"dead" else &"next"   # w137-stability: the screen's own main button (RESPAWN / NEXT), as a tap anywhere does
+			if hud.press_button(main_id):
+				return main_id
+			return &"wait"                                  # the screen's short lock (Hud.LOCK): the key is answered, it does not fall through to the engine
+		&"cutscene":
+			if not fixes:
+				return &""
+			var cine := Cinematics.instance
+			if cine != null and cine.active:
+				cine.skip()
+				return &"skip"
+			return &"cutscene"
 		&"play":
+			if fixes and TowerLift.instance != null and TowerLift.instance.panel_open():
+				TowerLift.instance.close_panel()             # w137-stability: the lift's floor list closes first (it stayed open under the pause menu)
+				Sfx.play(&"ui_back")
+				return &"lift"
+			if fixes and CallIn.is_open():
+				CallIn.close()                               # w137-stability: the CALL IN list closes first
+				Sfx.play(&"ui_back")
+				return &"callin"
 			if hud.touch != null and hud.touch.wheel.is_open:
 				hud.touch.release_all()
 				return &"wheel"

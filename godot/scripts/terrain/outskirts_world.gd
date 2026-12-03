@@ -360,7 +360,7 @@ func _process(delta: float) -> void:
 	var p := _hero()
 	if p == null:
 		return
-	var pp := p.global_position
+	var pp := InteriorGameplay.stream_pos(p.global_position)              # w137-stability: the street door while in a room
 	for id in built.keys():
 		for r: Dictionary in built[id]["rotors"]:
 			if Vector2(((built[id]["root"] as Node3D).global_position.x - pp.x), ((built[id]["root"] as Node3D).global_position.z - pp.z)).length() < 320.0:

@@ -168,12 +168,15 @@ func _shell() -> void:
 	var col: Color = def["color"]
 	var c := car
 	var tree := car.get_tree()
-	var timer := tree.create_timer(float(def.get("delay", 1.2)))
-	timer.timeout.connect(func() -> void:
+	var land_fn := func() -> void:
 		indirect_shells += 1
 		Game.explode(land, blast, {"enemy_dmg": dmg, "car_dmg": dmg, "player_dmg": 0.0, "color": col})
 		if is_instance_valid(c):
-			hits += 1)
+			hits += 1
+	if PlayTimers.on:
+		PlayTimers.after(tree, float(def.get("delay", 1.2)), land_fn)       # w137-stability: game time (the old SceneTree timer landed the shell under the pause menu)
+	else:
+		tree.create_timer(float(def.get("delay", 1.2))).timeout.connect(land_fn)
 
 
 # --- the secondary weapon: rockets (gunship) and homing missiles (jet) ---------------------------------------------------------------------

@@ -679,13 +679,20 @@ func _pulse_goal() -> void:
 
 func _load() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(save_path) != OK:
+	if cf.load(ProfileFiles.path(save_path)) != OK:
 		return
 	for i in best_race.size():
 		best_race[i] = float(cf.get_value("race", str(i), 0.0))
 	for i in FreedomData.RAMPS.size():
 		if cf.has_section_key("stunt", str(i)):
 			stunts[i] = float(cf.get_value("stunt", str(i), 0.0))
+
+
+## w137-stability: forget the profile in memory and read the (current) file again (RESET PROGRESS, entering / leaving the demo).
+func reload_profile() -> void:
+	best_race = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	stunts.clear()
+	_load()
 
 
 func _save() -> void:
@@ -695,4 +702,4 @@ func _save() -> void:
 			cf.set_value("race", str(i), best_race[i])
 	for i: int in stunts:
 		cf.set_value("stunt", str(i), float(stunts[i]))
-	cf.save(save_path)
+	cf.save(ProfileFiles.path(save_path))

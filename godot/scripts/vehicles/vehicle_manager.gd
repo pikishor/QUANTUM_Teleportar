@@ -1035,7 +1035,7 @@ func _tick_respawns() -> void:
 
 func _player_pos() -> Vector3:
 	var p := Game.player
-	return p.global_position if is_instance_valid(p) else Vector3.INF
+	return InteriorGameplay.stream_pos(p.global_position) if is_instance_valid(p) else Vector3.INF     # w137-stability: the street door while in a room
 
 
 ## One pass: release far cars, trim to the tier cap, set the detail of the rest, then place at most one new car.

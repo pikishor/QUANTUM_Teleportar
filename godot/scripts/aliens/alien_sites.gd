@@ -263,12 +263,19 @@ static func reset_all() -> void:
 	bosses_down.clear()
 	_loaded = true
 	var cf := ConfigFile.new()
-	cf.load(SAVE_PATH)
+	cf.load(ProfileFiles.path(SAVE_PATH))
 	if cf.has_section("cleared"):
 		cf.erase_section("cleared")
 	if cf.has_section("bosses"):
 		cf.erase_section("bosses")
-	cf.save(SAVE_PATH)
+	cf.save(ProfileFiles.path(SAVE_PATH))
+
+
+## w137-stability: forget the memory; the next query reads the (current) file again.
+static func forget() -> void:
+	cleared.clear()
+	bosses_down.clear()
+	_loaded = false
 
 
 static func _load() -> void:
@@ -276,7 +283,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) != OK:
+	if cf.load(ProfileFiles.path(SAVE_PATH)) != OK:
 		return
 	if cf.has_section("cleared"):
 		for k in cf.get_section_keys("cleared"):
@@ -288,12 +295,12 @@ static func _load() -> void:
 
 static func save() -> void:
 	var cf := ConfigFile.new()
-	cf.load(SAVE_PATH)
+	cf.load(ProfileFiles.path(SAVE_PATH))
 	for k: StringName in cleared:
 		cf.set_value("cleared", String(k), true)
 	for k: StringName in bosses_down:
 		cf.set_value("bosses", String(k), true)
-	cf.save(SAVE_PATH)
+	cf.save(ProfileFiles.path(SAVE_PATH))
 
 
 ## The pins of the big map (kind `danger`: a red alien glyph) and the mission hooks: {id, kind, name, pos, r, reward, tag, boss}.

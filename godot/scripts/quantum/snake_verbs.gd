@@ -1215,5 +1215,4 @@ func _after(secs: float, fn: Callable) -> void:
 	var tree := p.get_tree()
 	if tree == null:
 		return
-	var t := tree.create_timer(secs, false)
-	t.timeout.connect(fn)
+	PlayTimers.after(tree, secs, fn)                              # w137-stability: game time, not wall time under the pause menu

@@ -515,7 +515,7 @@ static func map_markers() -> Array[Dictionary]:
 func _load() -> void:
 	var cf := ConfigFile.new()
 	rides_unlocked = 0
-	if cf.load(SAVE_PATH) != OK:
+	if cf.load(ProfileFiles.path(SAVE_PATH)) != OK:
 		return
 	for sec: Array in [["pads", pads_found], ["relics", relics_found], ["photos", photos], ["hunts", hunts]]:
 		if not cf.has_section(String(sec[0])):
@@ -540,7 +540,7 @@ func _load() -> void:
 
 
 func _save() -> void:
-	if DemoMode.active:
+	if DemoMode.active and not ProfileFiles.on:                   # w137-stability: the demo writes its own demo_ file (ProfileFiles.path)
 		return
 	var cf := ConfigFile.new()
 	for sec: Array in [["pads", pads_found], ["relics", relics_found], ["photos", photos], ["hunts", hunts]]:
@@ -556,7 +556,7 @@ func _save() -> void:
 		cf.set_value("events", String(k), int(events_done[k]))
 	cf.set_value("meta", "ladder_paid", ladder_paid)
 	cf.set_value("meta", "rides", rides_unlocked)
-	cf.save(SAVE_PATH)
+	cf.save(ProfileFiles.path(SAVE_PATH))
 
 
 func save_now() -> void:
@@ -565,6 +565,17 @@ func save_now() -> void:
 
 ## Forget everything (tests, a fresh game).
 func reset() -> void:
+	_clear_memory()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ProfileFiles.path(SAVE_PATH)))
+
+
+## w137-stability: forget the profile in memory and read the (current) file again (RESET PROGRESS, entering / leaving the demo).
+func reload_profile() -> void:
+	_clear_memory()
+	_load()
+
+
+func _clear_memory() -> void:
 	pads_found.clear()
 	relics_found.clear()
 	photos.clear()
@@ -586,7 +597,6 @@ func reset() -> void:
 		runs.reset()
 	if marks != null:
 		marks.hide_all()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
 
 func _on_new_game() -> void:

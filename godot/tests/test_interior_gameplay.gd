@@ -550,17 +550,10 @@ class CityDoorsProbe extends RefCounted:
 ## within AlienWorld.MESH_R of the room built its mesh and body, freed only beyond 1700 m), and +33 = two wildlife animals (World/Wildlife, 8 nodes each) and a street patrol's
 ## two STRIKER drones (EnemyManager) spawned for the first time. Runner: CI 45847631664 FAIL on both attempts (4214 -> 4227), 45832989677 FLAKY +17, 45672210947 FLAKY +13.
 ## The live vehicles (paused anyway), the enemy drones (pooled), the wildlife and the alien sites are left out; everything the doors and rooms make is counted.
+## w137-stability: EVERY node is counted now. The streamers follow the street door while the hero is in a room (InteriorGameplay.stream_pos), so the trips no longer unload
+## the street and spawn wildlife, alien sites and patrols around the room; the old subtraction of those subtrees hid exactly that churn (W137S_OLD=1 fails here).
 func _counted() -> int:
-	var n := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-	for m: Node in [Game.vehicles as Node, city.get_node_or_null(^"Wildlife"), city.get_node_or_null(^"Aliens")]:
-		if is_instance_valid(m):
-			n -= _subtree(m)
-	var em := Game.enemies as Node
-	if is_instance_valid(em):
-		for d in em.get_children():
-			if d is Drone:
-				n -= _subtree(d)
-	return n
+	return int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 
 
 func _subtree(n: Node) -> int:

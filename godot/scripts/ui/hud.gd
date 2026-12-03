@@ -3070,7 +3070,10 @@ func _press_photo(sid: String) -> bool:
 	match sid:
 		"photo_exit": photo.end()
 		"photo_shot": photo.capture()
-		"photo_share": photo.share()
+		"photo_share":
+			if not PhotoMode.can_share():
+				return false
+			photo.share()
 		"photo_ui": photo.toggle_ui()
 		"photo_hero": photo.toggle_hero()
 		"photo_filter": photo.set_filter(photo.filter_i + 1)

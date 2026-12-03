@@ -25,6 +25,23 @@ static func reset() -> void:
 	_loaded = true
 
 
+## w137-stability: forget the memory; the next query reads the (current) file again.
+static func forget() -> void:
+	reset()
+	_loaded = false
+
+
+## w137-stability: a NEW game forgets the parts banked and the milestones paid, in memory and in the file (the sites keep their own sections).
+static func reset_all() -> void:
+	reset()
+	var cf := ConfigFile.new()
+	cf.load(ProfileFiles.path(SAVE_PATH))
+	for sec in ["parts", "stats"]:
+		if cf.has_section(sec):
+			cf.erase_section(sec)
+	cf.save(ProfileFiles.path(SAVE_PATH))
+
+
 static func count(part: StringName) -> int:
 	_load()
 	return int(counts.get(part, 0))
@@ -81,7 +98,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) != OK:
+	if cf.load(ProfileFiles.path(SAVE_PATH)) != OK:
 		return
 	if cf.has_section("parts"):
 		for k in cf.get_section_keys("parts"):
@@ -93,9 +110,9 @@ static func _load() -> void:
 
 static func save() -> void:
 	var cf := ConfigFile.new()
-	cf.load(SAVE_PATH)
+	cf.load(ProfileFiles.path(SAVE_PATH))
 	for k: StringName in counts:
 		cf.set_value("parts", String(k), int(counts[k]))
 	cf.set_value("stats", "milestones", milestones)
 	cf.set_value("stats", "credits", credits_paid)
-	cf.save(SAVE_PATH)
+	cf.save(ProfileFiles.path(SAVE_PATH))

@@ -58,7 +58,15 @@ static func reset_flags() -> void:
 	_camp = null
 	_hint_t = 0.0
 	_play_t = 0.0
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ProfileFiles.path(SAVE)))
+
+
+## w137-stability: forget the memory; the next query reads the (current) file again.
+static func forget() -> void:
+	seen.clear()
+	bonus_paid = 0
+	powers_used.clear()
+	_loaded = false
 
 
 static func _load() -> void:
@@ -66,7 +74,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(SAVE) == OK and cf.has_section("hints"):
+	if cf.load(ProfileFiles.path(SAVE)) == OK and cf.has_section("hints"):
 		for k in cf.get_section_keys("hints"):
 			seen[StringName(k)] = bool(cf.get_value("hints", k, false))
 
@@ -75,7 +83,7 @@ static func _save() -> void:
 	var cf := ConfigFile.new()
 	for k: Variant in seen:
 		cf.set_value("hints", str(k), seen[k])
-	cf.save(SAVE)
+	cf.save(ProfileFiles.path(SAVE))
 
 
 static func _s(kind: String, text: String, extra := {}) -> Dictionary:

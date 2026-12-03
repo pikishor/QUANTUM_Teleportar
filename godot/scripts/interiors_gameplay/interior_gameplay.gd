@@ -34,6 +34,17 @@ const ENTRY_GRACE := 6.0                     ## seconds the hero cannot be hurt 
 static var instance: InteriorGameplay
 static var active := false
 static var vendor_open := false
+## w137-stability: the STREAM ANCHOR. While the hero is in a room (about 1 km away from the street, at the interior's own place) every streamer that works by the hero's
+## position reads the street door instead: the street's cars, wildlife, alien sites and outskirts stay as they were, nothing is unloaded on the way in and rebuilt on the
+## way out, and nothing is spawned around the room. W137S_OLD=1: the hero's position (the old churn).
+static var anchor_on := OS.get_environment("W137S_OLD") != "1"
+
+
+## The position streamers follow: the street door while inside a room, else `hero` unchanged.
+static func stream_pos(hero: Vector3) -> Vector3:
+	if anchor_on and active and instance != null and instance.door.has("pos"):
+		return instance.door["pos"] as Vector3
+	return hero
 static var inside_t := 0.0                   ## seconds since the door closed
 static var mercy_left := 1                   ## rescues left in this visit (reset at every door)
 static var prompt := ""
@@ -600,9 +611,12 @@ func _on_new_game() -> void:
 	var resume := _resume_flag()
 	if active:
 		force_exit(false)
+	var prog := Game.progress as Progress
 	if resume and _saved_inside and _saved_door >= 0:
 		_resume_door = _saved_door
 		_resume_t = 0.5
+	elif ProfileFiles.on and prog != null and not prog.fresh_game:
+		_resume_door = -1                                   # w137-stability: a CONTINUE from a street save (or the chapter select) keeps the jobs done, the hints and the rumours
 	else:
 		done.clear()
 		hinted.clear()

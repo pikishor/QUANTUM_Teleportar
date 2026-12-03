@@ -21,6 +21,17 @@ const AUDIT_EVERY := 0.5
 const INPUT_ACTIONS: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"sprint", &"reload", &"blink",
 		&"entangle", &"superpose", &"collapse", &"interact", &"fire", &"aim", &"crouch", &"takedown", &"melee", &"throw_item", &"gadget", &"shield", &"slip", &"arc"]
 
+## w137-stability BATTERY: on the pause menu and the title (not in photo mode) the frame rate is capped at MENU_FPS, and after MENU_DIM_S seconds without a touch the
+## screen may sleep; play puts the player's cap and keep-screen-on back. Off under the test runner and bots (Game.autostart) unless `battery_in_tests`; W137S_OLD=1 = off.
+const MENU_FPS := 30
+const MENU_DIM_S := 120.0
+static var battery_on := OS.get_environment("W137S_OLD") != "1"
+static var battery_in_tests := false
+static var user_fps := 0                     ## the player's FPS cap (UiSettings.apply writes it through set_user_fps; 0 = no cap)
+var menu_idle := false                       ## the menu cap is in force
+var menu_dimmed := false                     ## keep-screen-on was let go after MENU_DIM_S without a touch
+var _idle_touch_t := 0.0
+
 var repairs: Array[String] = []              ## what the audit had to fix (tests and the error log read it)
 var slowmo_active := false
 var menu_light := false
@@ -40,6 +51,8 @@ var _hud: Object
 
 func _ready() -> void:
 	current = self
+	if not menu_idle:
+		user_fps = Engine.max_fps if user_fps == 0 else user_fps
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 200
 	Game.state_changed.connect(_on_state)
@@ -50,7 +63,58 @@ func _ready() -> void:
 	_on_state(Game.state)
 
 
+## UiSettings.apply: the player's cap. Under the menu cap the lower of the two stays in force.
+static func set_user_fps(cap: int) -> void:
+	user_fps = cap
+	Engine.max_fps = menu_cap(cap) if current != null and current.menu_idle else cap
+
+
+static func menu_cap(cap: int) -> int:
+	return MENU_FPS if cap <= 0 or cap > MENU_FPS else cap
+
+
+func _battery_wanted() -> bool:
+	if not battery_on or (Game.autostart and not battery_in_tests):
+		return false
+	if Game.state != &"paused" and Game.state != &"menu":
+		return false
+	if _hud == null or not is_instance_valid(_hud):
+		_hud = _find_hud()
+	var h := _hud as Hud
+	return not (h != null and h.photo != null and h.photo.active)
+
+
+func _battery_step(real: float) -> void:
+	var want := _battery_wanted()
+	if want != menu_idle:
+		menu_idle = want
+		_idle_touch_t = 0.0
+		Engine.max_fps = menu_cap(user_fps) if want else user_fps
+		if not want and menu_dimmed:
+			menu_dimmed = false
+			DisplayServer.screen_set_keep_on(bool(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on", true)))
+	if not menu_idle:
+		return
+	_idle_touch_t += real
+	if not menu_dimmed and _idle_touch_t >= MENU_DIM_S:
+		menu_dimmed = true
+		DisplayServer.screen_set_keep_on(false)
+
+
+func _input(event: InputEvent) -> void:
+	if not menu_idle:
+		return
+	if event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
+		_idle_touch_t = 0.0
+		if menu_dimmed:
+			menu_dimmed = false
+			DisplayServer.screen_set_keep_on(bool(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on", true)))
+
+
 func _exit_tree() -> void:
+	if menu_idle:
+		menu_idle = false
+		Engine.max_fps = user_fps
 	end_slowmo()
 	_set_menu_light(false)
 	release_inputs()
@@ -194,6 +258,7 @@ func _process(delta: float) -> void:
 				release_inputs()
 				break
 	var real := delta / maxf(Engine.time_scale, 0.05)
+	_battery_step(real)
 	if _audit_soon > 0.0:
 		_audit_soon -= real
 		if _audit_soon <= 0.0:

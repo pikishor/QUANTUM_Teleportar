@@ -114,7 +114,12 @@ func cap_of(cls: StringName) -> int:
 
 
 func _on_new_game() -> void:
-	AlienSites.reset_all()
+	var prog := Game.progress as Progress
+	if not ProfileFiles.on:
+		AlienSites.reset_all()                              # W137S_OLD: every new_game, a CONTINUE too, wiped the cleared camps and the bosses down
+	elif prog == null or prog.fresh_game:                   # w137-stability: only a NEW game forgets the sites and the parts (CONTINUE and the chapter select keep them)
+		AlienSites.reset_all()
+		AlienLoot.reset_all()
 	clear_all()
 	roster.reset()
 
@@ -214,7 +219,7 @@ func _focus_hero(dt: float) -> void:
 	hero = Game.player as Node3D
 	var f := Vector3.INF
 	if is_instance_valid(hero):
-		f = hero.global_position
+		f = InteriorGameplay.stream_pos(hero.global_position)             # w137-stability: the street door while in a room
 	else:
 		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
 		if cam != null:
