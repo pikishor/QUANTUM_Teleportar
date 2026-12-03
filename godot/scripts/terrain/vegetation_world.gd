@@ -226,7 +226,8 @@ func _process(delta: float) -> void:
 	focus = f
 	var c := Vector2(f.x, f.z)
 	var stale := not OLD_W134 and ((_ahead() - _set_ahead).length() > 3.0 or absf(_fan() - _set_fan) > 0.25)         # w134-world: the hero sped up or turned: the buffers' stretch ahead no longer fits (a start from rest)
-	if not _pending_force and not stale and c.distance_to(_center) < (MOVE_TRIGGER if OLD_W134 else MOVE_TRIGGER_W134) and (OLD_W134 or absf(eye_alt - _job_alt) < AIR_MARGIN * 0.5):
+	var lift_off := not OLD_W134 and not AIR_GATE_OLD and not _job_air and _alt_soon() > AIR_GATE         # w136-ci: leaving the ground: the buffers have no air reach yet
+	if not _pending_force and not stale and not lift_off and c.distance_to(_center) < (MOVE_TRIGGER if OLD_W134 else MOVE_TRIGGER_W134) and (OLD_W134 or absf(eye_alt - _job_alt) < AIR_MARGIN * 0.5):
 		return
 	var reach := float(_tier["r2"]) + 60.0 + (minf(eye_alt * float(AIR_K[quality]), float(AIR_MAX[quality])) if not OLD_W134 else 0.0)
 	# w134-world: "deep inside" is measured INTO the city (the old test, city_distance > reach, is the distance OUTSIDE it: after a teleport from the city to a far forest
@@ -246,9 +247,25 @@ func _job_tier() -> Dictionary:
 	td["fan"] = _fan()
 	td["fan_low"] = _fan(true)
 	_set_fan = td["fan"]
-	td["air"] = minf((eye_alt + AIR_MARGIN) * float(AIR_K[quality]), float(AIR_MAX[quality])) if eye_alt > 2.0 and not OLD_W134 else 0.0
+	var up := (_alt_soon() > AIR_GATE) if not AIR_GATE_OLD else (eye_alt > AIR_GATE)
+	td["air"] = minf((eye_alt + AIR_MARGIN) * float(AIR_K[quality]), float(AIR_MAX[quality])) if up and not OLD_W134 else 0.0
+	_job_air = float(td["air"]) > 0.0
 	_job_alt = eye_alt
 	return td
+
+
+## w136-ci: a refill made on the ground (eye under AIR_GATE m) gives the kept impostors no air reach, but their shader pushes them out by alt x AIR_K the moment the eye rises,
+## and the next refill came only after a 20 m climb: on every take-off the far trees at r2 + 5..10 m dissolved in from nothing (test_popin_forest_w134_b "flying low": 2-3
+## impostors at 248 m in the first 0.2 s, the same trees on both CI attempts of run 46948295741). The gate now looks at the height the eye will have when the refill lands
+## (its climb rate over two refill lags), and a climb past it starts a refill at once. On the ground (no climb) nothing changes, so no extra pieces there.
+## `W136V_OLD=1` = the wave 134 gate (the eye's height now, retriggered by a 20 m change only).
+const AIR_GATE := 2.0
+static var AIR_GATE_OLD := OS.get_environment("W136V_OLD") == "1"
+var _job_air := false
+
+
+func _alt_soon() -> float:
+	return eye_alt + maxf(_vy, 0.0) * (2.0 * lag_s + 0.3)
 
 
 ## w134-world: the live eye for the shaders (every frame) and its smoothed ground speed (a teleport resets it).
@@ -288,11 +305,23 @@ func _ahead() -> Vector2:
 		var spd := _vel.length()
 		var dirn := _vel.normalized() if spd > 0.5 else _facing()
 		var along := _acc.dot(dirn)
+		var ts := tt
 		if spd < START_V:                                                        # at rest or pulling away: PREFETCH at least the stretch a start covers, along the way it faces / moves
 			along = maxf(along, START_ACC_CAR if _in_vehicle() else START_ACC_FOOT)
+			if not START_OLD:
+				ts = maxf(tt, START_T)                                           # w136-ci: the refill a start sets off is the slow one (see START_T)
 		if along > 0.5 and dirn != Vector2.ZERO:
-			a += dirn * 0.5 * minf(along, ACC_MAX) * tt * tt
+			a += dirn * 0.5 * minf(along, ACC_MAX) * ts * ts
 	return a.limit_length(LOOK_MAX)
+
+
+## w136-ci: the start prefetch was sized by the refill lag of the hero standing still (0.05-0.3 s, so LOOK_S = 2 s: 12 m for a car), but the refill a start sets off is the
+## slowest of all (new cells all along the way: 1.6 s on the CI runner): the car pulled out of the prefetched stretch before it landed and shrubs and grass 20-45 m ahead
+## dissolved in from nothing (test_popin_forest_w134_b "driving", the same fern on both CI attempts of run 46948295741). At rest the prefetch now covers a START_T s start
+## (19 m for a car, 6 m on foot). A fixed time, not the measured lag: a lag-sized prefetch makes a bigger refill, a longer lag and so on (tried: 3-4 s refills).
+## On the move nothing changes. `W136V_OLD=1` = off.
+const START_T := 2.5
+static var START_OLD := OS.get_environment("W136V_OLD") == "1"
 
 
 ## The clock refills are timed by (microseconds): the wall clock, or game time while a test holds refills back (test_hold).
