@@ -90,7 +90,8 @@ func on_enter(car: Vehicle, from: Vector3, driver: bool) -> void:
 	hijacks += 1
 	FX.burst(door + Vector3(0.0, 1.1, 0.0), Color(1.0, 0.8, 0.45), 12, 5.0, 0.4, 6.0)
 	FX.shake(0.22)
-	Sfx.play_at(&"hit", door, -4.0)
+	Sfx.play_at(&"car_door", door, -3.0)                          # the door torn open and the driver hitting the road (not the hit-marker tick)
+	Sfx.play_at(&"impact_flesh", door, -5.0)
 	var n := _take()
 	if n == null:
 		return

@@ -217,7 +217,8 @@ static func _move_air(v: Vehicle, dt: float) -> void:
 				if sink > LAND_SAFE:
 					v.damage((sink - LAND_SAFE) * LAND_DAMAGE)
 					FX.burst(v.global_position + Vector3(0.0, 0.4, 0.0), Color(1.0, 0.75, 0.38), 8, 5.0, 0.4, 8.0, 0.3)
-					Sfx.play_at(&"hit", v.global_position, -3.0)
+					var lsev := clampf((sink - LAND_SAFE) / 10.0, 0.15, 1.0)
+					Sfx.crash_at(v.global_position, lsev, &"air" if lsev > 0.5 else &"car", v.driver_is_player)
 					if v.driver_is_player:
 						FX.shake(minf(1.0, sink / 20.0))
 			c.airborne = false
@@ -236,7 +237,7 @@ static func _move_air(v: Vehicle, dt: float) -> void:
 						v.hits += 1
 						v.damage(impact * WALL_DAMAGE)
 						FX.burst(col.get_position(), Color(1.0, 0.75, 0.38), 8, 5.0, 0.3, 8.0, 0.3)
-						Sfx.play_at(&"hit", v.global_position, -4.0)
+						Sfx.crash_at(v.global_position, (impact - 4.0) / 20.0, &"car", v.driver_is_player)
 						if v.driver_is_player:
 							FX.shake(minf(1.0, impact / 25.0))
 		var rem := col.get_remainder()
@@ -331,7 +332,7 @@ static func _rotor_clear(v: Vehicle) -> void:
 				v.hits += 1
 				v.damage(-vn * WALL_DAMAGE)
 				FX.burst(at, Color(1.0, 0.75, 0.38), 8, 5.0, 0.3, 8.0, 0.3)
-				Sfx.play_at(&"hit", v.global_position, -4.0)
+				Sfx.crash_at(v.global_position, (-vn - 4.0) / 20.0, &"car", v.driver_is_player)
 				FX.shake(minf(1.0, -vn / 25.0))
 
 

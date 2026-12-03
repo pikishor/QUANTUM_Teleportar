@@ -49,9 +49,11 @@ for pr in "Android" "Android AAB"; do
   [ "$(opt "$pr" architectures/arm64-v8a)" = "true" ] || fail "$pr: arm64-v8a must be on"
   for a in armeabi-v7a x86 x86_64; do [ "$(opt "$pr" "architectures/$a")" = "false" ] || fail "$pr: architectures/$a must be off (64-bit arm only)"; done
   [ "$(opt "$pr" permissions/internet)" = "false" ] || warn "$pr: INTERNET permission is on (the game collects no data and needs none; disclose it if you keep it)"
-  for perm in camera record_audio read_external_storage write_external_storage vibrate; do
+  for perm in camera record_audio read_external_storage write_external_storage; do
     [ "$(opt "$pr" "permissions/$perm")" != "true" ] || fail "$pr: unneeded permission $perm is on"
   done
+  # VIBRATE is a normal (install-time) permission with no data-safety impact; without it Android ignores every haptic the game sends (Input.vibrate_handheld).
+  [ "$(opt "$pr" permissions/vibrate)" = "true" ] || fail "$pr: permissions/vibrate must be on (the VIBRATION and HAPTICS settings do nothing without it)"
 done
 ok "checked arm64-only and permission flags on both Android presets"
 [ "$(opt 'Android AAB' gradle_build/use_gradle_build)" = "true" ] && ok "AAB uses the Gradle build (required for .aab)" || fail "AAB preset must set gradle_build/use_gradle_build=true"

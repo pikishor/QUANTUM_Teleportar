@@ -29,7 +29,9 @@ const AMBIENT_BUS := &"Ambient"
 const VOICE_BUS := &"Voice"
 const BUS_NAMES: Array[StringName] = [&"Master", &"SFX", &"Music", &"Ambient", &"Voice"]
 const POOL := 20                  ## flat voices (rifle fire alone keeps about 8 busy)
-const POOL_3D := 12               ## positional voices
+const POOL_3D := 20               ## positional voices (MED and HIGH; a big fight fills 12 with impacts and enemy shots alone)
+const POOL_3D_LOW := 12           ## ... and what the LOW tiers mix
+const FAR_BLAST_MAX := 1500.0     ## a blast beyond its 3D range is still heard up to here: a late, dull distant_boom
 const VOICE_POOL := 4             ## radio syllables
 const ONESHOT_POOL := 4           ## thunder and other ambience one-shots (Ambient bus)
 const MAX_DIST := 140.0
@@ -41,12 +43,13 @@ const TOP_SPEED := 38.0
 
 ## family prefix, priority (higher survives), voice cap, minimum seconds between two starts, random pitch jitter. The first matching prefix wins.
 const FAMILIES: Array = [
-	["step_", 0, 3, 0.10, 0.05], ["land_", 1, 2, 0.15, 0.04], ["impact_", 1, 6, 0.03, 0.06], ["ricochet", 1, 3, 0.08, 0.10], ["whizz", 1, 3, 0.09, 0.08],
+	["step_", 0, 3, 0.10, 0.05], ["estep", 0, 2, 0.12, 0.07], ["land_", 1, 2, 0.15, 0.04], ["impact_glass", 1, 3, 0.03, 0.06], ["impact_", 1, 6, 0.03, 0.06], ["ricochet", 1, 3, 0.08, 0.10], ["whizz", 1, 3, 0.09, 0.08],
 	["shot_far", 1, 4, 0.05, 0.04], ["enemy_shot", 2, 5, 0.05, 0.04], ["shot", 2, 6, 0.04, 0.0], ["dry_fire", 2, 1, 0.10, 0.0], ["reload", 2, 1, 0.30, 0.0],
 	["boom", 4, 3, 0.12, 0.03], ["explosion", 4, 3, 0.12, 0.03], ["distant_", 0, 2, 0.50, 0.05], ["thunder", 3, 2, 2.0, 0.03], ["siren", 0, 2, 1.0, 0.02],
-	["trooper_", 2, 4, 0.10, 0.07], ["hero_", 3, 2, 0.20, 0.04], ["drone_", 1, 3, 0.10, 0.03], ["hit", 1, 5, 0.03, 0.0], ["hurt", 3, 2, 0.10, 0.0],
+	["trooper_", 2, 4, 0.10, 0.07], ["hero_", 3, 2, 0.20, 0.04], ["drone_", 1, 3, 0.10, 0.03], ["hit_kill", 3, 2, 0.0, 0.0], ["hit", 1, 5, 0.03, 0.0], ["hurt", 3, 2, 0.10, 0.0],
 	["blink", 3, 2, 0.10, 0.0], ["link", 3, 2, 0.10, 0.0], ["superpos_split", 3, 1, 0.0, 0.02], ["superpos", 3, 2, 0.10, 0.0], ["quantum_", 3, 2, 0.10, 0.0], ["entangle", 3, 1, 0.10, 0.0],
-	["verb_", 3, 2, 0.10, 0.03], ["snk_", 3, 3, 0.05, 0.03], ["snw_", 3, 4, 0.04, 0.03], ["alien_", 2, 3, 0.25, 0.08], ["animal_", 1, 3, 0.15, 0.04], ["car_", 2, 3, 0.10, 0.05], ["horn", 2, 1, 0.20, 0.02], ["engine_", 2, 2, 0.10, 0.0], ["tyre", 1, 1, 0.10, 0.0],
+	["verb_", 3, 2, 0.10, 0.03], ["snk_", 3, 3, 0.05, 0.03], ["snw_", 3, 4, 0.04, 0.03], ["alien_", 2, 3, 0.25, 0.08], ["animal_", 1, 3, 0.15, 0.04], ["car_", 2, 3, 0.10, 0.05], ["air_crash", 4, 2, 0.20, 0.03], ["horn", 2, 1, 0.20, 0.02], ["engine_", 2, 2, 0.10, 0.0], ["tyre_burst", 2, 2, 0.05, 0.04], ["tyre", 1, 1, 0.10, 0.0],
+	["vshot", 2, 4, 0.04, 0.03], ["npc_", 1, 1, 0.08, 0.04], ["door_", 1, 2, 0.10, 0.03],
 	["ui_", 4, 3, 0.03, 0.0], ["pickup", 3, 3, 0.05, 0.0], ["credit", 3, 2, 0.05, 0.0], ["mission_", 4, 1, 0.50, 0.0], ["objective", 3, 1, 0.30, 0.0], ["heat_", 3, 1, 0.50, 0.0],
 	["heartbeat", 2, 2, 0.20, 0.0], ["breath", 1, 2, 0.30, 0.03], ["gasp", 2, 1, 0.50, 0.0], ["radio_", 3, 2, 0.05, 0.0], ["babble", 1, 3, 0.04, 0.0], ["core", 3, 2, 0.20, 0.0],
 	["bm_", 4, 3, 0.12, 0.03], ["wm_", 1, 6, 0.0, 0.04], ["wt_", 1, 4, 0.0, 0.03], ["wr_", 2, 1, 0.30, 0.0], ["we_", 2, 1, 0.10, 0.0],      # wave 114 (scripts/audio/weapon_audio.gd): explosions by size, weapon mechanism, tail, reload, equip
@@ -114,6 +117,25 @@ var _cache := {}                  ## name -> Array[AudioStream] (variants; empty
 var _rules := {}
 var _last_pick := {}
 var last_played: StringName = &""   ## the last flat sound that actually started (tests check UI cue wiring with it)
+var _started := {}                ## sound name -> voices that actually started (after the gap, cap and pool rules); see started()
+var _started_3d := {}             ## ... the positional ones only
+var _name_flat: Array[StringName] = []     ## what each flat voice plays
+var _name_3d: Array[StringName] = []
+var _far_blast_t := -100.0
+var crashes := 0                  ## crash_at calls (tests)
+var last_crash: StringName = &""   ## the main sound of the last crash_at
+## The car radio is on air (CarRadio sets it every frame). The score keeps running underneath, silent, so that it can take over at once when the action starts
+## (score_over_radio) and is simply there again when the radio stops: nothing ever stops and restarts the music.
+var radio_on_air := false
+var _radio_hold := 0.0            ## 0..1 smoothed: how far the radio holds the score down
+var city_k := 1.0                 ## 0..1: how much of the city the listener hears (1 inside it, 0 far out in the land or high above it)
+var _place_t := 0.0
+var _nature := &"grass"           ## the ground kind around the listener outside the city (the nature beds follow it)
+var _fly_emitters: Array[AudioStreamPlayer3D] = []
+var _fly_target: Array = [null, null]
+var _fly_name: Array[StringName] = [&"", &""]
+var _emitter_name: Array[StringName] = [&"", &"", &""]
+var _en_step := {}                ## enemy instance id -> Vector3(last x, last z, metres walked since the last step sound)
 var _last_start := {}             ## family -> seconds of the last start
 var _players: Array[AudioStreamPlayer] = []
 var _players3d: Array[AudioStreamPlayer3D] = []
@@ -265,6 +287,7 @@ func _ready() -> void:
 		_t_flat.append(0.0)
 		_prio_flat.append(0)
 		_fam_flat.append("")
+		_name_flat.append(&"")
 	for i in POOL_3D:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.unit_size = 12.0
@@ -277,6 +300,7 @@ func _ready() -> void:
 		_t_3d.append(0.0)
 		_prio_3d.append(0)
 		_fam_3d.append("")
+		_name_3d.append(&"")
 	_music = AudioStreamPlayer.new()
 	_music.name = "Music"
 	_music.bus = _bus_or_master(MUSIC_BUS)
@@ -352,6 +376,14 @@ func _ready() -> void:
 		h.volume_db = OFF_DB
 		amb_root.add_child(h)
 		_hum_emitters.append(h)
+	for k in 2:                                                   # air traffic fly-bys: the two nearest aircraft of AirTraffic with a running engine
+		var fe := AudioStreamPlayer3D.new()
+		fe.unit_size = 34.0
+		fe.max_distance = 520.0
+		fe.bus = _bus_or_master(SFX_BUS)
+		fe.volume_db = OFF_DB
+		amb_root.add_child(fe)
+		_fly_emitters.append(fe)
 	_airship_em = AudioStreamPlayer3D.new()
 	_airship_em.unit_size = 40.0
 	_airship_em.max_distance = 420.0
@@ -361,7 +393,11 @@ func _ready() -> void:
 	var loops_root := Node.new()
 	loops_root.name = "Loops"
 	add_child(loops_root)
-	for ln: StringName in [&"engine_low", &"engine_high", &"engine_bike_low", &"engine_bike_high", &"engine_hover_low", &"engine_hover_high", &"engine_heavy_low", &"engine_heavy_high", &"tyre_squeal", &"drive_wind", &"superpos_loop", &"entangle_loop"]:
+	var loop_names: Array[StringName] = [&"engine_low", &"engine_high"]
+	for ev: StringName in AudioDirector.ENGINE_VARIANTS:           # every engine family a vehicle kind can map to (helicopters, planes and jets too)
+		loop_names.append_array(AudioDirector.engine_loops(ev))
+	loop_names.append_array([&"tyre_squeal", &"drive_wind", &"hull_wash", &"superpos_loop", &"entangle_loop"])
+	for ln: StringName in loop_names:
 		var lpl := AudioStreamPlayer.new()
 		lpl.bus = _bus_or_master(SFX_BUS)
 		lpl.volume_db = OFF_DB
@@ -413,21 +449,26 @@ func play(sfx_name: StringName, volume_db := 0.0, pitch := 1.0) -> void:
 	_fam_flat[i] = fam
 	_prio_flat[i] = int(rule[1])
 	_t_flat[i] = now
+	_name_flat[i] = sfx_name
 	_last_start[fam] = now
 	last_played = sfx_name
+	_started[sfx_name] = int(_started.get(sfx_name, 0)) + 1
 	p.play()
 	_after_play(sfx_name)
 
 
-func play_at(sfx_name: StringName, pos: Vector3, volume_db := 0.0, pitch := 1.0) -> void:
+## `rule_as`: play under another family's rules (enemy footsteps are step_ files but must never take the hero's step voices: &"estep").
+func play_at(sfx_name: StringName, pos: Vector3, volume_db := 0.0, pitch := 1.0, rule_as: StringName = &"") -> void:
 	if muted:
 		return
-	var rule := _rule(sfx_name)
+	var rule := _rule(sfx_name if rule_as == &"" else rule_as)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var dist := 0.0
 	if cam != null:
 		dist = cam.global_position.distance_to(pos)
 		if dist > MAX_DIST * (2.0 if int(rule[1]) >= 4 else 1.0):
+			if int(rule[1]) >= 4 and _is_blast(sfx_name):
+				far_blast(dist)
 			return
 	var name_now := sfx_name
 	if dist > FAR_SHOT_DIST and sfx_name.begins_with("shot") and not sfx_name.ends_with("_far") and not sfx_name.begins_with("shot_supp"):
@@ -443,7 +484,7 @@ func play_at(sfx_name: StringName, pos: Vector3, volume_db := 0.0, pitch := 1.0)
 	var now := _now()
 	if not _gap_ok(fam, float(rule[3]), now):
 		return
-	var i := _slot(_players3d, _fam_3d, _prio_3d, _t_3d, int(rule[1]), fam, int(rule[2]))
+	var i := _slot(_players3d, _fam_3d, _prio_3d, _t_3d, int(rule[1]), fam, int(rule[2]), voices_3d())
 	if i < 0:
 		return
 	var p := _players3d[i]
@@ -454,7 +495,10 @@ func play_at(sfx_name: StringName, pos: Vector3, volume_db := 0.0, pitch := 1.0)
 	_fam_3d[i] = fam
 	_prio_3d[i] = int(rule[1])
 	_t_3d[i] = now
+	_name_3d[i] = sfx_name
 	_last_start[fam] = now
+	_started[sfx_name] = int(_started.get(sfx_name, 0)) + 1
+	_started_3d[sfx_name] = int(_started_3d.get(sfx_name, 0)) + 1
 	p.play()
 	_after_play(sfx_name)
 	if (sfx_name == &"enemy_shot") and dist > 6.0 and dist < 70.0 and randf() < 0.3 and cam != null:
@@ -504,12 +548,100 @@ func voices_in_use() -> int:
 	return n
 
 
-func _slot(players: Array, fams: Array[String], prios: PackedInt32Array, times: PackedFloat64Array, prio: int, fam: String, cap: int) -> int:
+## How many positional voices this tier mixes: 20 on MED and HIGH, 12 on the LOW tiers.
+func voices_3d() -> int:
+	return POOL_3D if Game.quality >= 1 else POOL_3D_LOW
+
+
+func _is_blast(sfx_name: StringName) -> bool:
+	var s := String(sfx_name)
+	return s.begins_with("boom") or s.begins_with("explosion") or s.begins_with("bm_")
+
+
+## A blast too far for a 3D voice (an air strike seen from an aircraft, artillery across the valley): the sound arrives late and dull as a distant_boom.
+func far_blast(dist: float) -> void:
+	if dist > FAR_BLAST_MAX or _state_clock - _far_blast_t < 0.4:
+		return
+	_far_blast_t = _state_clock
+	_later(&"distant_boom", Vector3.ZERO, lerpf(-8.0, -20.0, clampf(dist / FAR_BLAST_MAX, 0.0, 1.0)), 1.0, minf(dist / 340.0, 4.5))
+
+
+## Delayed one-shots of `sfx_name` still waiting (tests).
+func pending_count(sfx_name: StringName) -> int:
+	var n := 0
+	for i in PENDING:
+		if _pend_t[i] >= 0.0 and _pend_name[i] == sfx_name:
+			n += 1
+	return n
+
+
+## True while a voice really plays a sound whose name starts with `prefix`: a pooled voice (flat or positional), a loop above the off level, or a 3D emitter
+## (traffic, fly-by). Tests check playback with this, not flags.
+func voice_playing(prefix: StringName) -> bool:
+	var pre := String(prefix)
+	for i in _players.size():
+		if _players[i].playing and String(_name_flat[i]).begins_with(pre):
+			return true
+	for i in _players3d.size():
+		if _players3d[i].playing and String(_name_3d[i]).begins_with(pre):
+			return true
+	for ln: StringName in _loops:
+		var lp: AudioStreamPlayer = _loops[ln]
+		if lp.playing and lp.volume_db > -50.0 and String(ln).begins_with(pre):
+			return true
+	for i in _emitters.size():
+		if _emitters[i].playing and _emitters[i].volume_db > -50.0 and String(_emitter_name[i]).begins_with(pre):
+			return true
+	for i in _fly_emitters.size():
+		if _fly_emitters[i].playing and _fly_emitters[i].volume_db > -50.0 and String(_fly_name[i]).begins_with(pre):
+			return true
+	return false
+
+
+## How many voices have started for sounds whose name starts with `prefix` since the game began (only real starts count: a sound dropped by its family gap, its cap
+## or a full pool does not). `only_3d`: positional voices only.
+func started(prefix: StringName, only_3d := false) -> int:
+	var pre := String(prefix)
+	var n := 0
+	var d: Dictionary = _started_3d if only_3d else _started
+	for k: StringName in d:
+		if String(k).begins_with(pre):
+			n += int(d[k])
+	return n
+
+
+## A vehicle impact heard in the world. kind: &"car" (any ground vehicle: a thud for a bump, the long crash with metal and glass for a hard one), &"air" (an aircraft
+## into the ground) or &"tyre" (a blow-out). sev 0..1. `driven`: it is the hero's own machine, so the phone buzzes with it.
+func crash_at(pos: Vector3, sev: float, kind: StringName = &"car", driven := false) -> void:
+	sev = clampf(sev, 0.0, 1.0)
+	crashes += 1
+	match kind:
+		&"tyre":
+			last_crash = &"tyre_burst"
+			play_at(&"tyre_burst", pos, -3.0)
+		&"air":
+			last_crash = &"air_crash"
+			play_at(&"air_crash", pos, lerpf(-5.0, 0.0, sev))
+			play_at(&"impact_metal", pos, lerpf(-6.0, -1.0, sev))
+			if sev > 0.4:
+				play_at(&"impact_glass", pos, -4.0)
+		_:
+			last_crash = &"car_crash" if sev > 0.45 else &"car_bump"
+			play_at(last_crash, pos, lerpf(-7.0, 0.0, sev))
+			if sev > 0.15:
+				play_at(&"impact_metal", pos, lerpf(-9.0, -2.0, sev))
+			if sev > 0.55:
+				play_at(&"impact_glass", pos, -5.0)               # the windows go
+	if driven:
+		UiSettings.buzz(int(lerpf(25.0, 120.0, sev)))
+
+
+func _slot(players: Array, fams: Array[String], prios: PackedInt32Array, times: PackedFloat64Array, prio: int, fam: String, cap: int, limit := -1) -> int:
 	var free := -1
 	var oldest_same := -1
 	var same := 0
 	var victim := -1
-	for i in players.size():
+	for i in (players.size() if limit < 0 else mini(limit, players.size())):
 		if not players[i].playing:
 			if free < 0:
 				free = i
@@ -824,9 +956,9 @@ func _step_indoors(delta: float) -> void:
 func play_music(music_name: StringName = &"", volume_db := MUSIC_DB) -> void:
 	_vol_music = volume_db
 	if _music.playing:
-		_music.volume_db = volume_db if _xfade >= 1.0 else _music.volume_db
+		_music.volume_db = volume_db + _score_trim_db() if _xfade >= 1.0 else _music.volume_db
 		return
-	_music.volume_db = volume_db
+	_music.volume_db = volume_db + _score_trim_db()
 	_xfade = 1.0
 	_music_alt.stop()
 	music_track = track_for_state(&"menu" if Game.state == &"menu" else music_state, music_track)
@@ -854,6 +986,29 @@ func stop_music() -> void:
 
 func is_music_playing() -> bool:
 	return _music != null and _music.playing
+
+
+## True when the score has to be heard over the car radio: a boss, a chase, any wanted level, and the menu, death and win music.
+func score_over_radio() -> bool:
+	return boss_active or chase_active or Game.heat >= HEAT_ALERT or Game.state == &"menu" or Game.state == &"dead" or Game.state == &"win"
+
+
+## True when the score is playing AND heard (not held down by the car radio, not muted).
+func score_audible() -> bool:
+	return is_music_playing() and not muted and _radio_hold < 0.5
+
+
+func _score_trim_db() -> float:
+	return linear_to_db(maxf(1.0 - _radio_hold, 0.001))
+
+
+func _step_radio_hold(delta: float) -> void:
+	var goal := 1.0 if (radio_on_air and not score_over_radio()) else 0.0
+	if goal == _radio_hold:
+		return
+	_radio_hold = move_toward(_radio_hold, goal, delta / 0.5)
+	if _xfade >= 1.0 and _music != null:
+		_music.volume_db = _vol_music + _score_trim_db()
 
 
 ## Builds (once) the synchronized stream of the current track and makes it the live one.
@@ -994,10 +1149,10 @@ func _push_stem_volumes() -> void:
 func _step_music(delta: float) -> void:
 	if _xfade < 1.0:
 		_xfade = minf(1.0, _xfade + delta / TRACK_XFADE)
-		_music.volume_db = _vol_music + linear_to_db(maxf(sqrt(_xfade), 0.0001))
-		_music_alt.volume_db = _vol_music + linear_to_db(maxf(sqrt(1.0 - _xfade), 0.0001))
+		_music.volume_db = _vol_music + _score_trim_db() + linear_to_db(maxf(sqrt(_xfade), 0.0001))
+		_music_alt.volume_db = _vol_music + _score_trim_db() + linear_to_db(maxf(sqrt(1.0 - _xfade), 0.0001))
 		if _xfade >= 1.0:
-			_music.volume_db = _vol_music
+			_music.volume_db = _vol_music + _score_trim_db()
 			_music_alt.stop()
 			_music_alt.volume_db = OFF_DB
 	var k := 1.0 - exp(-delta / maxf(_stem_tau, 0.01))
@@ -1196,7 +1351,7 @@ func _step_layers(delta: float) -> void:
 			if _layer_cur == i:
 				_layer_cur = -1
 		elif pl.playing:
-			pl.volume_db = maxf(_layer_db[i], OFF_DB)
+			pl.volume_db = maxf(_layer_db[i] + _score_trim_db(), OFF_DB)
 		pl.stream_paused = muted
 
 
@@ -1280,7 +1435,7 @@ func ui(kind: StringName, volume_db := -4.0) -> void:
 
 const BEDS := {
 	&"rain_asphalt": -3.0, &"rain_metal": -3.0, &"rain_awning": -4.0, &"traffic_far": -2.0, &"wind": -3.0, &"city_hum": 0.0, &"wind_howl": -5.0,
-	&"night_insects": -9.0, &"dawn_chirps": -8.0,
+	&"night_insects": -9.0, &"dawn_chirps": -8.0, &"nature_leaves": -6.0,
 }
 
 
@@ -1327,14 +1482,16 @@ func start_ambience() -> void:
 			p.play()
 			any = true
 	var ts := _loop_stream(&"traffic_loop")
-	for e in _emitters:
-		if e.stream == null and ts != null:
-			e.stream = ts
+	for ei in _emitters.size():
+		if _emitters[ei].stream == null and ts != null:
+			_emitters[ei].stream = ts
+			_emitter_name[ei] = &"traffic_loop"
 	var hs := _loop_stream(&"drone_hum")
 	for h in _hum_emitters:
 		if h.stream == null and hs != null:
 			h.stream = hs
 	_ambience_on = any
+	_place_t = 0.0
 	_thunder_in = randf_range(8.0, 25.0)
 	_distant_in = randf_range(30.0, 80.0)
 
@@ -1393,6 +1550,12 @@ func _step_ambience(delta: float) -> void:
 	_gust = 0.5 + 0.5 * sin(_state_clock * 0.37) * sin(_state_clock * 0.113 + 1.0)
 	var storm := clampf((rain - 0.6) / 0.4, 0.0, 1.0)
 	var open_air := 1.0 - 0.65 * _inside                      # indoors the street beds drop (the low-pass on the Ambient bus does the rest)
+	_place_t -= delta
+	if _place_t <= 0.0:                                       # where the listener is: twice a second is plenty (the beds glide over a second anyway)
+		_place_t = 0.5
+		_listen_place()
+	var wild := 1.0 - city_k                                  # out in the land: no traffic, no hum; leaves, grass and more wind instead
+	var leafy := 1.0 if _nature == &"grass" else (0.45 if _nature == &"dirt" else 0.12)       # rock, snow, sand and water have little that rustles
 	for bed: StringName in _amb:
 		var goal := 0.0
 		if playing:
@@ -1404,9 +1567,11 @@ func _step_ambience(delta: float) -> void:
 				&"rain_awning":
 					goal = float(w[2]) * rain
 				&"traffic_far":
-					goal = 0.75 * open_air
+					goal = 0.75 * open_air * city_k
+				&"nature_leaves":
+					goal = wild * leafy * (0.35 + 0.5 * _gust) * (1.0 - 0.5 * clampf(rain, 0.0, 1.0)) * open_air
 				&"wind":
-					goal = (0.3 + 0.5 * rain) * (0.75 + 0.5 * _gust) * open_air
+					goal = minf((0.3 + 0.5 * rain) * (0.75 + 0.5 * _gust) + wild * (0.3 - 0.2 * leafy), 1.0) * open_air
 				&"wind_howl":
 					goal = storm * (0.35 + 0.65 * _gust) * open_air
 				&"night_insects":
@@ -1414,7 +1579,7 @@ func _step_ambience(delta: float) -> void:
 				&"dawn_chirps":
 					goal = dawn_weight() * (1.0 - clampf(rain * 1.2, 0.0, 1.0)) * 0.8 * open_air
 				_:
-					goal = 0.6
+					goal = 0.6 * city_k                          # city_hum
 		var v: float = lerpf(float(_amb_vol[bed]), goal, k)
 		_amb_vol[bed] = v
 		(_amb[bed] as AudioStreamPlayer).volume_db = OFF_DB if v < 0.003 else float(BEDS[bed]) + linear_to_db(v)
@@ -1427,10 +1592,24 @@ func _step_ambience(delta: float) -> void:
 			_play_oneshot(&"thunder_roll" if (storm > 0.3 and randf() < 0.4) else &"thunder", -3.0 + 3.0 * rain)
 			if randf() < 0.4:
 				_later(&"distant_boom", Vector3.ZERO, -16.0, 1.0, randf_range(1.5, 4.0))
-	_distant_in -= delta
+	_distant_in -= delta * city_k                                # the far gunfire and blasts are the city's: none out in the land
 	if _distant_in <= 0.0:
 		_distant_in = randf_range(35.0, 110.0)
 		_play_oneshot(&"distant_gunfire" if randf() < 0.6 else &"distant_boom", -10.0)
+
+
+## Where the listener is for the ambience: how much city he hears (`city_k`) and what the land around him is made of (`_nature`).
+func _listen_place() -> void:
+	var p: Node3D = Game.player as Node3D if is_instance_valid(Game.player) else null
+	if p == null or Game.state == &"menu":
+		city_k = 1.0
+		return
+	var pos := p.global_position
+	var out := TerrainHeight.city_distance(pos.x, pos.z)
+	city_k = AudioDirector.city_presence(out, pos.y)
+	if out > 0.0:
+		var sf := TerrainWorld.surface_at(pos.x, pos.z)
+		_nature = sf if sf != &"asphalt" and sf != &"city" else &"dirt"
 
 
 func _play_oneshot(sfx_name: StringName, volume_db: float) -> void:
@@ -1459,10 +1638,10 @@ func _poll_emitters() -> void:
 	var best: Array = [null, null, null]
 	var bd: Array = [1e9, 1e9, 1e9]
 	for v in list:
-		if not is_instance_valid(v) or not v.active or v == _driven or absf(float(v.speed)) < 2.5:
+		if not is_instance_valid(v) or not v.active or v == _driven or not engine_heard(v):
 			continue
 		var d := (v as Node3D).global_position.distance_to(pp)
-		if d > 60.0:
+		if d > AudioDirector.emitter_range(AudioDirector.engine_for(_kind_of(v))[0]):
 			continue
 		for s in 3:
 			if d < float(bd[s]):
@@ -1474,6 +1653,36 @@ func _poll_emitters() -> void:
 				break
 	for s in 3:
 		_emitter_car[s] = best[s]
+	_poll_flybys(pp)
+
+
+func _kind_of(v) -> StringName:
+	var k = v.get(&"kind")
+	return k if k is StringName else &"sedan"
+
+
+## True when another vehicle's engine is heard: it moves, or it is an aircraft off the ground (a hovering helicopter), or a crewed tank standing with its engine running.
+func engine_heard(v) -> bool:
+	if absf(float(v.speed)) >= 2.5:
+		return true
+	if v.get(&"dead") == true or v.get(&"wreck") == true:
+		return false
+	var variant: StringName = AudioDirector.engine_for(_kind_of(v))[0]
+	var craft = v.get(&"craft")
+	if variant == &"rotor" or variant == &"prop" or variant == &"jet":
+		return craft != null and (craft.airborne or float(craft.spool) > 0.3)
+	if AudioDirector.is_tank(_kind_of(v)):
+		return v.get(&"ai") == true or v.get(&"scripted") == true or v.get(&"chasing") == true or v.get(&"patrol") == true
+	return false
+
+
+## The engine loop another vehicle is heard with: its family's low loop (rotor, prop, jet, heavy, bike, hover); cars keep the traffic loop.
+func emitter_loop(kind: StringName) -> StringName:
+	var variant: StringName = AudioDirector.engine_for(kind)[0]
+	if variant == &"":
+		return &"traffic_loop"
+	var n := StringName("engine_%s_low" % variant)
+	return n if _get(n) != null else &"traffic_loop"
 
 
 func _step_emitters() -> void:
@@ -1485,10 +1694,73 @@ func _step_emitters() -> void:
 				e.volume_db = OFF_DB
 				e.stop()
 			continue
+		var eng := AudioDirector.engine_for(_kind_of(car))
+		var want := emitter_loop(_kind_of(car))
+		if _emitter_name[s] != want or e.stream == null:              # another kind of machine took this emitter: its own engine family
+			e.stop()
+			e.stream = _loop_stream(want)
+			_emitter_name[s] = want
+			e.max_distance = AudioDirector.emitter_range(eng[0]) * 1.25
+			e.unit_size = 9.0 if want == &"traffic_loop" else (22.0 if eng[0] in [&"rotor", &"prop", &"jet"] else 12.0)
 		e.global_position = (car as Node3D).global_position
 		var sp := clampf(absf(float(car.speed)) / TOP_SPEED, 0.0, 1.0)
-		e.pitch_scale = 0.75 + 0.9 * sp
-		e.volume_db = -14.0 + 7.0 * sp
+		if want == &"traffic_loop":
+			e.pitch_scale = 0.75 + 0.9 * sp
+			e.volume_db = -14.0 + 7.0 * sp
+		else:
+			e.pitch_scale = (0.85 + 0.45 * sp) * float(eng[1])
+			e.volume_db = -9.0 + 5.0 * sp + float(eng[2])
+		if not e.playing and e.stream != null:
+			e.play()
+	_step_flybys()
+
+
+## Air traffic (AirTraffic: airliners, crossers, the airport's helicopters) is not in the vehicle list: its two nearest machines with a running engine get a 3D
+## emitter each, so a plane overhead or a helicopter lifting off the apron is heard coming and going.
+func _poll_flybys(pp: Vector3) -> void:
+	var at := AirTraffic.instance
+	var best: Array = [null, null]
+	var bd: Array = [1e9, 1e9]
+	if at != null and is_instance_valid(at):
+		for f in at.flights:
+			if f.vehicle != null or f.gone > 0.0 or not (f.airborne or f.speed > 3.0 or f.rotor > 0.3):
+				continue
+			var d := at.world_pos(f).distance_to(pp)
+			if d > 480.0:
+				continue
+			if d < float(bd[0]):
+				best[1] = best[0]
+				bd[1] = bd[0]
+				best[0] = f
+				bd[0] = d
+			elif d < float(bd[1]):
+				best[1] = f
+				bd[1] = d
+	for k in 2:
+		_fly_target[k] = best[k]
+
+
+func _step_flybys() -> void:
+	var at := AirTraffic.instance
+	for k in _fly_emitters.size():
+		var e := _fly_emitters[k]
+		var f = _fly_target[k]
+		if f == null or at == null or not is_instance_valid(at) or muted or not Game.is_playing():
+			if e.playing:
+				e.volume_db = OFF_DB
+				e.stop()
+			continue
+		var eng := AudioDirector.engine_for(f.kind)
+		var variant: StringName = eng[0] if eng[0] in [&"rotor", &"prop", &"jet"] else (&"rotor" if f.heli else &"jet")
+		var want := StringName("engine_%s_low" % variant)
+		if _fly_name[k] != want or e.stream == null:
+			e.stop()
+			e.stream = _loop_stream(want)
+			_fly_name[k] = want
+		e.global_position = at.world_pos(f)
+		var sp := clampf(float(f.speed) / 90.0, 0.0, 1.0)
+		e.pitch_scale = (0.85 + 0.35 * sp) * float(eng[1])
+		e.volume_db = -5.0 + 4.0 * sp
 		if not e.playing and e.stream != null:
 			e.play()
 
@@ -1529,6 +1801,8 @@ func _silence_loops() -> void:
 		(_loops[n] as AudioStreamPlayer).volume_db = OFF_DB
 	for e in _emitters:
 		e.stop()
+	for fe in _fly_emitters:
+		fe.stop()
 
 
 func _step_vehicle(delta: float) -> void:
@@ -1552,6 +1826,7 @@ func _step_vehicle(delta: float) -> void:
 				_drive_loop(ln, OFF_DB, delta, 1.0, 60.0)
 		_drive_loop(&"tyre_squeal", OFF_DB, delta, 1.0, 80.0)
 		_drive_loop(&"drive_wind", OFF_DB, delta, 1.0, 60.0)
+		_drive_loop(&"hull_wash", OFF_DB, delta, 1.0, 60.0)
 		return
 	var sp: float = float(v.speed)
 	var asp := absf(sp)
@@ -1574,7 +1849,10 @@ func _step_vehicle(delta: float) -> void:
 		variant = &""                                                  # the variant files are missing: the car loops stand in
 	if variant != _engine_variant:
 		_engine_variant = variant
-	for other: StringName in [&"", &"bike", &"hover", &"heavy"]:
+	if variant != &"":
+		for ln in AudioDirector.engine_loops(&""):
+			_drive_loop(ln, OFF_DB, delta, 1.0, 60.0)
+	for other: StringName in AudioDirector.ENGINE_VARIANTS:
 		if other != variant:
 			for ln in AudioDirector.engine_loops(other):
 				_drive_loop(ln, OFF_DB, delta, 1.0, 60.0)
@@ -1598,24 +1876,24 @@ func _step_vehicle(delta: float) -> void:
 	var squeal := clampf((slip - 3.0) / 5.0, 0.0, 1.0) * clampf((asp - 6.0) / 10.0, 0.0, 1.0)
 	if v.get(&"skid") is float:                                    # tyres: the car says how hard they slide, spin or lock
 		squeal = clampf(float(v.get(&"skid")) * 1.15, 0.0, 1.0) * clampf((asp - 3.0) / 6.0, 0.0, 1.0)
+	var air_variant := variant == &"rotor" or variant == &"prop" or variant == &"jet"
+	if air_variant or AudioDirector.is_boat(v.get(&"cls"), v.get(&"kind")):
+		squeal = 0.0                                               # no tyres on the road
 	_drive_loop(&"tyre_squeal", -22.0 + 22.0 * squeal if squeal > 0.02 else OFF_DB, delta, 0.85 + 0.4 * r, 80.0)
+	var wash := AudioDirector.hull_wash(asp) if AudioDirector.is_boat(v.get(&"cls"), v.get(&"kind")) else 0.0      # a boat: the water along the hull, rising with the speed
+	_drive_loop(&"hull_wash", -26.0 + 22.0 * wash if wash > 0.03 else OFF_DB, delta, 0.8 + 0.5 * wash, 40.0)
 	var it: Variant = v.get(&"impact_t")
 	if it is float:                                                # a collision the car just had: loud and long for a hard one, a thud for a bump
 		if float(it) < _prev_impact_t and float(v.get(&"last_impact")) > 3.0 and _crash_cd <= 0.0:
 			var sev := clampf((float(v.get(&"last_impact")) - 4.0) / 20.0, 0.0, 1.0)
 			_crash_cd = 0.35
-			var at := (v as Node3D).global_position
-			play_at(&"car_crash" if sev > 0.45 else &"car_bump", at, lerpf(-7.0, 0.0, sev))
-			if sev > 0.15:
-				play_at(&"impact_metal", at, lerpf(-9.0, -2.0, sev))
-			if sev > 0.55:
-				play_at(&"impact_glass", at, -5.0)               # the windows go
+			crash_at((v as Node3D).global_position, sev, &"car", true)       # sound by severity and the phone buzzes with the hit
 		_prev_impact_t = float(it)
 	else:
 		var drop := _prev_speed - sp
 		if drop > 7.0 and _crash_cd <= 0.0:
 			_crash_cd = 0.5
-			play_at(&"car_crash" if drop > 11.0 else &"car_bump", (v as Node3D).global_position, -2.0 if drop > 11.0 else -5.0)
+			crash_at((v as Node3D).global_position, clampf((drop - 4.0) / 14.0, 0.2, 1.0), &"car", true)
 	_prev_speed = sp
 	if InputMap.has_action(&"horn") and Input.is_action_just_pressed(&"horn"):
 		horn()
@@ -1663,9 +1941,11 @@ func _step_hero(delta: float) -> void:
 	var air := float(at) if at != null else 0.0
 	if _was_air > 0.3 and air <= 0.0:
 		var surf := surface_under(p.global_position, false)
-		play(StringName("land_" + ("metal" if surf == &"metal" else "asphalt")), -9.0 + minf(_was_air, 1.2) * 6.0)
+		play(landing_sound(surf), -9.0 + minf(_was_air, 1.2) * 6.0)
 		if _was_air > 0.9:
 			play(&"hero_effort", -6.0)
+		if _was_air > 0.55 and p.get(&"vehicle") == null:
+			UiSettings.buzz(int(lerpf(20.0, 70.0, clampf((_was_air - 0.55) / 1.2, 0.0, 1.0))))     # a hard landing is felt in the hand
 	elif air > 0.0 and _was_air <= 0.0 and Vector3(p.get(&"velocity")).y > 3.0:
 		play(&"hero_effort", -8.0)
 	_was_air = air
@@ -1700,11 +1980,31 @@ func _step_hero(delta: float) -> void:
 
 ## The surface under the hero's feet from where he stands (the city is one static body): the street is wet asphalt, a curb or ledge rings like stairs, roofs are metal.
 func surface_under(pos: Vector3, climbing: bool) -> StringName:
+	var nat := natural_surface(pos)
+	if nat != &"":
+		return nat
 	if pos.y > 0.5:
 		return &"metal"
 	if climbing or pos.y > 0.12:
 		return &"stairs"
 	return &"asphalt"
+
+
+## The natural ground under a world position outside the city: &"grass", &"dirt", &"sand", &"snow", &"rock" or &"asphalt" (a highway). Empty inside the city and
+## when the position is well above the terrain (a bridge deck, a roof, a vehicle): there the built surface decides.
+func natural_surface(pos: Vector3) -> StringName:
+	var sf := TerrainWorld.surface_at(pos.x, pos.z)
+	if sf == &"city":
+		return &""
+	if pos.y > TerrainHeight.height_at(pos.x, pos.z) + 1.2:
+		return &""
+	return &"sand" if sf == &"water" else sf                        # the bed of a ford or the wet edge of a beach
+
+
+## The landing sound for a surface: its own set when there is one (natural ground, metal), else the street's.
+func landing_sound(surf: StringName) -> StringName:
+	var n := StringName("land_" + String(surf))
+	return n if surf != &"asphalt" and _get(n) != null else &"land_asphalt"
 
 
 func _footstep(p: Node3D) -> void:
@@ -1724,7 +2024,7 @@ func _footstep(p: Node3D) -> void:
 ## The sound surface under a world position: interiors are tile or carpet (by room type), roofs are tar and gravel, ledges ring, the street is wet asphalt.
 func footstep_surface(pos: Vector3, climbing: bool) -> StringName:
 	var indoors := is_indoors()
-	return AudioDirector.footstep_surface(pos.y, climbing, indoors, InteriorSpace.room_type() if indoors else &"")
+	return AudioDirector.footstep_surface(pos.y, climbing, indoors, InteriorSpace.room_type() if indoors else &"", &"" if indoors else natural_surface(pos))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1761,6 +2061,8 @@ func _poll_enemies() -> void:
 				else:
 					near_su = minf(near_su, dd)
 		var id: int = e.get_instance_id()
+		if have_pp and not e.dead:
+			_enemy_step(e, id, pp)
 		var cur := Vector4(1.0 if e.aware else 0.0, float(e.hp), 1.0 if e.dead else 0.0, float(e.threat_charge()))
 		var prev: Vector4 = _en_state.get(id, cur)
 		_en_state[id] = cur
@@ -1795,6 +2097,32 @@ func _poll_enemies() -> void:
 	stealth_level = lvl
 	_stealth_unaware = near_un
 	_stealth_suspicious = near_su
+
+
+const ESTEP_RANGE := 24.0         ## enemies on foot this close to the hero are heard walking
+const ESTEP_STRIDE := 1.5         ## metres between two step sounds
+
+
+## Footsteps of an enemy on foot near the hero (the family `estep`: two quiet low-priority voices, so only the nearest movers are heard and the hero's own steps,
+## shots and markers are never cut). Called from the 10 Hz enemy poll: the distance walked since the last poll adds up to strides.
+func _enemy_step(e, id: int, pp: Vector3) -> void:
+	var pos: Vector3 = (e as Node3D).global_position
+	var prev: Vector3 = _en_step.get(id, Vector3(pos.x, pos.z, 0.0))
+	var moved := Vector2(pos.x - prev.x, pos.z - prev.y).length()
+	var acc := prev.z
+	if not AudioDirector.walks(e.type) or moved > 4.0 or pos.distance_to(pp) > ESTEP_RANGE:      # a flyer, a teleport or respawn, or too far: nothing to hear
+		_en_step[id] = Vector3(pos.x, pos.z, 0.0)
+		return
+	if moved >= 0.08:                                               # 0.8 m/s or faster
+		acc += moved
+	if acc >= ESTEP_STRIDE:
+		acc = 0.0
+		var surf := AudioDirector.footstep_surface(pos.y, false, false, &"", natural_surface(pos))
+		var nm := StringName("step_" + String(surf))
+		if _get(nm) == null:
+			nm = &"step_asphalt"
+		play_at(nm, pos, -11.0 + 5.0 * clampf(moved / 0.6, 0.0, 1.0), 0.88, &"estep")
+	_en_step[id] = Vector3(pos.x, pos.z, acc)
 
 
 ## The patrol airship's rotor hum: one 3D emitter that rides the sky patrol (World.ambient.sky) while a sweep is on. Found by duck typing, polled once a second.
@@ -1926,6 +2254,7 @@ func _process(delta: float) -> void:
 		if not boss_active:
 			unload_rare()
 	_step_ducks(delta)
+	_step_radio_hold(delta)
 	if _stems != null:
 		_step_music(delta)
 	_state_poll -= delta
@@ -1994,6 +2323,8 @@ func _silence_gameplay_loops() -> void:
 		(_loops[n] as AudioStreamPlayer).stop()
 	for e in _emitters:
 		e.stop()
+	for fe in _fly_emitters:
+		fe.stop()
 	for h in _hum_emitters:
 		h.stop()
 	if _airship_em != null:
@@ -2024,8 +2355,10 @@ func reset_world() -> void:
 	_sting_t = -100.0
 	_airship = null
 	_emitter_car = [null, null, null]
+	_fly_target = [null, null]
 	_hum_target = [null, null]
 	_en_state.clear()
+	_en_step.clear()
 	stealth_level = -1
 	_stealth_unaware = 999.0
 	_stealth_suspicious = 999.0

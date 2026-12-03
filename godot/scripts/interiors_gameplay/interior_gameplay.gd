@@ -331,7 +331,7 @@ func enter(d: Dictionary, instant := false) -> bool:
 	_trans_action = "enter"
 	_trans_door = d
 	_fade_rect.visible = true
-	Sfx.play(&"car_door", -6.0)
+	Sfx.play(&"door_open", -4.0)                               # a building's door, not a car's
 	return true
 
 
@@ -346,7 +346,7 @@ func leave(instant := false) -> bool:
 	_trans_t = 0.0
 	_trans_action = "exit"
 	_fade_rect.visible = true
-	Sfx.play(&"car_door", -6.0)
+	Sfx.play(&"door_close", -4.0)
 	return true
 
 

@@ -412,6 +412,10 @@ func is_dead() -> bool:
 	return _dead
 
 
+const VEHICLE_HURT_GAP := 0.12          ## seconds between two hull-hit reactions (sound, shake, haptic) while driving
+var _vehicle_hurt_t := -10.0
+
+
 ## damage(amount, from_pos): hp loss with 1.5 s spawn invulnerability, a 5 s regeneration pause and a camera / audio reaction.
 ## While driving the hit goes to the vehicle at 60 %. Reaching zero calls Game.die() exactly once.
 func damage(amount: float, from_pos := Vector3.ZERO) -> void:
@@ -421,6 +425,13 @@ func damage(amount: float, from_pos := Vector3.ZERO) -> void:
 		var share := amount * VEHICLE_DAMAGE_SHARE
 		if _vehicle.has_method(&"damage"):
 			_vehicle.call(&"damage", share)
+		if PlayerUtil.now() - _vehicle_hurt_t >= VEHICLE_HURT_GAP:        # the hull takes it: heard, seen and felt (throttled, automatic fire would drown everything)
+			_vehicle_hurt_t = PlayerUtil.now()
+			var heavy := amount >= 25.0
+			Sfx.play_at(&"impact_metal", (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0), -1.0 if heavy else -4.0)
+			if heavy:
+				Sfx.play_at(&"impact_armor", (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0), -3.0)
+			GameFeel.fire(&"vehicle_heavy_hurt" if heavy else &"vehicle_hurt")
 		last_hurt_time = PlayerUtil.now()                # the HUD vignette and attacker arc also show hits taken while driving
 		last_hurt_from = from_pos
 		hurt.emit(share)

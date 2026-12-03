@@ -264,7 +264,7 @@ func knock(c: Object, push := Vector3.ZERO) -> bool:
 		for i in 7:
 			var at := o + Vector3(randf_range(-0.4, 0.4), randf_range(0.2, h), randf_range(-0.4, 0.4))
 			br.fling(at, push * 0.6 + Vector3(randf_range(-2.5, 2.5), randf_range(2.0, 5.0), randf_range(-2.5, 2.5)), col, randf_range(0.12, 0.3), Vector3(1.0, 1.0 + float(i % 3), 1.0))
-	Sfx.play_at(&"hit", o, -2.0)
+	Sfx.play_at(&"impact_metal", o, -2.0)                           # a lamp post, a hydrant, a bin knocked over: metal, not the hit-marker tick
 	return true
 
 

@@ -49,6 +49,7 @@ func lay(pos: Vector3, dir: Vector3) -> Node3D:
 	b.rotation = Vector3(0.0, atan2(-dir.x, -dir.z), 0.0)
 	_life[k] = VehicleSpecs.SPIKE_LIFE
 	laid += 1
+	Sfx.play_at(&"spike_deploy", b.global_position, -2.0)       # the strip unrolls across the road
 	return b
 
 

@@ -412,6 +412,10 @@ func _input(event: InputEvent) -> void:
 		touch_move(d.index, d.position, d.relative)
 
 
+const PRESS_TICK_MS := 18         ## the haptic tick of a touch button press
+var press_ticks := 0               ## button presses that asked for the tick (tests)
+
+
 func touch_down(id: int, pos: Vector2) -> void:
 	if not perf_visible() and perf_on and controls_on and Game.state == &"play" and _perf_box().has_point(pos):
 		_hot_finger = id                                # hidden readout: a long hold here shows it (the press is NOT taken, the finger keeps playing)
@@ -446,6 +450,9 @@ func touch_down(id: int, pos: Vector2) -> void:
 		return
 	for b: Dictionary in BUTTONS:
 		if button_visible(b) and not wheel.is_open and pos.distance_to(_button_center(b)) <= maxf(float(b["r"]) * UiSettings.s_button_size, UiUtil.TOUCH_MIN * 0.5) * _scale() * 1.15:
+			if b.get("action", &"") != &"fire":                        # a glass button has no travel: a very short tick says the press landed (FIRE kicks with every shot already)
+				press_ticks += 1
+				UiSettings.buzz(PRESS_TICK_MS)
 			if b.get("fn", &"") == &"wheel_ability":                   # ABILITY: press opens the wheel, drag and release picks, a quick tap leaves it open
 				_open_wheel(&"ability", id, pos)
 				return
@@ -1035,11 +1042,8 @@ func horn() -> void:
 	var v := Game.player.get("vehicle") as Node3D if is_instance_valid(Game.player) else null
 	if v == null:
 		return
-	Sfx.play_at(&"horn", v.global_position, -2.0)
-	Sfx.last_played = &"horn"
 	horns += 1
-	if is_instance_valid(Game.vehicles) and Game.vehicles.has_method(&"hear"):
-		Game.vehicles.call(&"hear", v.global_position, &"horn")
+	Sfx.horn()                                                    # the same horn as the key: one blast per 0.9 s, the traffic hears each blast once
 
 
 ## The driven car carries a mounted weapon (rail gun, cannon, bolt gun): only then the FIRE button stays in a car.
