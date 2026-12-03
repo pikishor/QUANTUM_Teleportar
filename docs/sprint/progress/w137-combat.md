@@ -50,3 +50,19 @@ test_weapons_depth, test_enemy_roster2, test_alien_world, test_play_critic_w113,
 test_director_round2_a, test_radio_ui, test_weapons_v3, test_shotgun_ttk_w135.
 test_integration: times out (EXIT 3, 120 s cap) in its building section before any combat / respawn step, with no script error; not attributed to this change (its death near
 the spawn still respawns at the spawn under the 200 m rule).
+
+CHECKER PASS (wave 137)
+- Re-ran A / B / C on the new code (PASS) and on the wave 136 scripts (`git checkout HEAD~1 -- godot/scripts`): A fails 18 of 26, B 9 of 15, C 7 of 19; every row 1..18 has a failing check.
+- REGRESSION FOUND AND FIXED (row 13): hero_pos() is not finite while a foe is blinded, and every mechanic read it raw. A foe blinded in the middle of an attack (FLASH, PHASE SHROUD)
+  turned its own position, heading, aim and shots into NaN: 14 of the species (mercenaries, strider, crawler, beam sniper, shade / veil stalker, turrets, medic, drones) vanished
+  from the world. Fix: AlienCreature._target_pos() (the last place it knew the hero while blinded, never INF) is what the mechanics of alien_creature.gd, roster_foe.gd and
+  roster_human.gd steer / aim / leap at; hero_pos() and flat_dist() stay "lost" (INF), so no new attack starts and nothing lands on the hero.
+  Check: godot/tests/test_combat_w137_d.gd (every alien and roster species fights, is blinded at shifting moments; all bodies, aims and projectiles stay finite). It FAILS on the
+  builder's commit f71e28c5 (14 species NaN) and passes now.
+- Row 6, added check (test_combat_w137 "row 6: the EMBERFANG lunge at a man behind a car"): the tap lunge had no check of its own.
+- Row 12, added check (test_combat_w137 "row 12: auto-fire with a blade"): the melee half of the row had no check.
+- test_integration: see the checker's verdict at the end of this file.
+- test_integration (checker): it times out the same way (EXIT 3, 120 s) on the wave 136 scripts on this shared machine, so the timeout is NOT caused by this change. It was not
+  seen passing here on either code; run it again on a quiet machine.
+- Related tests re-run after the checker's fix, all PASS: test_combat_w137 (28 checks), _b, _c, _d, test_enemy_roster2, test_alien_world, test_melee_gadgets, test_touch_buttons_r7,
+  test_controls_w118, test_aim_assist.

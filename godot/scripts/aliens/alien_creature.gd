@@ -80,6 +80,7 @@ var _last_pos := Vector3.INF
 var _shield := 0.0
 var _lure_end := -1.0                            ## w137-combat: the clock (_clock) until which a decoy holds it (hear)
 var _lure_pos := Vector3.INF
+var _blind_pos := Vector3.INF                     ## w137-combat: where it last knew the hero when it was blinded (_target_pos)
 var _blind_end := -1.0                           ## w137-combat: the clock until which it has lost the hero (lose_target)
 var _beat := 0.0
 
@@ -346,6 +347,15 @@ func hero_pos() -> Vector3:
 	return real_hero_pos()
 
 
+## w137-combat (checker): the point every mechanic steers, aims and leaps at. It is hero_pos(), except while the foe is blinded: then it is the LAST PLACE it knew the hero (never INF).
+## hero_pos() is not finite in the blind, and a foe blinded in the middle of a burst, a leap or a steer turned its own position, heading and shots into NaN (it vanished from the
+## world). flat_dist() stays INF in the blind, so no new attack starts and a chase is given up; an attack already under way ends where the hero was, and hurts nobody (_hurt_hero).
+func _target_pos() -> Vector3:
+	if blinded():
+		return _blind_pos if _blind_pos.is_finite() else real_hero_pos()
+	return hero_pos()
+
+
 ## Where the hero really is (the plates of an armoured foe face the real shooter, not the decoy).
 func real_hero_pos() -> Vector3:
 	return world.hero_pos if world != null else Vector3.INF
@@ -365,6 +375,8 @@ func hear(pos: Vector3, amount: float) -> void:
 func lose_target(seconds: float) -> void:
 	if dead or family == AlienSpecies.BOSS:
 		return
+	if not blinded():
+		_blind_pos = hero_pos() if hero_pos().is_finite() else real_hero_pos()          # the last place it knew him (the decoy, if one held it)
 	_blind_end = maxf(_blind_end, _clock() + seconds)
 	_lure_end = -1.0
 	aggro = false
@@ -547,12 +559,12 @@ func _separate(dt: float) -> void:
 
 
 func _hero2() -> Vector2:
-	var h := hero_pos()
+	var h := _target_pos()
 	return Vector2(h.x, h.z)
 
 
 func _hero_airborne() -> bool:
-	var h := hero_pos()
+	var h := _target_pos()
 	return h.y - TerrainHeight.height_at(h.x, h.z) > 1.7 + 0.9
 
 
@@ -566,7 +578,7 @@ func _hurt_hero(amount: float, at := Vector3.ZERO) -> bool:
 
 
 func _melee_hit(extra_reach := 0.9, cone := 1.3) -> bool:
-	var h := hero_pos()
+	var h := _target_pos()
 	var to := Vector2(h.x - global_position.x, h.z - global_position.z)
 	if to.length() > float(spec["reach"]) + extra_reach:
 		return false
@@ -657,7 +669,7 @@ func _tick_leap(dt: float, d: float) -> void:
 					_go(&"windup")
 					_play_once(&"attack", 1.6)
 				elif d <= float(lr[1]) and d >= float(lr[0]) and world != null and world.leap_gate(self):
-					_aim = hero_pos()
+					_aim = _target_pos()
 					_go(&"crouch")
 					_play(&"idle", 0.5)
 		&"crouch":
@@ -673,7 +685,7 @@ func _tick_leap(dt: float, d: float) -> void:
 			if position.y <= gy + 0.05 and vel.y < 0.0:
 				position.y = gy
 				ground = gy
-				var h := hero_pos()
+				var h := _target_pos()
 				if Vector2(h.x - position.x, h.z - position.z).length() < 2.3 and absf(h.y - position.y) < 2.8:
 					attacks_done += 1
 					_hurt_hero(float(spec["dmg"]) * 1.3)
@@ -697,7 +709,7 @@ func _tick_leap(dt: float, d: float) -> void:
 
 
 func _launch() -> void:
-	var h := hero_pos()
+	var h := _target_pos()
 	var d := Vector2(h.x - position.x, h.z - position.z)
 	var t := clampf(d.length() / 11.0, 0.32, 0.8)
 	var lead := Vector2.ZERO
@@ -798,7 +810,7 @@ func _burst_now(hurts := true) -> void:
 	var c := Vector3(position.x, ground + 0.6, position.z)
 	var r := float(spec["reach"]) + 0.4
 	if hurts and world != null:
-		var h := hero_pos()
+		var h := _target_pos()
 		if h.distance_to(c) <= r + 0.6:
 			attacks_done += 1
 			_hurt_hero(float(spec["dmg"]))
@@ -839,13 +851,13 @@ func _tick_spit(dt: float, d: float) -> void:
 				_steer(side, float(spec["walk"]), dt)
 				_play(&"walk", 1.0)
 			if cool <= 0.0 and d <= float(spec["reach"]) and d > 4.0:
-				_aim = hero_pos() + Vector3(0.0, 0.1, 0.0)
+				_aim = _target_pos() + Vector3(0.0, 0.1, 0.0)
 				_pulse = 1.0
 				_go(&"windup")
 				_play_once(&"attack", 1.1)
 		&"windup":
 			_face(Vector2(_aim.x, _aim.z), dt, 10.0)
-			_aim = _aim.lerp(hero_pos(), 0.04)                                            # the aim follows the hero a little, then it is fixed
+			_aim = _aim.lerp(_target_pos(), 0.04)                                            # the aim follows the hero a little, then it is fixed
 			_pulse = clampf(st_t / (float(spec["windup"]) * _aggr_k()), 0.0, 1.0)
 			if st_t >= float(spec["windup"]) * _aggr_k():
 				var from := global_position + Basis(Vector3.UP, heading) * Vector3(0.0, 1.3 * vis, -0.7)
@@ -906,7 +918,7 @@ func _slam_now(sr: float) -> void:
 	Sfx.play_at(&"verb_slam", c, -2.0, 0.7)
 	if world != null:
 		world.fx.dust(c, Color(0.8, 0.7, 0.55))
-		var h := hero_pos()
+		var h := _target_pos()
 		var flat := Vector2(h.x - c.x, h.z - c.z).length()
 		if flat <= sr and not _hero_airborne():                           # a jump clears the wave
 			attacks_done += 1
@@ -936,7 +948,7 @@ func _tick_ambush(dt: float, d: float) -> void:
 			_steer(h2 + Vector2(cos(slot), sin(slot)) * clampf(d * 0.2, 1.0, 3.0), float(spec["run"]) * 0.75, dt)
 			_play(&"walk", 2.0)
 			if cool <= 0.0 and d <= float(pr[1]) and d >= float(pr[0]) and (world == null or world.leap_gate(self)):
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_go(&"crouch")
 		&"crouch":
 			cloak = lerpf(0.6, 0.1, clampf(st_t / (float(spec["windup"]) * _aggr_k()), 0.0, 1.0))
@@ -953,7 +965,7 @@ func _tick_ambush(dt: float, d: float) -> void:
 			if position.y <= gy + 0.05 and vel.y < 0.0:
 				position.y = gy
 				ground = gy
-				var h := hero_pos()
+				var h := _target_pos()
 				if Vector2(h.x - position.x, h.z - position.z).length() < 2.4 and absf(h.y - position.y) < 2.8:
 					attacks_done += 1
 					_hurt_hero(float(spec["dmg"]))
@@ -993,7 +1005,7 @@ func _tick_swoop(dt: float, d: float) -> void:
 				_go(&"idle")
 				return
 			phase += dt * (1.4 + float(spec["run"]) * 0.02) * (1.0 if orb > 0.0 else -1.0)
-			var h := hero_pos()
+			var h := _target_pos()
 			var want := Vector3(h.x + cos(phase) * absf(orb), 0.0, h.z + sin(phase) * absf(orb))
 			var tgt_alt := (h.y - ground) + float(al[0]) + 0.5 * (float(al[1]) - float(al[0])) * (0.5 + 0.5 * sin(phase * 2.0 + slot))
 			alt = lerpf(alt, tgt_alt, clampf(3.0 * dt, 0.0, 1.0))
@@ -1005,15 +1017,15 @@ func _tick_swoop(dt: float, d: float) -> void:
 			heading = lerp_angle(heading, atan2(-dir.x, -dir.y), clampf(6.0 * dt, 0.0, 1.0))
 			_play(&"fly", 1.6)
 			if cool <= 0.0 and d < 18.0 and world != null and world.leap_gate(self):
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_go(&"hover")
 		&"hover":
-			var h2 := hero_pos()
+			var h2 := _target_pos()
 			_face(Vector2(h2.x, h2.z), dt, 12.0)
 			_pulse = clampf(st_t / (float(spec["windup"]) * _aggr_k()), 0.0, 1.0)
 			_pitch = lerpf(_pitch, 0.5, dt * 6.0)
 			if st_t >= float(spec["windup"]) * _aggr_k():
-				_aim = hero_pos() + Vector3(0.0, 0.2, 0.0)
+				_aim = _target_pos() + Vector3(0.0, 0.2, 0.0)
 				vel = (_aim - global_position).normalized() * float(spec["run"])
 				_go(&"dive")
 		&"dive":
@@ -1021,7 +1033,7 @@ func _tick_swoop(dt: float, d: float) -> void:
 			alt = position.y - ground
 			heading = atan2(-vel.x, -vel.z)
 			_pitch = lerpf(_pitch, atan2(-vel.y, Vector2(vel.x, vel.z).length()) * -1.0, dt * 10.0)
-			var h3 := hero_pos()
+			var h3 := _target_pos()
 			if global_position.distance_to(h3 + Vector3(0.0, 0.2, 0.0)) < 1.5:
 				attacks_done += 1
 				_hurt_hero(float(spec["dmg"]))
@@ -1074,7 +1086,7 @@ func _tick_float(dt: float, d: float) -> void:
 				_face(h2, dt, 3.0)
 			if cool <= 0.0 and d <= float(spec["shot"]) + 6.0 and d > 5.0:
 				_pulse = 1.0
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_go(&"windup")
 		&"windup":
 			_face(Vector2(_aim.x, _aim.z), dt, 8.0)
@@ -1082,7 +1094,7 @@ func _tick_float(dt: float, d: float) -> void:
 			if st_t >= float(spec["windup"]) * _aggr_k():
 				var from := global_position + Vector3(0.0, -0.3, 0.0)
 				if world != null:
-					world.shoot(from, (hero_pos() - from).normalized(), 19.0, float(spec["dmg"]), 0.8, Color(0.3, 1.0, 0.95), 0.9, self)
+					world.shoot(from, (_target_pos() - from).normalized(), 19.0, float(spec["dmg"]), 0.8, Color(0.3, 1.0, 0.95), 0.9, self)
 				attacks_done += 1
 				cool = float(spec["cool"]) * _aggr_k()
 				Sfx.play_at(&"shot_arc", from, -8.0, 1.3)
@@ -1105,7 +1117,7 @@ func _tick_turret(dt: float, d: float) -> void:
 				return
 			_face(_hero2(), dt, 5.0)
 			if cool <= 0.0 and d <= float(spec["reach"]) and world.sentry_gate(self):
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_go(&"windup")
 				if world != null:
 					world.fx.line(global_position + Vector3(0.0, 2.1, 0.0), _aim, float(spec["windup"]) * _aggr_k(), Color(0.85, 1.0, 0.2))
@@ -1118,7 +1130,7 @@ func _tick_turret(dt: float, d: float) -> void:
 			var shots := int(st_t / 0.22)
 			if shots > int((st_t - dt) / 0.22) or st_t < dt + 0.001:
 				var from := global_position + Basis(Vector3.UP, heading) * Vector3(0.0, 2.1, -0.9)
-				var at := hero_pos() + Vector3(randf_range(-0.6, 0.6), 0.0, randf_range(-0.6, 0.6))
+				var at := _target_pos() + Vector3(randf_range(-0.6, 0.6), 0.0, randf_range(-0.6, 0.6))
 				if world != null:
 					world.shoot(from, (at - from).normalized(), 26.0, float(spec["dmg"]), 0.6, Color(0.85, 1.0, 0.2), 0.6, self)
 				attacks_done += 1
@@ -1174,7 +1186,7 @@ func _tick_burrow(dt: float, d: float) -> void:
 			var step := _steer_burrow(_hero2(), float(spec["run"]), dt)
 			_burrow_trail(dt)
 			if d <= 17.0 and cool <= 0.0 and step >= 0.0:
-				_aim = hero_pos()
+				_aim = _target_pos()
 				var rp := Vector3(_aim.x, TerrainHeight.height_at(_aim.x, _aim.z), _aim.z)
 				_aim = rp
 				if world != null:
@@ -1193,7 +1205,7 @@ func _tick_burrow(dt: float, d: float) -> void:
 				position.x = _aim.x
 				position.z = _aim.z
 				ground = _aim.y
-				heading = atan2(-(hero_pos().x - _aim.x), -(hero_pos().z - _aim.z))
+				heading = atan2(-(_target_pos().x - _aim.x), -(_target_pos().z - _aim.z))
 				set_exposed(true)
 				_go(&"erupt")
 				_erupt_hit()
@@ -1208,7 +1220,7 @@ func _tick_burrow(dt: float, d: float) -> void:
 			set_exposed(true)
 			_face(_hero2(), dt, 2.5)
 			if st_t >= 2.4 + 0.0 and cool <= 0.0 and d <= float(spec["reach"]) + 7.0:
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_go(&"lunge_wind")
 				if world != null:
 					world.fx.line(global_position + Vector3(0.0, 7.0 * vis, 0.0), _aim, 0.7 * _aggr_k(), Color(1.0, 0.4, 0.1))
@@ -1218,7 +1230,7 @@ func _tick_burrow(dt: float, d: float) -> void:
 			_face(Vector2(_aim.x, _aim.z), dt, 5.0)
 			_pulse = clampf(st_t / (0.7 * _aggr_k()), 0.0, 1.0)
 			if st_t >= 0.7 * _aggr_k():
-				var h := hero_pos()
+				var h := _target_pos()
 				var head := global_position + Basis(Vector3.UP, heading) * Vector3(0.0, 8.0 * vis, -4.4 * vis)
 				if head.distance_to(_aim) < 1.0 or Vector2(h.x - _aim.x, h.z - _aim.z).length() < 3.2:
 					if Vector2(h.x - global_position.x, h.z - global_position.z).length() < float(spec["reach"]) + 7.0:
@@ -1276,7 +1288,7 @@ func _burrow_trail(dt: float) -> void:
 
 
 func _erupt_hit() -> void:
-	var h := hero_pos()
+	var h := _target_pos()
 	var rp := Vector3(position.x, ground, position.z)
 	if world != null:
 		world.fx.dust(rp, Color(0.9, 0.75, 0.5))
@@ -1328,7 +1340,7 @@ func _tick_serpent(dt: float, d: float) -> void:
 			if int(st_t * 3.0) != int((st_t - dt) * 3.0) and world != null:
 				world.fx.ring(Vector3(position.x, water_y + 0.05, position.z), 2.4, 0.8, Color(0.4, 1.0, 0.95))
 			if d <= 20.0 and cool <= 0.0:
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_aim2 = Vector2(_aim.x, _aim.z)
 				var rp := Vector3(_aim.x, water_y, _aim.z)
 				var tw := TerrainHeight.water_level_for(rp.x, rp.z, TerrainHeight.height_at(rp.x, rp.z))
@@ -1343,7 +1355,7 @@ func _tick_serpent(dt: float, d: float) -> void:
 			if st_t >= float(spec["windup"]) * _aggr_k():
 				position.x = _aim2.x
 				position.z = _aim2.y
-				heading = atan2(-(hero_pos().x - _aim2.x), -(hero_pos().z - _aim2.y))
+				heading = atan2(-(_target_pos().x - _aim2.x), -(_target_pos().z - _aim2.y))
 				set_exposed(true)
 				_go(&"erupt")
 				if world != null:
@@ -1353,7 +1365,7 @@ func _tick_serpent(dt: float, d: float) -> void:
 			rise = 1.0 - pow(1.0 - clampf(st_t / 0.4, 0.0, 1.0), 3.0)
 			_face(_hero2(), dt, 5.0)
 			if st_t >= 0.45:
-				var h := hero_pos()
+				var h := _target_pos()
 				if Vector2(h.x - position.x, h.z - position.z).length() < float(spec["reach"]):
 					attacks_done += 1
 					_hurt_hero(float(spec["dmg"]))

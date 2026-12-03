@@ -236,6 +236,37 @@ func _lunge() -> void:
 	p.weapon._blade_lunge(8.0, 1.0, false)
 	var along := (p.global_position - p0).dot(heading)
 	TestLib.check(along < 4.0 - 2.3 + 0.05, "row 6: the blade LUNGE stops in front of a car 4 m ahead (moved %.2f m, the car's face at %.2f m)" % [along, 4.0 - 2.3])
+	# w137-combat (checker): the EMBERFANG tap lunge at a man on the far side of that car (its old ray saw the world layer only: the hero ended inside the car)
+	p.global_position = p0
+	p.velocity = Vector3.ZERO
+	p.weapon.switch_to(&"w_fang", true)
+	var far := _foe(p0 + heading * 7.5)
+	await a.pframes(2)
+	var went := EnergyW134.tap_lunge(p.weapon, false)
+	var along2 := (p.global_position - p0).dot(heading)
+	TestLib.check(far != null and went and along2 < 4.0 - 2.3 + 0.05, "row 6: the EMBERFANG lunge at a man behind a car stops in front of the car (lunged %s, moved %.2f m, the car's face at %.2f m)" % [went, along2, 4.0 - 2.3])
+	# w137-combat (checker), row 12: auto-fire with a blade swings only inside its reach / lunge (it held the trigger on a man at any range)
+	var aa := p.get_node_or_null("AimAssist") as AimAssist
+	if aa != null and far != null:
+		var auto0 := AimAssist.auto_fire
+		var tgt0 := aa.target
+		var on0 := aa.on_target
+		AimAssist.auto_fire = true
+		p.global_position = p0
+		p.weapon.switch_to(&"blade", true)
+		far.global_position = p0 + heading * 16.0
+		aa.target = far
+		aa.on_target = true
+		var far_fire := aa.wants_auto_fire()
+		far.global_position = p0 + heading * 1.6
+		aa.on_target = true
+		var near_fire := aa.wants_auto_fire()
+		TestLib.check(not far_fire and near_fire, "row 12: auto-fire with a blade does not swing at a man 16 m away (%s) and does at arm's reach (%s)" % [far_fire, near_fire])
+		AimAssist.auto_fire = auto0
+		aa.target = tgt0
+		aa.on_target = on0
+	em.clear()
+	p.weapon.switch_to(&"blade", true)
 	# a roof edge: the hero on a 6 m block whose edge is 2 m ahead, the lunge (8 m) must not leave it
 	_clear_props()
 	var top := start + Vector3(0.0, 6.0, 0.0)
