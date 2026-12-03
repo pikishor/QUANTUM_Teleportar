@@ -145,9 +145,39 @@ func _process(dt: float) -> void:
 		rig.pitch = clampf(rig.pitch + pull(f["pitch_err"], f["ang"], rad_ang, dt, pad), CameraRig.PITCH_MIN, CameraRig.PITCH_MAX)
 
 
-## True when auto-fire should hold the trigger this frame.
+## True when auto-fire should hold the trigger this frame. w137-combat, by the kind of the weapon in hand (it held the trigger only while on target, whatever the weapon):
+##   charge  held while on target until the charge is FULL, then let go (the shot leaves on target); a target that slides off mid-charge drops the charge (no shot off target)
+##   melee   only with the target inside the blade's reach (a lunge blade: its dash), never a swing at a man 30 m away
+##   others  while on target, as before
+var _auto_charging := false
+
 func wants_auto_fire() -> bool:
-	return auto_fire and on_target and _p != null and _p.weapon != null and applies_to(_p.weapon.current)
+	if not (auto_fire and _p != null and _p.weapon != null and applies_to(_p.weapon.current)):
+		_auto_charging = false
+		return false
+	var w := _p.weapon
+	match w.current_kind():
+		"charge":
+			if on_target and w.charge < 1.0 and w.ammo > 0:
+				_auto_charging = true
+				return true
+			if _auto_charging:
+				_auto_charging = false
+				if not on_target and not Input.is_action_pressed(&"fire"):
+					w.charge = 0.0                          # off target mid-charge: the charge is dropped, nothing leaves the barrel
+			return false
+		"melee":
+			return on_target and in_melee_reach(w, target)
+	return on_target
+
+
+## The target is inside the reach of the blade in hand (its lunge dash too).
+func in_melee_reach(w: PlayerWeapon, t: Node3D) -> bool:
+	if t == null or not is_instance_valid(t) or _p == null:
+		return false
+	var c: Vector3 = t.call(&"center") if t.has_method(&"center") else t.global_position
+	var flat := Vector2(c.x - _p.global_position.x, c.z - _p.global_position.z).length() - PlayerWeapon._radius_of(t)
+	return flat <= maxf(float(w.def.get("reach", 2.5)), float(w.def.get("lunge_tap", 0.0)))
 
 
 static func stagger_for(weapon_id: StringName) -> float:

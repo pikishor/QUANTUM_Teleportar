@@ -165,7 +165,7 @@ func _ready() -> void:
 	_ensure_children()
 	Game.player = self
 	Game.new_game.connect(reset)
-	Game.respawn.connect(reset)
+	Game.respawn.connect(_on_respawn)
 	Game.next_sector.connect(_on_next_sector)
 	Game.quality_changed.connect(_on_quality_changed)
 	body.set_quality(Game.quality)
@@ -310,6 +310,53 @@ func reset() -> void:
 	camera_rig.reset_view(SPAWN_YAW, SPAWN_PITCH)
 	_snap_interpolation()
 	_apply_vehicle_state()
+
+
+## w137-combat: dying far out in the world sent the hero back to the one city spawn (a death at the mountains was a 4 km walk). A death more than RESPAWN_NEAR from the spawn point
+## now comes back near where it happened: on the nearest street in the city, on dry ground outside it (inside a building's interior, as before, the spawn and the interior's own exit).
+## A held campaign step still moves him to its checkpoint afterwards (CampaignRunner._on_respawn). Only a real death counts: a respawn signal on a living hero is the plain reset.
+const RESPAWN_NEAR := 200.0
+var death_pos := Vector3.INF                  ## where the hero last died (INF: not since the run started)
+
+
+func _on_respawn() -> void:
+	var was_dead := _dead
+	var at := death_pos
+	reset()
+	death_pos = Vector3.INF
+	if not was_dead or not at.is_finite():
+		return
+	var spot := respawn_spot(at)
+	if spot.distance_to(Game.SPAWN) < 0.5:
+		return
+	global_position = spot
+	velocity = Vector3.ZERO
+	_ground_known = false
+	_snap_interpolation()
+	camera_rig.reset_view(SPAWN_YAW, SPAWN_PITCH)
+	camera_rig.snap()
+	_refresh_world(spot)
+
+
+## Where a hero who died at `at` comes back (see _on_respawn).
+func respawn_spot(at: Vector3) -> Vector3:
+	if not at.is_finite() or InteriorSpace.contains(at) or Vector2(at.x - Game.SPAWN.x, at.z - Game.SPAWN.z).length() <= RESPAWN_NEAR:
+		return Game.SPAWN
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var world: Node = Game.world if is_instance_valid(Game.world) else null
+	if absf(at.x) <= CityLayout.WALK and absf(at.z) <= CityLayout.WALK:
+		return PlayerUtil.safe_spot(PlayerUtil.nearest_street(at) + Vector3(0.0, 0.1, 0.0), world, space)
+	for ring in 11:                                                    # outside the city: the death spot, or the nearest dry ground in rings of 20 m (never the sea floor)
+		var r := 20.0 * float(ring)
+		for k in (1 if ring == 0 else 8):
+			var a := TAU * float(k) / 8.0
+			var q := Vector3(at.x + cos(a) * r, 0.0, at.z + sin(a) * r)
+			var lim := CityLayout.PLAY_HALF - 60.0
+			q.x = clampf(q.x, -lim, lim)
+			q.z = clampf(q.z, -lim, lim)
+			if TerrainHeight.height_at(q.x, q.z) > TerrainHeight.SEA_LEVEL + 0.5 and TerrainHeight.water_level_for(q.x, q.z, TerrainHeight.height_at(q.x, q.z)) == TerrainHeight.NO_WATER:
+				return PlayerUtil.safe_spot(Vector3(q.x, TerrainHeight.height_at(q.x, q.z) + 0.1, q.z), world, space)
+	return Game.SPAWN
 
 
 ## Instantly move to a world position (blink, scripted moves): velocity is cleared and neither the body nor the camera streaks there.
@@ -467,6 +514,7 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	death_pos = global_position
 	hp = 0.0
 	aiming = false
 	sprinting = false

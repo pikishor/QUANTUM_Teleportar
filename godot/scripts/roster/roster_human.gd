@@ -88,7 +88,7 @@ static func attach_creature(c: AlienCreature, gid: StringName, spec: Dictionary)
 
 
 static func _hero_local(c: RosterFoe) -> Vector2:
-	var hp := c.hero_pos()
+	var hp := c._target_pos()
 	if not hp.is_finite():
 		return Vector2.ZERO
 	var to := Basis(Vector3.UP, c.heading).inverse() * (hp - c.global_position)
@@ -160,7 +160,7 @@ static func update(c: RosterFoe, dt: float) -> void:
 		h["shots"] = c.attacks_done
 		FoeHuman.fire(h)
 	var want_pitch := 0.0
-	var hp3 := c.hero_pos()
+	var hp3 := c._target_pos()
 	if hp3.is_finite():
 		var fd := maxf(c.flat_dist(), 1.0)
 		want_pitch = clampf(atan2(hp3.y + 0.9 - (p.y + 1.45), fd) * 0.6, -0.55, 0.65)

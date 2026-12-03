@@ -251,7 +251,7 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 
 ## Armour: the plate on the side the hero stands soaks the hit (a blast or a melee blow passes half through); a broken plate drops off and may open the core.
 func _through_plates(amt: float, by_ray: bool) -> float:
-	var l := Basis(Vector3.UP, -heading) * (hero_pos() - global_position) if hero_pos().is_finite() else Vector3(0.0, 0.0, -1.0)
+	var l := Basis(Vector3.UP, -heading) * (real_hero_pos() - global_position) if real_hero_pos().is_finite() else Vector3(0.0, 0.0, -1.0)
 	var ang := absf(atan2(l.x, -l.z))                                      # 0 = straight ahead
 	if ang > 2.3:
 		return amt                                                         # from behind: no plate there
@@ -477,7 +477,7 @@ func _muzzle() -> Vector3:
 
 
 func _lead_point() -> Vector3:
-	var h := hero_pos()
+	var h := _target_pos()
 	if Difficulty.current != Difficulty.EASY and world != null:
 		h += Vector3(world.hero_vel2.x, 0.0, world.hero_vel2.y) * 0.3
 	return h
@@ -716,7 +716,7 @@ func _shoot_one() -> void:
 func _fire_pellets() -> void:
 	var from := _muzzle()
 	var dir := (_aim - from).normalized()
-	var h := hero_pos()
+	var h := _target_pos()
 	var to := h - from
 	var reach := float(spec["reach"])
 	attacks_done += 1
@@ -798,7 +798,7 @@ func _tick_gun(dt: float, d: float) -> void:
 			_separate(dt)
 			if los and d <= float(spec["reach"]) and cool <= 0.0:
 				if bool(spec.get("cover", false)) and cover_fail <= 0.0 and not in_cover:
-					var sp := find_cover(hero_pos())
+					var sp := find_cover(_target_pos())
 					if sp.is_finite():
 						cover_spot = sp
 						_go(&"cover")
@@ -888,7 +888,7 @@ func _tick_gun(dt: float, d: float) -> void:
 
 func _throw_grenade() -> void:
 	var from := global_position + Vector3(0.0, 1.5 * vis, 0.0)
-	var h := hero_pos()
+	var h := _target_pos()
 	var to := Vector3(h.x, 0.0, h.z)
 	if world != null:
 		to += Vector3(world.hero_vel2.x, 0.0, world.hero_vel2.y) * (0.0 if Difficulty.current == Difficulty.EASY else 0.5)
@@ -1007,7 +1007,7 @@ func _tick_swarm(dt: float, d: float) -> void:
 			_separate(dt)
 			_surge_t -= dt
 			if _surge_t <= 0.0 and d < 24.0 and _leap_ok():
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_pulse = 1.0
 				_go(&"windup")
 		&"windup":
@@ -1060,7 +1060,7 @@ func _tick_charge(dt: float, d: float) -> void:
 					world.fx.ring(Vector3(position.x, ground + 0.1, position.z), float(spec.get("slam_r", 5.0)), wt, Color(1.0, 0.7, 0.2))
 				_go(&"slam")
 			elif cool <= 0.0 and d >= 7.0 and d <= 22.0 and _leap_ok():
-				_aim = hero_pos()
+				_aim = _target_pos()
 				if world != null and world.fx != null:
 					var dir := (Vector3(_aim.x, global_position.y, _aim.z) - global_position).normalized()
 					world.fx.line(global_position + Vector3(0.0, 0.4, 0.0), global_position + dir * (d + 6.0) + Vector3(0.0, 0.4, 0.0), wt, Color(1.0, 0.55, 0.2))
@@ -1127,7 +1127,7 @@ func _tick_stalk(dt: float, d: float) -> void:
 			var side := (h2 - p2).orthogonal().normalized() * sin(phase + _mat_time * 0.6) * 5.0
 			_steer(h2 + side, float(spec["walk"]) * 1.4, dt)
 			if cool <= 0.0 and d < 10.0 and _leap_ok():
-				_aim = hero_pos()
+				_aim = _target_pos()
 				if world != null and world.fx != null:
 					world.fx.line(global_position + Vector3(0.0, 0.5, 0.0), _aim, 0.5 * _aggr_k(), Color(1.0, 0.2, 0.7))
 				_go(&"windup")
@@ -1227,7 +1227,7 @@ func _tick_walker(dt: float, d: float) -> void:
 
 func _launch_salvo() -> void:
 	var n := int(spec.get("salvo", 3))
-	var h := hero_pos()
+	var h := _target_pos()
 	for k in n:
 		var off := Vector3(randf_range(-3.5, 3.5), 0.0, randf_range(-3.5, 3.5)) if k > 0 else Vector3.ZERO
 		var from := global_position + Basis(Vector3.UP, heading) * Vector3((-1.25 if k % 2 == 0 else 1.25) * vis, 4.4 * vis, -0.4 * vis)
@@ -1274,7 +1274,7 @@ func _tick_crawler(dt: float, d: float) -> void:
 				_go(&"recover")
 			return
 	if aggro and leap_cd <= 0.0 and state == &"advance" and d >= float((spec["leap"] as Array)[0]) and d <= float((spec["leap"] as Array)[1]) and _leap_ok():
-		var h := hero_pos()
+		var h := _target_pos()
 		_land_to = Vector3(h.x, TerrainHeight.height_at(h.x, h.z), h.z)
 		if world != null and world.fx != null:
 			world.fx.ring(_land_to + Vector3(0.0, 0.1, 0.0), float(spec.get("slam_r", 4.0)), 0.7 * _aggr_k() + 0.6, Color(1.0, 0.3, 0.2))
@@ -1317,7 +1317,7 @@ func _tick_drone(dt: float, d: float) -> void:
 			_fly_to(h2 + Vector2(cos(slot), sin(slot)) * 11.0, float(spec["walk"]) * 1.3, dt)
 			_separate(dt)
 			if cool <= 0.0 and d <= float(spec["reach"]) and _los_to_hero() and _leap_ok():
-				_aim = hero_pos()
+				_aim = _target_pos()
 				if world != null and world.fx != null:
 					world.fx.line(_muzzle(), _aim, 0.7 * _aggr_k(), GRID_COLOR)
 				_go(&"windup")
@@ -1338,7 +1338,7 @@ func _tick_drone(dt: float, d: float) -> void:
 			position.y = lerpf(position.y, ground + maxf(HOVER_MIN, alt), clampf(8.0 * dt, 0.0, 1.0))
 			burst_t -= dt
 			if burst_t <= 0.0 and burst_left > 0:
-				_aim = hero_pos()
+				_aim = _target_pos()
 				_shoot_one()
 				burst_left -= 1
 				burst_t = float(spec.get("gap", 0.09))

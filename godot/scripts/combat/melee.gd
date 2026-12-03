@@ -19,6 +19,7 @@ var finishers := 0
 var combo := 0                       ## 0..2: the next light swing is light, light, finisher
 var last_kind: StringName = &""
 var last_hits := 0                   ## enemies struck by the latest swing
+var last_blocked := 0                ## enemies whose frontal shield stopped the latest (light) swing
 var busy := 0.0                      ## seconds before the next swing is accepted
 
 var _p: Player
@@ -97,7 +98,6 @@ func _swing(kind: StringName) -> bool:
 	last_kind = kind
 	if kind == &"finisher":
 		finishers += 1
-	_p.energy = maxf(0.0, _p.energy - HeroPower.cost(float((tune("energy") as Array)[k])))
 	if _p.cover != null:
 		_p.cover.strike = 1.0
 	var target := _soft_lock(kind)
@@ -106,12 +106,15 @@ func _swing(kind: StringName) -> bool:
 		_p.yaw = PlayerUtil.yaw_of(Vector3(to.x, 0.0, to.z).normalized())
 	_blade_show(k)
 	swung.emit(kind)
-	Sfx.play(&"hit")
 	last_hits = _resolve(kind, k)
 	hits += last_hits
-	if last_hits > 0:
+	if last_hits > 0:                                             # w137-combat: the hit sound and the energy only for a blow that lands; a whiff is a whoosh and costs nothing
+		Sfx.play(&"hit")
+		_p.energy = maxf(0.0, _p.energy - HeroPower.cost(float((tune("energy") as Array)[k])))
 		FX.shake(0.12 + 0.12 * k)
 		struck.emit(kind, last_hits)
+	elif last_blocked == 0:
+		Sfx.play(&"melee_blade", -8.0, 1.25 - 0.1 * k)
 	return true
 
 
@@ -154,6 +157,7 @@ func _resolve(kind: StringName, k: int) -> int:
 	var power := float((tune("stagger") as Array)[k])
 	var lift := float((tune("launch") as Array)[k])
 	var reach := _reach(kind)
+	last_blocked = 0
 	for e in _living():
 		var to := e.global_position - _p.global_position
 		var flat := Vector3(to.x, 0.0, to.z)
@@ -162,10 +166,27 @@ func _resolve(kind: StringName, k: int) -> int:
 			continue
 		if d > 0.4 and f.dot(flat / d) < float(tune("cone")):
 			continue
+		var c: Vector3 = e.call(&"center") if e.has_method(&"center") else e.global_position + Vector3(0.0, 1.0, 0.0)
+		if not PlayerWeapon.melee_reach_clear(_p, e, c):            # w137-combat: never through a wall, a floor or a ceiling (the MELEE button hit through them)
+			continue
 		var dir := f if d < 0.4 else flat / d
+		if e.has_method(&"shield_blocks"):                         # w137-combat: a frontal shield stops a light blow; heavy and finisher break it
+			if kind == &"light" and bool(e.call(&"shield_blocks", _p.global_position)):
+				if e.has_method(&"shield_hit"):
+					e.call(&"shield_hit", TestMode.damage(dmg), c)
+				last_blocked += 1
+				WeaponAudio.hit_marker(_p.weapon.current if _p.weapon != null else &"blade", false, false, &"shield")
+				continue
+			if kind != &"light" and e.has_method(&"break_shield"):
+				e.call(&"break_shield")
 		n += 1
 		if e.has_method(&"damage"):
+			var hp0: Variant = e.get(&"hp")
 			e.call(&"damage", TestMode.damage(dmg), kind != &"light")
+			var lost := TestMode.damage(dmg)
+			if (hp0 is float or hp0 is int) and (e.get(&"hp") is float or e.get(&"hp") is int):
+				lost = maxf(0.0, float(hp0) - float(e.get(&"hp")))
+			BlastCredit.dealt(e, lost, c)                           # w137-combat: marker, number and kill credit (side jobs counted no MELEE-button kill)
 		if bool(e.get(&"dead")):
 			continue
 		if e.has_method(&"stagger"):

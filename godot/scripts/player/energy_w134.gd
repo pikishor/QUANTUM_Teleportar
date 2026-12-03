@@ -144,11 +144,7 @@ static func tap_lunge(w: PlayerWeapon, aiming: bool) -> bool:
 	var dir := (to - origin)
 	var go := maxf(0.0, dir.length() - LUNGE_STOP)
 	dir = dir.normalized()
-	var q := PhysicsRayQueryParameters3D.create(origin + Vector3(0.0, 1.0, 0.0), origin + Vector3(0.0, 1.0, 0.0) + dir * go, 1)      # the world stops the dash (layer 1), the foe does not
-	q.exclude = [p.get_rid()]
-	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty():
-		go = maxf(0.0, (hit["position"] as Vector3).distance_to(origin + Vector3(0.0, 1.0, 0.0)) - 0.5)
+	go = PlayerWeapon.dash_reach(p, dir, go)          # w137-combat: walls AND cars stop the dash (body-sized sweep), never off a roof edge or over a gap (the foe does not stop it)
 	var from := origin
 	p.global_position = origin + dir * go
 	p.velocity = dir * 4.0

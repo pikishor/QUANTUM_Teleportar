@@ -526,7 +526,7 @@ func _pull(target: Node, metres: float) -> void:
 	var dist := off.length()
 	if dist < 2.4:
 		return
-	n3.global_position += off / dist * minf(metres, dist - 2.0)
+	PlayerWeapon.slide_enemy(n3, off / dist * minf(metres, dist - 2.0))      # w137-combat: a wall stops the pull
 	_resync(target)
 	if target.has_method(&"stagger"):
 		target.call(&"stagger", 1.0)
@@ -728,6 +728,7 @@ func _tick_dots(table: Dictionary, dt: float, step: float, percent: bool) -> voi
 		else:
 			amount = TestMode.damage(float(e["dps"]) * step)
 		tn.call(&"damage", amount, false)
+		BlastCredit.dealt(tn, amount, Vector3.INF, false)                       # w137-combat: a zap / dissolve that kills counts as the hero's kill (no marker per tick)
 		var col := Color(0.7, 0.45, 1.0) if percent else Color(0.5, 0.95, 1.0)
 		if _fx_ok() and tn is Node3D:
 			if percent:
