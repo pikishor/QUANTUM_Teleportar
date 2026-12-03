@@ -1,10 +1,10 @@
 # check:combat (running)
 
-agent id a2f843a982702c5c0, 13 events, first activity 2026-12-02T22:48:31.685Z, last activity 2026-12-02T22:48:31.864Z
+agent id a1607316f9951b82d, 12 events, first activity 2026-12-03T06:31:31.944Z, last activity 2026-12-03T06:31:32.139Z
 
 ## Last notes of the agent
 
-- 22:48:31 You've hit your 5-hour limit · resets 1am (UTC)
+- 06:31:32 You've hit your 5-hour limit · resets 8:40am (UTC)
 
 ## Recent steps (last 40)
 
