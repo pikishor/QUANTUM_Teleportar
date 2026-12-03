@@ -192,16 +192,24 @@ func publish(engine := true) -> void:
 
 
 ## The car radio was switched off (true) or on (false) by the player. Kept for the session, and written to the settings file through the HUD's live settings
-## object when there is one (a bare test scene has none: nothing is written there).
+## object when there is one (a bare test scene has none: nothing is written there). A headless run (the test suite, which shares one user:// folder) does not
+## write unless `radio_persist_headless` is set: a test that cycles the radio to OFF in the real scene must not leave OFF behind for the next test's auto tune-in.
+static var radio_persist_headless := false
+static var radio_writes := 0               ## settings files written for the radio's OFF choice (tests)
+
+
 static func remember_radio_off(v: bool) -> void:
 	if s_radio_off == v:
 		return
 	s_radio_off = v
+	if DisplayServer.get_name() == "headless" and not radio_persist_headless:
+		return
 	var hud: Node = Game.get_tree().get_first_node_in_group(&"hud") if Game.is_inside_tree() else null
 	var st = hud.get(&"settings") if hud != null else null
 	if st is UiSettings:
 		(st as UiSettings).radio_off = v
-		(st as UiSettings).save()
+		if (st as UiSettings).save():
+			radio_writes += 1
 
 
 const MIN_MS := 18                  ## the shortest pulse sent: a phone's vibration motor does not move for less (a 5 ms hit tick was never felt)

@@ -236,6 +236,10 @@ func _a6_surfaces() -> void:
 	var roof := Vector3(40.0, 20.0, 40.0)
 	TestLib.check(Sfx.footstep_surface(roof, false) == &"roof" and Sfx.surface_under(roof, false) == &"metal" and Sfx.landing_sound(&"metal") == &"land_metal", "A6 a city roof still sounds like a roof")
 	TestLib.check(Sfx.footstep_surface(Vector3(40.0, 0.0, 40.0), false) == &"asphalt" and Sfx.landing_sound(&"asphalt") == &"land_asphalt", "A6 the street is still asphalt")
+	var ap := Airport.to_world(Vector3(1150.0, 0.0, -600.0))       # the middle of the airport's apron: outside the city plateau, but paved
+	ap.y = TerrainHeight.height_at(ap.x, ap.z)
+	TestLib.check(TerrainHeight.city_distance(ap.x, ap.z) > 0.0 and Airport.inside(ap.x, ap.z) and Sfx.footstep_surface(ap, false) == &"asphalt" and Sfx.landing_sound(Sfx.surface_under(ap, false)) == &"land_asphalt",
+		"A6 the airport's apron outside the city is paved: steps are %s, the landing %s (not the grass of the land around it)" % [Sfx.footstep_surface(ap, false), Sfx.landing_sound(Sfx.surface_under(ap, false))])
 	var g := _find_ground(&"grass")
 	if g.is_finite():
 		TestLib.check(Sfx.natural_surface(g + Vector3(0.0, 9.0, 0.0)) == &"" , "A6 9 m above the grass (a bridge deck, a roof) the ground kind does not decide")

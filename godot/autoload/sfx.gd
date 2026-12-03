@@ -1998,6 +1998,10 @@ func natural_surface(pos: Vector3) -> StringName:
 		return &""
 	if pos.y > TerrainHeight.height_at(pos.x, pos.z) + 1.2:
 		return &""
+	if Airport.inside(pos.x, pos.z):
+		return &"asphalt"                                           # the airport's pad (runway, taxiways, apron) and the mountain helipads are paved
+	if Harbour.on_dock(pos.x, pos.z):
+		return &""                                                  # quays and piers are built: the height decides, as in the city
 	return &"sand" if sf == &"water" else sf                        # the bed of a ford or the wet edge of a beach
 
 

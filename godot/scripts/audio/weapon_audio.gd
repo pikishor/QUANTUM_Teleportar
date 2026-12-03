@@ -391,6 +391,8 @@ static func explosion(pos: Vector3, radius: float, vol := -3.0, pitch := 1.0) ->
 		var pd := (Game.player as Node3D).global_position.distance_to(pos)
 		if pd < radius * 1.5 + 4.0 and Game.is_playing():
 			GameFeel.fire(&"explosion")                              # the hero is IN the blast: the camera kicks and the phone thumps (the game-feel profile)
+			if int(HAPTIC_MS[size]) > int(GameFeel.PROFILES[&"explosion"]["buzz"]):
+				haptic(size)                                         # a large blast is never felt LESS from inside it than from across the street
 		elif pd < radius * 3.0 + 12.0:
 			haptic(size)
 

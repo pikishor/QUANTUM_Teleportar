@@ -61,7 +61,9 @@ func run(host: Node) -> void:
 	Sfx.chase_active = false
 	Game.heat = 0.0
 	await _radio_and_score()
+	_radio_choice_file()
 	await _hull_hits()
+	await _blast_feel()
 	await _vehicle_weapons()
 	await _crash_sites()
 	await _touch()
@@ -216,6 +218,69 @@ func _radio_and_score() -> void:
 	r.muted_by_player = true                                   # the rest of the test drives without the radio
 	UiSettings.s_radio_off = true
 	car.set_meta(&"w137", true)
+
+
+# --- A5: the OFF choice and the settings file -------------------------------------------------------------------------------------------------
+## The player's OFF choice goes to the settings file through the HUD's live settings object. The test suite (headless, one shared user:// folder) must not write it:
+## a test that cycles the radio to OFF in the real scene would leave OFF behind and the next test's automatic tune-in would fail.
+func _radio_choice_file() -> void:
+	var path := "user://w137_radio_hud_test.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var st := UiSettings.new(path)
+	var gs := GDScript.new()
+	gs.source_code = "extends Node\nvar settings\n"
+	gs.reload()
+	var hud := Node.new()
+	hud.set_script(gs)
+	hud.set(&"settings", st)
+	root.add_child(hud)
+	hud.add_to_group(&"hud")
+	var us: Script = UiSettings
+	TestLib.check(host_n.get_tree().get_first_node_in_group(&"hud") == hud, "the test's HUD stand-in is the HUD the settings are saved through")
+	UiSettings.s_radio_off = false
+	us.set(&"radio_persist_headless", false)
+	UiSettings.remember_radio_off(true)
+	TestLib.check(UiSettings.s_radio_off and not FileAccess.file_exists(path), "A5 in a headless test run the OFF choice is kept for the session but NOT written to the shared settings file")
+	UiSettings.s_radio_off = false
+	us.set(&"radio_persist_headless", true)
+	UiSettings.remember_radio_off(true)
+	var back := UiSettings.new(path)
+	TestLib.check(FileAccess.file_exists(path) and back.radio_off and st.radio_off, "A5 on a device (here: forced) the OFF choice is written through the HUD's settings and read back")
+	UiSettings.remember_radio_off(false)
+	TestLib.check(not UiSettings.new(path).radio_off, "A5 ... and switching the radio on again is written too")
+	us.set(&"radio_persist_headless", false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	hud.remove_from_group(&"hud")
+	hud.queue_free()
+	UiSettings.s_radio_off = true                              # as _radio_and_score left it: the rest of the test drives without the radio
+
+
+# --- A13: a blast the hero stands in ------------------------------------------------------------------------------------------------------------
+func _blast_feel() -> void:
+	await e.prep(Vector3(-20.0, 0.0, -20.0), 0.0)
+	await e.frames(2)
+	var at := p.global_position
+	var f0 := GameFeel.fired
+	var b0 := UiSettings.buzzed
+	WeaponAudio.explosion(at + Vector3(2.0, 0.0, 0.0), 4.0)
+	TestLib.check(Game.is_playing() and GameFeel.fired == f0 + 1 and GameFeel.last == &"explosion" and UiSettings.buzzed > b0 and int(UiSettings.last_plan.get("ms", 0)) >= 60,
+		"A13 a blast the hero stands in fires the `explosion` game-feel profile: the camera kicks and the phone thumps (%d ms)" % int(UiSettings.last_plan.get("ms", 0)))
+	await e.secs(0.3)
+	WeaponAudio.explosion(at + Vector3(3.0, 0.0, 0.0), 30.0)
+	var inside_ms := int(UiSettings.last_plan.get("ms", 0))
+	await e.secs(0.3)
+	var f1 := GameFeel.fired
+	var b1 := UiSettings.buzzed
+	WeaponAudio.explosion(at + Vector3(80.0, 0.0, 0.0), 30.0)
+	var outside_ms := int(UiSettings.last_plan.get("ms", 0))
+	TestLib.check(GameFeel.fired == f1 and UiSettings.buzzed == b1 + 1, "A13 a huge blast 80 m away is felt (a buzz) but does not kick the camera")
+	TestLib.check(inside_ms >= outside_ms and outside_ms > 0, "A13 a huge blast is felt at least as strongly from inside it (%d ms) as from 80 m away (%d ms)" % [inside_ms, outside_ms])
+	await e.secs(0.3)
+	var f2 := GameFeel.fired
+	var b2 := UiSettings.buzzed
+	WeaponAudio.explosion(at + Vector3(60.0, 0.0, 0.0), 4.0)
+	TestLib.check(GameFeel.fired == f2 and UiSettings.buzzed == b2, "A13 a small blast 60 m away is neither felt nor shaken")
+	p.hp = p.max_hp
 
 
 # --- A8 -----------------------------------------------------------------------------------------------------------------------------------------

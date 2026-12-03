@@ -4,8 +4,8 @@ Source: `docs/sprint/audit_w137/audio.md` (18 findings: 4 broken, 8 poor, 6 poli
 
 Tests (both new, both read what really plays, not flags):
 
-- `godot/tests/test_w137_audio.gd` (63 checks, no game scene)
-- `godot/tests/test_w137_audio_scene.gd` (71 checks: a real Player, VehicleManager, radio, vehicles and weapons; the touch checks send real `InputEventScreenTouch` events)
+- `godot/tests/test_w137_audio.gd` (70 checks, no game scene)
+- `godot/tests/test_w137_audio_scene.gd` (80 checks: a real Player, VehicleManager, radio, vehicles and weapons; the touch checks send real `InputEventScreenTouch` events)
 
 Run each as `flock /tmp/w137_godot.lock tools/test.sh tests/<name>.gd` from `godot/`.
 
@@ -41,3 +41,46 @@ Run each as `flock /tmp/w137_godot.lock tools/test.sh tests/<name>.gd` from `god
 - Old code: both new tests were run against the code before the wave and fail there (they stop at load with a parse error, the first missing name is `WeaponAudio.VEHICLE_ARMS`). So they fail as a whole on the old code; the fixes were not switched off one by one, so a single check was not proven to fail alone.
 - Related tests run green with the new code: test_audio, test_audio_budget2, test_audio_depth, test_audio_pass2, test_audio_real_samples, test_audio_redesign, test_audio_v3, test_weapon_audio_v3, test_controller, test_game_feel, test_radio_ui, test_vehicle_logic, test_cars_world_scale, test_music_midi, test_controls_w118, test_vehicle_roster, test_touch_audit (failed once, then passed twice in a row and on the old code: a flake, not looked into further).
 - test_vehicle_overlap is red (0.32 s overlap). It is the known red of the audit (stability.md #14); it was not run on the old code in this wave.
+
+## Checker pass
+
+Each fix was switched off again in the game code (the names kept, so the tests still load) and both tests were run against that. Result: every finding has at least one check that fails when its fix is off and passes when it is on.
+
+| Finding | Fix switched off | Checks that then fail |
+|---|---|---|
+| A1 | vibrate=false in both presets, shortest pulse 10 ms | both preset checks, the release gate run, the shortest pulse |
+| A2 | `hit_kill` and `impact_glass` families removed | kill thock, head-shot and blast thock, own family, crash glass |
+| A3 | no rotor, prop, jet loop players | the h_police, p_cub and jet engine checks |
+| A4 | the radio stops the score again | score keeps running, death music, score after respawn, menu music |
+| A5 | `score_over_radio` only for the menu; every kind has a radio; OFF not saved | chase, combat and boss over the radio, tank without radio, OFF remembered, settings file |
+| A6 | `natural_surface` returns nothing | grass, sand, rock, snow |
+| A7 | `city_k` fixed at 1 | traffic and hum far out, leaves, far gunfire |
+| A8 | hull reaction off | hull rings, heavy hit |
+| A9 | `vehicle_fire` plays `shot`, no haptic | main gun, coax, rocket, bomb, no placeholder |
+| A10 | `crash_at` plays `hit` | bump, air crash, tyre burst, no marker tick, aircraft crash site, blow-out |
+| A11 | old emitter rule, traffic loop only, no fly-bys | hovering helicopter, rotor stream, idling tank, fly-by |
+| A12 | pause drops `radio_on_air` | score under the pause menu |
+| A13 | no crash buzz, no landing buzz, no touch tick, no blast profile | driven crash buzz, own aircraft crash, hard landing, touch tick, blast the hero stands in |
+| A14 | the touch HORN plays and calls `hear` itself | one blast for five taps, horn again a second later |
+| A15 | `_enemy_step` off | enemy heard walking |
+| A16 | each cue removed | blip, spike strip, garage, boat run (3), walker, building door, hull wash |
+| A17 | 12 voices everywhere, `far_blast` off | MED voice count, distant boom queued, its delay |
+
+Three faults were found and fixed in this pass, each with a check that fails on the builder's code:
+
+- **A6**: the airport outside the city plateau (apron, runway, mountain helipads) sounded like sand, and the harbour quays like the ground under them. `Sfx.natural_surface` now gives asphalt on the airport pad and leaves quays and piers to the height rule. Check: test_w137_audio "A6 the airport's apron outside the city is paved".
+- **A13**: a large or huge blast buzzed 70 ms when the hero stood in it and 80 to 120 ms when he stood across the street. Inside the blast the longer of the two pulses is now sent. The wiring of the `explosion` profile had no check at all; it has one now. Checks: test_w137_audio_scene `_blast_feel` (4 checks).
+- **A5**: cycling the radio to OFF in a real scene wrote `radio_off=true` to the shared `user://settings.cfg`. A test that does this (test_cars_world_scale) would have left OFF behind, and the next run's automatic tune-in would fail. A headless run no longer writes the choice (`UiSettings.radio_persist_headless` forces it for the test); on a device it is written as before. Checks: test_w137_audio_scene `_radio_choice_file` (4 checks). test_cars_world_scale was run twice in a row and passed both times.
+
+Still open after this pass:
+
+- Not heard on a device: VIBRATE, the 18 ms pulse at low strength, the mix levels, and whether the 4 s `hull_wash` and 6 s `nature_leaves` loops are seamless.
+- A16: the amphibious hull splashes, the hijack door and the cargo crate thump have no check. The building door is checked in the source and by playback, not by walking through a door.
+- A7: one nature bed (leaves) plus wind, not one bed per biome.
+- A14: the horn is one blast per 0.9 s; holding the button does not hold the horn.
+- A chapter sting can still play at full level while the radio holds the score down (rare).
+- tests/test_audio.gd `_mix` stops with a script error (`boom` is an OGG, the test expects a WAV) and still reports PASS. It does the same before this wave; not changed here.
+- test_vehicle_overlap: the known red, not run in this pass.
+- test_touch_audit passed in this pass (one run); the builder's single failure was not reproduced.
+
+Tests run green in this pass: test_w137_audio, test_w137_audio_scene, test_cars_world_scale (twice), test_touch_audit, test_controls_w118, test_radio_ui, test_game_feel, test_weapon_audio_v3, test_audio_v3, test_audio, test_audio_depth, test_audio_redesign, test_controller, test_airport_aircraft.
