@@ -1289,7 +1289,10 @@ func hint_text() -> String:
 	if not is_instance_valid(Game.vehicles) or not is_instance_valid(Game.player):
 		return ""
 	var key := "" if touch_ui_on() else "[F]  "
-	if InteriorGameplay.prompt != "":                       # a door, a vendor or a mission object (scripts/interiors_gameplay/)
+	var door_line := InteriorGameplay.prompt != ""
+	if door_line and VehicleManager.W137 and not InteriorGameplay.active and InteriorGameplay.prompt.begins_with("ENTER") and UseRouter.target() != &"door":
+		door_line = false                                   # w137 #4: a car beside the door is what USE takes: its line, not the door's
+	if door_line:                                           # a door, a vendor or a mission object (scripts/interiors_gameplay/)
 		return "" if InteriorPrompts.active_shown else key + InteriorGameplay.prompt          # the floating plate over the object says it already
 	if InteriorGameplay.active:
 		return ""                                           # inside a building: no street prompts (ENTER VEHICLE, jobs of the street)
@@ -1304,6 +1307,8 @@ func hint_text() -> String:
 	var vp := Freedom.vehicle_prompt()                      # HIJACK TAXI / ENTER BUS
 	if vp != "":
 		return key + vp
+	if VehicleManager.W137 and Game.vehicles is VehicleManager and (Game.vehicles as VehicleManager).reach_blocked and UseRouter.target() == &"":
+		return key + "GET DOWN TO ENTER"                    # w137 #11: a car in reach under his feet (he stands on a roof over it): say why ENTER is not offered
 	if not Game.vehicles.has_method(&"reach_car") and Game.vehicles.has_method(&"nearest") and Game.vehicles.call(&"nearest", Game.player.global_position, REACH) != null:
 		return key + "ENTER VEHICLE"           # (the old fallback: `nearest` measures the flat distance only, so a hero swinging or flying 20 to 70 m over a car was offered "ENTER VEHICLE"; reach_car, used above, checks the height)
 	return Freedom.roam_hint()                              # a photo spot, the running world event (scripts/roam/): the quietest line

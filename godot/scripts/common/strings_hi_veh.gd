@@ -16,4 +16,12 @@ const S := {
 	"FLAK CANNON": "फ्लैक तोप",
 	"COAX MACHINE GUN": "सह-अक्षीय मशीनगन",
 	"SEEKER MISSILES": "खोजी मिसाइलें",
+	"NITRO": "नाइट्रो",
+	"GO IN": "अंदर चलें",
+	"GET DOWN TO ENTER": "अंदर जाने के लिए नीचे उतरें",
+	"BAIL OUT": "कूदें",
+	"BAILED OUT  FLY TO GLIDE": "कूद गए  ग्लाइड के लिए उड़ें",
+	"BAILED OUT": "कूद गए",
+	"DITCHED": "पानी में उतरा",
+	"TOO SHALLOW": "पानी बहुत उथला",
 }

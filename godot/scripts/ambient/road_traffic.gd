@@ -34,6 +34,9 @@ const GUN_HEAR := 60.0
 const OVERLAP_KILL := 0.6
 const JAM_FORCE := 40.0
 const CAM_KILL := 1.9
+const LAT_MAX := 3.2                     ## w137 #18: the farthest a crash slides a road car off its lane line (m: about one lane, still on the tarmac)
+const LAT_FRICTION := 7.0                ## m/s2 the sideways slide of a struck car dies at
+const LAT_BACK := 0.9                    ## m/s a struck car steers back into its lane at once the stun is over
 const FEED_RADIUS := 60.0                ## the highway only spawns a car when no car of its lane and direction is nearer than the road's `gap` x 0.9 (the density in metres)
 
 static var instance: RoadTraffic
@@ -77,6 +80,14 @@ var _pos := PackedVector2Array()
 var _yaw := PackedFloat32Array()
 var _y := PackedFloat32Array()
 var _pitch := PackedFloat32Array()
+var _lat := PackedFloat32Array()         ## w137 #18: metres a crash pushed the car off its lane line (to its right +); it steers back in once the stun is over
+var _latv := PackedFloat32Array()        ## m/s of that sideways slide
+var _pwait := PackedFloat32Array()       ## w137 #14: seconds stuck behind a standing hull (a parked or abandoned car, a wreck) in the lane
+var _pass_lat := PackedFloat32Array()    ## w137 #14: the lane offset (m, right +) that takes the car round it, 0 = none
+var _pass_q := PackedVector2Array()
+var passes := 0                          ## w137 #14: cars that drove round a standing hull (tests)
+var _dying := PackedFloat32Array()       ## w137 #13: seconds left of a car leaving the ring where the camera sees it (no hull, standing, dissolving)
+var fades_in_view := 0                   ## w137 #13: cars the overlap net or the jam breaker took out in view (they dissolve instead of vanishing)
 var _buf := PackedFloat32Array()
 var _lbuf := PackedFloat32Array()
 var _nw := 0
@@ -110,12 +121,13 @@ func build(light_map: Texture2D) -> void:
 	lamp_mirror = ShaderMaterial.new()
 	lamp_mirror.shader = SHADER_LAMPS
 	lamp_mirror.render_priority = -120
-	for a: PackedFloat32Array in [_s, _dir, _spd, _cruise, _allow, _brake, _panic, _stun, _age, _look_t, _ovl, _ovl_t, _jam, _yaw, _y, _pitch]:
+	for a: PackedFloat32Array in [_s, _dir, _spd, _cruise, _allow, _brake, _panic, _stun, _age, _look_t, _ovl, _ovl_t, _jam, _yaw, _y, _pitch, _lat, _latv, _dying, _pwait, _pass_lat]:
 		a.resize(CAP)
 	for a: PackedByteArray in [_alive, _kind, _paint]:
 		a.resize(CAP)
 	_road.resize(CAP)
 	_pos.resize(CAP)
+	_pass_q.resize(CAP)
 	set_tier(quality)
 
 
@@ -186,7 +198,7 @@ func car_s(i: int) -> float:
 
 
 func debug_state(i: int) -> Dictionary:
-	return {"alive": _alive[i], "road": _road[i], "s": _s[i], "dir": _dir[i], "spd": _spd[i], "allow": _allow[i], "cruise": _cruise[i], "jam": _jam[i], "age": _age[i], "kind": NearTraffic.KINDS[_kind[i]]}
+	return {"alive": _alive[i], "road": _road[i], "s": _s[i], "dir": _dir[i], "spd": _spd[i], "allow": _allow[i], "cruise": _cruise[i], "jam": _jam[i], "lat": _lat[i], "age": _age[i], "kind": NearTraffic.KINDS[_kind[i]]}
 
 
 func _kill(i: int) -> void:
@@ -225,6 +237,11 @@ func place(i: int, road_i: int, s: float, dir: int, kind: int, cruise: float, pa
 	_age[i] = 0.0
 	_jam[i] = 0.0
 	_ovl[i] = 0.0
+	_lat[i] = 0.0
+	_latv[i] = 0.0
+	_dying[i] = 0.0
+	_pwait[i] = 0.0
+	_pass_lat[i] = 0.0
 	_ovl_t[i] = 0.4 + float(i % 5) * 0.04
 	_look_t[i] = float(i % 4) * 0.017
 	_alive[i] = 1
@@ -238,7 +255,7 @@ func _place_at(i: int) -> void:
 	var sm := RoadLanes.sample(_road[i], _s[i], _scratch)
 	var f := Vector2(sm[2], sm[3]) * _dir[i]
 	var right := Vector2(-f.y, f.x)
-	_pos[i] = Vector2(sm[0], sm[1]) + right * float(road["lane"])
+	_pos[i] = Vector2(sm[0], sm[1]) + right * (float(road["lane"]) + _lat[i])
 	_yaw[i] = atan2(-f.x, -f.y)
 	_y[i] = sm[4]
 	var ahead := RoadLanes.sample(_road[i], _s[i] + _dir[i] * 4.0, _scratch2)
@@ -372,6 +389,12 @@ func _road_near(c: Vector3) -> bool:
 
 
 func _sim_car(i: int, dt: float, center: Vector3, pl: Node) -> void:
+	if _dying[i] > 0.0:                                                           # w137 #13: dissolving where the camera saw it
+		_dying[i] -= dt
+		_spd[i] = 0.0
+		if _dying[i] <= 0.0:
+			_kill(i)
+		return
 	_age[i] += dt
 	_panic[i] = maxf(_panic[i] - dt, 0.0)
 	_stun[i] = maxf(_stun[i] - dt, 0.0)
@@ -389,6 +412,16 @@ func _sim_car(i: int, dt: float, center: Vector3, pl: Node) -> void:
 	_spd[i] = v
 	_brake[i] = move_toward(_brake[i], 1.0 if (want < v - 0.2 or v < 0.4) else 0.0, dt * 8.0)
 	_s[i] += _dir[i] * v * dt
+	if _pass_lat[i] != 0.0:                                                        # w137 #14: round a standing hull, then back
+		_lat[i] = move_toward(_lat[i], _pass_lat[i], NearTraffic.SWERVE_RATE * dt)
+	elif _lat[i] != 0.0 or _latv[i] != 0.0:                                         # w137 #18: the slide of a crash, then back into the lane
+		_lat[i] = clampf(_lat[i] + _latv[i] * dt, -LAT_MAX, LAT_MAX)
+		_latv[i] = move_toward(_latv[i], 0.0, LAT_FRICTION * dt)
+		if _stun[i] <= 0.0 and absf(_latv[i]) < 0.05:
+			_lat[i] = move_toward(_lat[i], 0.0, LAT_BACK * dt)
+		if absf(_lat[i]) < 0.01 and absf(_latv[i]) < 0.01:
+			_lat[i] = 0.0
+			_latv[i] = 0.0
 	var len_r := float(RoadLanes.roads[_road[i]]["len"])
 	if _s[i] < 6.0 or _s[i] > len_r - 6.0:
 		_kill(i)
@@ -421,14 +454,72 @@ func _look(i: int) -> void:
 		var ahead := h2.dot(f)
 		if ahead > 0.0 and ahead < TrafficBrain.look_for(_spd[i]) + half and absf(h2.dot(Vector2(-f.y, f.x))) < hw + 0.8:
 			allow = minf(allow, TrafficBrain.safe_speed(ahead - half - 0.5, 0.0, BRAKE * 0.7, 0.5, STOP_GAP, HARD_BRAKE))
+	if VehicleManager.W137:
+		allow = _pass_round(i, p, f, half, hw, ld, allow)
+		if absf(_lat[i]) > 0.3:                                                    # off its lane line: it must still stop behind what stands in its lane
+			var pl := p - Vector2(-f.y, f.x) * _lat[i]
+			var extra := 0.0
+			if _pass_lat[i] != 0.0:
+				var aq := (_pass_q[i] - pl).dot(f)
+				if aq > -half:
+					extra = aq + half + 3.5
+					pl += f * extra
+			var ld2 := TrafficField.lead(pl.x, pl.y, f.x, f.y, half, hw, TrafficBrain.look_for(_spd[i]) + 6.0, TrafficField.PATH, i, CAR_PAD)
+			if ld2.x < INF:
+				allow = minf(allow, TrafficBrain.safe_speed(ld2.x + extra, ld2.y, BRAKE * 0.7, 0.5, STOP_GAP, HARD_BRAKE))
 	_allow[i] = allow
 	if _spd[i] < 0.3 and allow < TrafficBrain.CREEP and _stun[i] <= 0.0:
 		_jam[i] += LOOK_EVERY
 		if _jam[i] > JAM_FORCE:
-			_kill(i)
 			jam_breaks += 1
+			if VehicleManager.W137 and _seen(i):
+				_start_fade(i)
+			else:
+				_kill(i)
 	else:
 		_jam[i] = 0.0
+
+
+## w137 #14: the highway car behind a standing hull in its lane hoots, then drives round it (NearTraffic._pass_round, on the lane offset `_lat`) when the corridor beside it is free.
+func _pass_round(i: int, p: Vector2, f: Vector2, half: float, hw: float, ld: Vector3, allow: float) -> float:
+	var rv := Vector2(-f.y, f.x)
+	var pl := p - rv * _lat[i]                                                   # the lane's own line under the car
+	if _pass_lat[i] != 0.0:
+		if (_pass_q[i] - p).dot(f) < -(half + 6.0):
+			_pass_lat[i] = 0.0
+		return allow
+	if _spd[i] > 1.2 or ld.x == INF or ld.x > 9.0:
+		_pwait[i] = 0.0
+		return allow
+	var h := TrafficField.describe_id(ld.z)
+	if h.is_empty() or (int(h["flag"]) & TrafficField.F_STATIC) == 0 or absf(float(h["v"])) > 0.3:
+		_pwait[i] = 0.0
+		return allow
+	var was := _pwait[i]
+	_pwait[i] += LOOK_EVERY
+	if was < NearTraffic.PASS_HORN and _pwait[i] >= NearTraffic.PASS_HORN:
+		honks += 1
+		if _hero.is_finite() and (p - Vector2(_hero.x, _hero.z)).length() < 60.0:
+			Sfx.play_at(&"horn", car_position(i), -8.0)
+	if _pwait[i] < NearTraffic.PASS_AFTER:
+		return allow
+	var q := Vector2(float(h["x"]), float(h["z"]))
+	var bf := Vector2(float(h["fx"]), float(h["fz"]))
+	var e_l := float(h["hl"]) * absf(bf.dot(rv)) + float(h["hw"]) * absf(Vector2(-bf.y, bf.x).dot(rv))
+	var e_f := float(h["hl"]) * absf(bf.dot(f)) + float(h["hw"]) * absf(Vector2(-bf.y, bf.x).dot(f))
+	var lat := (q - pl).dot(rv)
+	var along := (q - pl).dot(f)
+	for sh: float in [lat - e_l - hw - NearTraffic.PASS_CLEAR, lat + e_l + hw + NearTraffic.PASS_CLEAR]:
+		if absf(sh) > LAT_MAX:
+			continue
+		var c := pl + rv * sh + f * (along * 0.5)
+		if TrafficField.clear(c.x, c.y, f.x, f.y, absf(along) * 0.5 + e_f + half + 1.0, hw, 0.15, TrafficField.PATH, i):
+			_pass_lat[i] = sh
+			_pass_q[i] = q
+			_pwait[i] = 0.0
+			passes += 1
+			return allow
+	return allow
 
 
 func _overlap_check(i: int, dt: float) -> void:
@@ -443,8 +534,33 @@ func _overlap_check(i: int, dt: float) -> void:
 		return
 	_ovl[i] += 0.2
 	if _ovl[i] >= OVERLAP_KILL:
-		_kill(i)
 		overlap_kills += 1
+		if VehicleManager.W137 and _seen(i):
+			_start_fade(i)                                                        # w137 #13: in view it dissolves on the spot, it does not vanish in a frame
+		else:
+			_kill(i)
+
+
+## w137 #13: true when the camera can see car `i` (the draw window of _write_all).
+func _seen(i: int) -> bool:
+	if not _cam_ok:
+		return false
+	var dx := _pos[i].x - _cam_pos.x
+	var dz := _pos[i].y - _cam_pos.y
+	var d2 := dx * dx + dz * dz
+	var dr := DRAW_R[quality]
+	if d2 > dr * dr:
+		return false
+	return d2 <= VIEW_NEAR * VIEW_NEAR or (dx * _cam_fwd.x + dz * _cam_fwd.y) >= VIEW_COS * sqrt(d2)
+
+
+func _start_fade(i: int) -> void:
+	_dying[i] = NearTraffic.DIE_FADE
+	_spd[i] = 0.0
+	_ovl[i] = 0.0
+	_jam[i] = 0.0
+	fades_in_view += 1
+	TrafficField.remove(TrafficField.PATH, i)
 
 
 func _run_over(i: int, pl: Node) -> void:
@@ -487,11 +603,14 @@ func hear(pos: Vector3, what: StringName) -> int:
 
 # --- the hero takes a car, drives into one -------------------------------------------------------------------------------------------
 
+var near_d := INF                       ## w137: the hull distance of the car the last car_near found (VehicleManager.reach_query)
+
+
 func car_near(pos: Vector3, reach: float) -> int:
 	var best := -1
 	var best_d := INF
 	for i in CAP:
-		if _alive[i] == 0 or absf(_y[i] - pos.y) > 6.0:
+		if _alive[i] == 0 or _dying[i] > 0.0 or absf(_y[i] - pos.y) > 6.0:
 			continue
 		var q := Vector2(pos.x, pos.z) - _pos[i]
 		var f := Vector2(-sin(_yaw[i]), -cos(_yaw[i]))
@@ -501,6 +620,7 @@ func car_near(pos: Vector3, reach: float) -> int:
 		if d <= reach and d < best_d:
 			best_d = d
 			best = i
+	near_d = best_d
 	return best
 
 
@@ -533,6 +653,35 @@ func promote_around(pos: Vector3, r: float) -> int:
 	return n
 
 
+## w137 #15: a train car (centre `c`, unit forward `af` on the ground plane, half length / width) runs into the road cars: the first one it overlaps (within 3.5 m of height) is made a real
+## car and thrown, or (no room for a real one) crushed out of the ring with a burst. Its index, -1 when none.
+func hit_by_box(c: Vector3, af: Vector2, hl: float, hw: float, push: Vector3) -> int:
+	for i in CAP:
+		if _alive[i] == 0 or _dying[i] > 0.0:
+			continue
+		var dp := _pos[i] - Vector2(c.x, c.z)
+		if absf(dp.x) > hl + 6.0 or absf(dp.y) > hl + 6.0:
+			continue
+		var dy := _y[i] - c.y
+		if dy < -1.0 or dy > 3.5:
+			continue
+		var f := Vector2(-sin(_yaw[i]), -cos(_yaw[i]))
+		if TrafficField.obb_depth(c.x, c.z, af.x, af.y, hl, hw, _pos[i].x, _pos[i].y, f.x, f.y, NearTraffic.KIND_HALF[_kind[i]], NearTraffic.KIND_HW[_kind[i]]) <= 0.0:
+			continue
+		var at := car_position(i)
+		var v := promote(i)
+		if v != null:
+			v.damage(v.max_hp * 1.4)
+			v.vel = push
+		else:
+			_kill(i)
+			FX.burst(at + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.6, 0.3), 14, 6.0, 0.5, 9.0, 0.4)
+		Sfx.play_at(&"hit", at, 0.0)
+		FX.shake(0.4)
+		return i
+	return -1
+
+
 ## The cars that could not be promoted are still solid (see NearTraffic.collide_vehicle): the real vehicle gets a real crash, the road car is shoved clear and stunned.
 func collide_vehicle(v: Vehicle) -> int:
 	var hits := 0
@@ -561,7 +710,16 @@ func collide_vehicle(v: Vehicle) -> int:
 		var near_v := f * _spd[i]
 		var vrel := (v.point_velocity(at) - Vector3(near_v.x, 0.0, near_v.y)).dot(n)
 		var back := n2 * (depth + 0.08)
-		_s[i] += -_dir[i] * 0.0                                                      # the shove is sideways and backwards along the car's own line (kept on the road)
+		if VehicleManager.W137:                                                      # w137 #18: the struck car really moves: along its lane (s) and sideways off it (lat), kept on the road
+			var right := Vector2(-f.y, f.x)
+			_s[i] += -back.dot(f) * _dir[i]
+			_lat[i] = clampf(_lat[i] - back.dot(right), -LAT_MAX, LAT_MAX)
+			if vrel < 0.0:
+				var push := clampf(-vrel * 0.55, 0.0, 9.0)                         # the struck car takes about half the closing speed (the hero's car is heavier by the manager's mass ratio)
+				_latv[i] = clampf(_latv[i] - n2.dot(right) * push, -9.0, 9.0)
+				_s[i] += -n2.dot(f) * _dir[i] * push * 0.08
+		else:
+			_s[i] += -_dir[i] * 0.0                                                  # the shove is sideways and backwards along the car's own line (kept on the road)
 		_pos[i] -= back
 		_stun[i] = maxf(_stun[i], 1.8)
 		_spd[i] *= 0.25
@@ -602,7 +760,10 @@ func _write_all() -> void:
 			drawn = false
 		if drawn and _nw < DRAWN:
 			_write_mesh(i)
-			_buf[(_nw - 1) * 16 + 15] += NearTraffic.fade_code(d2, dr)
+			var fc := NearTraffic.fade_code(d2, dr)
+			if _dying[i] > 0.0 and NearTraffic.critic_fade:
+				fc = maxf(fc, 2.0 * roundf((1.0 - clampf(_dying[i] / NearTraffic.DIE_FADE, 0.0, 1.0)) * 15.0))
+			_buf[(_nw - 1) * 16 + 15] += fc
 		elif not drawn and d2 > dr * dr * 0.8 and _nl < LAMPS and (dx * _cam_fwd.x + dz * _cam_fwd.y) > -0.35 * sqrt(d2):
 			_write_lamp(i)
 	if _nw > 0 and NearTraffic.instance != null:

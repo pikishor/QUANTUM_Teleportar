@@ -12,14 +12,16 @@ const PATH := 2
 const BRIDGE := 3
 const PARKED := 4
 const WRECK := 5
-const SRC_N := 6
-const SRC_CAP: Array[int] = [72, 160, 140, 48, 420, 24]
-const SRC_NAMES: Array[String] = ["real", "near", "path", "bridge", "parked", "wreck"]
+const BARRIER := 6                       ## w137 #15: the lowered arm of a level crossing (RailWorld): traffic stops before it; not a vehicle (the audit's pairs skip it)
+const SRC_N := 7
+const SRC_CAP: Array[int] = [72, 160, 140, 48, 420, 24, 32]
+const SRC_NAMES: Array[String] = ["real", "near", "path", "bridge", "parked", "wreck", "barrier"]
 const CELL := 20.0
 const BUCKETS := 2048
 const MAX_R := 7.0                       ## a hull longer than this (an aircraft, a ship) is not tracked: it does not drive on the street grid
 const F_STATIC := 1                      ## flag: stands still on purpose (parked, wreck)
 const F_AI := 2                          ## flag: follows a lane (traffic)
+const F_BARRIER := 8                     ## flag: a crossing barrier (never driven round, never shoved)
 const F_CROSSING_OK := 4                 ## flag: a lane car whose turn is being driven (its heading changes)
 
 static var _base := PackedInt32Array()
@@ -342,6 +344,8 @@ static func box_busy(cx: float, cz: float, half: float, fx: float, fz: float, sk
 static func pairs(min_depth: float, out: Array) -> void:
 	_ensure()
 	for s in SRC_N:
+		if s == BARRIER:
+			continue                                                   # a crossing arm is no vehicle: a car under it as it comes down is not a car inside a car
 		var b := _base[s]
 		for i in _n[s]:
 			var k := b + i
@@ -357,7 +361,7 @@ static func pairs(min_depth: float, out: Array) -> void:
 							var d := obb_depth(_x[k], _z[k], _fx[k], _fz[k], _hl[k], _hw[k], _x[j], _z[j], _fx[j], _fz[j], _hl[j], _hw[j])
 							if d > min_depth:
 								var sj := source_of(j)
-								if not (sj == s and (_flag[k] & F_STATIC) != 0 and (_flag[j] & F_STATIC) != 0):
+								if sj != BARRIER and not (sj == s and (_flag[k] & F_STATIC) != 0 and (_flag[j] & F_STATIC) != 0):
 									out.append([s, i, sj, j - _base[sj], d])
 						j = nj
 

@@ -692,6 +692,13 @@ func _damage_fx(dt: float) -> void:
 		FX.burst(at, Color(0.22, 0.22, 0.24, 0.75), 3, 1.7, 1.3, -2.2, 2.0)
 
 
+const EJECT_HURT := 12.0             ## w137 #19: hp the driver loses when his vehicle blows up under him (he is thrown clear instead of taking the blast at 2.8 m)
+
+
+var _world_touch := 99.0             ## w137 #16: s since the hull last touched the static world (not a vehicle)
+const WEDGE_TOUCH := 0.6              ## w137 #16: the automatic BACKING OUT only within this long of a world contact: a car held up behind another car (a queue, a stopped car) never reverses by itself
+
+
 ## Blow up: the driver is thrown out first, then Game.explode (radius 9: enemies 80, cars 70, player 35), heat +0.2; the manager respawns it as parked.
 func explode() -> void:
 	if dead:
@@ -699,20 +706,32 @@ func explode() -> void:
 	dead = true
 	var pos := global_position
 	var mgr := manager as VehicleManager
+	var thrown := false
 	if driver_is_player:
+		thrown = VehicleManager.W137
 		if mgr != null:
-			mgr.exit_vehicle()
+			if VehicleManager.W137 and is_aloft():
+				mgr.bail_out()                                     # w137 #19: out of a machine blowing up in the air: thrown clear, falling (FLY to glide)
+			else:
+				mgr.exit_vehicle()
 		var pl := Game.player
 		if is_instance_valid(pl) and pl.get(&"vehicle") == self:       # never leave the player (and the chase camera) tied to a wreck
 			pl.set(&"vehicle", null)
 		driver_is_player = false
+		if thrown and is_instance_valid(pl) and pl is CharacterBody3D:
+			var away := Vector3(pl.global_position.x - pos.x, 0.0, pl.global_position.z - pos.z)
+			if away.length_squared() < 0.01:
+				away = right()
+			(pl as CharacterBody3D).velocity += away.normalized() * 7.0 + Vector3.UP * 3.0      # w137 #19: the blast throws him away from the wreck (he used to stand 2.8 m from it and take the full 35)
+			if pl.has_method(&"damage"):
+				pl.call(&"damage", EJECT_HURT, pos)
 	dmg_state = 3
 	damage_state_changed.emit(self, 3)
 	if FX.car_debris != null and (_dist < 80.0 or driver_is_player):
 		FX.car_debris.wreck(self)                                   # wheels and body panels fly off
 	if cls == &"tank" and (_dist < 120.0 or driver_is_player):
 		TankWreck.pop_turret(self)                                  # an armoured vehicle loses its turret in the blast (scripts/vehicles/tank_wreck.gd)
-	Game.explode(pos + Vector3(0.0, 1.0, 0.0), 9.0, {"blast": &"wb_car", "source": self, "enemy_dmg": 80.0, "car_dmg": 70.0, "player_dmg": 35.0, "color": Color(1.0, 0.54, 0.19)})      # the CAR BLAST of the blast table (a world blaster)
+	Game.explode(pos + Vector3(0.0, 1.0, 0.0), 9.0, {"blast": &"wb_car", "source": self, "enemy_dmg": 80.0, "car_dmg": 70.0, "player_dmg": 35.0, "color": Color(1.0, 0.54, 0.19), "spare_hero": thrown})      # the CAR BLAST of the blast table (a world blaster)
 	if not (EnemyManager.W130I_ON and ((has_meta(&"air_puppet") and not has_meta(&"hunter_heli")) or has_meta(&"air_target"))):
 		Game.add_heat(VehicleSpecs.CARJACK_HEAT)                    # w130-integrator: a mission bandit, airliner or bomb target shot down is the mission's business, not a crime (with the wave 130 hunters one star sends two foot hunters: they shot at the hero's aircraft)
 	_chain_ignite(pos)
@@ -800,6 +819,7 @@ func sim(dt: float) -> void:
 func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := false) -> void:
 	tires_flat = maxf(tires_flat - dt, 0.0)
 	_crash_age += dt
+	_world_touch += dt
 	if craft != null:                                    # helicopter, plane, boat, tank: VehicleCraft
 		VehicleCraft.step(self, dt, thr, steer, handbrake, boost)
 		return
@@ -810,7 +830,7 @@ func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := f
 			thr = -1.0
 			steer = _nudge_steer
 			handbrake = false
-		elif thr > 0.5 and absf(vel.length()) < (VehicleSpecs.WEDGE_SPEED_CRASH if _crash_age < VehicleSpecs.WEDGE_AFTER_CRASH else VehicleSpecs.WEDGE_SPEED):
+		elif thr > 0.5 and absf(vel.length()) < (VehicleSpecs.WEDGE_SPEED_CRASH if _crash_age < VehicleSpecs.WEDGE_AFTER_CRASH else VehicleSpecs.WEDGE_SPEED) and (not VehicleManager.W137 or _world_touch < WEDGE_TOUCH):
 			_wedge_t += dt
 			if _wedge_t > VehicleSpecs.WEDGE_SECS:
 				_wedge_t = 0.0
@@ -1106,6 +1126,8 @@ func _move(dt: float) -> void:
 	if motion.length_squared() < 1e-10:
 		return
 	var col := move_and_collide(motion)
+	if col != null and not (col.get_collider() is Vehicle):
+		_world_touch = 0.0                                       # w137 #16: a wall, a kerb stone, a lamp post (the wedge rule), never another car's hull
 	if col != null and cls == &"tank" and _knock_prop(col):
 		col = move_and_collide(col.get_remainder())                # w128-open: the tank rolls on through the lamp post / hydrant / bench it knocked down
 	if col != null:
@@ -1155,7 +1177,10 @@ func _terrain_step(dt: float) -> void:
 		surface = &"water"                                                 # a boat outside the plateau floats on the world's water (VehicleCraft._keep_afloat sets its height)
 		return
 	if absf(p.x) <= TerrainHeight.CITY_HALF and absf(p.z) <= TerrainHeight.CITY_HALF:
-		if surface != &"city":
+		if VehicleManager.W137 and near_drivable(p, float(spec["len"])) and cls != &"boat" and cls != &"heli" and cls != &"plane":
+			_raised_step(p, dt)                                            # w137 #20: a ramp, a raised plaza or deck of the city (group &"drivable") is driven up like the land outside
+			return
+		if surface != &"city" or _hull_cs.position.y != _hull_y:
 			surface = &"city"
 			ground_pitch = 0.0
 			ground_roll = 0.0
@@ -1195,6 +1220,58 @@ func _terrain_step(dt: float) -> void:
 	if _surf_t <= 0.0:
 		_surf_t = 0.25 if driver_is_player else 1.0
 		surface = TerrainWorld.surface_at(p.x, p.z)
+
+
+## w137 #20: drivable raised surfaces of the city (ramps, raised plazas, decks: StaticBody3D colliders on the world layer in the group &"drivable", registered here with their box).
+## The city branch of _terrain_step pinned every car to y = base_y, so nothing raised could ever be driven onto. With no registered box (the shipped city today) it costs nothing.
+static var drivable_boxes: Array[AABB] = []
+
+
+static func register_drivable(box: AABB) -> void:
+	drivable_boxes.append(box)
+
+
+static func unregister_drivable(box: AABB) -> void:
+	drivable_boxes.erase(box)
+
+
+## True when (x, z) of `p` is within `pad` metres of a registered drivable box.
+static func near_drivable(p: Vector3, pad: float) -> bool:
+	for b: AABB in drivable_boxes:
+		if p.x > b.position.x - pad and p.x < b.end.x + pad and p.z > b.position.z - pad and p.z < b.end.z + pad:
+			return true
+	return false
+
+
+## The floor under (x, z) in the city: the top of a drivable surface the ray from `y_from` down meets (gentle enough to drive: normal y > 0.7), else 0 (the street).
+static func city_floor_at(space: PhysicsDirectSpaceState3D, x: float, z: float, y_from: float) -> float:
+	if space == null or not near_drivable(Vector3(x, 0.0, z), 0.5):
+		return 0.0
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, y_from, z), Vector3(x, -0.5, z), Game.L_WORLD)
+	var hit := space.intersect_ray(q)
+	if hit.is_empty() or not (hit["collider"] is Node) or not (hit["collider"] as Node).is_in_group(&"drivable") or (hit["normal"] as Vector3).y < 0.7:
+		return 0.0
+	return maxf(float((hit["position"] as Vector3).y), 0.0)
+
+
+func _raised_step(p: Vector3, dt: float) -> void:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var f := forward()
+	var r := right()
+	var hl := float(spec["len"]) * 0.42
+	var hw := float(spec["wid"]) * 0.45
+	var top := p.y - base_y + 1.1                                          # a step of up to about a metre above the wheels is a ramp's edge, not a wall to climb
+	var hf := city_floor_at(space, p.x + f.x * hl, p.z + f.z * hl, top)
+	var hb := city_floor_at(space, p.x - f.x * hl, p.z - f.z * hl, top)
+	var hr := city_floor_at(space, p.x + r.x * hw, p.z + r.z * hw, top)
+	var hlft := city_floor_at(space, p.x - r.x * hw, p.z - r.z * hw, top)
+	var target := (hf + hb + hr + hlft) * 0.25
+	surface = &"city"
+	_hull_cs.position.y = _hull_y + 0.45                                  # the hit box rides over the ramp's foot (as outside the city)
+	var k := 1.0 - exp(-14.0 * dt)
+	global_position.y = lerpf(p.y, base_y + target, k) if absf(p.y - base_y - target) < 2.0 else base_y + target
+	ground_pitch = lerpf(ground_pitch, clampf(atan2(hf - hb, 2.0 * hl), -0.6, 0.6), k)
+	ground_roll = lerpf(ground_roll, clampf(atan2(hr - hlft, 2.0 * hw), -0.5, 0.5), k)
 
 
 ## w120-reach: a car in water deeper than 1.2 m settles to the bed (a few seconds, bubbles), stops for good and puts the player out into the water (he swims: PlayerSwim).
@@ -1596,6 +1673,8 @@ func _chase_step(dt: float) -> void:
 	real.y = 0.0
 	var dist := real.length()
 	var goal := chase_goal()
+	if VehicleManager.W137:
+		goal = _route_goal(goal, dist, dt)                        # w137 #6: along the streets (it drove straight at him through the blocks)
 	var to := goal - global_position
 	to.y = 0.0
 	var err := wrapf(atan2(-to.x, -to.z) - heading, -PI, PI)
@@ -1604,11 +1683,15 @@ func _chase_step(dt: float) -> void:
 		var face := wrapf(atan2(-real.x, -real.z) + PI * 0.5 - heading, -PI, PI)
 		step_drive(dt, -1.0 if speed > 1.0 else 0.0, clampf(-face * 2.0, -1.0, 1.0), false)
 		_chase_siren(dt)
-		if dist < 3.4 and absf(speed) > 6.0 and _ram_cd <= 0.0:
+		if _ram_touch(pl, dist) and absf(speed) > 6.0 and _ram_cd <= 0.0:
 			_ram(pl)
 		return
 	var thr := 1.0
 	var steer := clampf(-err * 2.4, -1.0, 1.0)
+	if _routing and absf(err) > 0.5 and speed > 8.0:
+		thr = -0.6                                                    # w137 #6: brake into the corner of the street it turns into
+	elif _routing and absf(err) > 0.5:
+		thr = 0.5
 	var shadow := cop and Game.heat < VehicleSpecs.COP_RAM_HEAT            # low heat: the interceptor tails him with the siren on, no ramming
 	if shadow and dist < 14.0:
 		var pcar0: Object = pl.get(&"vehicle")
@@ -1630,9 +1713,87 @@ func _chase_step(dt: float) -> void:
 			_stuck = 0.0
 	step_drive(dt, thr, steer, false, tactic == &"ram" and dist > 25.0 and not shadow)
 	_ram_cd -= dt
-	if dist < 3.4 and absf(speed) > 6.0 and _ram_cd <= 0.0 and not shadow:
+	if _ram_touch(pl, dist) and absf(speed) > 6.0 and _ram_cd <= 0.0 and not shadow:
 		_ram(pl)
 	_chase_siren(dt)
+
+
+const RAM_DY := 2.5                   ## w137 #6: a ram needs the target within this height (a helicopter overhead, a hero on a roof is out of reach)
+const ROUTE_DIRECT := 25.0            ## w137 #6: m: closer than this, with a clear line, the chaser drives straight at him
+var _los_t := 0.0
+var _los_ok := true
+var _route_wp := Vector3.INF
+var _routing := false                 ## w137 #6: this step steers at a street waypoint (a corner to take): it slows for the turn
+var routed := 0                       ## w137 #6: chase steps that followed the street grid (tests)
+
+
+## w137 #6: the ram is a HULL contact at the same height: the chaser's box meets the box of the car he drives (or comes within a metre of the hero on foot), and the target is not up in
+## the air. It was a flat 3.4 m centre distance: the police rammed a helicopter 40 m overhead and a hero on a roof. W137V_OLD=1: the old distance.
+func _ram_touch(pl: Node3D, dist: float) -> bool:
+	if not VehicleManager.W137:
+		return dist < 3.4
+	var pv: Object = pl.get(&"vehicle")
+	if pv is Vehicle:
+		var o := pv as Vehicle
+		if o.is_aloft() or absf(o.global_position.y - global_position.y) > RAM_DY:
+			return false
+		var fa := forward()
+		var fb := o.forward()
+		return TrafficField.obb_depth(global_position.x, global_position.z, fa.x, fa.z, float(spec["len"]) * 0.5 + 0.4, float(spec["wid"]) * 0.5 + 0.3,
+				o.global_position.x, o.global_position.z, fb.x, fb.z, float(o.spec["len"]) * 0.5, float(o.spec["wid"]) * 0.5) > 0.0
+	if absf(pl.global_position.y - global_position.y) > RAM_DY:
+		return false
+	return edge_distance(pl.global_position) < 1.0
+
+
+## w137 #6: where a chasing car steers. In the city, unless the target is within ROUTE_DIRECT m in a clear line of sight, it follows the street grid: along the road it is on to the
+## junction of the target's cross street, then along that street (the old chase steered straight at him and pushed into the blocks between). Outside the city: straight (open land).
+func _route_goal(goal: Vector3, dist: float, dt: float) -> Vector3:
+	var p := global_position
+	_routing = false
+	if absf(p.x) > CityLayout.HALF or absf(p.z) > CityLayout.HALF or absf(goal.x) > CityLayout.HALF or absf(goal.z) > CityLayout.HALF:
+		return goal
+	_los_t -= dt
+	if _los_t <= 0.0:
+		_los_t = 0.3
+		_los_ok = true
+		if is_inside_tree():
+			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0.0, 1.2, 0.0), goal + Vector3(0.0, 1.2, 0.0), Game.L_WORLD)
+			q.exclude = [get_rid()]
+			_los_ok = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	if _los_ok and dist < ROUTE_DIRECT:
+		return goal
+	var half_road := Game.ROAD * 0.5 + 2.0
+	var cx := VehicleSpecs.road_center(VehicleSpecs.road_index(p.x))
+	var cz := VehicleSpecs.road_center(VehicleSpecs.road_index(p.z))
+	var gx := VehicleSpecs.road_center(VehicleSpecs.road_index(goal.x))
+	var gz := VehicleSpecs.road_center(VehicleSpecs.road_index(goal.z))
+	var on_x := absf(p.z - cz) < half_road               # on a road that runs along X (z = cz)
+	var on_z := absf(p.x - cx) < half_road               # on a road that runs along Z (x = cx)
+	if not on_x and not on_z:
+		return goal                                       # off the grid (a plaza, a car park): straight
+	var g_on_z := absf(goal.x - gx) < half_road         # the target stands on a road along Z (x = gx)
+	var g_on_x := absf(goal.z - gz) < half_road         # ... or along X (z = gz)
+	var wp := goal
+	if on_x and on_z:                                     # in a junction: down the target's street when this is its junction, else along the axis with more way to go
+		if g_on_z and absf(cx - gx) < 1.0:
+			wp = Vector3(cx, p.y, goal.z)
+		elif g_on_x and absf(cz - gz) < 1.0:
+			wp = Vector3(goal.x, p.y, cz)
+		elif absf(goal.x - p.x) >= absf(goal.z - p.z):
+			wp = Vector3(gx, p.y, cz)
+		else:
+			wp = Vector3(cx, p.y, gz)
+	elif on_x:
+		wp = Vector3(goal.x, p.y, cz) if (g_on_x and absf(cz - gz) < 1.0) else Vector3(gx, p.y, cz)
+	else:
+		wp = Vector3(cx, p.y, goal.z) if (g_on_z and absf(cx - gx) < 1.0) else Vector3(cx, p.y, gz)
+	if Vector2(wp.x - p.x, wp.z - p.z).length() < 2.0:
+		return goal
+	_route_wp = wp
+	_routing = true
+	routed += 1
+	return wp
 
 
 func _chase_siren(dt: float) -> void:

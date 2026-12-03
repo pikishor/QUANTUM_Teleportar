@@ -82,6 +82,7 @@ const BUTTONS := [
 	{"action": &"ammo_type", "dx": 268.0, "dy": 118.0, "r": 44.0, "fs": 18, "label": "ARMS", "need": &"arms_cycle", "top": true, "chip": true},       # w126-air: where WEAPON sits on foot: the next arm of the aircraft (ROCKET -> MISSILE -> BOMB ...)
 	{"action": &"arms_next", "dx": 268.0, "dy": 118.0, "r": 44.0, "fs": 18, "label": "ARMS", "need": &"tank_arms", "top": true, "chip": true},       # w127-arms: the next arm of a military vehicle (COAX -> ROOF MG -> ATGM ...)
 	{"action": &"flare", "dx": 305.0, "dy": 270.0, "r": 48.0, "fs": 22, "label": "SMOKE", "need": &"smoke"},       # w127-arms: the MID slot in a tank: the smoke launchers (TankArms)
+	{"action": &"sprint", "dx": 500.0, "dy": 105.0, "r": 52.0, "fs": 22, "label": "NITRO", "need": &"nitro"},       # w137 #3: the FAR slot of a car / boat / bike: the nitro (the ring is the tank); a full push of the stick no longer fires it
 ]
 ## The modes a `need` can show in (the sets of the table above). Two buttons that share no mode are never on screen together and may share a slot.
 const ALL_MODES: Array[StringName] = [&"foot", &"flight", &"interior", &"car", &"boat", &"tank", &"air"]
@@ -94,7 +95,7 @@ const NEED_MODES := {
 	&"foot_ground": [&"foot", &"interior"], &"horn": [&"car"], &"view_ground": [&"car", &"boat", &"tank"], &"view_air": [&"air"], &"shell": [&"tank"],
 	&"more": ON_FOOT, &"more_gadget": ON_FOOT, &"more_ammo": ON_FOOT, &"more_c4": ON_FOOT, &"more_ult": ON_FOOT, &"more_companion": ON_FOOT, &"more_garage": [&"foot", &"flight"],
 	&"grab": ON_FOOT, &"garage_open": DRIVEN, &"radio": DRIVEN, &"drive_more": DRIVEN, &"flare": [&"air"], &"arms_cycle": [&"air"],
-	&"tank_arms": [&"tank"], &"smoke": [&"tank"],
+	&"tank_arms": [&"tank"], &"smoke": [&"tank"], &"nitro": [&"car", &"boat"],
 }
 
 
@@ -183,6 +184,7 @@ static var CRITIC_OLD := OS.get_environment("W119C_OLD") == "1"     ## w119-crit
 const SLOT_SETTLE := 0.25           ## seconds a new ENTER / BLAST choice must hold before the slot changes (traffic in reach flipped it under the thumb: an ENTER tap threw a snake)
 const SLOT_BLAST_KEEP := 2.5        ## seconds after a snake throw the slot stays SNAKE BLAST (a passing car took the button between two throws)
 var _use_t := 0.0
+var _shown_use: StringName = &""   ## w137 #11: the UseRouter target whose word the USE button showed at its last draw
 var _swap_finger := -1              ## the finger on SWAP, or -1
 var _swap_held := 0.0
 var _swap_from := Vector2.ZERO
@@ -365,7 +367,10 @@ func _process(delta: float) -> void:
 	_use_t -= delta
 	if _use_t <= 0.0:
 		_use_t = 0.15
-		_use_near = _vehicle_in_reach() or InteriorGameplay.prompt != "" or RideUse.prompt() != "" or ShopFronts.prompt() != ""       # w122-shops: BUY beside a shopkeeper
+		if _router_on() and not InteriorGameplay.active:
+			_use_near = UseRouter.target() != &""            # w137 #12: the slot shows ENTER / GO IN / SIT ... exactly when a USE press does something (one decision, UseRouter)
+		else:
+			_use_near = _vehicle_in_reach() or InteriorGameplay.prompt != "" or RideUse.prompt() != "" or ShopFronts.prompt() != ""       # w122-shops: BUY beside a shopkeeper
 	_settle_slot(delta)
 	_redraw_t -= delta
 	if Game.state == &"play" or Game.state == &"paused" or _last_state == &"play" or _last_state == &"paused":
@@ -591,6 +596,8 @@ func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
 	Input.action_press(b["action"])
 	if b["action"] == &"interact":
 		Sfx.play(&"ui_tap")                                    # USE (enter / exit a car) answers with a soft tap
+		if _router_on() and not _driving() and not InteriorGameplay.active:
+			UseRouter.lock_to(_shown_use if _shown_use != &"" else UseRouter.target())       # w137 #11: the press does what the button showed when the finger went down
 
 
 ## Wave 137: the camera turns from a finger that holds one of these (it always did for FIRE, SWING, ZIP and FLY): AIM (a held AIM froze the view: aim, adjust, shoot needed a third
@@ -705,7 +712,7 @@ func _apply_stick() -> void:
 	_press(&"move_left", maxf(-v.x, 0.0))
 	_press(&"move_back", maxf(v.y, 0.0))
 	_press(&"move_forward", maxf(-v.y, 0.0))
-	_press(&"sprint", 1.0 if v.length() >= SPRINT_AT else 0.0)
+	_press(&"sprint", 1.0 if v.length() >= SPRINT_AT and not (VehicleManager.W137 and _driving()) else 0.0)       # w137 #3: driving, a full push is a hard turn, not the nitro (the NITRO button is)
 
 
 func _press(action: StringName, strength: float) -> void:
@@ -840,6 +847,8 @@ func button_visible(b: Dictionary) -> bool:
 			return hud != null and hud.has_method(&"skip_available") and bool(hud.call(&"skip_available"))
 		&"radio":
 			return more_open and is_instance_valid(Game.vehicles) and Game.vehicles.get("radio") != null and _driving()
+		&"nitro":            # w137 #3: everything with wheels or a hull that has a nitro tank (not the aircraft or a tank)
+			return VehicleManager.W137 and is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane", &"tank"])
 	return true
 
 
@@ -889,6 +898,8 @@ func _label_of(b: Dictionary) -> String:
 	if b["action"] == &"snake_blast":
 		return SnakeBlasts.button_label()                          # wave 119 (w119-blasts): "FIRE 3", the species and the charges
 	if b["action"] == &"interact":
+		if _router_on() and not _driving() and not InteriorGameplay.active:
+			_shown_use = UseRouter.target()
 		if not _driving() and InteriorGameplay.active and InteriorGameplay.prompt != "":
 			return str(InteriorGameplay.prompt).split(" ")[0]         # inside a building the button says what it does: LEAVE, TALK, CRACK, FREE (not ENTER)
 		if not _driving() and InteriorGameplay.active:
@@ -901,7 +912,13 @@ func _label_of(b: Dictionary) -> String:
 		if door_air_fix and _driving():
 			var dv := Game.player.get("vehicle") as Vehicle
 			if dv != null and not VehicleCraft.can_exit(dv):
+				if VehicleManager.W137 and VehicleCraft.can_bail(dv):
+					return "BAIL OUT"                         # w137 #19: in the air the door jumps clear (the snake glide), it no longer only says LAND FIRST
 				return "LAND FIRST"                           # w118 critic: in the air the door said EXIT and a finger on it did nothing visible (243 m up)
+		if _router_on() and not _driving():
+			var rl := UseRouter.label_for(_shown_use)
+			if rl != "":
+				return rl                                     # w137 #4: GO IN at a street door, ENTER at a car: the word is the router's pick
 		return "EXIT" if _driving() else "ENTER"
 	if b["action"] == &"snake" and is_instance_valid(Game.player) and Game.player.get("snake") != null:
 		return (Game.player.get("snake") as SnakeTraversal).button_label()
@@ -1255,6 +1272,11 @@ func _craft_class() -> StringName:
 	return StringName(v.get("cls")) if v != null and v.get("cls") is StringName else &"car"
 
 
+## w137 (checker): the USE slot follows UseRouter only with the game's own vehicle manager; with another one (a test's stand-in with `nearest` only) the wave 136 rules decide, as before.
+func _router_on() -> bool:
+	return VehicleManager.W137 and Game.vehicles is VehicleManager
+
+
 func _vehicle_in_reach() -> bool:
 	if not is_instance_valid(Game.vehicles) or not is_instance_valid(Game.player) or not Game.vehicles.has_method(&"nearest"):
 		return false
@@ -1556,6 +1578,15 @@ func _draw_ui_body() -> void:
 				arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * gfr, Color(tint, 0.9)])       # w137-combat: the GADGET cooldown sweep
 		if b["action"] == &"snake_blast":
 			SnakeBlasts.button_arcs(arcs, centre, r, s)               # wave 119 (w119-blasts): the species colour and the recharge arc
+		if b.get("need", &"") == &"nitro":
+			var nv := Game.player.get("vehicle") as Vehicle if is_instance_valid(Game.player) else null
+			if nv != null:
+				var nf := clampf(nv.nitro, 0.0, 1.0)                  # w137 #3: the nitro tank is the ring round the button (amber while it burns, dim below the minimum to start)
+				if nv.boosting:
+					tint = UiUtil.AMBER
+				elif nf < VehicleSpecs.NITRO_MIN:
+					dim = 0.5
+				arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * maxf(nf, 0.002), Color(UiUtil.AMBER if nv.boosting else tint, 0.95)])
 		if _craft_class() == &"tank" and (b["action"] == &"fire" or b["action"] == &"aim" or b["action"] == &"flare"):
 			TankArms.button_arcs(b, arcs, centre, r, s, Game.player.get("vehicle") as Vehicle)       # w127-arms: the reload rings (main gun, the arm, smoke)
 		if b.has("verb"):

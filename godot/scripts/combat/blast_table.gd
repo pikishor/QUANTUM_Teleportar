@@ -327,7 +327,7 @@ static func hero_immune() -> bool:
 ## True when the hero takes damage from a blast of entry `e` caused by `source`: an enemy's or the world's blast always; the hero's own only when the entry is friendly, never on EASY, and
 ## never with the immunity option.
 static func hero_hurt_by(e: Dictionary, source: Variant, opts: Dictionary) -> bool:
-	if hero_immune():
+	if hero_immune() or bool(opts.get("spare_hero", false)):           # w137 #19: the driver thrown clear of his own exploding vehicle (Vehicle.explode hurts him by EJECT_HURT instead)
 		return false
 	if bool(e.get("legacy", false)) and not bool(e.get("friendly", false)):
 		return false
@@ -549,7 +549,7 @@ static func _targets(e: Dictionary, pos: Vector3, radius: float, dm: float, sour
 				res["hero"] = amount
 				if amount > 0.0:
 					Game.player.damage(amount, pos)
-			if ops != null and not hero_immune() and hero_vehicle == null and (absf(knock) > 0.01 or lift > 0.01) and not by_hero_safe(e, by_hero):
+			if ops != null and not hero_immune() and hero_vehicle == null and (absf(knock) > 0.01 or lift > 0.01) and not by_hero_safe(e, by_hero) and not bool(opts.get("spare_hero", false)):
 				ops.shove_hero(Vector3(hp.x - pos.x, 0.0, hp.z - pos.z), knock * f * cov, lift * f * cov)
 			if ops != null and not st.is_empty() and st_kind in [&"blind", &"emp", &"stun"] and not hero_immune():
 				ops.status_hero(e, f, pos)

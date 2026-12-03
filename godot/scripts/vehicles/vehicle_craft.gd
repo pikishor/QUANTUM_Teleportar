@@ -74,6 +74,8 @@ class State extends RefCounted:
 	var wroll := 0.0
 	var depth := 0.0
 	var last_wet := Vector3.INF       ## the last position that was deep enough (an aground boat is put back here)
+	var beached := 0.0                ## w137 #21: 0 afloat .. 1 the hull sits on the shore (the bow on sand)
+	var scrape_cd := 0.0              ## w137 #21: seconds until the next scrape sound / TOO SHALLOW line
 	var groundings := 0               ## times it ran aground (tests)
 	var planing := 0.0                ## 0..1 how far the hull has lifted onto the plane
 	var ring_t := 0.0
@@ -125,6 +127,11 @@ static func _measure_agl(v: Vehicle) -> void:
 ## One physics tick of a driven (or test-driven) craft. `up` = the UP input (`jump`), DOWN is read from the crouch action while the player drives, or from State.down_in.
 static func step(v: Vehicle, dt: float, thr: float, steer: float, up: bool, boost: bool) -> void:
 	var c := v.craft
+	if v.sunk and (v.cls == &"heli" or v.cls == &"plane"):
+		_sink_air(v, dt)
+		return
+	if VehicleManager.W137 and v.driver_is_player and c.airborne and (v.cls == &"heli" or v.cls == &"plane") and c.agl >= BAIL_MIN_AGL and v.hp < v.max_hp * BAIL_HP and v.hp > 0.0 and is_instance_valid(Game.vehicles):
+		Game.vehicles.call_deferred(&"bail_out")                       # w137 #19: a burning aircraft throws its pilot clear before it goes
 	var down := c.down_in
 	if v.driver_is_player and Input.is_action_pressed(&"crouch"):
 		down = 1.0
@@ -148,6 +155,9 @@ static func step(v: Vehicle, dt: float, thr: float, steer: float, up: bool, boos
 ## An unmanned craft: a helicopter or plane that nobody flies settles to the ground (a heli sinks gently, a plane glides down), a boat drifts to a stop, a tank stops.
 static func idle(v: Vehicle, dt: float) -> void:
 	var c := v.craft
+	if v.sunk and (v.cls == &"heli" or v.cls == &"plane"):
+		_sink_air(v, dt)
+		return
 	c.spool = move_toward(c.spool, 0.0, dt / (SPOOL_TIME * 2.0))
 	c.lever = 0.0
 	if v.cls == &"heli" or v.cls == &"plane":
@@ -176,6 +186,53 @@ static func can_exit(v: Vehicle) -> bool:
 	if v.craft == null or not (v.cls == &"heli" or v.cls == &"plane"):
 		return true
 	return not v.craft.airborne and absf(v.speed) < 9.0
+
+
+const BAIL_HP := 0.15                 ## w137 #19: below this share of its hull a flying aircraft throws the pilot out by itself
+const BAIL_MIN_AGL := 4.0             ## m: lower than this a craft that cannot stop is a rough landing, not a jump
+static var ditchings := 0             ## w137 #10: aircraft that came down on the water so far (tests)
+
+
+## w137 #19: EXIT in the air is a bail-out (VehicleManager.bail_out): a helicopter or plane flying BAIL_GLIDE_AGL m or more over the ground, high enough for the snake glide. Lower
+## than that the door still says LAND FIRST and a tap never drops him (the wave 118 rule: tests/test_critic_w118.gd, tests/test_controls_w118.gd); a machine about to blow up throws
+## him clear at any height (BAIL_HP, Vehicle.explode).
+const BAIL_GLIDE_AGL := 30.0
+
+static func can_bail(v: Vehicle) -> bool:
+	return v.craft != null and (v.cls == &"heli" or v.cls == &"plane") and not v.sunk and v.craft.airborne and v.craft.agl >= BAIL_GLIDE_AGL
+
+
+## w137 #10: an aircraft touched the water: it is ditched (engine dead, it settles and sinks), the pilot is out and swims (VehicleManager.exit_vehicle puts him at the surface).
+static func _ditch(v: Vehicle, w: float) -> void:
+	var c := v.craft
+	if not v.sunk:
+		v.sunk = true
+		ditchings += 1
+		WaterWorld.splash(Vector3(v.global_position.x, w, v.global_position.z), 2.4)
+		v.damage(v.max_hp * 0.25)
+		if v.driver_is_player and is_instance_valid(Game.vehicles):
+			Game.say("DITCHED", 1.6)
+			Game.vehicles.call_deferred(&"exit_vehicle")
+	c.airborne = false
+	c.vy = 0.0
+	c.spool = 0.0
+	c.lever = 0.0
+	v.vel *= 0.3
+	v.speed = v.vel.dot(v.forward())
+	v.global_position.y = minf(v.global_position.y, w)
+
+
+## A ditched aircraft: it drifts to a stop and settles to the bed under the water.
+static func _sink_air(v: Vehicle, dt: float) -> void:
+	var c := v.craft
+	c.airborne = false
+	c.spool = move_toward(c.spool, 0.0, dt)
+	v.vel *= exp(-1.5 * dt)
+	var p := v.global_position + Vector3(v.vel.x, 0.0, v.vel.z) * dt
+	var bed := TerrainHeight.height_at(p.x, p.z) + 0.3
+	p.y = maxf(bed, p.y - 1.2 * dt)
+	v.global_position = p
+	v.speed = v.vel.dot(v.forward())
 
 
 ## The sink rate an easy landing allows at `agl` metres: the speed from which a steady deceleration of `decel` m/s2 stops it at the ground (+ a little), so the last metres are a soft flare.
@@ -246,6 +303,9 @@ static func _move_air(v: Vehicle, dt: float) -> void:
 	elif grounded and v.global_position.y > v.base_y + 0.08:          # the ground fell away under it (a roof edge): flying again
 		c.airborne = true
 	var gy := AircraftFlight.ground_y(v)                              # the finished terrain is a floor too, where its collider has not streamed in yet (the far mountains, a fast jet)
+	if VehicleManager.W137 and v.global_position.y < gy + 0.05 and AircraftFlight.water_under(v.global_position.x, v.global_position.z) != TerrainHeight.NO_WATER:
+		_ditch(v, gy)                                                  # w137 #10: the water is no floor to land on
+		return
 	if v.global_position.y < gy - 0.01:
 		if c.airborne:
 			c.hard = maxf(-c.vy, 0.0)
@@ -402,6 +462,12 @@ static func _keep_afloat(v: Vehicle, dt := 0.016) -> void:
 	var d0 := TerrainHeight.depth_at(p.x, p.z)
 	var d1 := TerrainHeight.depth_at(p.x + fwd.x * half, p.z + fwd.z * half)
 	var ok := d0 >= draft + MIN_DEPTH and d1 >= draft + MIN_DEPTH * 0.5
+	if VehicleManager.W137:
+		c.scrape_cd = maxf(c.scrape_cd - dt, 0.0)
+		if not ok:
+			_shoal(v, c, d0, d1, draft, fwd, dt)
+			return
+		c.beached = 0.0
 	if not ok:
 		if c.last_wet.is_finite():
 			if c.last_wet.distance_to(p) > 0.05:
@@ -427,6 +493,45 @@ static func _keep_afloat(v: Vehicle, dt := 0.016) -> void:
 	c.planing = lerpf(c.planing, smoothstep(0.35, 0.8, sp), 1.0 - exp(-2.5 * dt))
 	var target := c.wy - draft + c.planing * 0.22
 	v.global_position.y = lerpf(p.y, target, 1.0 - exp(-12.0 * dt)) if absf(p.y - target) < 2.5 else target
+
+
+## w137 #21 (docs/sprint/audit_w137/vehicles.md): a boat in shallow water was put back to its last deep spot in one frame (velocity x -0.2), with no word and no way onto the beach.
+## Now the shallows drag the hull progressively (the shallower under the bow, the harder), the keel scrapes (a sound, "TOO SHALLOW" once per landing), and on the sand it stops
+## where it is: it can still back off into the water, never drive further up the beach, never jump. The hero steps out onto the dry land next to it (VehicleManager._exit_point).
+const SHOAL_DRAG := 2.6                  ## 1/s of speed lost at the worst of the shallows
+const BEACH_DEPTH := 0.12                ## m of water under the bow below which the hull sits on the sand
+
+
+static func _shoal(v: Vehicle, c: State, d0: float, d1: float, draft: float, fwd: Vector3, dt: float) -> void:
+	var need := draft + MIN_DEPTH
+	var s0 := clampf((need - d0) / need, 0.0, 1.0)
+	var s1 := clampf((need * 0.5 + draft * 0.5 - d1) / need, 0.0, 1.0)
+	var sh := maxf(s0, s1)
+	var into := v.vel.dot(fwd)                                                    # + towards the bow (the shore when the bow is the shallow end)
+	var drag := 1.0 - exp(-SHOAL_DRAG * sh * dt)
+	v.vel -= Vector3(v.vel.x, 0.0, v.vel.z) * drag * 0.5
+	if d1 <= BEACH_DEPTH or d0 <= BEACH_DEPTH * 0.5:
+		c.beached = move_toward(c.beached, 1.0, dt * 2.0)
+		if into > 0.0 and d1 <= d0 + 0.02:
+			v.vel -= fwd * into                                                    # on the sand: no further up the beach (backing off is free)
+		elif into < 0.0 and d0 <= BEACH_DEPTH * 0.5 and d1 > d0:
+			v.vel -= fwd * into                                                    # reversing up the beach: stopped as well
+	else:
+		c.beached = move_toward(c.beached, 0.0, dt)
+	v.speed = v.vel.dot(v.forward())
+	if c.scrape_cd <= 0.0 and sh > 0.35 and absf(into) > 0.6:
+		c.scrape_cd = 2.5
+		c.groundings += 1
+		Sfx.play_at(&"impact_metal", v.global_position, -10.0)
+		Sfx.play_at(&"water_splash", v.global_position, -6.0)
+		if v.driver_is_player:
+			Game.say("TOO SHALLOW", 1.4)
+			FX.shake(0.15)
+	if d0 > 0.0:
+		var wy := WaterWorld.surface_y(v.global_position.x, v.global_position.z)
+		if wy != TerrainHeight.NO_WATER:
+			var gy := TerrainHeight.height_at(v.global_position.x, v.global_position.z)
+			v.global_position.y = lerpf(v.global_position.y, maxf(wy - draft * (1.0 - c.beached * 0.6), gy + 0.05), 1.0 - exp(-6.0 * dt))      # it rides up on the sand a little
 
 
 ## Sets the height of a boat that was just put at `v.global_position` (VehicleManager spawns and the tests): on the real water it floats at the surface, in the flooded quarter at the flood level.

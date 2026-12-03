@@ -266,7 +266,7 @@ func _physics_process(delta: float) -> void:
 	var kp := _keeper.global_position if is_instance_valid(_keeper) else Vector3.INF
 	if p.get(&"vehicle") == null and kp.is_finite() and Vector2(p.global_position.x - kp.x, p.global_position.z - kp.z).length() < REACH_BUY and absf(p.global_position.y - kp.y) < 1.5:
 		prompt_text = "BUY  %s" % str(_cur["title"])
-	if prompt_text != "" and Input.is_action_just_pressed(&"interact") and Game.state == &"play":
+	if prompt_text != "" and Input.is_action_just_pressed(&"interact") and Game.state == &"play" and UseRouter.owns(&"shop"):
 		var ig := InteriorGameplay.instance
 		if ig != null and is_instance_valid(ig.vendor_screen):
 			if ig.vendor_screen.open(VENDOR[_cur["kind"]]):

@@ -233,7 +233,12 @@ func _wake_fx(delta: float) -> void:
 
 
 ## A vehicle or the hero close to a moving car is hit.
+## w137 #15: the hull of every car of the train against the HULL of every vehicle (it tested the vehicle's centre only: a bus with its centre 3 m off the rail line went through), and the
+## road cars of the outskirts (RoadTraffic, MultiMesh) too.
 func _hit_check() -> void:
+	if VehicleManager.W137:
+		_hit_check_hulls()
+		return
 	var fwd := Vector3.ZERO
 	var vs: Array = []
 	if is_instance_valid(Game.vehicles) and Game.vehicles.get("list") != null:
@@ -254,6 +259,68 @@ func _hit_check() -> void:
 				(v as Vehicle).damage((v as Vehicle).max_hp * 1.4)
 				(v as Vehicle).vel = Vector3(fwd.x, 0.0, fwd.z) * speed() * 0.5 * float(lane_dir())
 				FX.shake(0.4)
+				return
+		if is_instance_valid(hero) and not (hero.get("vehicle") != null):
+			var lp2 := inv * hero.global_position
+			var on_train := lp2.y > TrainKit.FLOOR - 0.5
+			if not on_train and absf(lp2.x) < 2.2 and absf(lp2.z) < half_l and lp2.y > -1.2 and lp2.y < 2.0:
+				hits += 1
+				_hit_cd = 1.2
+				if hero.has_method(&"damage"):
+					hero.call(&"damage", 35.0, xf.origin)
+				if hero is CharacterBody3D:
+					var sideways := xf.basis.x * signf(lp2.x if absf(lp2.x) > 0.1 else 1.0)
+					(hero as CharacterBody3D).velocity += sideways * 9.0 + Vector3.UP * 5.0
+				return
+
+
+var road_hits := 0                       ## w137 #15: road cars (RoadTraffic) the train struck (tests)
+
+
+func _hit_check_hulls() -> void:
+	var vs: Array = []
+	if is_instance_valid(Game.vehicles) and Game.vehicles.get("list") != null:
+		vs = Game.vehicles.get("list")
+	var hero := Game.player as Node3D
+	for i in cars.size():
+		var xf := (cars[i]["root"] as Node3D).global_transform
+		var inv := xf.affine_inverse()
+		var half_l := float(cars[i]["len"]) * 0.5 + 0.8
+		var ax := xf.basis.z
+		var af := Vector2(ax.x, ax.z)
+		if af.length_squared() < 1e-6:
+			continue
+		af = af.normalized()
+		var fwd := xf.basis.z * (-1.0 if bool(cars[i]["flip"]) else 1.0)
+		var push := Vector3(fwd.x, 0.0, fwd.z) * speed() * 0.5 * float(lane_dir())
+		for v in vs:
+			if not is_instance_valid(v) or not (v as Vehicle).active or (v as Vehicle).dead or (v as Vehicle).is_aloft():
+				continue
+			var veh := v as Vehicle
+			var lp := inv * veh.global_position
+			if lp.y <= -1.0 or lp.y >= 3.5:
+				continue
+			var vf3 := veh.forward()
+			var vf := Vector2(vf3.x, vf3.z)
+			if vf.length_squared() < 1e-6:
+				continue
+			vf = vf.normalized()
+			var d := TrafficField.obb_depth(xf.origin.x, xf.origin.z, af.x, af.y, half_l, TrainKit.W * 0.5, veh.global_position.x, veh.global_position.z, vf.x, vf.y,
+					float(veh.spec["len"]) * 0.5, float(veh.spec["wid"]) * 0.5)
+			if d > 0.0:
+				hits += 1
+				_hit_cd = 0.8
+				veh.damage(veh.max_hp * 1.4)
+				veh.vel = push
+				FX.shake(0.4)
+				return
+		var rt := RoadTraffic.instance
+		if rt != null:
+			var k := rt.hit_by_box(xf.origin, af, half_l, TrainKit.W * 0.5, push)
+			if k >= 0:
+				hits += 1
+				road_hits += 1
+				_hit_cd = 0.8
 				return
 		if is_instance_valid(hero) and not (hero.get("vehicle") != null):
 			var lp2 := inv * hero.global_position
