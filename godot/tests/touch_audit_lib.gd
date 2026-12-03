@@ -232,6 +232,9 @@ func node_controls() -> Array[Dictionary]:
 		var r := c.get_global_rect()
 		if r.size.x < 1.0 or r.size.y < 1.0 or not Rect2(Vector2.ZERO, vp()).intersects(r):
 			continue
+		var seen := TouchButtons.seen_rect(c)                 # wave 137: a row a list has scrolled (partly) out of sight is not on screen: a finger reaches it by scrolling, never through the panel's edge
+		if seen.size.x < r.size.x - 1.0 or seen.size.y < r.size.y - 1.0:
+			continue
 		var label := ""
 		if c is Button:
 			label = (c as Button).text
@@ -268,8 +271,8 @@ func touch_controls() -> Array[Dictionary]:
 		if not tc.button_visible(b):
 			continue
 		var c := tc._button_center(b)
-		var r := float(b["r"]) * s * UiSettings.s_button_size                                    # what is drawn
-		var hr := maxf(float(b["r"]) * UiSettings.s_button_size, UiUtil.TOUCH_MIN * 0.5) * s * 1.15   # what answers (touch_down)
+		var r := tc.draw_radius(b)                                                             # what is drawn
+		var hr := tc.hit_radius(b)                                                             # what answers (touch_down)
 		out.append({"src": "touch", "id": String(b["action"]), "label": tc._label_of(b), "rect": Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), "hit": Rect2(c - Vector2(hr, hr), Vector2(hr, hr) * 2.0),
 			"layer": tc.layer, "kind": "disc", "centre": c, "r": r, "b": b})
 	var pc := tc._pause_center()
@@ -713,6 +716,11 @@ func press_hud_frame(ctx: String, skip: Array = []) -> Array[String]:
 		finger_up()
 		await frames(3)
 		var up_ok: bool = (not Input.is_action_pressed(action)) if uses_action else true
+		if uses_action and not up_ok and b["need"] in TouchControls.AIM_TOGGLE and tc.aim_latched:       # wave 137: AIM latches on a tap (the lift keeps it): the next tap is what lets it go
+			fast_tap(centre_of(c))
+			await frames(4)
+			await pframes(3)
+			up_ok = not Input.is_action_pressed(action) and not tc.aim_latched
 		await pframes(6)
 		var changed := during != before or play_sig() != before or Sfx.last_played != &""
 		var effect := "dead"

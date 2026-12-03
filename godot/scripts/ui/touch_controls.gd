@@ -54,7 +54,9 @@ const BUTTONS := [
 	{"action": &"more", "dx": 154.0, "dy": 118.0, "r": 41.0, "fs": 20, "label": "MORE", "need": &"more_btn", "fn": &"more", "top": true},
 	{"action": &"crouch", "dx": 62.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "CROUCH", "need": &"foot_ground", "side": &"left", "chip": true},
 	{"action": &"ability", "dx": 278.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "ABILITY", "need": &"quantum", "fn": &"wheel_ability", "side": &"left", "chip": true},
-	{"action": &"reload", "dx": 172.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "RELOAD", "need": &"reload_chip", "side": &"left", "chip": true},       # wave 119: an edge chip (the magazine also reloads by itself when empty)
+	{"action": &"reload", "dx": 172.0, "dy": 352.0, "r": 42.0, "fs": 18, "label": "RELOAD", "need": &"reload_chip", "side": &"left", "chip": true},       # wave 119: an edge chip (the magazine also reloads by itself when empty); w137-combat: in snake flight too
+	{"action": &"aim", "dx": 172.0, "dy": 452.0, "r": 42.0, "fs": 18, "label": "AIM", "need": &"foot_aim", "side": &"left", "chip": true},       # wave 137: AIM on the street, a chip for the LEFT thumb: a tap latches it (the scope stays up while the right thumb looks and fires), a second tap or a hold-and-release lets go; w137-combat: it is the street SCOPE of a scoped weapon
+	{"action": &"blink", "dx": 278.0, "dy": 452.0, "r": 42.0, "fs": 16, "label": "TELEPORT", "need": &"teleport", "ability": 0, "side": &"left", "chip": true},       # wave 137: QUANTUM TELEPORT, the title mechanic, one touch: hold = aim (drag the same finger to look), release = go; a tap throws / uses the beacon
 	{"action": &"horn", "dx": 62.0, "dy": 352.0, "r": 42.0, "fs": 20, "label": "HORN", "need": &"horn", "fn": &"horn", "side": &"left"},
 	{"action": &"veh_view", "dx": 168.0, "dy": 352.0, "r": 42.0, "fs": 20, "label": "VIEW", "need": &"view_ground", "side": &"left"},     # driving camera: chase / far / hood
 	{"action": &"veh_view", "dx": 382.0, "dy": 118.0, "r": 42.0, "fs": 18, "label": "VIEW", "need": &"view_air", "top": true, "chip": true},       # an aircraft: the flight instruments stand where the left row is; w126-air: a top chip beside ARMS (the MID slot is FLARE: the owner's circle count holds)
@@ -80,19 +82,20 @@ const BUTTONS := [
 	{"action": &"ammo_type", "dx": 268.0, "dy": 118.0, "r": 44.0, "fs": 18, "label": "ARMS", "need": &"arms_cycle", "top": true, "chip": true},       # w126-air: where WEAPON sits on foot: the next arm of the aircraft (ROCKET -> MISSILE -> BOMB ...)
 	{"action": &"arms_next", "dx": 268.0, "dy": 118.0, "r": 44.0, "fs": 18, "label": "ARMS", "need": &"tank_arms", "top": true, "chip": true},       # w127-arms: the next arm of a military vehicle (COAX -> ROOF MG -> ATGM ...)
 	{"action": &"flare", "dx": 305.0, "dy": 270.0, "r": 48.0, "fs": 22, "label": "SMOKE", "need": &"smoke"},       # w127-arms: the MID slot in a tank: the smoke launchers (TankArms)
+	{"action": &"sprint", "dx": 500.0, "dy": 105.0, "r": 52.0, "fs": 22, "label": "NITRO", "need": &"nitro"},       # w137 #3: the FAR slot of a car / boat / bike: the nitro (the ring is the tank); a full push of the stick no longer fires it
 ]
 ## The modes a `need` can show in (the sets of the table above). Two buttons that share no mode are never on screen together and may share a slot.
 const ALL_MODES: Array[StringName] = [&"foot", &"flight", &"interior", &"car", &"boat", &"tank", &"air"]
 const ON_FOOT: Array[StringName] = [&"foot", &"flight", &"interior"]
 const DRIVEN: Array[StringName] = [&"car", &"boat", &"tank", &"air"]
 const NEED_MODES := {
-	&"fire": [&"foot", &"flight", &"interior", &"tank", &"air"], &"car_fire": [&"car", &"boat"], &"pedals": [&"car", &"boat"], &"foot": ON_FOOT, &"aim_btn": [&"flight", &"interior"], &"reload_chip": [&"foot", &"interior"], &"blast": [&"foot"], &"arms2": [&"tank", &"air"],
+	&"fire": [&"foot", &"flight", &"interior", &"tank", &"air"], &"car_fire": [&"car", &"boat"], &"pedals": [&"car", &"boat"], &"foot": ON_FOOT, &"aim_btn": [&"flight", &"interior"], &"foot_aim": [&"foot"], &"teleport": [&"foot", &"interior"], &"reload_chip": [&"foot", &"flight", &"interior"], &"blast": [&"foot"], &"arms2": [&"tank", &"air"],
 	&"jump": [&"foot", &"flight", &"interior", &"tank", &"air"], &"handbrake": [&"car"], &"snake": [&"foot", &"flight"], &"zip": [&"foot"], &"fly": [&"foot"], &"land": [&"flight"],
 	&"down": [&"flight", &"air"], &"vehicle": [&"foot", &"interior", &"car", &"boat", &"tank", &"air"], &"interior": [&"interior"], &"use_in": [&"interior"], &"weapon": ON_FOOT, &"quantum": ON_FOOT,
 	&"foot_ground": [&"foot", &"interior"], &"horn": [&"car"], &"view_ground": [&"car", &"boat", &"tank"], &"view_air": [&"air"], &"shell": [&"tank"],
 	&"more": ON_FOOT, &"more_gadget": ON_FOOT, &"more_ammo": ON_FOOT, &"more_c4": ON_FOOT, &"more_ult": ON_FOOT, &"more_companion": ON_FOOT, &"more_garage": [&"foot", &"flight"],
 	&"grab": ON_FOOT, &"garage_open": DRIVEN, &"radio": DRIVEN, &"drive_more": DRIVEN, &"flare": [&"air"], &"arms_cycle": [&"air"],
-	&"tank_arms": [&"tank"], &"smoke": [&"tank"],
+	&"tank_arms": [&"tank"], &"smoke": [&"tank"], &"nitro": [&"car", &"boat"],
 }
 
 
@@ -128,7 +131,15 @@ const SNAKE_ABILITIES := [
 ]
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_forward", &"move_back", &"sprint"]
 const TIER_NAMES: Array[String] = ["LOW", "MED", "HIGH"]
-const LONG_PRESS := 0.6             ## seconds: holding the FPS box this long toggles the error panel (a short tap cycles the graphics tier)
+const LONG_PRESS := 0.6             ## seconds: a finger held STILL on the FPS corner this long shows the readout, then the panel (TEST MENU in test mode), then hides both
+const WHEEL_DWELL := 0.45           ## seconds on the QUANTUM TELEPORT disc of the open wheel before the finger takes it (hold to aim)
+const AIM_TAP := 0.3                ## seconds: a press on AIM shorter than this (and not a look drag) is a tap, it latches AIM; a longer press aims while it is held
+const AIM_TOGGLE: Array[StringName] = [&"foot_aim", &"aim_btn"]       ## the AIM buttons a tap latches (ROCKET in a tank or an aircraft presses the same action and is a plain hold)
+const DRAG_TAP := 24.0              ## base px a finger may travel and still be a tap
+## Wave 137: a finger that is still down when the game comes back to play (pause, a cutscene, a card) has these actions again; a one-shot action (ENTER, JUMP, SWING) is not pressed a second time.
+const RESUME_ACTIONS: Array[StringName] = [&"fire", &"move_forward", &"move_back", &"look_back"]
+## The QUANTUM TELEPORT disc of the ABILITY wheel under a finger that stays down: the same hold as the TELEPORT chip (aim, drag to look, release = go).
+const WHEEL_BLINK := {"action": &"blink", "need": &"wheel_hold", "r": 42.0, "dx": 0.0, "dy": 0.0, "label": "TELEPORT"}
 const GRAB_SHOW := 6.0              ## metres: an enemy or a car this close in front shows GRAB
 const GRAB_SHOW_PROP := 3.5
 const PULSE := 0.14                ## seconds a wheel pick holds its action
@@ -153,6 +164,10 @@ var _stick_origin := Vector2.ZERO
 var _stick_pos := Vector2.ZERO
 var _look_id := -1
 var _held := {}                     ## finger index -> button dictionary
+var aim_latched := false            ## wave 137: AIM was tapped: the aim action stays pressed (scope up, ADS spread and sensitivity) until the next tap on AIM
+var _aim_tap := {}                  ## finger index on a latching AIM button -> [press msec, press position, AIM was latched before, the finger dragged]
+static var aim_shown := false       ## an AIM button that latches is on the screen now (FirstUse: the AIM hint waits for it)
+static var pause_tap_frame := -1    ## Engine.get_process_frames() of the last finger on PAUSE (Hud.tap ignores a press of that frame: it is the press that opened the menu)
 var _perf_text := ""
 var _copied_t := 0.0                ## seconds the COPY REPORT button shows COPIED
 var _perf_t := 0.0
@@ -168,6 +183,7 @@ static var CRITIC_OLD := OS.get_environment("W119C_OLD") == "1"     ## w119-crit
 const SLOT_SETTLE := 0.25           ## seconds a new ENTER / BLAST choice must hold before the slot changes (traffic in reach flipped it under the thumb: an ENTER tap threw a snake)
 const SLOT_BLAST_KEEP := 2.5        ## seconds after a snake throw the slot stays SNAKE BLAST (a passing car took the button between two throws)
 var _use_t := 0.0
+var _shown_use: StringName = &""   ## w137 #11: the UseRouter target whose word the USE button showed at its last draw
 var _swap_finger := -1              ## the finger on SWAP, or -1
 var _swap_held := 0.0
 var _swap_from := Vector2.ZERO
@@ -175,23 +191,22 @@ var _wheel_finger := -1             ## the finger dragging a wheel open from its
 var _wheel_held := 0.0
 var _wheel_from_pos := Vector2.ZERO
 var _wheel_moved := false
+var _wheel_dwell := 0.0             ## seconds the dragging finger has rested on the QUANTUM TELEPORT disc
 var _pulse_action: StringName = &""   ## the action a wheel pick holds pressed for PULSE seconds
 var _pulse_t := 0.0
 var _grab_near := false             ## something to GRAB is in front of the hero
 var _grab_t := 0.0
 var _swap_pulse := 0.0              ## seconds the swap action stays pressed after a tap
-var _perf_finger := -1              ## the finger held on the FPS box, or -1
-var _perf_held := 0.0
-var _hot_finger := -1               ## the finger held on the hidden readout's corner (it still drives the stick or the look, the readout only listens)
+var _hot_finger := -1               ## the finger held on the readout's corner, shown or hidden (it still drives the stick or the look, the readout only listens); never a finger that pressed a button
 var _hot_held := 0.0
 var _hot_from := Vector2.ZERO
+var _hot_tap := false               ## the press went down on the SHOWN readout: its lift cycles the tier
 var _was_driving := false
-var _perf_long := false             ## the current press already toggled the panel (so its release does not cycle the tier)
 ## Wave 116 touch audit: a tap that goes down and up inside ONE rendered frame (a quick thumb at the 13 to 30 FPS the owner measured: both events arrive in the same input flush)
 ## pressed and released its action before any physics tick ran, so everything that polls Input.is_action_pressed (SNAKE, FLY / LAND, FIRE, the vehicle weapons) never saw it:
 ## the button did nothing. The release of such a tap now waits until one physics tick and one process frame have seen the action down. false = the old behaviour (tests).
 static var hold_fast_taps := true
-var _chip_box := StyleBoxFlat.new()
+static var _chip_tex: Texture2D
 static var door_air_fix := true               ## w118 critic: false = the old door label (EXIT while flying, where it cannot work)
 var _press_at := {}                 ## finger index -> [physics frame, process frame] of the press
 var _late := {}                     ## action -> [physics frame, process frame]: releases that wait for the game to see the press
@@ -216,7 +231,7 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_canvas)
 	_canvas.draw.connect(_draw_ui)
-	Game.state_changed.connect(func(_s: StringName) -> void: release_all())
+	Game.state_changed.connect(_on_state)
 	var ms := MapScreen.new()                       # H3: tracks discovered cells even while closed; opened by a minimap tap or key M
 	ms.name = "MapScreen"
 	add_child(ms)
@@ -290,6 +305,16 @@ func _process(delta: float) -> void:
 			_open_wheel(&"weapon", f, _swap_from)
 	if _wheel_finger != -1:
 		_wheel_held += delta / maxf(Engine.time_scale, 0.05)
+		# wave 137 (controls audit 4): the thumb that opened ABILITY and RESTS on the QUANTUM TELEPORT disc takes it: the wheel closes, blink is held by that finger, the finger
+		# looks, the lift teleports (one gesture: press ABILITY, slide, hold, aim, let go). A slide across the disc on the way to another one is not a rest.
+		var on_tp := wheel.is_open and wheel.kind == &"ability" and wheel.sel >= 0 and wheel.item_id(wheel.sel) == &"blink" and _wheel_moved
+		_wheel_dwell = _wheel_dwell + delta / maxf(Engine.time_scale, 0.05) if on_tp else 0.0
+		if _wheel_dwell >= WHEEL_DWELL:
+			var wf := _wheel_finger
+			_wheel_finger = -1
+			_wheel_dwell = 0.0
+			_wheel_pick(wheel.sel, wf)
+			wheel.close()
 	if _pulse_t > 0.0:
 		_pulse_t -= delta
 		if _pulse_t <= 0.0 and _pulse_action != &"":
@@ -303,23 +328,26 @@ func _process(delta: float) -> void:
 	if _grab_t <= 0.0:
 		_grab_t = 0.25
 		_grab_near = _grab_in_front()
+	var aim_btn := _aim_toggle_shown()
+	aim_shown = controls_on and aim_btn
+	if aim_latched and not aim_btn:       # the hero got into a car, took off or walked through a door: the latch never follows him into another set of buttons (aim is ROCKET in a tank)
+		_unlatch_aim()
 	if _hot_finger != -1:
 		_hot_held += delta / maxf(Engine.time_scale, 0.05)
-		if _hot_held >= LONG_PRESS and not perf_shown and Game.state == &"play":
-			_hot_finger = -1
-			show_perf(true)
-	if _perf_finger != -1 and not _perf_long:
-		_perf_held += delta / maxf(Engine.time_scale, 0.05)
-		if _perf_held >= LONG_PRESS:
-			_perf_long = true
-			var menu := get_tree().get_first_node_in_group(&"test_menu") if TestMode.available() else null
-			if errors_on:
-				errors_on = false                        # the panel is open: this press closes it and the readout
-				show_perf(false)
-			elif menu != null:
-				menu.call(&"open")                       # test mode: the TEST MENU (it has the error panel switch); a release build keeps the error panel
+		if _hot_held >= LONG_PRESS:
+			_hot_finger = -1                             # one step for one press
+			if not perf_shown:
+				if Game.state == &"play":
+					show_perf(true)
 			else:
-				errors_on = true
+				var menu := get_tree().get_first_node_in_group(&"test_menu") if TestMode.available() else null
+				if errors_on:
+					errors_on = false                        # the panel is open: this press closes it and the readout
+					show_perf(false)
+				elif menu != null:
+					menu.call(&"open")                       # test mode: the TEST MENU (it has the error panel switch); a release build keeps the error panel
+				else:
+					errors_on = true
 			_canvas.queue_redraw()
 	_win_t += delta
 	_win_n += 1
@@ -338,7 +366,10 @@ func _process(delta: float) -> void:
 	_use_t -= delta
 	if _use_t <= 0.0:
 		_use_t = 0.15
-		_use_near = _vehicle_in_reach() or InteriorGameplay.prompt != "" or RideUse.prompt() != "" or ShopFronts.prompt() != ""       # w122-shops: BUY beside a shopkeeper
+		if _router_on() and not InteriorGameplay.active:
+			_use_near = UseRouter.target() != &""            # w137 #12: the slot shows ENTER / GO IN / SIT ... exactly when a USE press does something (one decision, UseRouter)
+		else:
+			_use_near = _vehicle_in_reach() or InteriorGameplay.prompt != "" or RideUse.prompt() != "" or ShopFronts.prompt() != ""       # w122-shops: BUY beside a shopkeeper
 	_settle_slot(delta)
 	_redraw_t -= delta
 	if Game.state == &"play" or Game.state == &"paused" or _last_state == &"play" or _last_state == &"paused":
@@ -368,9 +399,54 @@ func _settle_slot(delta: float) -> void:
 			_canvas.queue_redraw()
 
 
-## Lets go of every action this layer pressed (state changes, exit, tests).
-func release_all() -> void:
+## Wave 137: the game left play (pause, a cutscene, a reward card) or came back. Leaving lets go of every ACTION but keeps which finger is the stick, the look finger and the
+## finger on a button: the old code forgot them, so a thumb that never left the glass steered and fired nothing until it was lifted ("the joystick stopped").
+func _on_state(st: StringName) -> void:
+	if st != &"play":
+		release_all(true)
+		return
+	for b: Dictionary in _held.values():
+		if b["action"] in RESUME_ACTIONS:
+			Input.action_press(b["action"])
+	if _stick_id != -1:
+		_apply_stick()
+
+
+## Forgets finger `id` (it went down again, so whatever it held before was lifted without a touch-up reaching this layer).
+func _forget(id: int) -> void:
+	if id == _stick_id:
+		_stick_id = -1
+	if id == _look_id:
+		_look_id = -1
+	if _held.has(id):
+		var act: StringName = (_held[id] as Dictionary)["action"]
+		_held.erase(id)
+		_press_at.erase(id)
+		_aim_tap.erase(id)
+		if not _action_held(act):
+			Input.action_release(act)
+
+
+func _unlatch_aim() -> void:
+	aim_latched = false
+	if not _action_held(&"aim"):
+		Input.action_release(&"aim")
+	if _canvas != null:
+		_canvas.queue_redraw()
+
+
+## A latching AIM button is on screen (the chip on the street, the AIM circle indoors and in snake flight).
+func _aim_toggle_shown() -> bool:
+	for b: Dictionary in BUTTONS:
+		if b["need"] in AIM_TOGGLE and button_visible(b):
+			return true
+	return false
+
+
+## Lets go of every action this layer pressed (exit, focus loss, a controller, tests). `keep_fingers` (a state change): the fingers keep their roles, see _on_state.
+func release_all(keep_fingers := false) -> void:
 	_swap_finger = -1
+	aim_latched = false
 	for a: StringName in MOVE_ACTIONS:
 		Input.action_release(a)
 	for b: Dictionary in BUTTONS:
@@ -382,14 +458,19 @@ func release_all() -> void:
 	wheel.close()
 	_wheel_finger = -1
 	_swap_pulse = 0.0
+	_late.clear()
+	_aim_tap.clear()
+	_hot_finger = -1
+	if keep_fingers:
+		for f: int in _held.keys():                       # a finger on a one-shot button (ENTER, JUMP, SWING) has nothing to come back to
+			if not ((_held[f] as Dictionary)["action"] in RESUME_ACTIONS):
+				_held.erase(f)
+				_press_at.erase(f)
+		return
 	_held.clear()
 	_press_at.clear()
-	_late.clear()
 	_stick_id = -1
 	_look_id = -1
-	_perf_finger = -1
-	_perf_long = false
-	_hot_finger = -1
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -412,14 +493,15 @@ func _input(event: InputEvent) -> void:
 		touch_move(d.index, d.position, d.relative)
 
 
+const PRESS_TICK_MS := 18         ## the haptic tick of a touch button press
+var press_ticks := 0               ## button presses that asked for the tick (tests)
+
+
 func touch_down(id: int, pos: Vector2) -> void:
-	if not perf_visible() and perf_on and controls_on and Game.state == &"play" and _perf_box().has_point(pos):
-		_hot_finger = id                                # hidden readout: a long hold here shows it (the press is NOT taken, the finger keeps playing)
-		_hot_held = 0.0
-		_hot_from = pos
+	_forget(id)
 	if controls_on and Game.is_playing() and wheel.is_open and wheel.sticky:       # a wheel a tap left open: a disc picks, anything else closes it (and is not a stick or look touch)
 		var wi := wheel.hit(pos)                                        # (before the FPS box: wave 118, the ring may stand over it and a tap on a disc cycled the graphics tier)
-		if wi >= 0 and _wheel_pick(wi):
+		if wi >= 0 and _wheel_pick(wi, id):
 			return                                                      # a class ring (WeaponWheel.ring_items) took its place: the wheel stays open
 		wheel.close()
 		return
@@ -429,60 +511,31 @@ func touch_down(id: int, pos: Vector2) -> void:
 			_copied_t = 2.0
 			(po as PerfOverlay).copy_report()
 		return
-	if perf_visible() and _perf_box().has_point(pos):
-		_perf_finger = id                               # decided on release: a tap cycles the tier, a long press toggles the error panel
-		_perf_held = 0.0
-		_perf_long = false
-		return
-	if not controls_on or not Game.is_playing():
-		return
-	if pos.distance_to(_pause_center()) <= PAUSE_R * _scale() * 1.3:
+	var live := controls_on and Game.is_playing()
+	if live and pos.distance_to(_pause_center()) <= PAUSE_R * _scale() * 1.3:
+		pause_tap_frame = Engine.get_process_frames()
+		get_viewport().set_input_as_handled()                           # wave 137: the press is PAUSE's alone (Hud saw the same press with the pause menu already up)
 		pause_requested.emit()
 		return
-	var mm := _minimap_rect()
-	if mm.has_point(pos):                                              # H3: a tap on the minimap opens the full map
+	if live and not wheel.is_open:
+		var hit := button_under(pos)                                    # the buttons first: before the minimap (LEFT HAND put MORE on it and a tap opened the map) and before the FPS corner
+		if not hit.is_empty():
+			_press_button(hit, id, pos)
+			return
+	if live and _minimap_rect().has_point(pos):                         # H3: a tap on the minimap opens the full map
+		get_viewport().set_input_as_handled()
 		Sfx.play(&"ui_tap")
 		open_map()
 		return
-	for b: Dictionary in BUTTONS:
-		if button_visible(b) and not wheel.is_open and pos.distance_to(_button_center(b)) <= maxf(float(b["r"]) * UiSettings.s_button_size, UiUtil.TOUCH_MIN * 0.5) * _scale() * 1.15:
-			if b.get("fn", &"") == &"wheel_ability":                   # ABILITY: press opens the wheel, drag and release picks, a quick tap leaves it open
-				_open_wheel(&"ability", id, pos)
-				return
-			if b.has("fn"):                                            # CALL CAR / GARAGE / MORE: one tap, no action press
-				if b["fn"] != &"horn":
-					Sfx.play(&"ui_tap")
-				if b["fn"] == &"skip":
-					get_parent().call(&"skip_set_piece")
-				elif b["fn"] == &"more":
-					more_open = not more_open
-				elif b["fn"] == &"horn":
-					horn()
-				elif b["fn"] == &"ally_hold":
-					Companion.current.command(&"hold")
-				elif b["fn"] == &"ally_attack":
-					Companion.current.command(&"attack")
-				elif b["fn"] == &"summon":
-					CallIn.toggle()                          # wave 118 (w118-armour): the CALL-IN list: CAR (garage car or hover-bike, VehicleManager.summon_any), TANK, HELICOPTER, PLANE
-				else:
-					_open_garage()
-				return
-			if b.get("call", false):                                   # RADIO: one tap = Game.vehicles.radio.cycle() (no action press, so the key path cannot double-cycle)
-				Game.vehicles.radio.cycle()
-				Sfx.play(&"ui_tap")
-				return
-			if b["action"] == &"swap":                                 # a tap cycles (on release), a hold opens the wheel
-				_swap_finger = id
-				_swap_held = 0.0
-				_swap_from = pos
-				return
-			_held[id] = b
-			_press_at[id] = [Engine.get_physics_frames(), Engine.get_process_frames()]
-			_late.erase(b["action"])
-			Input.action_press(b["action"])
-			if b["action"] == &"interact":
-				Sfx.play(&"ui_tap")                                    # USE (enter / exit a car) answers with a soft tap
-			return
+	if perf_on and (perf_visible() or (controls_on and Game.state == &"play")) and _perf_box().has_point(pos):
+		_hot_finger = id                                # the FPS corner: a long STILL hold steps the readout (the press is NOT taken, the finger keeps playing). Wave 137: only a press that hit no button arms it
+		_hot_held = 0.0
+		_hot_from = pos
+		_hot_tap = perf_visible()
+		if _hot_tap:
+			return                                      # the readout is up: the press is its own (a short tap cycles the tier, as before; no button's answering area reaches the strip and a button wins the press: audit 5)
+	if not live:
+		return
 	var stick_side := pos.x > _vp_size().x * 0.58 if UiSettings.s_left_hand else pos.x < _vp_size().x * 0.42
 	if stick_side and _stick_id == -1:
 		_stick_id = id
@@ -490,6 +543,75 @@ func touch_down(id: int, pos: Vector2) -> void:
 		_stick_pos = pos
 	elif _look_id == -1:
 		_look_id = id
+
+
+## The visible button a finger at `pos` means, {} for none. Wave 137: of all the buttons whose answering circle holds the finger it is the one whose DRAWN edge is nearest
+## (the first row of the table used to win: FIRE took the rim of JUMP at BUTTONS 140%, GADGET the lower edge of ULT).
+func button_under(pos: Vector2) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for b: Dictionary in BUTTONS:
+		if not button_visible(b):
+			continue
+		var d := pos.distance_to(_button_center(b))
+		if d <= hit_radius(b) and d - draw_radius(b) < best_d:
+			best = b
+			best_d = d - draw_radius(b)
+	return best
+
+
+func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
+	if b.get("action", &"") != &"fire":                        # w137-audio A14: a glass button has no travel: a very short tick says the press landed (FIRE kicks with every shot already)
+		press_ticks += 1
+		UiSettings.buzz(PRESS_TICK_MS)
+	if b.get("fn", &"") == &"wheel_ability":                   # ABILITY: press opens the wheel, drag and release picks, a quick tap leaves it open
+		_open_wheel(&"ability", id, pos)
+		return
+	if b.has("fn"):                                            # CALL CAR / GARAGE / MORE: one tap, no action press
+		if b["fn"] != &"horn":
+			Sfx.play(&"ui_tap")
+		if b["fn"] == &"skip":
+			get_parent().call(&"skip_set_piece")
+		elif b["fn"] == &"more":
+			more_open = not more_open
+		elif b["fn"] == &"horn":
+			horn()
+		elif b["fn"] == &"ally_hold":
+			Companion.current.command(&"hold")
+		elif b["fn"] == &"ally_attack":
+			Companion.current.command(&"attack")
+		elif b["fn"] == &"summon":
+			CallIn.toggle()                          # wave 118 (w118-armour): the CALL-IN list: CAR (garage car or hover-bike, VehicleManager.summon_any), TANK, HELICOPTER, PLANE
+		else:
+			_open_garage()
+		return
+	if b.get("call", false):                                   # RADIO: one tap = Game.vehicles.radio.cycle() (no action press, so the key path cannot double-cycle)
+		Game.vehicles.radio.cycle()
+		Sfx.play(&"ui_tap")
+		return
+	if b["action"] == &"swap":                                 # a tap cycles (on release), a hold opens the wheel
+		_swap_finger = id
+		_swap_held = 0.0
+		_swap_from = pos
+		return
+	if b["need"] in AIM_TOGGLE:
+		_aim_tap[id] = [Time.get_ticks_msec(), pos, aim_latched, false]
+	_held[id] = b
+	_press_at[id] = [Engine.get_physics_frames(), Engine.get_process_frames()]
+	_late.erase(b["action"])
+	Input.action_press(b["action"])
+	if b["action"] == &"interact":
+		Sfx.play(&"ui_tap")                                    # USE (enter / exit a car) answers with a soft tap
+		if _router_on() and not _driving() and not InteriorGameplay.active:
+			UseRouter.lock_to(_shown_use if _shown_use != &"" else UseRouter.target())       # w137 #11: the press does what the button showed when the finger went down
+
+
+## Wave 137: the camera turns from a finger that holds one of these (it always did for FIRE, SWING, ZIP and FLY): AIM (a held AIM froze the view: aim, adjust, shoot needed a third
+## thumb), ROCKET, the TELEPORT hold (the look IS the aim), and the held UP / DOWN of a flight.
+func _looks(b: Dictionary) -> bool:
+	if b["action"] in [&"fire", &"snake", &"snake_zip", &"fly", &"aim", &"blink"]:
+		return true
+	return b["need"] == &"down" or (b["action"] == &"jump" and (_flying() or (_driving() and _craft_class() in [&"heli", &"plane"])))
 
 
 func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
@@ -500,10 +622,13 @@ func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
 		if pos.distance_to(_wheel_from_pos) > 24.0 * _scale():
 			_wheel_moved = true
 		return
+	if _aim_tap.has(id) and pos.distance_to((_aim_tap[id] as Array)[1]) > DRAG_TAP * _scale():
+		(_aim_tap[id] as Array)[3] = true               # a look drag from AIM is a hold, not a tap
 	if id == _stick_id:
 		_stick_pos = pos
-		_apply_stick()
-	elif id == _look_id or (_held.has(id) and (_held[id] as Dictionary)["action"] in [&"fire", &"snake", &"snake_zip", &"fly"]):       # the camera also turns from a finger that holds FIRE or SNAKE: swing and steer with one thumb
+		if Game.is_playing():
+			_apply_stick()
+	elif id == _look_id or (_held.has(id) and _looks(_held[id])):       # the camera also turns from a finger that holds FIRE or SNAKE: swing and steer with one thumb
 		_look(rel)
 
 
@@ -511,6 +636,12 @@ func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
 func touch_up(id: int, keep_fast := false) -> void:
 	if id == _hot_finger:
 		_hot_finger = -1
+		if _hot_tap:                                    # a short tap on the SHOWN readout: the next graphics tier (a long press already took the finger away: _process)
+			_hot_tap = false
+			if perf_tap_cycles():                       # w137 (ui #11): only a developer's build cycles the tier; a player's stray tap changed the graphics, unsaved
+				Game.set_tier_index((Game.tier_index() + 1) % 4)
+				_perf_t = 0.0
+			return
 	if id == _wheel_finger:
 		_wheel_finger = -1
 		if wheel.is_open:
@@ -527,19 +658,19 @@ func touch_up(id: int, keep_fast := false) -> void:
 		Input.action_press(&"swap")
 		_swap_pulse = 0.12
 		return
-	if id == _perf_finger:
-		_perf_finger = -1
-		if not _perf_long:
-			Game.set_tier_index((Game.tier_index() + 1) % 4)
-			_perf_t = 0.0
-		_perf_long = false
-		return
 	if id == _stick_id:
 		_stick_id = -1
 		_stick_pos = _stick_origin
-		_apply_stick()
+		if Game.is_playing():
+			_apply_stick()
 	if id == _look_id:
 		_look_id = -1
+	if _aim_tap.has(id):                                 # AIM: a tap flips the latch, a hold (or a look drag from it) aims only while it lasts
+		var at0: Array = _aim_tap[id]
+		_aim_tap.erase(id)
+		var tapped := not bool(at0[3]) and float(Time.get_ticks_msec() - int(at0[0])) < AIM_TAP * 1000.0
+		aim_latched = tapped and not bool(at0[2]) and Game.is_playing()
+		_canvas.queue_redraw()
 	if _held.has(id):
 		var act: StringName = (_held[id] as Dictionary)["action"]
 		var at: Array = _press_at.get(id, [-1, -1])
@@ -555,6 +686,8 @@ func touch_up(id: int, keep_fast := false) -> void:
 
 ## True while another finger still holds a button of the same action.
 func _action_held(act: StringName) -> bool:
+	if act == &"aim" and aim_latched:
+		return true
 	for b: Dictionary in _held.values():
 		if b["action"] == act:
 			return true
@@ -586,7 +719,7 @@ func _apply_stick() -> void:
 	_press(&"move_left", maxf(-v.x, 0.0))
 	_press(&"move_back", maxf(v.y, 0.0))
 	_press(&"move_forward", maxf(-v.y, 0.0))
-	_press(&"sprint", 1.0 if v.length() >= SPRINT_AT else 0.0)
+	_press(&"sprint", 1.0 if v.length() >= SPRINT_AT and not (VehicleManager.W137 and _driving()) else 0.0)       # w137 #3: driving, a full push is a hard turn, not the nitro (the NITRO button is)
 
 
 func _press(action: StringName, strength: float) -> void:
@@ -698,8 +831,14 @@ func button_visible(b: Dictionary) -> bool:
 			return is_instance_valid(Game.player) and not _driving()
 		&"aim_btn":          # the AIM circle: snake flight and indoors
 			return is_instance_valid(Game.player) and not _driving() and (_flying() or InteriorGameplay.active)
-		&"reload_chip":      # the RELOAD chip: on foot, not in snake flight
-			return is_instance_valid(Game.player) and not _driving() and not _flying()
+		&"foot_aim":         # wave 137: the AIM chip, on the street (indoors and in snake flight AIM is a circle of its own). A default play frame stays at its 16 controls
+			                 # (tests/test_hud_declutter.gd): the chip comes with a SCOPED weapon in hand (the one that could not be aimed at all), or always when the player asks (AIM BUTTON ALWAYS)
+			return is_instance_valid(Game.player) and not _driving() and not _flying() and not InteriorGameplay.active and (UiSettings.s_touch_aim or aim_latched or scoped())
+		&"teleport":         # wave 137: the QUANTUM TELEPORT chip of its own, when the player asks for it (TELEPORT BUTTON ON; else the ABILITY wheel: a finger kept on its disc aims).
+			                 # On foot, with the quantum module; in snake flight the wheel keeps it (a held chip there would teleport the hero out of his flight)
+			return UiSettings.s_touch_teleport and is_instance_valid(Game.player) and Game.player.get("quantum") != null and not _driving() and not _flying()
+		&"reload_chip":      # the RELOAD chip: on foot and in snake flight (w137-combat: FIRE and AIM show in flight, a half magazine could not be topped up there)
+			return is_instance_valid(Game.player) and not _driving()
 		&"blast":            # the context slot with nothing in reach: SNAKE BLAST
 			return is_instance_valid(Game.player) and not _driving() and not _flying() and not _slot_enter and InputMap.has_action(&"snake_blast") \
 					and Game.player.get("snake") != null and (Game.player.get("snake") as SnakeTraversal).button_shown()
@@ -715,14 +854,68 @@ func button_visible(b: Dictionary) -> bool:
 			return hud != null and hud.has_method(&"skip_available") and bool(hud.call(&"skip_available"))
 		&"radio":
 			return more_open and is_instance_valid(Game.vehicles) and Game.vehicles.get("radio") != null and _driving()
+		&"nitro":            # w137 #3: everything with wheels or a hull that has a nitro tank (not the aircraft or a tank)
+			return VehicleManager.W137 and is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane", &"tank"])
 	return true
 
 
-## The label a button shows: USE reads ENTER on foot and EXIT in a car.
+## Wave 137 (controls audit 8): the action of the button the hint or the training step on screen names, &"" for none (FirstUse.button, Tutorial.button).
+static func hint_action() -> StringName:
+	if not is_instance_valid(Game.story):
+		return &""
+	var tut: Object = Game.story.get(&"tutorial")
+	if tut != null and tut.call(&"button") != &"":
+		return tut.call(&"button")
+	var fu: Object = Game.story.get(&"first_use")
+	return fu.call(&"button") if fu != null else &""
+
+
+## The edge chip's plate: a dark translucent rounded rectangle with a bright rim, white so that modulate tints it (the shape the StyleBoxFlat of wave 119 drew: 2.24 r by 2 r,
+## corners of 0.32 of the height, a 2 px rim). Canvas rectangles of one texture batch into one draw call.
+static func chip_sprite() -> Texture2D:
+	if _chip_tex != null:
+		return _chip_tex
+	var w := 144
+	var hgt := 128
+	var img := Image.create(w, hgt, false, Image.FORMAT_RGBA8)
+	var half := Vector2(w, hgt) * 0.5
+	var rad := float(hgt) * 0.32
+	var rim_w := 3.2
+	for y in hgt:
+		for x in w:
+			var q := (Vector2(x + 0.5, y + 0.5) - half).abs() - (half - Vector2(rad, rad))
+			var d := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - rad      # signed distance to the rounded edge: 0 on it, negative inside
+			var inside := clampf(0.5 - d, 0.0, 1.0)
+			var rim := clampf(0.5 - d, 0.0, 1.0) * clampf(d + rim_w + 0.5, 0.0, 1.0)
+			img.set_pixel(x, y, Color(0.05, 0.1, 0.16, 0.74 * inside).lerp(Color(1, 1, 1, 1.0), rim))
+	_chip_tex = ImageTexture.create_from_image(img)
+	return _chip_tex
+
+
+## The weapon in hand is a scoped one (its aimed view is the lens of ScopeView): on the street it has the AIM chip.
+static func scoped() -> bool:
+	if not is_instance_valid(Game.player):
+		return false
+	var rig := Game.player.get("camera_rig") as CameraRig
+	return rig != null and rig.ads_fov <= ScopeView.SCOPED_FOV
+
+
+## The label a button shows, in the active language (w137: the whole touch layer drew English whatever OPTIONS > LANGUAGE said).
 func _label_of(b: Dictionary) -> String:
+	return Tr.t_count(label_en(b))
+
+
+## The English label of a button: USE reads ENTER on foot and EXIT in a car. DYNAMIC_LABELS lists every word this can return beside the table's own labels.
+const DYNAMIC_LABELS: Array[String] = ["USE", "BUY", "LAND FIRST", "EXIT", "ENTER", "JAMMED", "NO ANCHOR", "UP", "BRAKE", "HAND BRAKE", "SKIP STEP", "FLY", "LAND", "LET GO", "CLIMB", "BOOST", "SWING",
+	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "SMOKE", "FLARE", "COPIED", "SEND REPORT"]
+
+
+func label_en(b: Dictionary) -> String:
 	if b["action"] == &"snake_blast":
 		return SnakeBlasts.button_label()                          # wave 119 (w119-blasts): "FIRE 3", the species and the charges
 	if b["action"] == &"interact":
+		if _router_on() and not _driving() and not InteriorGameplay.active:
+			_shown_use = UseRouter.target()
 		if not _driving() and InteriorGameplay.active and InteriorGameplay.prompt != "":
 			return str(InteriorGameplay.prompt).split(" ")[0]         # inside a building the button says what it does: LEAVE, TALK, CRACK, FREE (not ENTER)
 		if not _driving() and InteriorGameplay.active:
@@ -735,7 +928,13 @@ func _label_of(b: Dictionary) -> String:
 		if door_air_fix and _driving():
 			var dv := Game.player.get("vehicle") as Vehicle
 			if dv != null and not VehicleCraft.can_exit(dv):
+				if VehicleManager.W137 and VehicleCraft.can_bail(dv):
+					return "BAIL OUT"                         # w137 #19: in the air the door jumps clear (the snake glide), it no longer only says LAND FIRST
 				return "LAND FIRST"                           # w118 critic: in the air the door said EXIT and a finger on it did nothing visible (243 m up)
+		if _router_on() and not _driving():
+			var rl := UseRouter.label_for(_shown_use)
+			if rl != "":
+				return rl                                     # w137 #4: GO IN at a street door, ENTER at a car: the word is the router's pick
 		return "EXIT" if _driving() else "ENTER"
 	if b["action"] == &"snake" and is_instance_valid(Game.player) and Game.player.get("snake") != null:
 		return (Game.player.get("snake") as SnakeTraversal).button_label()
@@ -768,6 +967,12 @@ func _label_of(b: Dictionary) -> String:
 		var wp: Object = dv.get("weapons") if dv != null else null
 		if wp != null and wp.get("alt_def") is Dictionary:
 			return String((wp.get("alt_def") as Dictionary).get("short", "ROCKET"))
+	if b["action"] == &"throw_item" and is_instance_valid(Game.player) and Game.player.get("throwables") is Throwables:
+		return "THROW %d" % (Game.player.get("throwables") as Throwables).count()          # w137-combat: what is left (THROW / 2); a refused throw says why (CombatCue)
+	if b["action"] == &"gadget" and is_instance_valid(Game.player) and Game.player.get("gadgets") is Gadgets:
+		var gcd := (Game.player.get("gadgets") as Gadgets).cooldown(Gear.gadget)
+		if gcd > 0.0:
+			return "GADGET %ds" % ceili(gcd)                 # w137-combat: still cooling (GADGET / 9s, and the sweep around the disc)
 	if b["action"] == &"skip_piece":
 		var hud := get_parent()
 		if hud != null and hud.has_method(&"step_skip_offered") and bool(hud.call(&"step_skip_offered")):
@@ -864,7 +1069,7 @@ func wheel_items(kind: StringName) -> Array:
 
 
 ## A wheel pick: an ability holds its action for a moment (the same press the key makes), a weapon switches at once. Returns true when a class ring took the wheel's place (it stays open).
-func _wheel_pick(i: int) -> bool:
+func _wheel_pick(i: int, finger := -1) -> bool:
 	var id := wheel.item_id(i)
 	if id == &"":
 		return false
@@ -884,6 +1089,14 @@ func _wheel_pick(i: int) -> bool:
 			return sbp == 2
 		if _pulse_action != &"":
 			Input.action_release(_pulse_action)
+			_pulse_action = &""
+		if id == &"blink" and finger >= 0:                           # wave 137: a finger DOWN on the QUANTUM TELEPORT disc holds blink as long as it stays (the 0.14 s pulse never reached the 0.22 s of hold-to-aim:
+			_held[finger] = WHEEL_BLINK                              # the title mechanic could not be aimed on a phone). A quick tap is still the beacon; hold = aim, drag = look, release = go
+			_press_at[finger] = [Engine.get_physics_frames(), Engine.get_process_frames()]
+			_late.erase(id)
+			Input.action_press(id)
+			Sfx.play(&"ui_tap")
+			return false
 		Input.action_press(id)
 		_pulse_action = id
 		_pulse_t = PULSE
@@ -969,10 +1182,10 @@ func _draw_wheel(c: Control, font: Font, s: float) -> void:
 		var cr := Rect2((_vp_size().x - cw) * 0.5, UiUtil.insets_v(_vp_size()).x + 16.0 * s, cw, 56.0 * s)
 		c.draw_rect(cr, Color(0.02, 0.05, 0.09, 0.96))
 		c.draw_rect(cr, Color(UiUtil.AMBER, 0.95), false, 2.5 * s)
-		c.draw_string(font, Vector2(cr.position.x, cr.position.y + 39.0 * s), cap, HORIZONTAL_ALIGNMENT_CENTER, cw, csz, Color(1, 1, 1, 0.98))
+		c.draw_string(font, Vector2(cr.position.x, cr.position.y + 39.0 * s), Tr.t(cap), HORIZONTAL_ALIGNMENT_CENTER, cw, csz, Color(1, 1, 1, 0.98))
 	for t: Array in texts:
-		c.draw_string(font, (t[0] as Vector2) + Vector2(1.2, 1.2) * s, t[1], HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(0, 0, 0, 0.8 * float(t[4])))
-		c.draw_string(font, t[0], t[1], HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(1, 1, 1, 0.97 * float(t[4])))
+		c.draw_string(font, (t[0] as Vector2) + Vector2(1.2, 1.2) * s, Tr.t(str(t[1])), HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(0, 0, 0, 0.8 * float(t[4])))
+		c.draw_string(font, t[0], Tr.t(str(t[1])), HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(1, 1, 1, 0.97 * float(t[4])))
 
 
 ## The touch controls on screen right now: the stick, every visible button (by action) and the pause button. Empty unless the controls are on and the game is playing.
@@ -989,8 +1202,11 @@ func visible_ids() -> Array[StringName]:
 
 
 func _minimap_rect() -> Rect2:
-	var vp := _vp_size()
-	var s := _scale()
+	return minimap_at(_vp_size())
+
+
+static func minimap_at(vp: Vector2) -> Rect2:
+	var s := UiUtil.ui_scale(vp)                          # the minimap is the HUD's: it follows HUD SIZE
 	return Rect2(Vector2(UiUtil.insets(vp).x + 16.0 * s, 14.0 * s + UiUtil.insets_v(vp).x), Vector2(Hud.MINIMAP, Hud.MINIMAP) * s)
 
 
@@ -1035,11 +1251,8 @@ func horn() -> void:
 	var v := Game.player.get("vehicle") as Node3D if is_instance_valid(Game.player) else null
 	if v == null:
 		return
-	Sfx.play_at(&"horn", v.global_position, -2.0)
-	Sfx.last_played = &"horn"
 	horns += 1
-	if is_instance_valid(Game.vehicles) and Game.vehicles.has_method(&"hear"):
-		Game.vehicles.call(&"hear", v.global_position, &"horn")
+	Sfx.horn()                                                    # the same horn as the key: one blast per 0.9 s, the traffic hears each blast once
 
 
 ## The driven car carries a mounted weapon (rail gun, cannon, bolt gun): only then the FIRE button stays in a car.
@@ -1072,6 +1285,11 @@ func _craft_class() -> StringName:
 	return StringName(v.get("cls")) if v != null and v.get("cls") is StringName else &"car"
 
 
+## w137 (checker): the USE slot follows UseRouter only with the game's own vehicle manager; with another one (a test's stand-in with `nearest` only) the wave 136 rules decide, as before.
+func _router_on() -> bool:
+	return VehicleManager.W137 and Game.vehicles is VehicleManager
+
+
 func _vehicle_in_reach() -> bool:
 	if not is_instance_valid(Game.vehicles) or not is_instance_valid(Game.player) or not Game.vehicles.has_method(&"nearest"):
 		return false
@@ -1089,7 +1307,91 @@ func _vp_size() -> Vector2:
 
 
 func _scale() -> float:
-	return UiUtil.ui_scale(_vp_size())
+	return touch_scale(_vp_size())
+
+
+## Wave 137: the scale of the touch buttons. HUD SIZE under 100 % shrinks the text and the plates, NOT the buttons (at 80 % a secondary button answered on 41 px and was drawn
+## 35 px across on an 844x390 phone: the 44 px floor of the comments held only at 100 %); BUTTONS is the slider for them. Above 100 % they grow with the HUD as before.
+static func touch_scale(vp: Vector2) -> float:
+	return maxf(vp.y / BASE_H * maxf(UiSettings.s_hud_scale, 1.0), 0.1)
+
+
+## The radius button `b` is DRAWN with (canvas px): its table radius, the BUTTONS setting as far as its neighbours leave room (size_factor), the scale.
+func draw_radius(b: Dictionary) -> float:
+	return base_r(b) * size_factor(b, _vp_size()) * _scale()
+
+
+## The radius of the circle that ANSWERS for `b`: a little more than what is drawn, never under 64 base px across, and never under 44 px on an 844x390 phone
+## (UiUtil.TOUCH_TARGET at the screen's own height, whatever HUD SIZE and BUTTONS say).
+func hit_radius(b: Dictionary) -> float:
+	return hit_radius_at(b, _vp_size())
+
+
+static func hit_radius_at(b: Dictionary, vp: Vector2) -> float:
+	var s := touch_scale(vp)
+	return maxf(maxf(base_r(b) * size_factor(b, vp), UiUtil.TOUCH_MIN * 0.5) * s * 1.15, UiUtil.TOUCH_TARGET * 0.5 * vp.y / BASE_H)
+
+
+const LH_MORE_FROM := 140.0         ## LEFT HAND: the top rows from this dy down (everything behind MORE) ...
+const LH_MORE_SHIFT := 110.0        ## ... stand this far further from the right edge
+const SIZE_GAP := 3.0               ## base px kept free between two grown discs
+static var _size_cache := {}        ## layout key -> {row index of BUTTONS: factor}
+
+
+## Wave 137: what BUTTONS (UiSettings.s_button_size) does to button `b`. Under 100 % it is the setting. Above, a disc grows only as far as its nearest neighbour of the same
+## mode (and PAUSE, and the screen edge) leaves room: at 140 % FIRE and JUMP were drawn into each other (centres 198 apart, radii 120 + 87) and FIRE answered on the rim of JUMP.
+static func size_factor(b: Dictionary, vp: Vector2) -> float:
+	var want := UiSettings.s_button_size
+	if want <= 1.0:
+		return want
+	var key := "%s|%s|%s|%s|%d" % [str(vp), str(UiSettings.s_left_hand), str(UiSettings.s_hud_scale), str(UiUtil.insets(vp)), UiSettings.s_touch_layout.hash()]
+	if not _size_cache.has(key):
+		if _size_cache.size() > 8:
+			_size_cache.clear()
+		_size_cache[key] = _room(vp)
+	return clampf(float((_size_cache[key] as Dictionary).get(BUTTONS.find(b), want)), 1.0, want)
+
+
+## w137: the radius of `b` in base px before the BUTTONS setting: the table's, times the size the player gave its slot in the MOVE BUTTONS editor (TouchLayout, 1 by default).
+static func base_r(b: Dictionary) -> float:
+	var r := float(b["r"])
+	return r if UiSettings.s_touch_layout.is_empty() else r * float(TouchLayout.entry(b)[2])
+
+
+## The half width a button takes on screen per unit of size factor (a chip is a plate 12 % wider than its disc).
+static func _span(b: Dictionary) -> float:
+	return base_r(b) * (1.12 if b.get("chip", false) else 1.0)
+
+
+## The largest size factor at which buttons `a` and `o`, whose centres are `d` base px apart, still leave SIZE_GAP between them: two discs by their radii, a chip (a plate) by its sides.
+static func pair_room(a: Dictionary, o: Dictionary, d: Vector2) -> float:
+	if not a.get("chip", false) and not o.get("chip", false):
+		return (d.length() - SIZE_GAP) / (base_r(a) + base_r(o))
+	return maxf((absf(d.x) - SIZE_GAP) / (_span(a) + _span(o)), (absf(d.y) - SIZE_GAP) / (base_r(a) + base_r(o)))
+
+
+## For every row of BUTTONS: the largest factor at which its disc touches no neighbour it can share the screen with, the PAUSE button or the screen edge.
+static func _room(vp: Vector2) -> Dictionary:
+	var s := touch_scale(vp)
+	var out := {}
+	var pc := pause_at(vp)
+	var top := UiUtil.insets_v(vp).x
+	var bot := vp.y - UiUtil.insets_v(vp).y
+	for i in BUTTONS.size():
+		var a: Dictionary = BUTTONS[i]
+		var ca := centre_at(a, vp)
+		var k := minf(minf(ca.x, vp.x - ca.x) / maxf(_span(a) * s, 1.0), minf(ca.y - top, bot - ca.y) / maxf(base_r(a) * s, 1.0))
+		k = minf(k, (ca.distance_to(pc) / s - PAUSE_R - SIZE_GAP) / _span(a))
+		for j in BUTTONS.size():
+			var o: Dictionary = BUTTONS[j]
+			if i == j or exclusive(a, o):
+				continue
+			var d := (ca - centre_at(o, vp)) / s
+			if d.length() < 1.0:
+				continue                                  # two labels of one slot (USE / LEAVE at the door): never both on screen
+			k = minf(k, pair_room(a, o, d))
+		out[i] = k
+	return out
 
 
 func _insets() -> Vector2:
@@ -1102,14 +1404,79 @@ func _button_center(b: Dictionary) -> Vector2:
 
 ## Centre of button `b` on a screen of `vp` canvas px (a pure function of the table, the screen and the left-hand setting: the tests lay out other screens with it).
 static func centre_at(b: Dictionary, vp: Vector2) -> Vector2:
-	var s := UiUtil.ui_scale(vp)
+	var s := touch_scale(vp)
 	var ins := UiUtil.insets(vp)
-	var x := vp.x - ins.y - float(b["dx"]) * s
-	if UiSettings.s_left_hand != (b.get("side", &"") == &"left"):       # the left row (above the stick) mirrors with the stick
-		x = ins.x + float(b["dx"]) * s
-	if b.get("top", false):
-		return Vector2(x, UiUtil.insets_v(vp).x + float(b["dy"]) * s)
-	return Vector2(x, vp.y - UiUtil.insets_v(vp).y - float(b["dy"]) * s)
+	var top: bool = b.get("top", false)
+	var d := Vector2(float(b["dx"]), float(b["dy"]))
+	if UiSettings.s_left_hand and top and not b.get("side", &"") == &"left" and d.y >= LH_MORE_FROM:
+		d.x += LH_MORE_SHIFT                              # what MORE opens steps clear of the chip rows, which LEFT HAND brings to this side
+	if not UiSettings.s_touch_layout.is_empty():         # w137: the player's own layout (OPTIONS > CONTROLS > TOUCH > MOVE BUTTONS, scripts/ui/touch_layout.gd): an offset per slot
+		var e := TouchLayout.entry(b)
+		d += Vector2(float(e[0]), float(e[1]))
+	var left: bool = b.get("side", &"") == &"left"
+	if UiSettings.s_left_hand and not top:               # LEFT HAND swaps the two thumbs: the action cluster and the row above the stick. Wave 137: the TOP rows (WEAPON, MORE and what MORE opens) stay
+		left = not left                                  # with PAUSE on the right: mirrored they stood on the minimap and the bars, which do not move (a tap on MORE opened the map)
+	var x := ins.x + d.x * s if left else vp.x - ins.y - d.x * s
+	if top:
+		return Vector2(x, UiUtil.insets_v(vp).x + d.y * s)
+	return Vector2(x, vp.y - UiUtil.insets_v(vp).y - d.y * s)
+
+
+## A finger's travel `delta` (canvas px) as a change of button `b`'s offset (base px): the table counts dx from the edge the button hangs on and dy from the top or the bottom.
+static func to_offset(b: Dictionary, delta: Vector2, vp: Vector2) -> Vector2:
+	var s := touch_scale(vp)
+	var top: bool = b.get("top", false)
+	var left: bool = b.get("side", &"") == &"left"
+	if UiSettings.s_left_hand and not top:
+		left = not left
+	return Vector2(delta.x if left else -delta.x, delta.y if top else -delta.y) / s
+
+
+## Wave 137: what is wrong with the layout on a screen of `vp`, one line per fault, [] when it is sound: two buttons that can be on screen together and touch at 100 %, a button
+## on PAUSE, on the minimap, off the screen, or on `keep_out` (the middle of the picture: the MOVE BUTTONS editor passes it). The editor refuses a place that leaves a line here,
+## and tests/test_w137_touch_layout.gd holds the table itself to it, in both hands.
+static func layout_problems(vp: Vector2, keep_out := Rect2()) -> Array[String]:
+	var out: Array[String] = []
+	var s := touch_scale(vp)
+	var pc := pause_at(vp)
+	var mm := minimap_at(vp)
+	var top := UiUtil.insets_v(vp).x
+	var bot := vp.y - UiUtil.insets_v(vp).y
+	var seen := {}
+	for i in BUTTONS.size():
+		var a: Dictionary = BUTTONS[i]
+		var ka := offset_key(a)
+		var ca := centre_at(a, vp)
+		var half := Vector2(_span(a), base_r(a)) * s
+		if not seen.has(ka):
+			seen[ka] = true
+			if ca.x - half.x < -0.5 or ca.x + half.x > vp.x + 0.5 or ca.y - half.y < top - 0.5 or ca.y + half.y > bot + 0.5:
+				out.append("%s leaves the screen" % a["label"])
+			if ca.distance_to(pc) < (base_r(a) + PAUSE_R + SIZE_GAP) * s:
+				out.append("%s is on PAUSE" % a["label"])
+			for box: Rect2 in [mm, keep_out]:
+				if box == keep_out and not UiSettings.s_touch_layout.has(ka):
+					continue                              # a prompt that stands in the middle by design (GRAB, TAKEDOWN) is not a fault: the middle is closed to buttons the player MOVES
+				if box.has_area() and box.grow_individual(half.x, half.y, half.x, half.y).has_point(ca) \
+						and Vector2(clampf(ca.x, box.position.x, box.end.x), clampf(ca.y, box.position.y, box.end.y)).distance_to(ca) < base_r(a) * s:
+					out.append("%s is on %s" % [a["label"], "the minimap" if box == mm else "the middle of the screen"])
+		for j in range(i + 1, BUTTONS.size()):
+			var o: Dictionary = BUTTONS[j]
+			if exclusive(a, o):
+				continue
+			if offset_key(o) == ka:
+				continue                                  # two labels of one slot: they move together
+			var d := (ca - centre_at(o, vp)) / s
+			if pair_room(a, o, d) < 1.0:
+				var line := "%s touches %s" % [a["label"], o["label"]]
+				if not out.has(line):
+					out.append(line)
+	return out
+
+
+## The key a button's own offset is stored under (OPTIONS > CONTROLS > TOUCH): the slot it stands in, so the labels that share a slot (JUMP / UP / BRAKE) move together.
+static func offset_key(b: Dictionary) -> String:
+	return TouchLayout.key_of(b)
 
 
 func _pause_center() -> Vector2:
@@ -1117,7 +1484,7 @@ func _pause_center() -> Vector2:
 
 
 static func pause_at(vp: Vector2) -> Vector2:
-	var s := UiUtil.ui_scale(vp)
+	var s := touch_scale(vp)
 	return Vector2(vp.x - UiUtil.insets(vp).y - 52.0 * s, 120.0 * s + UiUtil.insets_v(vp).x)     # the right edge under the heat stars: the faction / wanted plate used to sit on the old spot (director review)
 
 
@@ -1128,6 +1495,14 @@ static func buttons_of(mode: StringName) -> Array:
 		if (NEED_MODES.get(b["need"], ALL_MODES) as Array).has(mode):
 			out.append(b)
 	return out
+
+
+static var release_like := false     ## tests: behave as an exported build does (no editor feature)
+
+
+## True when a tap on the FPS box cycles the graphics tier: the editor / tool runs and the forced TEST MODE only. In a shipped build the box only reads.
+static func perf_tap_cycles() -> bool:
+	return not release_like and (TestMode.forced or OS.has_feature("editor"))
 
 
 ## The perf readout sits under the minimap and is only shown while playing or paused.
@@ -1143,22 +1518,26 @@ func show_perf(on: bool) -> void:
 	var po := get_tree().get_first_node_in_group(&"perf_overlay") if is_inside_tree() else null
 	if po != null:
 		(po as PerfOverlay).set_measure(on)
+	var par := get_parent()
+	if par != null and par.has_method(&"perf_toggled"):
+		par.call(&"perf_toggled", on)                       # w137: the HUD saves the choice (OPTIONS > GRAPHICS > FPS DISPLAY, or the long press)
 	_perf_t = 0.0
 	if _canvas != null:
 		_canvas.queue_redraw()
 
 
+## Wave 137: a low, wide strip between the minimap and the chip rows (it was 360 x 90: FLY's upper half was inside it, and a held FLY popped the readout, which then ate FLY).
 func _perf_box() -> Rect2:
-	var s := _scale()
-	return Rect2(Vector2(16.0 * s + _insets().x, 168.0 * s + UiUtil.insets_v(_vp_size()).x), Vector2(360.0, 90.0) * s)
+	var s := UiUtil.ui_scale(_vp_size())
+	return Rect2(Vector2(16.0 * s + _insets().x, 166.0 * s + UiUtil.insets_v(_vp_size()).x), Vector2(600.0, 52.0) * s)
 
 
 func _refresh_perf() -> void:
 	var draws := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	var prims := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	var tex_mb := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) / 1048576
-	_perf_text = "FPS %d  (avg %d  worst %d)\nDraws %d   Tris %dk   Tex %d MB\nTier %s - tap to change\n%s" % [
-		roundi(Engine.get_frames_per_second()), roundi(_avg_fps), roundi(_min_fps), draws, prims / 1000, tex_mb, PerfOverlay.tier_label(), PerfTimers.top_line()]
+	_perf_text = "FPS %d  (avg %d  worst %d)   Draws %d   Tris %dk   Tex %d MB\nTier %s%s   hold here: the panel\n%s" % [
+		roundi(Engine.get_frames_per_second()), roundi(_avg_fps), roundi(_min_fps), draws, prims / 1000, tex_mb, PerfOverlay.tier_label(), " - tap to change" if perf_tap_cycles() else "", PerfTimers.top_line()]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1179,7 +1558,7 @@ func _draw_ui_body() -> void:
 	if perf_visible():
 		var box := _perf_box()
 		c.draw_rect(box, Color(0, 0.03, 0.05, 0.6))
-		c.draw_multiline_string(font, box.position + Vector2(8, 20) * s, _perf_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(15 * s), -1, Color(0.85, 1, 0.9, 0.95))
+		c.draw_multiline_string(font, box.position + Vector2(8, 15) * s, _perf_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(13 * s), -1, Color(0.85, 1, 0.9, 0.95))
 	if perf_visible() and errors_on:
 		_draw_errors(c, font, s)
 		_draw_report(c, font, s)
@@ -1197,6 +1576,7 @@ func _draw_ui_body() -> void:
 	var chips: Array = []    # wave 119: the edge chips (CROUCH, RELOAD, FLY, ABILITY): one StyleBoxFlat each
 	var sprites: Array = []  # every button is ONE sprite (dark disc + bright rim): draw_circle + draw_arc per button cost two draw calls each, sprites of one texture batch
 	var arcs: Array = []
+	var hinted := hint_action()            # wave 137: the button the hint on screen names (ringed below)
 	var glows: Array = []
 	var down: Array = []
 	for b: Dictionary in _held.values():
@@ -1205,14 +1585,16 @@ func _draw_ui_body() -> void:
 		if not button_visible(b) or wheel.is_open:                 # an open wheel is the only thing on the thumb side: no button shows under or beside it
 			continue
 		var centre := _button_center(b)
-		var r := float(b["r"]) * s * UiSettings.s_button_size
-		var on := down.has(b["action"])
+		var r := draw_radius(b)
+		var on: bool = down.has(b["action"]) or (aim_latched and b["need"] in AIM_TOGGLE)
 		var tint := UiUtil.CYAN
 		var dim := 1.0
 		if b["action"] == &"more":
 			tint = UiUtil.AMBER if more_open else UiUtil.CYAN
 		if b["action"] == &"ability":
 			tint = UiUtil.AMBER if (wheel.is_open and wheel.kind == &"ability") else UiUtil.CYAN
+		if aim_latched and b["need"] in AIM_TOGGLE:
+			tint = UiUtil.AMBER                                     # AIM is latched: the chip stays lit until it is tapped again
 		if (b["action"] == &"snake" or b["action"] == &"fly") and Game.player.get("snake") != null:
 			var sn := Game.player.get("snake") as SnakeTraversal
 			if sn.mode != SnakeTraversal.Mode.NONE:
@@ -1221,8 +1603,22 @@ func _draw_ui_body() -> void:
 				var ef := sn.energy_fraction()
 				if ef < 0.995:
 					arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * ef, Color(UiUtil.MAGENTA if ef < 0.2 else tint, 0.9)])         # the snake energy is the ring around the button
+		if b["action"] == &"gadget" and Game.player.get("gadgets") is Gadgets and Gear.gadget != &"":
+			var gfr := (Game.player.get("gadgets") as Gadgets).ready_frac(Gear.gadget)
+			if gfr < 0.999:
+				dim = 0.6
+				arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * gfr, Color(tint, 0.9)])       # w137-combat: the GADGET cooldown sweep
 		if b["action"] == &"snake_blast":
 			SnakeBlasts.button_arcs(arcs, centre, r, s)               # wave 119 (w119-blasts): the species colour and the recharge arc
+		if b.get("need", &"") == &"nitro":
+			var nv := Game.player.get("vehicle") as Vehicle if is_instance_valid(Game.player) else null
+			if nv != null:
+				var nf := clampf(nv.nitro, 0.0, 1.0)                  # w137 #3: the nitro tank is the ring round the button (amber while it burns, dim below the minimum to start)
+				if nv.boosting:
+					tint = UiUtil.AMBER
+				elif nf < VehicleSpecs.NITRO_MIN:
+					dim = 0.5
+				arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * maxf(nf, 0.002), Color(UiUtil.AMBER if nv.boosting else tint, 0.95)])
 		if _craft_class() == &"tank" and (b["action"] == &"fire" or b["action"] == &"aim" or b["action"] == &"flare"):
 			TankArms.button_arcs(b, arcs, centre, r, s, Game.player.get("vehicle") as Vehicle)       # w127-arms: the reload rings (main gun, the arm, smoke)
 		if b.has("verb"):
@@ -1249,6 +1645,8 @@ func _draw_ui_body() -> void:
 			on = true
 		if on:
 			glows.append([Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), Color(tint, 0.35)])
+		if b["action"] == hinted:                       # wave 137: the button the hint on screen names has a slow amber ring (the hint says its label)
+			arcs.append([centre, r + (7.0 + 3.0 * sin(float(Time.get_ticks_msec()) * 0.006)) * s, -PI * 0.5 + TAU, Color(UiUtil.AMBER, 0.95)])
 		if b.get("chip", false):                        # wave 119: a small edge chip (rounded plate), not a round action button
 			chips.append([Rect2(centre - Vector2(r * 1.12, r), Vector2(r * 2.24, r * 2.0)), Color(tint, (1.0 if on else 0.8) * dim), on])
 		else:
@@ -1268,12 +1666,9 @@ func _draw_ui_body() -> void:
 	SnakeFx.hud_cues(self, s, sprites, labels)                 # w117-rope: the ZIP anchor marker, NO ANCHOR, the flight energy warning (rows of the two lists drawn below: no draw call more)
 	for sp: Array in sprites:
 		c.draw_texture_rect(UiUtil.sprite(&"button"), sp[0], false, sp[1])
+	var plate := chip_sprite()                       # wave 137: the chips are ONE sprite too (a StyleBoxFlat was a draw call per chip; AIM and TELEPORT would have added two to every frame on foot)
 	for ch: Array in chips:
-		_chip_box.bg_color = Color(0.02, 0.05, 0.09, 0.62 if not ch[2] else 0.85)
-		_chip_box.border_color = ch[1]
-		_chip_box.set_border_width_all(maxi(1, int(2.0 * s)))
-		_chip_box.set_corner_radius_all(int((ch[0] as Rect2).size.y * 0.32))
-		c.draw_style_box(_chip_box, ch[0])
+		c.draw_texture_rect(plate, ch[0], false, ch[1])
 	for a: Array in arcs:
 		c.draw_arc(a[0], a[1], -PI * 0.5, a[2], 32, a[3], 3.0 * s, false)
 	var sizes := {}
@@ -1319,7 +1714,7 @@ func _draw_report(c: Control, font: Font, s: float) -> void:
 	c.draw_rect(r, Color(0.4, 0.9, 1.0, 0.6), false, 1.0 * s)
 	var cr := _copy_rect()
 	c.draw_rect(cr, Color(0.1, 0.35, 0.45, 0.9))
-	c.draw_string(font, cr.position + Vector2(12, 42) * s, "COPIED" if _copied_t > 0.0 else "SEND REPORT", HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * s), Color(1, 1, 1, 0.95))
+	c.draw_string(font, cr.position + Vector2(12, 42) * s, Tr.t("COPIED" if _copied_t > 0.0 else "SEND REPORT"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * s), Color(1, 1, 1, 0.95))
 	var lines := (po as PerfOverlay).report().split("\n")
 	for i in range(1, mini(lines.size(), 9)):
 		c.draw_string(font, r.position + Vector2(6.0, 14.0 + (i - 1) * 16.0 + (30.0 if i > 5 else 0.0)) * s, lines[i], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0 * s, int(10.0 * s), Color(0.85, 1, 0.95, 0.95))
@@ -1333,7 +1728,7 @@ func _draw_errors(c: Control, font: Font, s: float) -> void:
 	var rect := Rect2(Vector2(box.position.x, box.end.y + 6.0 * s), Vector2(minf(vp.x - box.position.x - 12.0 * s, 620.0 * s), (ERROR_ROWS * 15.0 + 22.0) * s))
 	c.draw_rect(rect, Color(0.05, 0.0, 0.0, 0.62))
 	c.draw_rect(rect, Color(1.0, 0.35, 0.3, 0.6), false, 1.0 * s)
-	var head := "ERRORS %d  (long-press FPS to hide, file: last_errors.txt)" % Dev.errors.total
+	var head := "ERRORS %d  (hold the FPS line to hide, file: last_errors.txt)" % Dev.errors.total
 	c.draw_string(font, rect.position + Vector2(6.0, 14.0) * s, head, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 12.0 * s, int(11.0 * s), Color(1.0, 0.7, 0.6, 0.95))
 	if lines.is_empty():
 		c.draw_string(font, rect.position + Vector2(6.0, 32.0) * s, "no errors", HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(11.0 * s), Color(0.6, 1.0, 0.7, 0.9))

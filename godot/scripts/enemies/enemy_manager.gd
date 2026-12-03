@@ -334,6 +334,8 @@ func active_bolts() -> int:
 # --- lifecycle ------------------------------------------------------------------------------------------------------
 
 func _on_new_game() -> void:
+	if PlayTimer.on:
+		_flush_live = 0                                    # w137-stability: a NEW game drops the flush grenades still in the air (PlayTimers)
 	_reset_all()
 
 
@@ -982,13 +984,18 @@ func try_flush(who: Operative, at: Vector3) -> bool:
 	if _flush_cd > 0.0 or _flush_live >= TacticsTable.tier_cap(TacticsTable.FLUSH_ACTIVE, Game.quality) or not hero_holding(float(who._row("flush_hold"))):
 		return false
 	_flush_cd = TacticsTable.FLUSH_COOLDOWN
-	_flush_live += 1
 	flush_throws += 1
 	FX.tracer(who.muzzle_world(), at + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.7, 0.2))
 	FX.burst(at + Vector3(0.0, 0.2, 0.0), Color(1.0, 0.6, 0.2), 4, 2.0, 0.3, 0.0)
 	Sfx.play_at(&"enemy_shot", at, -6.0)
-	get_tree().create_timer(TacticsTable.FLUSH_FUSE, false).timeout.connect(_flush_blast.bind(at))
+	_arm_flush(at)
 	return true
+
+
+## The flush grenade's fuse: it bursts at `at` after FLUSH_FUSE seconds of PLAY (w137-stability: game time; the tree is never paused, the old timer burst under the pause menu).
+func _arm_flush(at: Vector3) -> void:
+	_flush_live += 1
+	PlayTimer.after(get_tree(), TacticsTable.FLUSH_FUSE, _flush_blast.bind(at))
 
 
 func grenade_ready() -> bool:

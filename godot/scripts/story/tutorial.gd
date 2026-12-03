@@ -57,6 +57,13 @@ func step_id() -> String:
 	return str(StoryData.TUTORIAL[step]["id"]) if active and step < step_count() else ""
 
 
+## Wave 137: the action of the touch button the step on screen names (&"" none, or not on touch): TouchControls rings it.
+func button() -> StringName:
+	if not active or step >= step_count() or not use_touch():
+		return &""
+	return StoryData.TUTORIAL[step].get("btn", &"")
+
+
 ## The prompt of the current step for the current input method ("" when inactive). The blink step changes after the beacon is out; the car step shows the distance.
 func prompt() -> String:
 	if not active or step >= step_count():

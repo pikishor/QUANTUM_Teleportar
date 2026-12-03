@@ -32,8 +32,15 @@ var _hooked := false
 
 func _ready() -> void:
 	name = "SnakeDirector"
+	add_to_group(&"snake_director")
+	reload_profile()
+
+
+## w137-stability: the hints seen of the (current) profile file (RESET PROGRESS shows them again; the demo has its own).
+func reload_profile() -> void:
+	_seen.clear()
 	var cf := ConfigFile.new()
-	if cf.load(SnakeMissions.SAVE) == OK and cf.has_section("hints"):
+	if cf.load(ProfileFiles.path(SnakeMissions.SAVE)) == OK and cf.has_section("hints"):
 		for k in cf.get_section_keys("hints"):
 			_seen[k] = bool(cf.get_value("hints", k, false))
 

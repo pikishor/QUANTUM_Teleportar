@@ -54,7 +54,7 @@ func _test_layout() -> void:
 	TestLib.check(high > 150.0, "there are mountains to match (highest sample %.0f m)" % high)
 	# rivers
 	WaterLayout.ensure()
-	TestLib.check(WaterLayout.paths.size() == 3 and WaterLayout.LAKES.size() == 4, "three rivers and four lakes (wave 112: SILVER MERE is where the HIGHLINE RIVER now ends)")
+	TestLib.check(WaterLayout.paths.size() == 3 and WaterLayout.LAKES.size() == (5 if WaterLayout.w137 else 4), "three rivers and five lakes (wave 112: SILVER MERE is where the HIGHLINE RIVER now ends; w137: CREEK POND is where NORTH CREEK ends, four lakes with W137L_OLD=1)")
 	for ri in WaterLayout.paths.size():
 		var path: Dictionary = WaterLayout.paths[ri]
 		var pos: PackedVector2Array = path["pos"]

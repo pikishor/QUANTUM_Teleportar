@@ -17,6 +17,24 @@ const SUN_COLOR := Color(1.0, 0.90, 0.74)
 const FOG_DAY := Color(0.52, 0.62, 0.72)
 
 var hour := START_HOUR
+## w137-world: the hour is saved (Progress [weather] hour). `pending_hour` >= 0 is a loaded hour waiting for the city's DayNight node (load before the world exists).
+static var pending_hour := -1.0
+static var current: DayNight
+
+
+## The hour in force (the live node's, else a loaded one that waits, else the start hour).
+static func hour_now() -> float:
+	if current != null and is_instance_valid(current):
+		return current.hour
+	return pending_hour if pending_hour >= 0.0 else START_HOUR
+
+
+## A loaded hour: applied to the live node, or kept for the next one.
+static func restore_hour(h: float) -> void:
+	if current != null and is_instance_valid(current) and current.env_owner != null:
+		current.set_hour(h)
+	else:
+		pending_hour = fposmod(h, 24.0)
 var frozen := false
 var env_owner: RefCounted                   ## the city's CityEnv (sun, sky_mat, env)
 var ambient: Node                           ## the living city, gets set_density()
@@ -118,6 +136,10 @@ func setup(owner_env: RefCounted, level: int) -> void:
 	_glow_base = e.glow_strength
 	_exposure_base = e.tonemap_exposure
 	_acc = 99.0
+	current = self
+	if pending_hour >= 0.0:
+		hour = pending_hour
+		pending_hour = -1.0
 	apply()
 
 

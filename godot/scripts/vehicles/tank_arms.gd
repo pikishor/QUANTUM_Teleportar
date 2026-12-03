@@ -296,8 +296,6 @@ func fire_now() -> bool:
 	if fired:
 		shots[k] = int(shots[k]) + 1
 		shots_by[k] = int(shots_by.get(k, 0)) + 1
-		if k == &"atgm" or k == &"sam" or k == &"salvo":
-			Sfx.play_at(&"boom", car.global_position, -6.0, 1.4)
 	return fired
 
 
@@ -329,7 +327,7 @@ func _gun(k: StringName, d: Dictionary) -> void:
 				car.weapons.alt_hits += 1
 		FX.burst(end, d["color"], 3, 3.0, 0.2, 5.0, 0.35)
 	FX.tracer(origin, end, d["color"])
-	Sfx.play_at(&"shot_flux", origin, -10.0, 1.1 if k == &"coax" else 0.85)
+	WeaponAudio.vehicle_fire(&"mg", origin, car.driver_is_player, 1.1 if k == &"coax" else 0.85)
 
 
 ## Two smoke grenades ahead of the turret: one cloud (veh_smoke) for SMOKE_SECS.

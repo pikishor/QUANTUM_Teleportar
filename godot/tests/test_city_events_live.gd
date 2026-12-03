@@ -88,8 +88,33 @@ func run(host: Node) -> void:
 		v.set("ai_cruise", 0.0)                  # keep the opponents from finishing first in this run
 		v.set("ai_speed", 0.0)
 	var done1: int = ev.completed
-	for pt: Vector3 in pts:
-		await _run(host, ev, 0.3, pt)
+	if rc["a"].has("start"):
+		# w137-world: the race starts when the hero is on the grid IN A VEHICLE (the rivals wait until then), a countdown, then the rings count for a driver only
+		await _run(host, ev, 0.5, rc["a"]["start"])
+		TestLib.check(rc["a"]["phase"] == &"wait" and ev.completed == done1, "on foot in the start ring the race does not start")
+		for pt: Vector3 in pts:
+			await _run(host, ev, 0.3, pt)
+		TestLib.check(ev.completed == done1 and ev.events.has(rc), "the rings do not count on foot")
+		var vm := Game.vehicles as VehicleManager
+		vm._fixed_n += 1                         # (a car outside the traffic cap, as a called-in one)
+		var ride := vm.spawn_parked(&"sport", (rc["a"]["start"] as Vector3) + Vector3(3.0, 0.0, 3.0), 0.0)
+		vm._count_fixed()
+		TestLib.check(ride != null, "a car for the hero")
+		vm.enter(ride)
+		await TestLib.frames(host, 2)
+		TestLib.check(Game.player_in_vehicle(), "the hero sits in it")
+		await _run(host, ev, CE.Actors.RACE_COUNT + 0.6, rc["a"]["start"])
+		TestLib.check(rc["a"]["phase"] == &"run", "in a car in the start ring: the countdown, then the race runs")
+		for v: Object in rc["a"]["ai"]:
+			v.set("ai_cruise", 0.0)              # keep the opponents from finishing first in this run
+			v.set("ai_speed", 0.0)
+		for pt: Vector3 in pts:
+			await _run(host, ev, 0.3, pt)
+		vm.exit_vehicle()
+		p.global_position = home
+	else:
+		for pt: Vector3 in pts:
+			await _run(host, ev, 0.3, pt)
 	TestLib.check(ev.completed == done1 + 1, "race completes after the checkpoints")
 
 	# --- rescue: escortee shows up, reaching it resolves and pays

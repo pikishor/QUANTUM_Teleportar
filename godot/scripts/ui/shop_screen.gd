@@ -67,6 +67,8 @@ static func tabs(hud: Hud, cx: float, s: float, active: StringName) -> void:
 	var specs: Array = [[&"hero_tab_up", "UPGRADES", &"hero"], [&"hero_tab_weapons", "WEAPONS", &"weapon"]]
 	if MenuFlags.show_cut():                                            # skill tree and workbench stay behind the flag (DESIGN.md cut list; MenuFlags)
 		specs.append_array([[&"hero_tab_skills", "SKILLS", &"star"], [&"hero_tab_craft", "CRAFT", &"gear"]])
+	elif MenuFlags.offered(&"hero_tab_skills"):
+		specs.append([&"hero_tab_skills", "SKILLS", &"star"])              # w137-missions #13: a skill point to spend brings the SKILLS tab back (the level-up toast promised it)
 	var total := float(specs.size()) * TAB_W + float(specs.size() - 1) * TAB_GAP
 	var k := minf(1.0, hud.get_viewport().get_visible_rect().size.x * 0.97 / (total * s))
 	for i in specs.size():
@@ -153,6 +155,11 @@ static func _draw_card(hud: Hud, c: Control, s: float, font: Font, id: StringNam
 	c.draw_rect(strip, Color(scol.r, scol.g, scol.b, 0.32 if (ok or maxed) else 0.12))
 	c.draw_rect(strip, Color(scol.r, scol.g, scol.b, 0.9 if (ok or maxed) else 0.35), false, 2.0 * s)
 	var txt := "MAX" if maxed else (("BUY  %d" % price) if ok else ("NEED  %d" % price))
+	if ok and not W137M.old:
+		txt = "HOLD TO BUY  %d" % price                                   # w137-missions #21: a short hold buys (the strip fills under the finger)
+		var hf := hud.hold_fraction(StringName("buy_%s" % id))
+		if hf > 0.0:
+			c.draw_rect(Rect2(strip.position, Vector2(strip.size.x * hf, strip.size.y)), Color(scol.r, scol.g, scol.b, 0.7))
 	hud._text(c, font, Vector2(strip.position.x, strip.position.y + strip.size.y * 0.5 + 8.0 * s), txt, HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, int(UiKit.T_TITLE * s), Color(scol.lerp(Color.WHITE, 0.35), 1.0), 1.0 * s)
 	if tall and ok:
 		UiKit.glyph(c, &"coin", Vector2(strip.position.x + 26.0 * s, strip.position.y + strip.size.y * 0.5), 10.0 * s, Color(UiUtil.AMBER, 0.95), s)

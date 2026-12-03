@@ -2,6 +2,8 @@ extends Node3D
 ## Composition root. Instantiates each module's scene if it exists, so modules can be built independently.
 ## Modules register themselves on the Game singleton (Game.player, Game.world, ...) in their own _ready().
 
+## What the LOADING cover says while each module of MODULES is built (same order).
+const MODULE_STEPS := ["BUILDING THE CITY", "LIGHTING THE SKY", "WAKING THE HERO", "DEPLOYING THE VAEL", "PARKING THE CARS", "BRIEFING THE MISSIONS", "DRAWING THE HUD", "WRITING THE STORY"]
 const MODULES := [
 	"res://scenes/world.tscn",
 	"res://scenes/atmosphere.tscn",
@@ -16,9 +18,13 @@ const MODULES := [
 
 func _ready() -> void:
 	# A real run (not a tool, test or bot) first shows LOADING and builds the heavy modules two frames later, so the title never looks frozen.
+	BackKey.ensure(get_tree())          # w137: before the LOADING cover (the HUD made it only after the heavy modules: BACK during loading closed the app)
 	var overlay: LoadingOverlay = null
-	if not Game.autostart and DisplayServer.get_name() != "headless":
+	if not Game.autostart and (DisplayServer.get_name() != "headless" or OS.get_cmdline_user_args().has("--loading-cover")):      # --loading-cover: the staged build under a headless run (tools)
+		Tr.set_lang(UiSettings.new().language)       # the cover speaks the saved (or the phone's) language before the HUD publishes the settings
 		overlay = LoadingOverlay.new()
+		overlay.hold = true                             # w137: the cover stays until the build AND the shader warm-up are done
+		overlay.progress = 0.0
 		add_child(overlay)
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -28,10 +34,19 @@ func _ready() -> void:
 	elif (not Game.autostart or OS.get_cmdline_user_args().has("--high-textures")) and (Game.quality >= 2 or UiSettings.new().quality >= 2):
 		TextureBudget.upgrade_high()
 	var loaded := 0
-	for path: String in MODULES:
+	for i in MODULES.size():
+		var path: String = MODULES[i]
+		if overlay != null:                 # w137: one module per frame, so the bar moves and the cover animates between the heavy steps (all eight in one frame froze it for seconds)
+			overlay.progress = float(i) / float(MODULES.size() + 2)
+			overlay.step = MODULE_STEPS[i]
+			await get_tree().process_frame
 		if ResourceLoader.exists(path):
 			add_child((load(path) as PackedScene).instantiate())
 			loaded += 1
+	if overlay != null:
+		overlay.progress = float(MODULES.size()) / float(MODULES.size() + 2)
+		overlay.step = "THE CITY WAKES UP"
+		await get_tree().process_frame
 	if loaded == 0:
 		_build_placeholder()
 	Game.set_quality(Game.quality)      # every module starts on the same graphics tier (--quality=N, saved setting)
@@ -60,12 +75,16 @@ func _ready() -> void:
 	if not Game.autostart:
 		Sfx.play_music()                # the ambient loop: not under tools, tests and bots (Game.autostart), which stay silent
 	if overlay != null:                 # behind the opaque loading overlay: draw every effect, enemy type and car kind once, so the first fight has no shader hitch
+		overlay.progress = float(MODULES.size() + 1) / float(MODULES.size() + 2)
+		overlay.step = "WARMING UP"
 		await ShaderWarmup.run(self)
+		overlay.progress = 1.0
 	# With a HUD the menu is shown first; tools and tests (Game.autostart) skip straight to play.
 	var has_ui := ResourceLoader.exists("res://scenes/hud.tscn")
 	Game.state = &"play" if (Game.autostart or not has_ui) else &"menu"
 	if overlay != null:
 		await get_tree().process_frame
+		overlay.hold = false
 		overlay.finish()
 
 

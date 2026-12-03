@@ -7,6 +7,10 @@ extends Node
 ##  - switches the UI by itself: the first pad input hides the touch overlay and shows the focus ring, a touch / key / mouse brings the touch overlay back;
 ##  - engine haptics while driving (UiSettings.buzz covers hits, hurt, explosions and abilities through GameFeel).
 ## `sim` (tests) replaces the device: set sim_buttons {JOY_BUTTON_x: true} / sim_axes {JOY_AXIS_x: v}.
+## Wave 137 (controls audit 9: "ENTER sometimes did nothing ... controls_on off"): what takes the screen from the touch buttons is a PLAYER on a controller, not any device that
+## reports as a joypad. A phone lists phantom input devices (sensors, fingerprint readers, a TV remote) and a worn stick rests off centre; the old code hid the touch buttons on any
+## axis over 0.5 and on any held button. Now: only a device the engine has a mapping for (Input.is_joy_known), and only a button PRESS or a stick / trigger pushed past PUSH from
+## REST (wants_ui). OPTIONS > CONTROLS > TOUCH has KEEP TOUCH BUTTONS for the device that still gets it wrong.
 
 signal scheme_changed(pad: bool)
 
@@ -19,6 +23,8 @@ const NAV_FIRST := 0.35
 const NAV_REPEAT := 0.14
 const STICK_AIM_HOLD := 0.5         ## seconds the stronger assist lasts after the right stick was last used
 const ENGINE_PERIOD := 0.3
+const PUSH := 0.8                   ## a stick or trigger this far out, after it was seen at rest, is a push
+const REST := 0.3                   ## an axis within this of its centre is at rest
 const PREFERRED: Array[StringName] = [&"continue", &"deploy", &"resume", &"respawn", &"next"]
 const WATCHED: Array[int] = [
 	JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK,
@@ -34,6 +40,9 @@ var focus: StringName = &""
 var sim := false
 var sim_buttons := {}
 var sim_axes := {}
+var sim_rested := true              ## tests: false = a simulated device whose axes were never seen at rest (a phantom stuck at full deflection)
+var refused := 0                    ## times a device asked for the controller UI and did not get it: KEEP TOUCH BUTTONS (tests)
+var _rested := {}                   ## axis (or "b<button>") -> it was seen at rest since this device was adopted
 var engine_rumbles := 0             ## engine haptic pulses issued (tests)
 var looked := 0.0                   ## radians of yaw turned by the stick (tests)
 
@@ -55,8 +64,7 @@ var _focus_rect := Rect2()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hud = get_parent() as Hud
-	var pads := Input.get_connected_joypads()
-	device = pads[0] if not pads.is_empty() else -1
+	device = _first_known(Input.get_connected_joypads())
 	Input.joy_connection_changed.connect(_on_joy)
 	Game.state_changed.connect(func(_s: StringName) -> void:
 		release_all()
@@ -70,29 +78,45 @@ func _exit_tree() -> void:
 	stick_aim = false
 
 
+## The first device of `pads` the engine has a controller mapping for, -1 for none (a phantom device is never polled).
+static func _first_known(pads: Array) -> int:
+	for d: int in pads:
+		if Input.is_joy_known(d):
+			return d
+	return -1
+
+
 func _on_joy(id: int, connected: bool) -> void:
 	if connected:
-		if device < 0:
+		if device < 0 and Input.is_joy_known(id):
 			device = id
+			_rested.clear()
 	elif id == device:
 		var rest := Input.get_connected_joypads()
 		rest.erase(id)
-		device = rest[0] if not rest.is_empty() else -1
+		device = _first_known(rest)
+		_rested.clear()
 		if device < 0 and pad_ui:
 			set_pad_ui(false)
 
 
 ## The scheme follows the last input: pad input turns the controller UI on, a touch, key or mouse turns it off.
 func note_event(e: InputEvent) -> void:
-	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5):
-		device = e.device
-		set_pad_ui(true)
+	if e is InputEventJoypadButton:
+		if (e as InputEventJoypadButton).pressed and Input.is_joy_known(e.device):       # a button press of a real controller; an axis event alone never switches (the polled sticks do, from rest: wants_ui)
+			if device != e.device:
+				device = e.device
+				_rested.clear()
+			set_pad_ui(true)
 	elif e is InputEventScreenTouch or e is InputEventKey or e is InputEventMouseButton or (e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 3.0):
 		set_pad_ui(false)
 
 
 func set_pad_ui(on: bool) -> void:
 	if on == pad_ui:
+		return
+	if on and UiSettings.s_touch_always and hud != null and hud.touch != null and hud.touch.touch_capable:
+		refused += 1                                   # KEEP TOUCH BUTTONS: the player said this device is a phone, whatever plugs in
 		return
 	pad_ui = on
 	if not on:
@@ -166,14 +190,25 @@ func _ax(a: int) -> float:
 	return float(_axes.get(a, 0.0))
 
 
-func _any_activity() -> bool:
+## The polled device shows a player on it: a button that went down in this poll, or a stick / trigger pushed past PUSH after it was seen at REST. A held button, an axis that
+## rests off centre (0.6 on a worn stick, on a phantom device) and an axis that was never at rest do not count.
+func wants_ui() -> bool:
+	if not sim and (device < 0 or not Input.is_joy_known(device)):
+		return false
+	var on := false
 	for b: Variant in _btn:
-		if bool(_btn[b]):
-			return true
-	for a: int in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]:
-		if absf(_ax(a)) > 0.5:
-			return true
-	return _ax(JOY_AXIS_TRIGGER_LEFT) > 0.5 or _ax(JOY_AXIS_TRIGGER_RIGHT) > 0.5
+		var kb := "b%d" % int(b)
+		if not bool(_btn[b]):
+			_rested[kb] = true
+		elif not bool(_prev.get(b, false)) and bool(_rested.get(kb, sim and sim_rested)):      # a press of a button that was seen up: never one that is down from the moment the device shows
+			on = true
+	for a: int in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		var v := absf(_ax(a))
+		if v <= REST:
+			_rested[a] = true
+		elif v >= PUSH and bool(_rested.get(a, sim and sim_rested)):
+			on = true
+	return on
 
 
 ## Radial dead zone: the stick vector rescaled so the edge of the dead zone reads 0 and a full push 1.
@@ -196,7 +231,7 @@ func _process(dt: float) -> void:
 		_haptics(dt)
 		return
 	_poll()
-	if _any_activity():
+	if wants_ui():
 		set_pad_ui(true)
 	if _stick_t > 0.0:
 		_stick_t -= dt
@@ -516,4 +551,4 @@ func _haptics(dt: float) -> void:
 	if device >= 0:
 		Input.start_joy_vibration(device, amp, 0.0, ENGINE_PERIOD + 0.05)
 	elif DisplayServer.is_touchscreen_available():
-		Input.vibrate_handheld(12, minf(amp, 0.5))
+		Input.vibrate_handheld(UiSettings.MIN_MS, minf(amp, 0.5))

@@ -711,6 +711,12 @@ static func is_unlocked(id: StringName) -> bool:
 	return unlocked.has(id) or (hero_mode and DEFS.has(id))
 
 
+## w137-missions #7: really OWNED (granted, bought, found), whatever HERO MODE lends for equipping. The reward ladder, the shop and the free routes use this: with HERO MODE on
+## is_unlocked() is true for every weapon, so the ladder fell through to the +250 cash fallback and the shop refused every weapon.
+static func is_owned(id: StringName) -> bool:
+	return unlocked.has(id) if not W137M.old else is_unlocked(id)
+
+
 static func unlock(id: StringName) -> bool:
 	if not DEFS.has(id) or unlocked.has(id):
 		return false

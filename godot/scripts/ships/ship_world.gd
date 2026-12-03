@@ -183,7 +183,7 @@ func _physics_process(delta: float) -> void:
 	if _beam != null:
 		_beam.visible = _hero.is_finite() and Vector2(_hero.x - 388.0, _hero.z - 1626.0).length() < 2400.0 and _is_dark()
 		_beam.rotation.y += delta * 0.9
-	if Game.is_playing() and Input.is_action_just_pressed(&"interact"):
+	if Game.is_playing() and Input.is_action_just_pressed(&"interact") and UseRouter.owns(&"ship"):
 		use_do()
 
 
@@ -332,10 +332,14 @@ func _step_shells(delta: float) -> void:
 
 # --- the contextual USE ----------------------------------------------------------------------------------------------------------------
 
+var prompt_dist := INF                ## w137 (UseRouter): how far the hero stands from the helm / turret of the last use_prompt
+
+
 func use_prompt() -> String:
 	var p := Game.player as Node3D
 	_prompt = ""
 	_prompt_kind = &""
+	prompt_dist = INF
 	if not is_instance_valid(p) or not Game.is_playing():
 		return ""
 	if helm_ship != null:
@@ -361,6 +365,7 @@ func use_prompt() -> String:
 			continue
 		var h: Vector3 = s.spec["helm"]
 		if Vector2(lp.x - h.x, lp.z - h.z).length() < 3.2 and absf(lp.y - h.y) < 3.0:
+			prompt_dist = Vector2(lp.x - h.x, lp.z - h.z).length()
 			_prompt = "TAKE HELM"
 			_prompt_kind = &"helm"
 			_prompt_ship = s
@@ -369,6 +374,7 @@ func use_prompt() -> String:
 		for i in tus.size():
 			var tp: Vector3 = (tus[i] as Dictionary)["pos"]
 			if Vector2(lp.x - tp.x, lp.z - tp.z).length() < 4.4 and absf(lp.y - tp.y) < 3.0:
+				prompt_dist = Vector2(lp.x - tp.x, lp.z - tp.z).length()
 				_prompt = "MAN GUN"
 				_prompt_kind = &"gun"
 				_prompt_ship = s

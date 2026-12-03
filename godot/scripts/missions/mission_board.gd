@@ -86,6 +86,10 @@ var _walked := 0.0
 var _last_pos := Vector3.INF
 var _first_run := false
 var _ended := false
+var pinned_id := -1                    ## w137-missions #17: the offer whose map pin was tapped: kept on the board when the offers refresh (-1 none)
+var deny_reason := ""                  ## w137-missions #18: why the last tap on a card could not start it ("" none)
+const DROP_REOPEN := 2.0               ## w137-missions #19: seconds a dropped mission waits before the board comes back up (as long as a finished one)
+const DROP_CALM_R := 45.0              ## and no aware enemy this close: in a fight the toast is enough
 
 
 func _ready() -> void:
@@ -427,10 +431,55 @@ func distance_to(o: Dictionary) -> float:
 func refresh_if_stale() -> void:
 	var h := _hero_pos()
 	if offers.is_empty() or not _from.is_finite() or Vector2(h.x - _from.x, h.z - _from.z).length() > STALE_DIST:
+		var keep := pinned_offer() if not W137M.old else {}
 		generate()
+		if not keep.is_empty() and not offers.any(func(o: Dictionary) -> bool: return int(o["id"]) == int(keep["id"])):
+			var at := offers.size() - 1
+			for i in offers.size():
+				if offers[i]["type"] == keep["type"]:
+					at = i                                     # never two cards of one type
+			if at >= 0:
+				offers[at] = keep
+			else:
+				offers.append(keep)
+			offers_changed.emit()
+
+
+## w137-missions #17: the map pin of offer `id` was tapped: it stays on the board through a refresh until it is started or NEW OFFERS is pressed. False when no offer has the id.
+func pin_offer(id: int) -> bool:
+	for o: Dictionary in offers:
+		if int(o["id"]) == id:
+			pinned_id = id
+			return true
+	return false
+
+
+func pinned_offer() -> Dictionary:
+	if pinned_id < 0:
+		return {}
+	for o: Dictionary in offers:
+		if int(o["id"]) == pinned_id:
+			return o
+	return {}
 
 
 # --- starting a mission ----------------------------------------------------------------------------------------------------
+
+## w137-missions #18: why a card cannot start right now, in a few words for the board ("" when it can).
+func block_reason() -> String:
+	if can_start():
+		return ""
+	var m := Game.missions as Missions
+	var ig := InteriorGameplay.instance
+	if InteriorGameplay.active or (ig != null and is_instance_valid(ig) and ig.busy):
+		return "LEAVE THE BUILDING FIRST"
+	if state == &"running":
+		return "FINISH OR ABANDON THE CURRENT MISSION"
+	if m != null and ((m.sides != null and m.sides.active) or (m.heists != null and m.heists.is_running()) or (m.chases != null and m.chases.is_running()) \
+			or (m.stealth != null and m.stealth.is_running()) or (m.contracts != null and bool(m.contracts.is_active()))):
+		return "FINISH THE CURRENT JOB FIRST"
+	return "NOT NOW"
+
 
 func can_start() -> bool:
 	if not is_instance_valid(Game.player) or _campaign() == null:
@@ -486,6 +535,11 @@ func accept_offer(o: Dictionary) -> bool:
 	active = o
 	state = &"running"
 	last_result = {}
+	if not W137M.old:
+		pinned_id = -1
+		deny_reason = ""
+		if is_inside_tree():
+			get_tree().call_group(&"map_screen", &"on_mission_started")     # w137-missions #8: your own waypoint gives the route back to the mission
 	if Game.state == &"paused" or Game.state == &"menu":
 		pass
 	Sfx.play(&"mission_start")
@@ -586,6 +640,12 @@ func _on_chapter_done(_ch: int) -> void:
 		offers.clear()
 
 
+## w137-missions #6: a board mission's chapter is complete: pay it now (MissionRewardHook calls this before it builds the result card; _on_chapter_done then has nothing left to do).
+func settle_now() -> void:
+	if state == &"running":
+		_end(true, "")
+
+
 func _end(ok: bool, reason: String) -> void:
 	if _ended:
 		return
@@ -626,12 +686,28 @@ func _end(ok: bool, reason: String) -> void:
 		Game.say("%s DROPPED  %s" % [last_result["title"], reason], 3.0)
 	generate()
 	finished.emit(o, ok, pay)
-	if auto_open and not ok:
+	if auto_open and not ok and W137M.old:
 		offer_next()
+	elif auto_open and not ok and is_inside_tree():
+		get_tree().create_timer(DROP_REOPEN).timeout.connect(func() -> void:       # w137-missions #19: a dropped mission waits like a finished one, and not in the middle of a fight
+			if state == &"idle" and Game.state == &"play" and not _foes_near(DROP_CALM_R):
+				offer_next())
 	elif auto_open and not _card_will_show() and is_inside_tree():
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:       # no result card: the board comes up by itself a moment after the toast
 			if state == &"idle" and Game.state == &"play":
 				offer_next())
+
+
+## Aware enemies within `r` metres of the hero.
+func _foes_near(r: float) -> bool:
+	var em := Game.enemies as EnemyManager
+	var h := _hero_pos()
+	if em == null or not h.is_finite():
+		return false
+	for e in em.list:
+		if e.active and not e.dead and e.aware and Vector2(e.global_position.x - h.x, e.global_position.z - h.z).length() < r:
+			return true
+	return false
 
 
 ## True while the sibling's ResultCard is live (it opens after a finished mission and its NEXT button calls offer_next()).

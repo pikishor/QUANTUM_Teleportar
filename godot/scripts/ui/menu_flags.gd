@@ -34,4 +34,6 @@ static func show_cut() -> bool:
 
 ## Is the button id offered in the menus right now?
 static func offered(id: StringName) -> bool:
+	if not W137M.old and (id == &"hero_tab_skills" or id == &"skills_open") and SkillTree.points() > 0:
+		return true                                                     # w137-missions #13: "SKILL POINT READY" needs somewhere to spend the point
 	return show_cut() or not CUT.has(id)

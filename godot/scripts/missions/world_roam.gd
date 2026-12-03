@@ -535,7 +535,7 @@ static func map_markers() -> Array[Dictionary]:
 
 func _load() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) != OK:
+	if cf.load(ProfileFiles.path(SAVE_PATH)) != OK:
 		return
 	for id in IDS:
 		var v := float(cf.get_value("best", String(id), 0.0))
@@ -543,13 +543,15 @@ func _load() -> void:
 			best[id] = v
 		if bool(cf.get_value("rewarded", String(id), false)):
 			rewarded[id] = true
-	for k in cf.get_section_keys("found"):
+	for k in (cf.get_section_keys("found") if cf.has_section("found") else PackedStringArray()):
 		if bool(cf.get_value("found", k, false)):
 			found[int(k)] = true
 	treasure_paid = int(cf.get_value("meta", "treasure_paid", 0))
 
 
 func _save() -> void:
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14: the DEMO's finds never reach the real profile
 	var cf := ConfigFile.new()
 	for id: StringName in best:
 		cf.set_value("best", String(id), float(best[id]))
@@ -558,11 +560,32 @@ func _save() -> void:
 	for i: int in found:
 		cf.set_value("found", str(i), true)
 	cf.set_value("meta", "treasure_paid", treasure_paid)
-	cf.save(SAVE_PATH)
+	cf.save(ProfileFiles.path(SAVE_PATH))
+
+
+## w137-missions #14: the demo ended: forget what it found and read the real profile's file again.
+func reload() -> void:
+	best.clear()
+	rewarded.clear()
+	found.clear()
+	revealed.clear()
+	treasure_paid = 0
+	_load()
 
 
 ## Forget everything (tests, a fresh game).
 func reset() -> void:
+	_clear_memory()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ProfileFiles.path(SAVE_PATH)))
+
+
+## w137-stability: forget the profile in memory and read the (current) file again (RESET PROGRESS, entering / leaving the demo).
+func reload_profile() -> void:
+	_clear_memory()
+	_load()
+
+
+func _clear_memory() -> void:
 	best.clear()
 	runs.clear()
 	rewarded.clear()
@@ -572,7 +595,6 @@ func reset() -> void:
 	active = &""
 	if marks != null:
 		marks.hide_all()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
 
 func _on_new_game() -> void:

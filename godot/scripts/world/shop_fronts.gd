@@ -83,6 +83,8 @@ func _exit_tree() -> void:
 
 
 static func prompt() -> String:
+	if TowerFloors.shop_prompt != "" and Game.is_playing() and not InteriorGameplay.vendor_open:
+		return TowerFloors.shop_prompt                    # w137-world: the shopkeeper of a walk-in shop BUILDING (TowerFloors) uses the same BUY button
 	if not enabled or open_lot < 0 or not Game.is_playing() or InteriorGameplay.vendor_open:
 		return ""
 	return prompt_text
@@ -266,7 +268,7 @@ func _physics_process(delta: float) -> void:
 	var kp := _keeper.global_position if is_instance_valid(_keeper) else Vector3.INF
 	if p.get(&"vehicle") == null and kp.is_finite() and Vector2(p.global_position.x - kp.x, p.global_position.z - kp.z).length() < REACH_BUY and absf(p.global_position.y - kp.y) < 1.5:
 		prompt_text = "BUY  %s" % str(_cur["title"])
-	if prompt_text != "" and Input.is_action_just_pressed(&"interact") and Game.state == &"play":
+	if prompt_text != "" and Input.is_action_just_pressed(&"interact") and Game.state == &"play" and UseRouter.owns(&"shop"):
 		var ig := InteriorGameplay.instance
 		if ig != null and is_instance_valid(ig.vendor_screen):
 			if ig.vendor_screen.open(VENDOR[_cur["kind"]]):

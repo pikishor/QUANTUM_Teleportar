@@ -5,7 +5,12 @@ extends CanvasLayer
 ## MAX_TIME seconds, so it can never stay up and hide the game.
 
 const MAX_TIME := 15.0
+const HARD_MAX := 120.0              ## w137: with `hold` set (main.gd is still building or warming up) the cover stays past MAX_TIME, but never longer than this
 const FADE := 0.35
+
+var hold := false                    ## main.gd: true from the first module until the shader warm-up is done (the cover used to leave at 15 s whatever was going on behind it)
+var progress := -1.0                 ## 0..1 of the build (a filling bar), -1 = unknown (the sweeping bar)
+var step := ""                       ## what is being built (a small line under the bar)
 
 var _c: Control
 var _t := 0.0
@@ -39,23 +44,27 @@ func _process(delta: float) -> void:
 		if _fade >= FADE:
 			queue_free()
 			return
-	elif _t >= MAX_TIME:
+	elif _t >= (HARD_MAX if hold else MAX_TIME):
 		finish()
 	_c.queue_redraw()
 
 
 func _draw_overlay() -> void:
 	var vp := _c.size
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var a := 1.0 if _fade < 0.0 else 1.0 - clampf(_fade / FADE, 0.0, 1.0)
 	_c.draw_rect(Rect2(Vector2.ZERO, vp), Color(UiUtil.INK, a))
 	var font := UiUtil.font()
 	_c.draw_string(font, Vector2(0.0, vp.y * 0.5 - 6.0 * s), "QUANTUM TELEPORTAR", HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(46.0 * s), Color(1, 1, 1, 0.95 * a))
-	_c.draw_string(font, Vector2(0.0, vp.y * 0.5 + 34.0 * s), "LOADING", HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(20.0 * s), Color(UiUtil.CYAN, 0.9 * a))
+	_c.draw_string(font, Vector2(0.0, vp.y * 0.5 + 34.0 * s), Tr.t("LOADING"), HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(20.0 * s), Color(UiUtil.CYAN, 0.9 * a))
+	if step != "":
+		_c.draw_string(font, Vector2(0.0, vp.y * 0.5 + 84.0 * s), Tr.t(step), HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(18.0 * s), Color(1, 1, 1, 0.7 * a))
 	var w := 260.0 * s
 	var x := vp.x * 0.5 - w * 0.5
 	var y := vp.y * 0.5 + 54.0 * s
 	_c.draw_rect(Rect2(x, y, w, 3.0 * s), Color(UiUtil.CYAN, 0.18 * a))
+	if progress >= 0.0:                                     # the build reports how far it is: a filling bar (the sweep below still moves, so a long step never looks frozen)
+		_c.draw_rect(Rect2(x, y, w * clampf(progress, 0.0, 1.0), 3.0 * s), Color(UiUtil.CYAN, 0.75 * a))
 	var k := fmod(_t * 0.9, 1.0)
 	var seg := w * 0.3
 	var sx := x + (w + seg) * k - seg

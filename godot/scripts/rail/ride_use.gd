@@ -7,6 +7,15 @@ extends RefCounted
 static func prompt() -> String:
 	if not Game.is_playing() or not is_instance_valid(Game.player):
 		return ""
+	if VehicleManager.W137:                           # w137 #12: the ride's word only when the ride is what a USE press does (UseRouter: one target per press)
+		match UseRouter.target():
+			&"lift":
+				return TowerLift.instance.use_prompt() if TowerLift.instance != null else ""
+			&"rail":
+				return RailWorld.instance.use_prompt() if RailWorld.instance != null else ""
+			&"ship":
+				return ShipWorld.instance.use_prompt() if ShipWorld.instance != null else ""
+		return ""
 	var tl := TowerLift.instance                      # wave 121 (w121-lifts): LIFT at a lift call spot or inside the cabin (before the car check: the lift wins over a kerb car)
 	if tl != null:
 		var s3 := tl.use_prompt()

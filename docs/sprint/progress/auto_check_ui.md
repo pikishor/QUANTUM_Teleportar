@@ -1,6 +1,10 @@
-# check:ui (running)
+# check:ui (done)
 
-agent id a7dd35f5f297c5aa1, 140 events, first activity 2026-12-03T16:30:49.630Z, last activity 2026-12-03T17:14:03.696Z
+agent id a7dd35f5f297c5aa1, 153 events, first activity 2026-12-03T16:30:49.630Z, last activity 2026-12-03T17:24:30.144Z
+
+## Final report
+
+w137-ui checker result Worktree: /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6 Branch: worktree-wf_5e8637df-835-6 Final sha: 41505987 (checker commit on top of the builder's 135da021; not pushed, main untouched) Progress doc: /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6/docs/sprint/progress/w137-ui.md (a "Checker pass" section was added) Overall: the builder's work holds. 22 of 23 findings are fixed in the game; #20 still needs the owner's hosted privacy policy. I found one vacuous check and two untested claims in #15 and one missing credit in #20, and fixed all four. No limit was raised and no test was weakened or skipped. What I ran (every run under flock, each with a timeout): - New code: test_w137_ui_rules, test_w137_ui_menus and test_w137_ui_touch all pass. - Old code (scripts, export presets and tools of the commit before the wave, new files removed, new tests kept): all three fail — 47 of 63, 17 of 25 and 14 of 22 checks. For the old run only, I swapped one direct `TouchLayout` reference in the touch test for a dynamic call so it would load and report per check. - Related existing tests on the final code, all green: test_hud_gameplay, test_onboarding, test_streets_interiors_options, test_menu_cut, test_options, test_touch_audit, test_touch_audit_menus, test_touch_audit_screens, test_localisation_complete, test_localisation_depth, test_hud_declutter, test_save_robustness, test_accessibility, test_benchmark_mode, test_controller, test_low_plus, test_phone_readiness, test_render_resolution, test_stability. - The full suite was not run (shared machine). - The three older tests the builder edited (test_hud_gameplay, test_streets_interiors_options, test_onboarding) were made stricter or updated for the new behaviour, not loosened. What I changed (commit 41505987): - **#15, vacuous check:** "main.gd takes the BACK key before the loading cover" passed on the old code too, because a missing call compared as -1. It now requires the call to exist. - **#15, BACK while loading:** added a behavioural check in test_w137_ui_rules. The engine's "BACK closes the app" is off the moment the key is asked for, two asks in one frame make one node, and BACK with no HUD is swallowed. - **#15, win screen and cutscene:** these were claimed fixed but had no check. test_w137_ui_touch now sends a real BACK on the win screen (inside and after the lock) and during the intro cutscene. - All the new #15 checks fail with the old back_key.gd and main.gd (verified by running) and pass now. - **#20, credits:** the one shipped part that is not CC0 was missing — the FluidR3 GM SoundFont used for the music (MIT, per docs/THIRD_PARTY.md). Added a MUSIC line in English, Spanish and Hindi, with a check. Also added a check that every ABOUT and CREDITS line has a Spanish and a Hindi translation. Verdict per finding ("old fails" means I saw at least one check for it fail on the old code): 1. FIXED. Old fails (30 buttons off screen at 110 %, 4...
 
 ## Last notes of the agent
 
@@ -8,9 +12,6 @@ agent id a7dd35f5f297c5aa1, 140 events, first activity 2026-12-03T16:30:49.630Z,
 
 ## Recent steps (last 40)
 
-- 16:31:01 find . -path ./godot/.godot -prune -o -name "ui.md" -print 2>/dev/null | grep -v node_modules | head; ls docs/sprint | head -30; cat godot/tools/test.sh; ls /tmp/w137*...
-- 16:31:04 wc -c docs/sprint/audit_w137/ui.md && cat docs/sprint/audit_w137/ui.md
-- 16:31:11 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6 && sed -n 30,374p godot/tests/test_w137_ui_rules.gd
 - 16:31:18 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6/godot && S=/tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratc...
 - 16:31:18 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6 && cat godot/tests/test_w137_ui_menus.gd
 - 16:31:23 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6/godot && grep -rn "ui_scale(\|menu_scale(" scripts | grep -v "^scripts/ui/ui_util.gd" | awk -F: '{...
@@ -48,6 +49,9 @@ agent id a7dd35f5f297c5aa1, 140 events, first activity 2026-12-03T16:30:49.630Z,
 - 17:03:55 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6/godot && grep -n "static func centre_at" -A22 scripts/ui/touch_controls.gd | cut -c1-240
 - 17:04:00 until grep -q "w137_ui_menus exit" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bwoky4kj1.output; do sleep 5; done; cat /tmp/...
 - 17:14:03 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6 && python3 - <<'EOF' p='docs/sprint/progress/w137-ui.md' s=open(p).read() s=s.replace("| test_w137...
+- 17:23:58 until grep -q "w137_ui_menus exit" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bwoky4kj1.output; do sleep 5; done; tail -9 /...
+- 17:24:10 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-6 && grep "#20.*credits\|#20 .*translation\|RESULT" /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2f...
+- 17:24:29 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 

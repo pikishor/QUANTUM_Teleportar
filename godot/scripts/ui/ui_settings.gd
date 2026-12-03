@@ -19,12 +19,16 @@ var all_extras := false      ## the cut screens (crafting, heists, safehouse, ac
 var civilians := true        ## the people in the street can be hurt and killed (a quantum dissolve, no gore); off = they only run and shots pass through them (Game.civilian_casualties)
 var auto_fire := false       ## hold the trigger automatically while the crosshair is on an enemy
 var intro_seen := false      ## the intro plays once, at the first DEPLOY
+var radio_off := false       ## the player switched the car radio OFF himself: no automatic tune-in until he switches it on again
 var look_x := 1.0            ## look sensitivity multipliers (touch drag and mouse), SENS_MIN..SENS_MAX
 var look_y := 1.0
 var ads_sens := 1.0          ## extra look multiplier at full ADS
 var hud_scale := 1.0         ## HUD / touch UI scale, HUD_MIN..HUD_MAX
 var left_hand := false       ## touch layout mirrored: stick on the right, buttons on the left
 var button_size := 1.0       ## touch button size multiplier, BTN_MIN..BTN_MAX
+var touch_always := false    ## wave 137, KEEP TOUCH BUTTONS: a controller (or a device that looks like one) never hides the touch buttons on a touchscreen
+var touch_aim := false       ## wave 137, AIM BUTTON: false = the AIM chip shows on the street with a scoped weapon in hand (SCOPED), true = with every weapon (ALWAYS)
+var touch_teleport := false  ## wave 137, TELEPORT BUTTON: the QUANTUM TELEPORT chip of its own on foot (off: the ABILITY wheel has it, a finger kept on its disc aims)
 var fps_cap := 60            ## one of FPS_CHOICES (0 = uncapped)
 var vibration := true
 var haptic_level := 1        ## haptic intensity 0 light, 1 normal, 2 strong (HAPTIC_NAMES)
@@ -43,6 +47,9 @@ var chatter := 1             ## story chatter: 0 off (urgent lines only), 1 low 
 var res_mode := -1          ## render resolution RenderRes 0 balanced .. 2 native, -1 = follow the graphics tier
 var difficulty := Difficulty.default_mode()         ## Difficulty.NAMES index (default EASY)
 var hero_mode := false       ## w131-casual: HERO MODE (CasualW131), chosen on the title or the pause menu
+var first_launch_done := false   ## w137: the FIRST LAUNCH graphics notice was shown once (AutoQuality); never again
+var fps_box := false            ## w137: OPTIONS > GRAPHICS > FPS DISPLAY, saved (it used to reset with every launch)
+var touch_layout := {}          ## w137: the touch layout editor (TouchLayout): slot key -> [dx offset, dy offset, size multiplier] in base px
 var cb_safe := false         ## colour-blind safe markers (blue / orange / white instead of red / green / magenta)
 
 const SENS_MIN := 0.3
@@ -63,7 +70,11 @@ static var s_ads := 1.0
 static var s_hud_scale := 1.0
 static var s_left_hand := false
 static var s_button_size := 1.0
+static var s_touch_aim := false      ## wave 137: AIM BUTTON ALWAYS (OPTIONS > CONTROLS > TOUCH)
+static var s_touch_teleport := false ## wave 137: TELEPORT BUTTON ON
+static var s_touch_always := false   ## wave 137: KEEP TOUCH BUTTONS (OPTIONS > CONTROLS > TOUCH): a controller never hides the touch buttons on a touchscreen
 static var s_vibration := true
+static var s_radio_off := false            ## mirrors `radio_off` (CarRadio.auto_tune reads it)
 static var s_haptic := 1
 static var buzzed := 0                     ## buzzes issued (tests)
 static var last_plan := {}                 ## the last buzz plan (tests)
@@ -77,6 +88,9 @@ static var s_sub_size := 1.0
 static var s_sub_bg := 1
 static var s_chatter := 1
 const CHATTER_NAMES: Array[String] = ["OFF", "LOW", "FULL"]
+static var s_quality := -1                 ## the saved graphics choice: -1 = AUTO (the governor may lower and raise the tier), 0..2 = a fixed tier the governor never touches
+static var s_touch_layout := {}            ## the live touch layout (TouchLayout reads it for every button centre and radius)
+static var locale_override := ""           ## tests: the phone's language instead of OS.get_locale_language()
 static var s_opt_tab := 0                  ## options tab (0 controls, 1 display, 2 sound, 3 play, 4 data); UI state only, never saved
 static var s_opt_page := 0                 ## options screen page (0 main, 1 accessibility); UI state only, never saved
 
@@ -94,9 +108,16 @@ static func _b(v: Variant, d := false) -> bool:
 	return bool(v) if v is bool or v is int else d
 
 
+## w137: the language of a first launch (no saved choice): the phone's own when the game speaks it, else English.
+static func device_language() -> String:
+	var l := (locale_override if locale_override != "" else OS.get_locale_language()).to_lower().substr(0, 2)
+	return l if Tr.LANGS.has(l) else "en"
+
+
 func load_file() -> void:
 	var cf := Progress._read(path)
 	if cf == null:
+		language = device_language()
 		return
 	quality = clampi(Progress._num(cf.get_value("graphics", "quality", -1)), -1, 2)
 	low_plus = quality == 0 and _b(cf.get_value("graphics", "low_plus", false))
@@ -107,6 +128,8 @@ func load_file() -> void:
 	best = maxi(Progress._num(cf.get_value("progress", "best", 0)), 0)
 	cutscenes = _b(cf.get_value("graphics", "cutscenes", true))
 	intro_seen = _b(cf.get_value("progress", "intro_seen", false))
+	radio_off = _b(cf.get_value("audio", "radio_off", false))
+	s_radio_off = radio_off
 	test_mode = _b(cf.get_value("debug", "test_mode", false))
 	aim_assist = _b(cf.get_value("gameplay", "aim_assist", true))
 	auto_fire = _b(cf.get_value("gameplay", "auto_fire", false))
@@ -122,6 +145,9 @@ func load_file() -> void:
 	hud_scale = clampf(_f(cf.get_value("ui", "hud_scale", 1.0)), HUD_MIN, HUD_MAX)
 	left_hand = _b(cf.get_value("ui", "left_hand", false))
 	button_size = clampf(_f(cf.get_value("ui", "button_size", 1.0)), BTN_MIN, BTN_MAX)
+	touch_always = _b(cf.get_value("controls", "touch_always", false))
+	touch_aim = _b(cf.get_value("controls", "touch_aim", false))
+	touch_teleport = _b(cf.get_value("controls", "touch_teleport", false))
 	var cap := Progress._num(cf.get_value("graphics", "fps_cap", 60), 60)
 	fps_cap = cap if FPS_CHOICES.has(cap) else 60
 	vibration = _b(cf.get_value("controls", "vibration", true))
@@ -131,8 +157,11 @@ func load_file() -> void:
 	subtitles = _b(cf.get_value("ui", "subtitles", true))
 	cb_safe = _b(cf.get_value("ui", "cb_safe", false))
 	freeze_time = _b(cf.get_value("gameplay", "freeze_time", false))
-	var lg = cf.get_value("ui", "language", "en")
+	var lg = cf.get_value("ui", "language", device_language())
 	language = lg if lg is String and Tr.LANGS.has(lg) else "en"
+	first_launch_done = _b(cf.get_value("ui", "first_launch_done", false))
+	fps_box = _b(cf.get_value("ui", "fps_box", false))
+	touch_layout = TouchLayout.sanitize(cf.get_value("ui", "touch_layout", {}))
 	var ts := clampf(_f(cf.get_value("ui", "text_scale", 1.0)), 1.0, 1.5)
 	text_scale = ts if Tr.SCALES.any(func(x): return is_equal_approx(x, ts)) else 1.0
 	cb_variant = clampi(Progress._num(cf.get_value("ui", "cb_variant", 0)), 0, 1)
@@ -157,8 +186,12 @@ func publish(engine := true) -> void:
 	s_hud_scale = hud_scale
 	s_left_hand = left_hand
 	s_button_size = button_size
+	s_touch_always = touch_always
+	s_touch_aim = touch_aim
+	s_touch_teleport = touch_teleport
 	s_vibration = vibration
 	s_haptic = haptic_level
+	s_radio_off = radio_off
 	ControlMap.pad_binds = pad_binds.duplicate()
 	s_subtitles = subtitles
 	s_cb_safe = cb_safe
@@ -169,6 +202,8 @@ func publish(engine := true) -> void:
 	s_sub_size = sub_size
 	s_sub_bg = sub_bg
 	s_chatter = chatter
+	s_quality = quality
+	s_touch_layout = touch_layout.duplicate(true)
 	if hero_mode or CasualW131.hero:
 		CasualW131.set_hero(hero_mode)                                 # w131-casual: the saved HERO MODE switch
 	RenderRes.user_mode = res_mode
@@ -182,8 +217,35 @@ func publish(engine := true) -> void:
 		AimAssist.enabled = aim_assist
 		SnakeTraversal.assist = aim_assist                           # the same switch: the snake picks the anchor for the hero (off = the crosshair ray alone)
 		AimAssist.auto_fire = auto_fire
-		Engine.max_fps = fps_cap
+		if Stability.battery_on:
+			Stability.set_user_fps(fps_cap)                          # w137-stability: the menu's battery cap keeps the lower of the two
+		else:
+			Engine.max_fps = fps_cap
 		ControlMap.apply_keys(key_binds)
+
+
+## The car radio was switched off (true) or on (false) by the player. Kept for the session, and written to the settings file through the HUD's live settings
+## object when there is one (a bare test scene has none: nothing is written there). A headless run (the test suite, which shares one user:// folder) does not
+## write unless `radio_persist_headless` is set: a test that cycles the radio to OFF in the real scene must not leave OFF behind for the next test's auto tune-in.
+static var radio_persist_headless := false
+static var radio_writes := 0               ## settings files written for the radio's OFF choice (tests)
+
+
+static func remember_radio_off(v: bool) -> void:
+	if s_radio_off == v:
+		return
+	s_radio_off = v
+	if DisplayServer.get_name() == "headless" and not radio_persist_headless:
+		return
+	var hud: Node = Game.get_tree().get_first_node_in_group(&"hud") if Game.is_inside_tree() else null
+	var st = hud.get(&"settings") if hud != null else null
+	if st is UiSettings:
+		(st as UiSettings).radio_off = v
+		if (st as UiSettings).save():
+			radio_writes += 1
+
+
+const MIN_MS := 18                  ## the shortest pulse sent: a phone's vibration motor does not move for less (a 5 ms hit tick was never felt)
 
 
 ## What a buzz of `ms` does with the settings applied: {ms, amp 0..1, weak, strong}; empty when vibration is off. The intensity level scales the length and the strength;
@@ -193,7 +255,7 @@ static func haptic_plan(ms: int) -> Dictionary:
 		return {}
 	var k := HAPTIC_SCALE[clampi(s_haptic, 0, 2)]
 	var amp := clampf(float(ms) / 120.0 * k, 0.15, 1.0)
-	var dur := clampf(float(ms) * k, 10.0, 400.0)
+	var dur := clampf(float(ms) * k, float(MIN_MS), 400.0)
 	if s_reduce_motion:
 		amp = minf(amp, 0.4)
 		dur = minf(dur, float(REDUCED_MS))
@@ -223,6 +285,7 @@ func save() -> bool:
 	cf.set_value("progress", "best", best)
 	cf.set_value("graphics", "cutscenes", cutscenes)
 	cf.set_value("progress", "intro_seen", intro_seen)
+	cf.set_value("audio", "radio_off", radio_off)
 	cf.set_value("debug", "test_mode", test_mode)
 	cf.set_value("gameplay", "aim_assist", aim_assist)
 	cf.set_value("gameplay", "auto_fire", auto_fire)
@@ -237,6 +300,9 @@ func save() -> bool:
 	cf.set_value("ui", "hud_scale", hud_scale)
 	cf.set_value("ui", "left_hand", left_hand)
 	cf.set_value("ui", "button_size", button_size)
+	cf.set_value("controls", "touch_always", touch_always)
+	cf.set_value("controls", "touch_aim", touch_aim)
+	cf.set_value("controls", "touch_teleport", touch_teleport)
 	cf.set_value("graphics", "fps_cap", fps_cap)
 	cf.set_value("graphics", "res_mode", res_mode)
 	cf.set_value("controls", "vibration", vibration)
@@ -254,4 +320,7 @@ func save() -> bool:
 	cf.set_value("ui", "sub_size", sub_size)
 	cf.set_value("ui", "sub_bg", sub_bg)
 	cf.set_value("ui", "chatter", chatter)
+	cf.set_value("ui", "first_launch_done", first_launch_done)
+	cf.set_value("ui", "fps_box", fps_box)
+	cf.set_value("ui", "touch_layout", touch_layout)
 	return cf.save(path) == OK

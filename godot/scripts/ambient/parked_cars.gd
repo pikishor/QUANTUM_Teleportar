@@ -590,6 +590,9 @@ func _write_all() -> void:
 
 # --- the swap for a real vehicle ---------------------------------------------------------------------------------------------------------
 
+var near_d := INF                       ## w137: the hull distance of the car the last car_near found (VehicleManager.reach_query)
+
+
 func car_near(pos: Vector3, reach: float) -> int:
 	var best := -1
 	var best_d := INF
@@ -604,6 +607,7 @@ func car_near(pos: Vector3, reach: float) -> int:
 		if d <= reach and d < best_d:
 			best_d = d
 			best = i
+	near_d = best_d
 	return best
 
 

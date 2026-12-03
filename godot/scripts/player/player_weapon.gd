@@ -174,7 +174,10 @@ func reset() -> void:
 	bloom = 0.0
 	charge = 0.0
 	swap_t = 0.0
+	_reload_buf = 0.0
+	_alt_buf = 0.0
 	_clear_gun_state()
+	_heat_store.clear()
 	_since_shot = 99.0
 	_burst = 0
 	_move_spread = 0.0
@@ -183,6 +186,33 @@ func reset() -> void:
 	arms.reset()
 	mech.reset()
 	_clear_grenades()
+
+
+## w137-combat: an overheated gun stays hot in the holster (a double swap took 0.64 s and erased the 1.5 s vent). Per weapon id: [heat, overheated, lock left, the clock when holstered];
+## it vents and cools by the time it spent holstered, by the same rules as in the hand (_tick_heat).
+var _heat_store := {}
+
+
+func _restore_heat(id: StringName) -> void:
+	var st: Variant = _heat_store.get(id)
+	_heat_store.erase(id)
+	if not (st is Array) or not def.has("heat_per"):
+		return
+	var dt := maxf(0.0, PlayerUtil.now() - float(st[3]))
+	heat = float(st[0])
+	overheated = bool(st[1])
+	_lock_t = float(st[2])
+	if overheated:
+		_lock_t -= dt
+		if _lock_t > 0.0:
+			heat = maxf(0.0, 1.0 - (1.0 - 0.3) * (1.0 - _lock_t / float(def["heat_lock"])))
+			return
+		dt = -_lock_t
+		_lock_t = 0.0
+		overheated = false
+		heat = 0.3
+	if def.has("heat_cool"):
+		heat = maxf(0.0, heat - float(def["heat_cool"]) * dt)
 
 
 func _clear_gun_state() -> void:
@@ -237,6 +267,9 @@ func switch_to(id: StringName, instant := false) -> bool:
 	if not WeaponDefs.is_unlocked(id):
 		Game.say("%s  LOCKED" % WeaponDefs.title(id), 1.2)
 		return false
+	var prev_id := current                                         # w137-combat: the heat of the gun going into the holster
+	var prev_hot := def.has("heat_per") and (heat > 0.0 or overheated)
+	var prev_heat := [heat, overheated, _lock_t, PlayerUtil.now()]
 	_save_current()
 	_load(id)
 	WeaponDefs.last_used = id
@@ -247,7 +280,12 @@ func switch_to(id: StringName, instant := false) -> bool:
 	_burst = 0
 	bloom = 0.0
 	_burst_left = 0
+	_reload_buf = 0.0
+	_alt_buf = 0.0
 	_clear_gun_state()
+	if prev_hot:
+		_heat_store[prev_id] = prev_heat
+	_restore_heat(id)
 	swap_t = 0.0 if instant else SWAP_TIME
 	WeaponAudio.equip_sound(id)
 	weapon_changed.emit(id)
@@ -409,9 +447,21 @@ func cancel_reload() -> void:
 static var RELOAD_W133_OLD := OS.get_environment("W133R_OLD") == "1"
 
 
+## w137-combat: a RELOAD or ALT tap that comes while the gun is busy (the swap, the gap after a shot) waits up to INPUT_BUFFER seconds instead of being dropped; one that cannot run
+## then plays the deny cue (CombatCue).
+const INPUT_BUFFER := 0.4
+var _reload_buf := 0.0
+var _reload_buf_show := false
+var _alt_buf := 0.0
+
+
 ## `show` (infinite ammo, the demo): the reload runs (pose, sound, no shot meanwhile) on a full magazine, which stays full.
 func start_reload(show := false) -> bool:
-	if reload_t > 0.0 or swap_t > 0.0 or (ammo >= mag and not show) or (reserve == 0 and not show) or String(def["kind"]) == "melee":
+	if reload_t > 0.0 or (ammo >= mag and not show) or (reserve == 0 and not show) or String(def["kind"]) == "melee":
+		return false
+	if swap_t > 0.0:
+		_reload_buf = INPUT_BUFFER                                   # w137-combat: a RELOAD during the swap is kept and runs when the gun is up (it was dropped)
+		_reload_buf_show = show
 		return false
 	reload_total = float(def["reload"]) * Upgrades.reload_mult()
 	reload_t = reload_total
@@ -457,6 +507,13 @@ func tick(dt: float, firing: bool, reload_pressed: bool, aiming: bool, moving: b
 			_launch = LaunchAim.new(self)
 		_launch.update(dt, def)                                     # the landing ring, the arc and the lock bracket (scripts/player/launch_aim.gd)
 	swap_t = maxf(0.0, swap_t - dt)
+	if _reload_buf > 0.0:                                            # w137-combat: the buffered RELOAD
+		_reload_buf -= dt
+		if swap_t <= 0.0:
+			_reload_buf = 0.0
+			start_reload(_reload_buf_show)
+		elif _reload_buf <= 0.0:
+			CombatCue.deny("", true)
 	if reload_t > 0.0:
 		reload_t -= dt
 		if reload_t <= 0.0:
@@ -474,7 +531,19 @@ func tick(dt: float, firing: bool, reload_pressed: bool, aiming: bool, moving: b
 		start_reload()                                               # w133-fixes: an empty magazine reloads by itself, finger on FIRE or not (a charge gun fires on release, a tap may end first)
 	var can_fire := reload_t <= 0.0 and swap_t <= 0.0
 	if InputMap.has_action(&"altfire") and Input.is_action_just_pressed(&"altfire"):
-		alt_fire(aiming)
+		var busy_now := (fire_t > 0.0 or swap_t > 0.0) and reload_t <= 0.0
+		if not alt_fire(aiming):
+			if busy_now:
+				_alt_buf = INPUT_BUFFER                                  # w137-combat: an ALT right after a shot / during the swap fires when the gun is ready (it was dropped)
+			elif reload_t > 0.0:
+				CombatCue.deny("RELOADING")
+	elif _alt_buf > 0.0:
+		_alt_buf -= dt
+		if fire_t <= 0.0 and swap_t <= 0.0 and reload_t <= 0.0:
+			_alt_buf = 0.0
+			alt_fire(aiming)
+		elif _alt_buf <= 0.0:
+			CombatCue.deny("", true)
 	if InputMap.has_action(&"ammo_type") and Input.is_action_just_pressed(&"ammo_type"):
 		cycle_ammo_type()
 	if InputMap.has_action(&"inspect") and Input.is_action_just_pressed(&"inspect"):
@@ -723,7 +792,7 @@ func _trace_pellet() -> void:
 	var from_d := float(def["falloff_from"])
 	var k := wall_k
 	if mz.distance_to(hit) > from_d:
-		k = lerpf(1.0, 0.25, clampf((mz.distance_to(hit) - from_d) / maxf(range_m - from_d, 1.0), 0.0, 1.0))
+		k = wall_k * lerpf(1.0, 0.25, clampf((mz.distance_to(hit) - from_d) / maxf(range_m - from_d, 1.0), 0.0, 1.0))      # w137-combat: the walls passed AND the range (the falloff replaced the wall cost)
 	if target != null and not _is_dead(target):
 		_hit_target(target, hit, normal, k, zone)
 		if def.has("chain"):
@@ -821,6 +890,8 @@ func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: St
 	var crit := false
 	var human := false
 	var n := normal if normal != Vector3.ZERO else Vector3.UP
+	var hp0 := _hp_of(target)                                       # w137-combat: the number shows the hp the hit really took (plates, shields, cover, the car factor)
+	var meant := 0.0
 	if not is_vehicle:
 		var c := Vector3.ZERO
 		if target.has_method(&"center"):
@@ -849,6 +920,7 @@ func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: St
 				if _sparks != null:
 					_sparks.impact_machine(hit, n, &"shield")
 				return
+		meant = amount
 		target.call(&"damage", amount, crit)
 		if target.has_method(&"stagger"):
 			target.call(&"stagger", AimAssist.stagger_for(current))
@@ -860,7 +932,8 @@ func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: St
 			arms.stick(target, hit)
 		mech.on_hit(target, hit, crit)
 	else:
-		target.call(&"damage", DAMAGE_VEHICLE * float(def["damage"]) / DAMAGE * k * (EnergyW134.full_hit(self, target) if w134_full else 1.0))
+		meant = DAMAGE_VEHICLE * float(def["damage"]) / DAMAGE * k * (EnergyW134.full_hit(self, target) if w134_full else 1.0)
+		target.call(&"damage", meant)
 	var kill := (not is_vehicle) and _is_dead(target)
 	_last_victim_kind = &"armor" if (is_vehicle or target.get(&"drone") == true) else &"flesh"
 	_hit_sound(kill, crit)
@@ -873,7 +946,11 @@ func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: St
 		GameFeel.fire(&"heavy_kill" if GameFeel.is_heavy_kill(crit, current) else &"kill")
 	if crit and not is_vehicle and def.has("sing"):
 		_singularity(hit, target)
-	_damage_number(hit, float(def["damage"]) * k * Upgrades.damage_mult() if not crit else float(def["crit"]) * k * Upgrades.damage_mult(), crit, kill)
+	var hp1 := _hp_of(target)
+	var shown := meant
+	if hp0 > -1.0e8 and hp1 > -1.0e8:
+		shown = maxf(0.0, hp0 - maxf(hp1, 0.0))                          # the hp lost (an overkill counts what he had left)
+	_damage_number(hit, shown, crit, kill, meant > 0.0 and shown < meant * 0.5)
 	if _sparks != null:
 		if is_vehicle:
 			_sparks.impact_machine(hit, n, &"armor")
@@ -905,8 +982,9 @@ func _singularity(at: Vector3, victim: Node) -> void:
 		if dist > radius:
 			continue
 		if dist > 1.2:
-			en.global_position += off / dist * minf(float(s["pull"]), dist - 1.0)
+			slide_enemy(en, off / dist * minf(float(s["pull"]), dist - 1.0))          # w137-combat: never through a wall
 		e.call(&"damage", float(s["dmg"]) * Upgrades.damage_mult(), false)
+		BlastCredit.dealt(e, float(s["dmg"]) * Upgrades.damage_mult())            # w137-combat: the pulse's kill counts (side jobs, stats) and marks
 
 
 const SHELL_SIZE := {&"pistol": 0.72, &"smg": 0.78, &"rifle": 1.0, &"sniper": 1.45, &"shotgun": 1.7, &"heavy": 1.15}      ## casing size by class (calibre)
@@ -930,8 +1008,19 @@ func _eject_shell() -> void:
 	FX.burst(port, Color(1.0, 0.8, 0.35), 1, 2.2, 0.3, 9.0, 0.5)
 
 
-## Floating damage number at a hit: a pooled Label3D (8 of them), crits larger and gold, a kill red, it rises and fades in 0.7 s.
-func _damage_number(pos: Vector3, amount: float, crit: bool, kill: bool) -> void:
+## w137-combat: the hp of a target now (-1e9 when it has none to read).
+static func _hp_of(t: Object) -> float:
+	var h: Variant = t.get(&"hp") if is_instance_valid(t) else null
+	if h is float or h is int:
+		return float(h)
+	return -1.0e9
+
+const SOAK_COLOR := Color(0.55, 0.72, 0.95)                          ## a hit armour, a shield or cover soaked mostly
+var last_number := ""                                                ## the text of the latest damage number (tests)
+var last_number_soak := false
+
+## Floating damage number at a hit: a pooled Label3D (8 of them), crits larger and gold, a kill red, a soaked hit steel blue, it rises and fades in 0.7 s.
+func _damage_number(pos: Vector3, amount: float, crit: bool, kill: bool, soak := false) -> void:
 	if _player == null or not Game.damage_numbers:
 		return
 	if _numbers.is_empty():
@@ -950,9 +1039,11 @@ func _damage_number(pos: Vector3, amount: float, crit: bool, kill: bool) -> void
 	var i := _number_i
 	_number_i = (_number_i + 1) % NUMBER_POOL
 	var l := _numbers[i]
-	l.text = str(int(roundf(amount)))
+	l.text = str(int(roundf(amount))) if amount >= 0.5 or not soak else "ARMOUR"
 	l.font_size = 40 if crit else 28
-	l.modulate = Color(1.0, 0.85, 0.3) if crit else (Color(1.0, 0.35, 0.3) if kill else Color(1.0, 1.0, 1.0))
+	l.modulate = Color(1.0, 0.85, 0.3) if crit else (Color(1.0, 0.35, 0.3) if kill else (SOAK_COLOR if soak else Color(1.0, 1.0, 1.0)))
+	last_number = l.text
+	last_number_soak = soak
 	l.global_position = pos + Vector3(randf_range(-0.2, 0.2), 0.3, 0.0)
 	l.visible = true
 	_number_t[i] = NUMBER_LIFE
@@ -1010,8 +1101,8 @@ func _tick_charge(dt: float, firing: bool, aiming: bool) -> void:
 		charge = 0.0
 		if c >= float(def["min_charge"]) and ammo > 0 and fire_t <= 0.0 and reload_t <= 0.0 and swap_t <= 0.0:
 			_fire_lance(c, aiming)
-		else:
-			EnergyW134.tap(self, aiming)                         # w134-weapons: a tap of the HEXCHARGE PISTOL fires a light bolt (other charge weapons: nothing, as before)
+		elif not EnergyW134.tap(self, aiming) and c < float(def["min_charge"]) and ammo > 0 and reload_t <= 0.0 and swap_t <= 0.0:      # w134-weapons: a tap of the HEXCHARGE PISTOL fires a light bolt
+			CombatCue.fizzle(self, "HOLD FIRE TO CHARGE")             # w137-combat: the other charge weapons fizzle and say how they work (a quick tap did nothing, no cue)
 	elif firing and ammo <= 0 and fire_t <= 0.0:
 		WeaponAudio.dry_sound(current)
 		if not start_reload() and reserve == 0:
@@ -1305,7 +1396,7 @@ func _start_well(g: Dictionary) -> void:
 				off.y = 0.0
 				var dist := off.length()
 				if dist < float(d["well_radius"]) * 0.6 and dist > 1.4:
-					(e as Node3D).global_position += off / dist * minf(float(d.get("impact_pull", 3.0)), dist - 1.2)
+					slide_enemy(e as Node3D, off / dist * minf(float(d.get("impact_pull", 3.0)), dist - 1.2))       # w137-combat: the wall stops the pull
 		_collapse(g)
 		return
 	g["state"] = 1
@@ -1343,9 +1434,10 @@ func _well(g: Dictionary, dt: float) -> void:
 		if e.has_method(&"break_shield"):
 			e.call(&"break_shield")
 		if dist > 1.4:
-			en.global_position += off / dist * (pull * (0.45 + 0.55 * (1.0 - dist / radius)) * dt)
+			slide_enemy(en, off / dist * (pull * (0.45 + 0.55 * (1.0 - dist / radius)) * dt))      # w137-combat: the wall stops the pull (men were dragged through facades)
 		if hurt:
 			e.call(&"damage", float(d["well_dps"]) * WELL_TICK * Upgrades.damage_mult(), false)
+			BlastCredit.dealt(e, float(d["well_dps"]) * WELL_TICK * Upgrades.damage_mult(), Vector3.INF, false)       # w137-combat: a kill by the well counts
 	if left <= 0.0:
 		_collapse(g)
 
@@ -1373,6 +1465,68 @@ static func _damageable_of(collider: Node) -> Node:
 			return n
 		n = n.get_parent()
 	return null
+
+
+## w137-combat: how far the hero can dash along flat `dir` (at most `dist`): a sphere of his body's width swept at waist and chest height stops at a wall or a car (DASH_GAP short of it),
+## and the end point must have ground at most DASH_DROP below his feet (a roof edge, a gap, the sea): the dash is cut back in DASH_STEP steps until it has, or to 0.
+const DASH_R := 0.38
+const DASH_GAP := 0.25
+const DASH_DROP := 1.5
+const DASH_STEP := 0.5
+
+static func dash_reach(p: Player, dir: Vector3, dist: float) -> float:
+	if p == null or not p.is_inside_tree() or dist <= 0.0:
+		return 0.0
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	if flat.length() < 0.001:
+		return 0.0
+	flat = flat.normalized()
+	var space := p.get_world_3d().direct_space_state
+	var ball := SphereShape3D.new()
+	ball.radius = DASH_R
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = Game.L_WORLD | Game.L_VEHICLE
+	q.exclude = [p.get_rid()]
+	q.motion = flat * dist
+	var d := dist
+	for h: float in [0.75, 1.3]:
+		q.transform = Transform3D(Basis.IDENTITY, p.global_position + Vector3(0.0, h, 0.0))
+		var r := space.cast_motion(q)
+		if r.size() == 2 and float(r[0]) < 1.0:
+			d = minf(d, maxf(0.0, dist * float(r[0]) - DASH_GAP))
+	var feet := p.global_position.y
+	while d > 0.0:
+		var end := p.global_position + flat * d
+		var gq := PhysicsRayQueryParameters3D.create(end + Vector3(0.0, 1.0, 0.0), Vector3(end.x, feet - DASH_DROP, end.z), Game.L_WORLD | Game.L_VEHICLE)
+		gq.exclude = [p.get_rid()]
+		if not space.intersect_ray(gq).is_empty():
+			break
+		d = maxf(0.0, d - DASH_STEP)
+	return d
+
+
+## w137-combat: the one way a weapon drags an enemy (gravity wells, the crit singularity, the impact pull, the whip, the throwable singularity, WeaponMech._pull): flat along the
+## ground, and a world ray at chest height stops it WALL_GAP short of a wall (they used to write global_position straight through facades). Returns the move made.
+const WALL_GAP := 0.5
+const WHIP_DY := 2.2
+
+static func slide_enemy(n3: Node3D, delta: Vector3) -> Vector3:
+	var flat := Vector3(delta.x, 0.0, delta.z)
+	var len := flat.length()
+	if n3 == null or not n3.is_inside_tree() or len < 0.0001:
+		return Vector3.ZERO
+	var dir := flat / len
+	var from := n3.global_position + Vector3(0.0, 1.0, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * (len + WALL_GAP), Game.L_WORLD)
+	if n3 is CollisionObject3D:
+		q.exclude = [(n3 as CollisionObject3D).get_rid()]
+	var hit := n3.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		len = maxf(0.0, from.distance_to(hit["position"]) - WALL_GAP)
+	var step := dir * len
+	n3.global_position += step
+	return step
 
 
 static func _radius_of(target: Object) -> float:
@@ -1441,6 +1595,7 @@ func _tick_burn(dt: float) -> void:
 		if float(e["acc"]) >= 0.5:
 			e["acc"] = float(e["acc"]) - 0.5
 			n.call(&"damage", TestMode.damage(float(e["dps"]) * 0.5), false)
+			BlastCredit.dealt(n, TestMode.damage(float(e["dps"]) * 0.5), Vector3.INF, false)       # w137-combat: a man who burns to death counts as the hero's kill (no marker per tick)
 			burn_ticks += 1
 			if n is Node3D:
 				FX.burst((n as Node3D).global_position + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.5, 0.12), 3, 1.5, 0.4, -2.0, 1.1)
@@ -1470,8 +1625,8 @@ func _blink_to_aim(range_m: float) -> bool:
 	_ray_b.to = dest + Vector3(0.0, -40.0, 0.0)
 	_ray_b.collision_mask = Game.L_WORLD
 	var ground := space.intersect_ray(_ray_b)
-	_ray_b.exclude = []
-	_ray_b.collision_mask = 1
+	_ray_b.exclude = _exclude_base                                           # w137-combat: back to the set-up of _ready (world + cars, the hero excluded); it was left world-only with
+	_ray_b.collision_mask = Game.L_WORLD | Game.L_VEHICLE                    # no exclude, so after one BLINK cars no longer stopped the muzzle check, the grenades or the lunge
 	if not ground.is_empty():
 		dest = (ground["position"] as Vector3) + Vector3(0.0, 0.05, 0.0)
 	if dest.distance_to(p.global_position) < 2.0:
@@ -1604,6 +1759,8 @@ func _melee_swing(aiming: bool, mult := 1.0, reach_add := 0.0) -> int:
 		var dist := off.length() - _radius_of(e)
 		if dist > reach or (dist > 1.2 and off.normalized().dot(fwd) < float(def["cone"])):
 			continue
+		if absf(c.y - (origin.y + 1.0)) - _radius_of(e) > reach + 1.0:       # w137-combat: a blade has a height too (a katana cut a drone 10 m up through open air)
+			continue
 		if TowerFloors.critic134 and not melee_reach_clear(p, e as Node3D, c):      # w134-critic: never through a floor, a ceiling or a wall (a katana killed men on the floors above and below)
 			continue
 		_melee_hit(e, c, k, finisher)
@@ -1634,7 +1791,10 @@ func _melee_hit(e: Node, c: Vector3, k: float, finisher: bool) -> void:
 	var amount := TestMode.damage(float(def["damage"]) * k * Upgrades.damage_mult() * HeroPower.f("dmg"))
 	if e.has_method(&"shield_blocks") and bool(def["pierce_shield"]):
 		e.call(&"break_shield")
+	var hp0 := _hp_of(e)
 	e.call(&"damage", amount, finisher)
+	var hp1 := _hp_of(e)
+	var shown := maxf(0.0, hp0 - maxf(hp1, 0.0)) if hp0 > -1.0e8 and hp1 > -1.0e8 else amount      # w137-combat: the hp the blow took
 	if e.has_method(&"stagger"):
 		e.call(&"stagger", AimAssist.stagger_for(current) * (1.8 if finisher else 1.0))
 	if def.has("burn") and not _is_dead(e):                  # the ION BLADE sears what it cuts
@@ -1652,7 +1812,7 @@ func _melee_hit(e: Node, c: Vector3, k: float, finisher: bool) -> void:
 	p.hit_confirmed.emit(kill, finisher)
 	if kill:
 		GameFeel.fire(&"heavy_kill" if finisher else &"kill")
-	_damage_number(c, amount, finisher, kill)
+	_damage_number(c, shown, finisher, kill, amount > 0.0 and shown < amount * 0.5)
 	if _sparks != null:
 		_sparks.impact_machine(c, Vector3.UP)
 
@@ -1763,18 +1923,25 @@ func _whip_pull(range_m: float) -> bool:
 		if not (e is Node3D) or _is_dead(e):
 			continue
 		var off := (e as Node3D).global_position - p.global_position
+		if absf(off.y) > WHIP_DY:                                          # w137-combat: never a man on the floor above / below
+			continue
 		off.y = 0.0
-		if off.length() < best_d and off.normalized().dot(fwd) > 0.5:
+		if off.length() < best_d and off.length() > 0.05 and off.normalized().dot(fwd) > 0.5:
+			var c: Vector3 = e.call(&"center") if e.has_method(&"center") else (e as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
+			if not melee_reach_clear(p, e as Node3D, c):                   # w137-combat: the whip needs a line to him (it pulled men out from behind walls)
+				continue
 			best_d = off.length()
 			best = e
 	if best == null:
 		WeaponAudio.dry_sound(current)
 		return false
 	var en := best as Node3D
-	en.global_position = p.global_position + fwd * 2.4
+	var goal := p.global_position + fwd * 2.4
+	slide_enemy(en, Vector3(goal.x - en.global_position.x, 0.0, goal.z - en.global_position.z))      # w137-combat: along the ground, stopped by a wall, his own height kept
 	if best.has_method(&"stagger"):
 		best.call(&"stagger", 1.6)
 	best.call(&"damage", float(def["damage"]) * 0.5 * Upgrades.damage_mult() * HeroPower.f("dmg"), false)
+	BlastCredit.dealt(best, float(def["damage"]) * 0.5 * Upgrades.damage_mult() * HeroPower.f("dmg"))       # w137-combat: marker, number and kill credit
 	FX.tracer(p.body.muzzle.global_position, en.global_position + Vector3(0.0, 1.0, 0.0), def["tracer"])
 	Sfx.play(&"melee_whip", -2.0, 0.7)
 	shots_fired += 1
@@ -1786,11 +1953,7 @@ func _blade_lunge(dist: float, mult: float, aiming: bool) -> void:
 	var fwd := -p.camera_rig.camera.global_basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
-	var from := p.global_position + Vector3(0.0, 1.0, 0.0)
-	_ray_b.from = from
-	_ray_b.to = from + fwd * dist
-	var res := p.get_world_3d().direct_space_state.intersect_ray(_ray_b)
-	var d := dist if res.is_empty() else maxf(0.0, from.distance_to(res["position"]) - 0.7)
+	var d := dash_reach(p, fwd, dist)                        # w137-combat: a body-sized sweep (walls and cars) and ground under the end point (it was one chest-high ray: into cars, off roofs)
 	p.global_position += fwd * d
 	FX.burst(p.global_position + Vector3(0.0, 1.0, 0.0), def["tracer"], 6, 3.0, 0.3, 0.0, 0.9)
 	combo = 2                                               # the lunge always lands as a finisher

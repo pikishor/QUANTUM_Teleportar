@@ -34,6 +34,17 @@ const ENTRY_GRACE := 6.0                     ## seconds the hero cannot be hurt 
 static var instance: InteriorGameplay
 static var active := false
 static var vendor_open := false
+## w137-stability: the STREAM ANCHOR. While the hero is in a room (about 1 km away from the street, at the interior's own place) every streamer that works by the hero's
+## position reads the street door instead: the street's cars, wildlife, alien sites and outskirts stay as they were, nothing is unloaded on the way in and rebuilt on the
+## way out, and nothing is spawned around the room. W137S_OLD=1: the hero's position (the old churn).
+static var anchor_on := OS.get_environment("W137S_OLD") != "1"
+
+
+## The position streamers follow: the street door while inside a room, else `hero` unchanged.
+static func stream_pos(hero: Vector3) -> Vector3:
+	if anchor_on and active and instance != null and instance.door.has("pos"):
+		return instance.door["pos"] as Vector3
+	return hero
 static var inside_t := 0.0                   ## seconds since the door closed
 static var mercy_left := 1                   ## rescues left in this visit (reset at every door)
 static var prompt := ""
@@ -331,7 +342,7 @@ func enter(d: Dictionary, instant := false) -> bool:
 	_trans_action = "enter"
 	_trans_door = d
 	_fade_rect.visible = true
-	Sfx.play(&"car_door", -6.0)
+	Sfx.play(&"door_open", -4.0)                               # a building's door, not a car's
 	return true
 
 
@@ -346,7 +357,7 @@ func leave(instant := false) -> bool:
 	_trans_t = 0.0
 	_trans_action = "exit"
 	_fade_rect.visible = true
-	Sfx.play(&"car_door", -6.0)
+	Sfx.play(&"door_close", -4.0)
 	return true
 
 
@@ -404,6 +415,7 @@ func _apply_enter(d: Dictionary) -> void:
 	door = d
 	_exit_line_t = -1.0
 	drop_queued_radio()
+	_drop_marker()
 	var type: StringName = d["type"]
 	var seed_value := int(d["id"])
 	_stash_street(Vector3(d["pos"]))
@@ -446,6 +458,7 @@ func _apply_exit() -> void:
 		return
 	var d := door
 	drop_queued_radio()
+	_drop_marker()
 	var out_types: Array[StringName] = []
 	for list: Array in [actors.guards, actors.followers]:
 		for g: Drone in list:
@@ -503,7 +516,10 @@ func _restore_outside(with_stash: bool) -> void:
 	if is_instance_valid(Game.vehicles):
 		Game.vehicles.set_physics_process(true)
 	if is_instance_valid(Game.atmosphere) and _weather.x >= 0.0:
-		Game.atmosphere.call(&"set_weather", _weather.x, _weather.y)
+		if WorldW137.fix("indoor") and Game.atmosphere.has_method(&"set_indoor"):
+			Game.atmosphere.call(&"set_indoor", false)       # w137-world: the weather in force NOW comes back, not the pair stored at the door (a storm that began meanwhile was left dry)
+		else:
+			Game.atmosphere.call(&"set_weather", _weather.x, _weather.y)
 	_weather = Vector2(-1.0, -1.0)
 	var em := Game.enemies as EnemyManager
 	if em != null:
@@ -573,7 +589,21 @@ func _hide_street() -> void:
 	var atm: Object = Game.atmosphere if is_instance_valid(Game.atmosphere) else null
 	if atm != null:
 		_weather = Vector2(float(atm.get("rain_target")), float(atm.get("wetness_target")))
-		atm.call(&"set_weather", 0.0, _weather.y)
+		if WorldW137.fix("indoor") and atm.has_method(&"set_indoor"):
+			atm.call(&"set_indoor", true)                    # w137-world: the weather keeps cycling outside, the room stays dry (Atmosphere.indoor)
+		else:
+			atm.call(&"set_weather", 0.0, _weather.y)
+
+
+## w137-world: a teleport marker never survives a door (the room strip is 1 km from the street: the second tap pulled the hero out of the room, or threw him 1.3 km into the
+## strip from the street). The marker is dropped with its coherence given back; an aim in progress is cancelled.
+func _drop_marker() -> void:
+	if not WorldW137.fix("marker"):
+		return
+	var p := Game.player
+	var q: Variant = p.get(&"quantum") if is_instance_valid(p) else null
+	if q is Node and (q as Node).has_method(&"drop_marker"):
+		(q as Node).call(&"drop_marker", "MARKER LOST · COHERENCE BACK")
 
 
 ## Leave without a fade (death respawn, new game, the title screen). `to_door`: put the player at the street door, otherwise leave the player alone;
@@ -582,6 +612,7 @@ func force_exit(to_door: bool, with_stash := to_door) -> void:
 	if not active:
 		return
 	var d := door
+	_drop_marker()
 	_restore_outside(with_stash)
 	busy = false
 	_trans = ""
@@ -600,9 +631,12 @@ func _on_new_game() -> void:
 	var resume := _resume_flag()
 	if active:
 		force_exit(false)
+	var prog := Game.progress as Progress
 	if resume and _saved_inside and _saved_door >= 0:
 		_resume_door = _saved_door
 		_resume_t = 0.5
+	elif ProfileFiles.on and prog != null and not prog.fresh_game:
+		_resume_door = -1                                   # w137-stability: a CONTINUE from a street save (or the chapter select) keeps the jobs done, the hints and the rumours
 	else:
 		done.clear()
 		hinted.clear()
@@ -704,6 +738,8 @@ func _tick_outside(delta: float) -> void:
 			var d := nearest_door(p.global_position)
 			var near_car: Vehicle = Game.vehicles.call(&"nearest", p.global_position, 4.2) if is_instance_valid(Game.vehicles) and Game.vehicles.has_method(&"nearest") else null
 			var cars_near := near_car != null and absf(near_car.speed) > 1.5       # a car rolling by wins (a carjack); a parked one or a queue at the light never stands between the hero and a door (wave 111 parks cars at every kerb: the door must stay enterable)
+			if VehicleManager.W137:
+				cars_near = false                                                # w137 #4: the door stays a candidate; UseRouter decides between it and the car per press
 			if not d.is_empty() and not cars_near:
 				_near_door = d
 				var why := block_reason()
@@ -711,8 +747,13 @@ func _tick_outside(delta: float) -> void:
 				if why == "" and not _tip_shown and Game.autostart == false:
 					_tip_shown = true
 					Game.say("GLOWING DOORS LEAD INSIDE: USE TO ENTER", 3.0)
-	if Input.is_action_just_pressed(&"interact") and not _near_door.is_empty() and prompt.begins_with("ENTER"):
+	if Input.is_action_just_pressed(&"interact") and not _near_door.is_empty() and prompt.begins_with("ENTER") and UseRouter.owns(&"door"):
 		enter(_near_door)
+
+
+## w137: the street door the hero stands at ({} none), for UseRouter.
+func near_door() -> Dictionary:
+	return _near_door
 
 
 func _tick_inside(delta: float) -> void:

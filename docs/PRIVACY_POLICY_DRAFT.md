@@ -15,7 +15,7 @@ The game does not collect, store on our servers, share or sell any personal info
 The game saves your progress, settings and graphics options in files on your own device. We cannot see them and they are never sent anywhere. Uninstalling the game removes them. Cloud or device backup is turned off for the game.
 
 ## 3. Permissions
-The game asks for no special permissions: not your location, contacts, camera, microphone, photos or storage, and it does not need an internet connection.
+The game asks for no permission that gives access to personal information: not your location, contacts, camera, microphone, photos or storage, and it does not need an internet connection. The only permission it uses is vibration (for the optional haptic feedback, which you can turn off in OPTIONS); it shows no prompt and gives access to no data.
 
 ## 4. Third parties
 The game contains no third-party advertising, analytics or tracking software. Apple (App Store) and Google (Google Play) may collect information about your download and use of their stores under their own privacy policies, which we do not control.
@@ -32,5 +32,5 @@ Since we hold no personal data about you, there is nothing to access, correct or
 ## Owner checklist before publishing
 - [ ] Legal review (consider GDPR, UK GDPR, CCPA/CPRA, COPPA/children's rules in your target regions)
 - [ ] Fill in publisher name, address, contact email, dates, age rating
-- [ ] Confirm the final build really requests no permissions (`godot/tools/release/check_release_ready.sh`) and contains no SDK that collects data
+- [ ] Confirm the final build requests no permission except VIBRATE (`godot/tools/release/check_release_ready.sh`) and contains no SDK that collects data
 - [ ] Publish at a stable public HTTPS URL and paste it into Play Console and App Store Connect

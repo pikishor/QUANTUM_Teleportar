@@ -91,6 +91,7 @@ const SWERVE_RATE := 2.0                 ## m/s of sideways drift
 const BUS_KIND := 8                      ## KINDS index of the bus (w123-life: it stops at the bus stops)
 const JAM_AFTER := 40.0                  ## seconds stuck behind cars with no light or person to explain it: an unseen car is removed
 const JAM_FORCE := 70.0                  ## ... and a seen one too
+const DIE_FADE := 0.6                    ## w137 #13: seconds a car the safety nets take out in view takes to dissolve
 const CAR_PAD := 0.3                     ## m of margin on each side of the corridor a car looks along
 const GHOST_TIME := 3.5
 const HI_MAX := 16                       ## instances of the second MultiMesh (the HI car: about 1.2k triangles, two bodies and four wheels, assets/models/cv2_near_hi.glb)
@@ -164,6 +165,10 @@ var _jam := PackedFloat32Array()         ## seconds stuck behind a car with no l
 var _ghost := PackedFloat32Array()       ## seconds left of driving through the cars ahead (the jam breaker)
 var _ldt := 0.07                         ## seconds between two looks of one car
 var _wait := PackedFloat32Array()        ## seconds stuck behind a person / the hero (for the horn)
+var _pwait := PackedFloat32Array()       ## w137 #14: seconds stuck behind a STANDING hull (a parked or abandoned car, a wreck) in the lane: horn, then round it
+var _pass_sh := PackedFloat32Array()     ## w137 #14: the drift (m, car's right +) that takes the car past that hull, 0 = none
+var _pass_q := PackedVector2Array()      ## w137 #14: where that hull stands (the pass ends once the car is beyond it)
+var passes := 0                          ## w137 #14: cars that drove round a standing hull in their lane (tests)
 var _age := PackedFloat32Array()
 var _pos := PackedVector2Array()         ## world x, z
 var _yaw := PackedFloat32Array()
@@ -209,6 +214,8 @@ var _ovl_t := PackedFloat32Array()
 var rej := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])   ## why a spawn attempt failed: no lane, junction, ring edge, spot taken, hull, queue ahead, car behind, ok (tests)
 var _spawn_t := 0.0
 var jam_breaks := 0                      ## cars removed from a jam that never cleared (tests, the audit)
+var fades_in_view := 0                  ## w137 #13: cars the overlap net or the jam breaker took out while the camera saw them: they dissolve (DIE_FADE) instead of vanishing in one frame
+var _dying := PackedFloat32Array()       ## w137 #13: seconds left of a car that is leaving the ring in view (no hull, standing, drawn with a growing dither)
 var overlap_kills := 0                   ## near cars taken out of the ring because their hull stayed inside another vehicle (tests, the audit)
 
 
@@ -219,11 +226,12 @@ func build(light_map: Texture2D) -> void:
 	_buf = MB.new_buffer(SHARED, false, true)
 	mm_hi = MB.new_multimesh(car_mesh_hi(), HI_MAX, false, true)
 	_buf_hi = MB.new_buffer(HI_MAX, false, true)
-	for a: PackedFloat32Array in [_dir, _line, _u, _spd, _cruise, _allow, _brake, _panic, _stun, _hurt_cd, _shift, _shift_t, _jam, _ghost, _wait, _age, _yaw, _tdir, _tcross, _tp, _look_t, _twait, _ovl, _ovl_t, _bus_t, _bus_done]:
+	for a: PackedFloat32Array in [_dir, _line, _u, _spd, _cruise, _allow, _brake, _panic, _stun, _hurt_cd, _shift, _shift_t, _jam, _ghost, _wait, _age, _yaw, _tdir, _tcross, _tp, _look_t, _twait, _ovl, _ovl_t, _bus_t, _bus_done, _dying, _pwait, _pass_sh]:
 		a.resize(BUILT)
 	for a: PackedByteArray in [_alive, _axis, _kind, _paint, _tmode, _light_seen, _bus_near]:
 		a.resize(BUILT)
 	_pos.resize(BUILT)
+	_pass_q.resize(BUILT)
 	_why.resize(BUILT * 4)
 	_tE.resize(BUILT)
 	_tI.resize(BUILT)
@@ -553,6 +561,9 @@ func place(i: int, ax: int, dir: int, line: float, u: float, kind: int, cruise: 
 	_look_t[i] = float(i % 4) * 0.015
 	_twait[i] = 0.0
 	_ovl[i] = 0.0
+	_dying[i] = 0.0
+	_pwait[i] = 0.0
+	_pass_sh[i] = 0.0
 	_ovl_t[i] = 0.4 + float(i % 5) * 0.04
 	TrafficField.put_yaw(TrafficField.NEAR, i, _pos[i].x, _pos[i].y, _yaw[i], KIND_HALF[kind], KIND_HW[kind], _spd[i], TrafficField.F_AI)
 
@@ -852,6 +863,14 @@ static func kind_meshes() -> Array:
 
 ## One car for `dt` seconds: timers, the look-around (every LOOK_EVERY seconds of game time, whatever the frame rate), speed, move, and the ways a car leaves the ring.
 func _sim_car(i: int, dt: float, sig_clock: float, lights: bool, r2: float, center: Vector3, pl: Node) -> void:
+	if _dying[i] > 0.0:                                                           # w137 #13: dissolving where the camera saw it: no hull, no move, gone when the dither is through
+		_dying[i] -= dt
+		_spd[i] = 0.0
+		if _dying[i] <= 0.0:
+			_dying[i] = 0.0
+			_alive[i] = 0
+			_age[i] = 0.0
+		return
 	_age[i] += dt
 	_panic[i] = maxf(_panic[i] - dt, 0.0)
 	_stun[i] = maxf(_stun[i] - dt, 0.0)
@@ -909,10 +928,21 @@ func _overlap_check(i: int, dt: float) -> void:
 		if (_pos[j] - Vector2(_hero.x, _hero.z)).length_squared() < (_pos[i] - Vector2(_hero.x, _hero.z)).length_squared() and _age[j] > 0.0:
 			_ovl[i] = 0.0
 			return                                                  # the other one is farther from the hero: it is the one that goes (its own check does it)
-	_alive[i] = 0
-	_age[i] = 0.0
 	_ovl[i] = 0.0
 	overlap_kills += 1
+	TrafficField.remove(TrafficField.NEAR, i)
+	if VehicleManager.W137 and critic_fade and _seen(i):
+		_start_fade(i)                                                # w137 #13: the camera sees it: it dissolves on the spot instead of vanishing in a frame
+		return
+	_alive[i] = 0
+	_age[i] = 0.0
+
+
+## w137 #13: car `i` leaves the ring where the camera sees it: its hull is gone at once (nothing brakes for it, the overlap is over for the audit), the picture dissolves over DIE_FADE s.
+func _start_fade(i: int) -> void:
+	_dying[i] = DIE_FADE
+	_spd[i] = 0.0
+	fades_in_view += 1
 	TrafficField.remove(TrafficField.NEAR, i)
 
 
@@ -1076,10 +1106,14 @@ func _look(i: int, sig_clock: float, lights: bool) -> void:
 				if TrafficField.clear(sp2.x, sp2.y, f.x, f.y, half + 0.6, hw, 0.15, TrafficField.NEAR, i):
 					target = alt
 	_shift_t[i] = target if _tmode[i] != 2 else 0.0
+	if VehicleManager.W137:
+		_pass_round(i, p, pl, f, rv, half, hw, in_junction, target)
 	# the other cars (real, near, road, bridge, parked, wrecks): the nearest hull in this car's swept corridor and the speed from which it can still stop short of it
 	var ld := TrafficField.lead(p.x, p.y, f.x, f.y, half, hw, TrafficBrain.look_for(_spd[i]) + 4.0, TrafficField.NEAR, i, CAR_PAD)
 	if ld.x < INF:
 		allow_car = TrafficBrain.safe_speed(ld.x, ld.y, BRAKE * 0.7, 0.3, STOP_GAP, HARD_BRAKE)
+	if VehicleManager.W137 and absf(_shift[i]) > 0.3 and _tmode[i] != 2:
+		allow_car = minf(allow_car, _lane_allow(i, pl, f, half, hw))
 	var allow_box := _box_allow(i, p, f, half, hw, ld)
 	if _tmode[i] == 1:                                                            # a car that waits too long to turn (oncoming traffic, a taken lane) gives the turn up and drives straight on: no queue stands behind one left-turner
 		if allow_box < 0.5:
@@ -1106,6 +1140,11 @@ func _look(i: int, sig_clock: float, lights: bool) -> void:
 		_jam[i] += _ldt
 		if (_jam[i] > JAM_AFTER and not _seen(i)) or _jam[i] > JAM_FORCE:
 			_jam[i] = 0.0
+			jam_breaks += 1
+			if VehicleManager.W137 and critic_fade and _seen(i):
+				_start_fade(i)                                        # w137 #13: a seen car of an endless jam dissolves, it does not vanish
+				return
+			jam_breaks -= 1
 			_alive[i] = 0
 			_age[i] = 0.0
 			TrafficField.remove(TrafficField.NEAR, i)
@@ -1121,6 +1160,75 @@ func _look(i: int, sig_clock: float, lights: bool) -> void:
 	elif not blocked_by_person:
 		_wait[i] = minf(_wait[i], 0.0)
 		_wait[i] = minf(_wait[i] + 0.05, 0.0)
+
+
+## w137 #14 (docs/sprint/audit_w137/vehicles.md): traffic queued behind a STANDING hull in its lane (a parked or abandoned car, a wreck: TrafficField F_STATIC) until the jam breaker
+## deleted it. Now the first car behind it waits PASS_HORN s, hoots, and at PASS_AFTER s drifts round it (towards the middle of the road first, up to SWERVE_LEFT, else towards the kerb)
+## when the corridor beside it is free of every other hull; it keeps that drift until it is past, then drifts back into its lane. Never in a junction, never for a moving or a queued car.
+const PASS_HORN := 0.8
+const PASS_AFTER := 1.6
+const PASS_CLEAR := 0.35                 ## m between the passing car's side and the standing hull
+
+
+func _pass_round(i: int, p: Vector2, pl: Vector2, f: Vector2, rv: Vector2, half: float, hw: float, in_junction: bool, target: float) -> void:
+	if _pass_sh[i] != 0.0:
+		var bq := _pass_q[i] - p
+		if in_junction or _tmode[i] == 2 or bq.dot(f) < -(half + 6.0):
+			_pass_sh[i] = 0.0                                                  # past it: back into the lane
+		elif target == 0.0:
+			_shift_t[i] = _pass_sh[i]
+		return
+	if in_junction or _tmode[i] != 0 or _spd[i] > 1.2 or target != 0.0:
+		_pwait[i] = 0.0
+		return
+	var ld := TrafficField.lead(p.x, p.y, f.x, f.y, half, hw, 12.0, TrafficField.NEAR, i, CAR_PAD)
+	if ld.x == INF or ld.x > 9.0:
+		_pwait[i] = 0.0
+		return
+	var h := TrafficField.describe_id(ld.z)
+	if h.is_empty() or (int(h["flag"]) & TrafficField.F_STATIC) == 0 or absf(float(h["v"])) > 0.3:
+		_pwait[i] = 0.0                                                         # a car of the queue, or one that moves: wait as before
+		return
+	var was := _pwait[i]
+	_pwait[i] += _ldt
+	if was < PASS_HORN and _pwait[i] >= PASS_HORN:
+		honk(i)
+	if _pwait[i] < PASS_AFTER:
+		return
+	var q := Vector2(float(h["x"]), float(h["z"]))
+	var bf := Vector2(float(h["fx"]), float(h["fz"]))
+	var e_l := float(h["hl"]) * absf(bf.dot(rv)) + float(h["hw"]) * absf(Vector2(-bf.y, bf.x).dot(rv))
+	var e_f := float(h["hl"]) * absf(bf.dot(f)) + float(h["hw"]) * absf(Vector2(-bf.y, bf.x).dot(f))
+	var lat := (q - pl).dot(rv)
+	var along := (q - pl).dot(f)
+	for sh: float in [lat - e_l - hw - PASS_CLEAR, lat + e_l + hw + PASS_CLEAR]:
+		if sh < -SWERVE_LEFT or sh > SWERVE_MAX:
+			continue
+		var c := pl + rv * sh + f * (along * 0.5)                               # the corridor from here to beyond the hull, at the drift
+		var hl := absf(along) * 0.5 + e_f + half + 1.0
+		if TrafficField.clear(c.x, c.y, f.x, f.y, hl, hw, 0.15, TrafficField.NEAR, i):
+			_pass_sh[i] = sh
+			_pass_q[i] = q
+			_shift_t[i] = sh
+			_pwait[i] = 0.0
+			passes += 1
+			return
+
+
+## w137 #13 / #14: a car drifted out of its lane (round a person, the camera or a standing hull) looks down its OWN lane too: it must still be able to stop behind the queue it merges
+## back into (it saw only its drifted corridor and slid back into a standing queue at 8 m/s: the long overlaps of the market street audit). A pass looks beyond the hull it passes.
+func _lane_allow(i: int, pl: Vector2, f: Vector2, half: float, hw: float) -> float:
+	var o := pl
+	var extra := 0.0
+	if _pass_sh[i] != 0.0:
+		var aq := (_pass_q[i] - pl).dot(f)
+		if aq > -half:
+			extra = aq + half + 3.5
+			o = pl + f * extra
+	var ld2 := TrafficField.lead(o.x, o.y, f.x, f.y, half, hw, TrafficBrain.look_for(_spd[i]) + 4.0, TrafficField.NEAR, i, CAR_PAD)
+	if ld2.x == INF:
+		return 99.0
+	return TrafficBrain.safe_speed(ld2.x + extra, ld2.y, BRAKE * 0.7, 0.3, STOP_GAP, HARD_BRAKE)
 
 
 ## w123-life: a bus brakes for the next bus stop on its side of the road ahead, stands StreetLife.BUS_DWELL s, then drives on. Returns the speed it allows.
@@ -1476,7 +1584,8 @@ func collide_vehicle(v: Vehicle) -> int:
 				if v.driver_is_player:
 					FX.shake(clampf(closing / 22.0, 0.15, 0.9))
 				FX.burst(Vector3(at.x, 0.7, at.z), Color(1.0, 0.75, 0.38), 6, 4.0, 0.3, 7.0, 0.3)
-				Sfx.play_at(&"hit", at, -3.0)
+				if not v.driver_is_player:                                  # the hero's own crash is heard and felt through Sfx._step_vehicle (the crash() below)
+					Sfx.crash_at(at, (closing - 4.0) / 20.0)
 				honk(i)
 				v.crash(closing, at, n, NEAR_MASS)
 			v.lane_lost(closing)
@@ -1486,11 +1595,14 @@ func collide_vehicle(v: Vehicle) -> int:
 # --- the hero takes a car ---------------------------------------------------------------------------------------------------
 
 ## The nearest near car whose hull is within `reach` m of `pos` (flat), or -1.
+var near_d := INF                       ## w137: the hull distance of the car the last car_near found (VehicleManager.reach_query)
+
+
 func car_near(pos: Vector3, reach: float) -> int:
 	var best := -1
 	var best_d := INF
 	for i in count:
-		if _alive[i] == 0:
+		if _alive[i] == 0 or _dying[i] > 0.0:
 			continue
 		var q := Vector2(pos.x, pos.z) - _pos[i]
 		var f := Vector2(-sin(_yaw[i]), -cos(_yaw[i]))
@@ -1500,6 +1612,7 @@ func car_near(pos: Vector3, reach: float) -> int:
 		if d <= reach and d < best_d:
 			best_d = d
 			best = i
+	near_d = best_d
 	return best
 
 
@@ -1554,6 +1667,8 @@ func _write(i: int) -> void:
 		if d2 > VIEW_NEAR * VIEW_NEAR and (dx * _cam_fwd.x + dz * _cam_fwd.y) < VIEW_COS * sqrt(d2):
 			return
 		fc = fade_code(d2, DRAW_R[quality])
+	if _dying[i] > 0.0:
+		fc = maxf(fc, 2.0 * roundf((1.0 - clampf(_dying[i] / DIE_FADE, 0.0, 1.0)) * 15.0))      # w137 #13: the leaving car dissolves (the same dither as the draw-radius fade)
 	var buf := _buf
 	var o := _nw * 16
 	if _wants_hi(_pos[i].x, _pos[i].y, _kind[i]):

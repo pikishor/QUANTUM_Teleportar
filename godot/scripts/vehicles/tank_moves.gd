@@ -22,6 +22,10 @@ const SWIM_TURN := 0.55
 static var on := OS.get_environment("W129TM_OLD") != "1"
 
 
+static var steps := 0                   ## walker footfalls heard (tests)
+static var splashes := 0                ## times an amphibious hull took to the water (tests)
+
+
 static func mode(v: Vehicle) -> StringName:
 	if not on:
 		return &""
@@ -69,7 +73,12 @@ static func velocity(v: Vehicle, fwd: Vector3, vf: float, dt: float) -> Vector3:
 			v.set_meta(&"tm_slip", absf(lat))
 			return out
 		&"walker":
-			v.set_meta(&"tm_walk", float(v.get_meta(&"tm_walk", 0.0)) + (absf(vf) + absf(v.yaw_rate) * 1.6) * dt)
+			var w0 := float(v.get_meta(&"tm_walk", 0.0))
+			var w1 := w0 + (absf(vf) + absf(v.yaw_rate) * 1.6) * dt
+			v.set_meta(&"tm_walk", w1)
+			if floorf(w1 / STRIDE) != floorf(w0 / STRIDE):                       # a foot comes down: the heavy clunk of the leg taking the weight
+				steps += 1
+				Sfx.play_at(&"tank_gear", v.global_position, -4.0, 0.7)
 			var pulse := (1.0 - GAIT) + GAIT * gait(v) * PI * 0.5                # it pushes off on each step and slows between steps (the mean stays the drive speed)
 			v.set_meta(&"tm_vf", vf)
 			v.set_meta(&"tm_pulse", pulse)
@@ -112,8 +121,12 @@ static func after_move(v: Vehicle, dt: float) -> void:
 					v.ground_roll = lerpf(v.ground_roll, clampf(float(bu.get("roll", 0.0)), -0.2, 0.2), 1.0 - exp(-3.0 * dt))
 					v.surface = &"water"
 					_wake(v, s2, dt, 1.0)
+					if not v.has_meta(&"tm_swim"):
+						splashes += 1
+						Sfx.play_at(&"water_splash_big", p2, -2.0, 0.8)             # the hull takes to the water
 					v.set_meta(&"tm_swim", true)
 			elif v.has_meta(&"tm_swim"):
+				Sfx.play_at(&"water_splash", v.global_position, -4.0, 0.8)         # ... and climbs out, streaming
 				v.remove_meta(&"tm_swim")
 				v.remove_meta(&"tm_y")                                       # out on the bank: the tracks bite again (Vehicle._terrain_step rides the ground)
 		&"walker":

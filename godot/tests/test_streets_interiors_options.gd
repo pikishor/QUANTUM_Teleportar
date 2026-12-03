@@ -211,6 +211,7 @@ func _options_behaviour() -> void:
 	st.aim_assist = false
 	st.left_hand = true
 	var credits := int(Game.progress.credits) if Game.progress != null else 0
+	TestLib.check(hud.press_button(&"opt_reset_tab") and st.left_hand, "RESET PAGE asks first: one press changes nothing (w137)")
 	TestLib.check(hud.press_button(&"opt_reset_tab"), "RESET PAGE works on the controls tab")
 	TestLib.check(is_equal_approx(st.look_x, 1.0) and st.aim_assist and not st.left_hand, "controls are back to their defaults")
 	TestLib.check(Game.progress == null or int(Game.progress.credits) == credits, "RESET PAGE never touches progress")
@@ -226,7 +227,7 @@ func _options_behaviour() -> void:
 	TestLib.check(v > 0.15 and v < 0.5, "the drag set the SFX level (%.2f)" % v)
 	TestLib.check(absf(Sfx.bus_volume(&"SFX") - v) < 0.05, "the SFX bus follows the slider")
 	TestLib.check(not _btn(&"opt_sndtest").is_empty() and hud.press_button(&"opt_sndtest"), "TEST SOUND is there and plays")
-	TestLib.check(hud.press_button(&"opt_reset_tab"), "RESET PAGE works on the sound tab")
+	TestLib.check(hud.press_button(&"opt_reset_tab") and hud.press_button(&"opt_reset_tab"), "RESET PAGE works on the sound tab (asked, then confirmed)")
 	TestLib.check(OptionsScreen.volume(st, &"opt_vol_sfx") == 1.0 and not st.muted and Sfx.bus_volume(&"SFX") > 0.95, "volumes are back to full")
 	# graphics page: a chip is a tier; restore afterwards
 	hud.press_button(OptionsScreen.tab_id(1))
@@ -245,6 +246,7 @@ func _options_behaviour() -> void:
 	hud.press_button(&"opt_cb")
 	hud.press_button(&"opt_cb")
 	st.reduce_motion = true
+	TestLib.check(hud.press_button(&"opt_reset_tab") and st.reduce_motion, "the first press on the access tab only asks")
 	TestLib.check(hud.press_button(&"opt_reset_tab") and not st.reduce_motion and not st.cb_safe, "RESET PAGE on the access tab clears motion and colour settings")
 	hud.press_button(&"options_back")
 	await host.get_tree().process_frame

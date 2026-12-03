@@ -686,6 +686,15 @@ func _track(f: Flight) -> void:
 		f.min_clear = minf(f.min_clear, f.pos.y - th)
 
 
+## Where a flight is in the world (its own position is in the airport's frame, y above the ground there).
+func world_pos(f: Flight) -> Vector3:
+	var wp := Airport.to_world(f.pos)
+	var gy := 0.0
+	if absf(wp.x) > TerrainHeight.CITY_HALF or absf(wp.z) > TerrainHeight.CITY_HALF:
+		gy = TerrainHeight.height_at(wp.x, wp.z)
+	return Vector3(wp.x, f.pos.y + gy, wp.z)
+
+
 ## The pitch and the bank of the picture from what the flight does.
 func _attitude(f: Flight, dt: float, vy: float) -> void:
 	var tp := 0.0

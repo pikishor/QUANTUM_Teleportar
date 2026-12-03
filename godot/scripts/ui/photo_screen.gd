@@ -31,9 +31,6 @@ static func layout(hud: Hud, ph: PhotoMode, vp: Vector2, s: float) -> void:
 	if ph.hide_ui:
 		hud._add(&"photo_ui", Rect2(right - 150.0 * s, 6.0 * s, 150.0 * s, BTN_H * s), "SHOW UI", false)
 		return
-	var n := 8
-	var w := minf(150.0 * s, (right - left - GAP * s * (n - 1)) / n)
-	var x0 := (left + right) * 0.5 - (w * n + GAP * s * (n - 1)) * 0.5
 	var ids: Array = [
 		[&"photo_exit", "EXIT", false],
 		[&"photo_shot", "SHOT", true],
@@ -44,6 +41,11 @@ static func layout(hud: Hud, ph: PhotoMode, vp: Vector2, s: float) -> void:
 		[&"photo_pose", ph.pose_name(), ph.pose_i >= 0],
 		[&"photo_mode", "PAN" if ph.pan_mode else "ORBIT", ph.pan_mode],
 	]
+	if not PhotoMode.can_share():
+		ids.remove_at(2)                                             # w137-stability: no share layer, no SHARE button
+	var n := ids.size()
+	var w := minf(150.0 * s, (right - left - GAP * s * (n - 1)) / n)
+	var x0 := (left + right) * 0.5 - (w * n + GAP * s * (n - 1)) * 0.5
 	for i in n:
 		var d: Array = ids[i]
 		hud._add(d[0], Rect2(x0 + i * (w + GAP * s), ROW_BTN * s, w, BTN_H * s), d[1], d[2])
