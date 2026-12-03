@@ -1,56 +1,59 @@
 # w137-integrator (running)
 
-agent id a7b9d01f100f5901f, 476 events, first activity 2026-12-03T18:21:50.918Z, last activity 2026-12-03T18:45:02.668Z
+agent id a7b9d01f100f5901f, 1518 events, first activity 2026-12-03T18:21:50.918Z, last activity 2026-12-03T23:54:34.579Z
 
 ## Last notes of the agent
 
-- 18:22:58 Now find where the controls branch moved the interact press.
-- 18:25:22 Now resolve touch_controls.gd conflicts per plan.
-- 18:26:53 Now rewrite controls_screen.gd from the HEAD version, replacing its editor with TouchLayout.
+- 19:24:53 Now device_fixes.
+- 21:54:48 Now baseline runs on origin/main for the three persistent failures.
+- 22:30:25 Meanwhile, the docs. Let me compile the per-area counts.
+- 23:32:07 There is an existing LOD1 mechanism. Let me read it.
+- 23:35:37 Now a new test, with an old-code switch check by running against base too.
+- 23:36:04 Now verify it fails on base (old code).
 
 ## Recent steps (last 40)
 
-- 18:34:53 List new and changed tests
-- 18:35:01 Create batch runner and list
-- 18:35:03 Run new and changed w137 tests
-- 18:35:07 Commit integration fixes so far
-- 18:35:14 Check batch progress
-- 18:35:16 select:Monitor
-- 18:35:18 w137 targeted test results (FAIL lines and DONE)
-- 18:35:20 Look at Tr helpers
-- 18:35:24 Check Spanish strings for new labels
-- 18:35:28 Restore translated controls line
-- 18:35:31 Show results so far
-- 18:35:33 Check batch is running
-- 18:35:36 Wait for first nine results
-- 18:35:38 Wait for 15 results
-- 18:37:30 Show interior gameplay failure
-- 18:37:33 Wait for batch to finish
-- 18:43:26 Show failure details
-- 18:43:29 Find aim references in hint test
-- 18:43:33 Adapt hints test to merged hint model
-- 18:43:38 Check hint translations
-- 18:43:41 Fix opt_controls hint; inspect #9 test
-- 18:43:48 Check errors and is_playing
-- 18:43:52 Fix PlayTimer add; look at BACK test
-- 18:43:55 Inspect back_key logic and tests
-- 18:43:56 Read back_key dead/win handling
-- 18:44:04 Unify BACK on death/win/cutscene
-- 18:44:25 Inspect A10 check and road_traffic
-- 18:44:26 Find road_traffic source check
-- 18:44:28 Compare road_traffic versions
-- 18:44:32 Replace hit tick with crash sound
-- 18:44:34 Confirm crash_at exists
-- 18:44:35 Search crash_at definition
-- 18:44:43 Rerun failing tests after fixes
-- 18:44:45 See how world test presses ENTER
-- 18:44:47 Read world test door section and helpers
-- 18:44:50 Read UseRouter labels
-- 18:44:54 Find ENTER label expectations in world tests
-- 18:44:55 View world_b ENTER usage
-- 18:44:59 Make world test use the door word
-- 18:45:02 Wait for rerun and show failures
+- 23:32:38 View perf dump non-census lines
+- 23:32:43 Check how totals are computed
+- 23:32:51 Capture perf staged screenshots
+- 23:33:48 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137i/shots/mine_q0_000.png
+- 23:33:55 Find HUD elements added this wave
+- 23:34:03 Read bot_perf HUD handling
+- 23:34:09 Collect staged and no_hud numbers
+- 23:34:34 Count _body_mat usages
+- 23:34:42 Read _mesh_instance
+- 23:35:03 Check _finish arrays and members
+- 23:35:20 Add procedural far LOD for quad/scooter
+- 23:35:28 Read sample test structure
+- 23:35:31 Read vehicle model test setup
+- 23:35:33 Read _visuals build helper
+- 23:35:54 Write and run new draws test
+- 23:36:07 Confirm new test fails on base
+- 23:36:19 Rerun vehicle tests batch
+- 23:41:03 Check flaky look_w136 failure
+- 23:41:07 Repeat LOW perf runs
+- 23:43:59 List changed scripts by size
+- 23:44:03 Inspect new HUD elements
+- 23:44:10 List W137 old-code switches
+- 23:44:13 Find all W137 env switches
+- 23:44:16 List W137 env names
+- 23:44:21 LOW perf with all W137 old switches
+- 23:46:19 Find RIDGE TRACK road
+- 23:46:28 Measure scooter real draw cost
+- 23:47:25 Find HUD ability button construction
+- 23:47:35 Inspect wanted.gd diff
+- 23:47:40 List changes in FX/enemy/HUD dirs
+- 23:47:42 Inspect enemy manager and weather diffs
+- 23:47:49 Read _dump_casters
+- 23:47:58 Inspect blast_table and gadgets diffs
+- 23:48:02 Find new HUD draw calls
+- 23:48:10 Capture death frames for mine and base
+- 23:49:50 Make base/mine comparison images
+- 23:49:54 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137i/shots/cmp_000.png
+- 23:49:55 /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/scratchpad/w137i/shots/cmp_002.png
+- 23:50:03 Read visual_qa usage
+- 23:50:08 Run visual QA
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
-- (none)
+- godot/tests/test_open_world_freedom.gd

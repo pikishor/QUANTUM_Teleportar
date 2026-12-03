@@ -304,9 +304,10 @@ static func _move_air(v: Vehicle, dt: float) -> void:
 	elif grounded and v.global_position.y > v.base_y + 0.08:          # the ground fell away under it (a roof edge): flying again
 		c.airborne = true
 	var gy := AircraftFlight.ground_y(v)                              # the finished terrain is a floor too, where its collider has not streamed in yet (the far mountains, a fast jet)
-	if VehicleManager.W137 and v.global_position.y < gy + 0.05 and AircraftFlight.water_under(v.global_position.x, v.global_position.z) != TerrainHeight.NO_WATER:
-		_ditch(v, gy)                                                  # w137 #10: the water is no floor to land on
-		return
+	if VehicleManager.W137 and v.global_position.y < gy + 0.05 and (c.airborne or absf(v.speed) > 1.0 or v.sunk) \
+			and AircraftFlight.water_under(v.global_position.x, v.global_position.z) != TerrainHeight.NO_WATER:
+		_ditch(v, gy)                                                  # w137 #10: the water is no floor to land on (w137 integration: a craft that comes DOWN or rolls onto it; one set
+		return                                                         # down at rest on the water, as the demo spawn does beside a swimmer, is not ditched before it ever flew)
 	if v.global_position.y < gy - 0.01:
 		if c.airborne:
 			c.hard = maxf(-c.vy, 0.0)
