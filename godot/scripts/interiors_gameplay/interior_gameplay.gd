@@ -404,6 +404,7 @@ func _apply_enter(d: Dictionary) -> void:
 	door = d
 	_exit_line_t = -1.0
 	drop_queued_radio()
+	_drop_marker()
 	var type: StringName = d["type"]
 	var seed_value := int(d["id"])
 	_stash_street(Vector3(d["pos"]))
@@ -446,6 +447,7 @@ func _apply_exit() -> void:
 		return
 	var d := door
 	drop_queued_radio()
+	_drop_marker()
 	var out_types: Array[StringName] = []
 	for list: Array in [actors.guards, actors.followers]:
 		for g: Drone in list:
@@ -503,7 +505,10 @@ func _restore_outside(with_stash: bool) -> void:
 	if is_instance_valid(Game.vehicles):
 		Game.vehicles.set_physics_process(true)
 	if is_instance_valid(Game.atmosphere) and _weather.x >= 0.0:
-		Game.atmosphere.call(&"set_weather", _weather.x, _weather.y)
+		if WorldW137.fix("indoor") and Game.atmosphere.has_method(&"set_indoor"):
+			Game.atmosphere.call(&"set_indoor", false)       # w137-world: the weather in force NOW comes back, not the pair stored at the door (a storm that began meanwhile was left dry)
+		else:
+			Game.atmosphere.call(&"set_weather", _weather.x, _weather.y)
 	_weather = Vector2(-1.0, -1.0)
 	var em := Game.enemies as EnemyManager
 	if em != null:
@@ -573,7 +578,21 @@ func _hide_street() -> void:
 	var atm: Object = Game.atmosphere if is_instance_valid(Game.atmosphere) else null
 	if atm != null:
 		_weather = Vector2(float(atm.get("rain_target")), float(atm.get("wetness_target")))
-		atm.call(&"set_weather", 0.0, _weather.y)
+		if WorldW137.fix("indoor") and atm.has_method(&"set_indoor"):
+			atm.call(&"set_indoor", true)                    # w137-world: the weather keeps cycling outside, the room stays dry (Atmosphere.indoor)
+		else:
+			atm.call(&"set_weather", 0.0, _weather.y)
+
+
+## w137-world: a teleport marker never survives a door (the room strip is 1 km from the street: the second tap pulled the hero out of the room, or threw him 1.3 km into the
+## strip from the street). The marker is dropped with its coherence given back; an aim in progress is cancelled.
+func _drop_marker() -> void:
+	if not WorldW137.fix("marker"):
+		return
+	var p := Game.player
+	var q: Variant = p.get(&"quantum") if is_instance_valid(p) else null
+	if q is Node and (q as Node).has_method(&"drop_marker"):
+		(q as Node).call(&"drop_marker", "MARKER LOST · COHERENCE BACK")
 
 
 ## Leave without a fade (death respawn, new game, the title screen). `to_door`: put the player at the street door, otherwise leave the player alone;
@@ -582,6 +601,7 @@ func force_exit(to_door: bool, with_stash := to_door) -> void:
 	if not active:
 		return
 	var d := door
+	_drop_marker()
 	_restore_outside(with_stash)
 	busy = false
 	_trans = ""

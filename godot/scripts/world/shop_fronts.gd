@@ -83,6 +83,8 @@ func _exit_tree() -> void:
 
 
 static func prompt() -> String:
+	if TowerFloors.shop_prompt != "" and Game.is_playing() and not InteriorGameplay.vendor_open:
+		return TowerFloors.shop_prompt                    # w137-world: the shopkeeper of a walk-in shop BUILDING (TowerFloors) uses the same BUY button
 	if not enabled or open_lot < 0 or not Game.is_playing() or InteriorGameplay.vendor_open:
 		return ""
 	return prompt_text

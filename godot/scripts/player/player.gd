@@ -347,6 +347,21 @@ func rescue_if_lost() -> bool:
 	var p := global_position
 	if not (is_finite(p.x) and is_finite(p.y) and is_finite(p.z)):
 		p = Game.SPAWN
+	if WorldW137.fix("fall") and maxf(absf(p.x), absf(p.z)) > CityLayout.WALK:
+		# w137-world: lost out in the land (under the terrain, past the world's edge): back onto the ground at his OWN spot, not onto a city street up to 3 km away
+		var lim := CityLayout.PLAY_HALF - PlayerUtil.SAFE_MARGIN
+		var q := Vector3(clampf(p.x, -lim, lim), 0.0, clampf(p.z, -lim, lim))
+		q.y = TerrainHeight.height_at(q.x, q.z)
+		var wy := WaterWorld.surface_y(q.x, q.z)
+		if wy != WaterWorld.NO_WATER:
+			q.y = maxf(q.y, wy - 1.2)                        # over water: at the surface (the swim takes him), not on the sea bed
+		teleport_to(q + Vector3(0.0, 0.1, 0.0))
+		if global_position.y < q.y:
+			global_position.y = q.y + 0.1
+		velocity = Vector3.ZERO
+		invuln = maxf(invuln, 1.0)
+		Game.say("LOST SIGNAL · BACK ON THE GROUND", 1.6)
+		return true
 	var street := PlayerUtil.nearest_street(Vector3(clampf(p.x, -CityLayout.WALK, CityLayout.WALK), 0.0, clampf(p.z, -CityLayout.WALK, CityLayout.WALK)))
 	teleport_to(street + Vector3(0.0, 0.1, 0.0))
 	invuln = maxf(invuln, 1.0)
@@ -570,7 +585,10 @@ func _tick(dt: float) -> void:
 		else:
 			_set_vehicle(null)                              # the vehicle was freed under us (destroyed, despawned): on foot again, where it was
 		return
+	var y0 := global_position.y
 	_foot_tick(dt)
+	if WorldW137.fix("fall"):
+		_fall_guard(y0)                                     # w137-world: the swim, the snakes (swing, zip, flight, free fall) and every other move of the tick, not only the walk
 	if rescue_if_lost():
 		return
 	if global_position.y < VOID_Y:                      # fell out of the world: back to the spawn
@@ -599,7 +617,10 @@ func _settle_tick(dt: float) -> void:
 		velocity.y = maxf(-MAX_FALL_SPEED, velocity.y - GRAVITY * _event_gravity() * dt * 0.5)
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
+	var y0 := global_position.y
 	move_and_slide()
+	if WorldW137.fix("fall"):
+		_fall_guard(y0)                                     # w137-world: a body nobody drives (dead, the title) sank through an unbuilt terrain chunk too
 	_ground_known = true
 	var landed := is_on_floor()
 	air_time = 0.0 if landed else air_time + dt
@@ -774,17 +795,29 @@ func _reach_after_slide() -> void:
 		if n.y > 0.12 and n.y < cos(floor_max_angle) + 0.02 and o != null and o.name.begins_with("Collider_"):
 			_scramble_dir = -Vector3(n.x, 0.0, n.z).normalized()
 			_scramble_t = 0.2
+	_fall_guard(_prev_feet_y)
+
+
+## The fall-through guard (see _reach_after_slide), for any move of the body: `prev_y` = the feet height before the move. w137-world: one helper, called after the
+## walk, after the whole foot tick (swim, snakes) and after the settle tick. Returns true when it put the hero back on the surface.
+var fall_saves := 0
+
+
+func _fall_guard(prev_y: float) -> bool:
 	var gp := global_position
 	if maxf(absf(gp.x), absf(gp.z)) <= CityLayout.WALK or InteriorSpace.contains(gp):
-		return
+		return false
 	var tw: Variant = Game.world.get(&"terrain") if is_instance_valid(Game.world) else null
 	if tw is TerrainWorld and (tw as TerrainWorld).is_ground_ready(gp.x, gp.z):
-		return                                           # the collider is there: it holds him (its triangles sit a little under height_at on a ridge: no snapping to the curve)
+		return false                                     # the collider is there: it holds him (its triangles sit a little under height_at on a ridge: no snapping to the curve)
 	var g := TerrainHeight.height_at(gp.x, gp.z)
-	if _prev_feet_y >= g - 0.35 and gp.y < g - 0.05 and velocity.y <= 0.0:
+	if prev_y >= g - 0.35 and gp.y < g - 0.05 and velocity.y <= 0.0:
 		global_position.y = g + 0.05
 		velocity.y = 0.0
 		_snap_interpolation()
+		fall_saves += 1
+		return true
+	return false
 
 
 ## Walk up a curb or a stair: if the way ahead is blocked by something lower than STEP_HEIGHT, lift the body onto it.

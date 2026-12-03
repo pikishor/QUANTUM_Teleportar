@@ -63,6 +63,17 @@ static var w134 := OS.get_environment("W134_OLD") != "1"         ## w134-buildin
 static var critic134 := OS.get_environment("W134C_OLD") != "1"   ## w134-critic: W134C_OLD=1 = every fix of the wave 134 review off (men in the lift block, top group spawn, melee through floors)
                                  ## (a walk-in tower kept a glowing USE door into ONE room on its other face; offset / stepped / tiered / landmark / podium lots were USE rooms only;
                                  ## armed men on the top floor only; no ladders, no warehouse or shop-with-flats kinds)
+static var outer_fix := WorldW137.fix("outer")     ## w137-world: W137W_OLD=1 = the outer districts' walk-in buildings keep their solid box (nobody gets in)
+## w137-world (audit world.md 8): a walk-in building remembers this session what the hero did in it: the armed men he killed stay dead, the floors that gave their loot
+## stay empty (it forgot everything when it closed at 42 m: the same men and the same packs again on the way back, loot without end). Men who are after him when the
+## building closes come out of its street door as ordinary street enemies (they vanished). lot index -> {"looted": {floor: true}, "gone": {slot: true}}.
+static var memory_on := WorldW137.fix("memory")
+static var memo := {}
+static var loot_drops := 0      ## packs dropped on floors so far (tests)
+## w137-world (audit world.md 14): a walk-in building whose door was a shop (SHOP_TYPES with a vendor) has its shopkeeper on the street floor, BUY beside him.
+static var vendor_on := WorldW137.fix("vendor")
+static var shop_prompt := ""     ## "BUY  <name>" while the hero stands at the shopkeeper of the open building (ShopFronts.prompt hands it to the context button)
+const REACH_BUY := 2.6
 static var rooms_on := true      ## w122-rooms: W122_OLD=1 in the checks = the wave 121 towers (core towers only, bare rooms, stairwell windows, no people)     ## w121-critic: W121_CRITIC_OLD=1 in the checks = the builders' code (enemies on the street under the floors, through the walls)
 
 var towers: Array[Dictionary] = []     ## candidates: {lot, b, kind, face, n, t}
@@ -93,6 +104,8 @@ var _ladders: Array = []          ## w134: [fixed_u, at (u or v of the wall), la
 var _solid: Array = []            ## w134: [Rect2 (u, v), y0, y1] of the solid room walls / furniture over 0.7 m of the built floors (walker_blocks)
 var _top_tried := false          ## w134: the wave 122 top-floor group was tried in this opening
 var foe_floor := -1               ## w134: the floor the open building's armed men hold (tests)
+var _slots := {}                  ## w137-world: Drone -> its slot name in this building ("f0".., "t0"..)
+var _keeper: InteriorCivilian     ## w137-world: the shopkeeper of the open building (one of its ACTOR_MAX people, on the street floor)
 
 func _ready() -> void:
 	instance = self
@@ -102,6 +115,8 @@ func _ready() -> void:
 	_actor_mat = ShaderMaterial.new()
 	_actor_mat.shader = SHADER
 	_actor_mat.set_shader_parameter(&"actors", 1.0)
+	for sig: Signal in [Game.new_game, Game.next_sector]:
+		sig.connect(func() -> void: memo.clear())          # w137-world: a new campaign / sector starts with every building as it was
 	# w122-rooms: the pool of people is made once, at the first entry (`_place_actors`), and kept (no nodes come and go with each entry).
 	# w122-ci: not here: nine idle nodes from the start pushed the composed game past its 3000-node budget (tests/test_integration.gd) though nobody is in a tower yet
 
@@ -151,8 +166,8 @@ func _collect() -> void:
 				continue
 			if shop_lot.has(lot.index):
 				continue                 # a walk-in street shop (ShopFronts) stays a shop
-			if cb == null or cb.get_node_or_null("Building%d_1" % lot.index) == null:
-				continue                 # outer districts: streamed colliders (no per-part box to switch off)
+			if cb == null or (cb.get_node_or_null("Building%d_1" % lot.index) == null and not (outer_fix and city.has_method(&"collision_chunks") and city.collision_chunks().lot_boxes(lot.index) >= 2)):
+				continue                 # outer districts: streamed colliders (w137-world: their per-part boxes are switched through CityChunks.set_lot_solid)
 			setback = true
 		elif minf(lot.w, lot.d) < SHAFT_L + LIFT_BAY.size.x + 1.5:
 			continue
@@ -201,6 +216,8 @@ func _collect() -> void:
 				tw["kind"] = &"warehouse"
 			elif tw["kind"] == &"house" and SHOP_TYPES.has(dt):
 				tw["kind"] = &"shopflat"
+			if vendor_on and SHOP_TYPES.has(dt) and InteriorData.has_vendor(dt):
+				tw["vendor"] = dt        # w137-world: the shop's trade goes on inside (its USE door, the only way to its vendor, was taken away)
 		tw["du"] = _free_door_u(tw)
 		if rooms_on and (lot.h < MIN_H or setback or not CityLayout.is_core_block(lot.block_i, lot.block_j)) and not _door_clear(tw, float(tw["du"])):
 			if setback:
@@ -576,6 +593,8 @@ func route(level: int) -> Array[Vector3]:
 # --- open / close --------------------------------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if _keeper != null or shop_prompt != "":
+		_shop_tick()
 	_scan -= delta
 	if _scan > 0.0:
 		return
@@ -609,8 +628,9 @@ func _physics_process(delta: float) -> void:
 				_build_rooms()
 			if rooms_on:
 				_people(inside(pp))
+			_track_foes()
 			return
-		close()
+		close(true)
 	if not best.is_empty() and bd < NEAR and pp.y < top_of(best) + 25.0:
 		open(best)
 
@@ -630,6 +650,8 @@ func open(tw: Dictionary) -> void:
 	builds += 1
 	_levels = levels_of(lot, top_of(tw))
 	_floor = floor_of(Game.player.global_position.y) if Game.player != null and inside(Game.player.global_position) else 0
+	if memory_on and memo.has(lot.index):
+		_looted = (memo[lot.index]["looted"] as Dictionary).duplicate()      # w137-world: the floors that gave their pack on an earlier visit give none again
 	_set_city_boxes(lot.index, true, tw.has("h"))
 	_body = StaticBody3D.new()
 	_body.name = "TowerShell"
@@ -655,10 +677,11 @@ func open(tw: Dictionary) -> void:
 	PopFade.fade_in(_mesh)                               # w133-popin: ... and dissolve in (they appeared in one frame at 30-47 m, seen from the street and in flight)
 
 
-func close() -> void:
+## `handoff` (w137-world): the hero walked away (not a room fade, not the end of the scene): men who are after him come out of the street door.
+func close(handoff := false) -> void:
 	if _cur.is_empty():
 		return
-	_people_off()
+	_people_off(handoff)
 	for z in _zones:
 		Traversal.zones.erase(z)
 	_zones.clear()
@@ -693,6 +716,8 @@ func _set_city_boxes(idx: int, off: bool, base_only := false) -> void:
 	while true:
 		var cs := cb.get_node_or_null("Building%d_%d" % [idx, k]) as CollisionShape3D
 		if cs == null:
+			if k == 0 and outer_fix and city.has_method(&"collision_chunks"):
+				city.collision_chunks().set_lot_solid(idx, not off, base_only)      # w137-world: an outer lot's box is in the streamed chunk of its block (it stayed in the doorway: 876 of 972 walk-in buildings could not be entered)
 			break
 		cs.set_deferred(&"disabled", off)
 		k += 1
@@ -996,9 +1021,13 @@ func _people(in_now: bool) -> void:
 		if critic134:
 			tv = clampf(tv, SHAFT_W + SW_T + 1.0, maxf(iv - 1.5, SHAFT_W + SW_T + 1.0))     # w134-critic: a narrow building (iv < 11.6) put this group INSIDE the stairwell / lift block
 		for f in ([] if w134 and foe_floor == top else [0.55, 0.85]):
+			var slot := "t%d" % int(f * 100.0)
+			if memory_on and _memo()["gone"].has(slot):
+				continue                   # w137-world: killed (or gone after the hero) on an earlier visit
 			var d := (Game.enemies as EnemyManager).spawn(&"operative", at(tw, iu * f, tv, _levels[top]), false)
 			if d != null:
 				_foes.append(d)
+				_slots[d] = slot
 	for c in _actors:
 		if c.active:
 			c.tick(0.2)
@@ -1032,9 +1061,12 @@ func _spawn_foes() -> void:
 	var n := 3 if iu > 22.0 else 2
 	for i in n:
 		var u := lerpf(u_free, iu - 1.2, (i + 0.5) / n)
+		if memory_on and _memo()["gone"].has("f%d" % i):
+			continue                       # w137-world: killed (or gone after the hero) on an earlier visit
 		var d := (Game.enemies as EnemyManager).spawn(&"operative", at(tw, u, v, _levels[foe_floor]), false)
 		if d != null:
 			_foes.append(d)
+			_slots[d] = "f%d" % i
 
 
 ## w134: a health or energy pack in a room of floor k the first time the hero reaches it (about half the floors; the roof too).
@@ -1052,6 +1084,7 @@ func _loot(k: int) -> void:
 	var u := lerpf(SHAFT_L + LIFT_BAY.size.x + 2.0, iu - 1.5, _h01(lot.index + k, 137))
 	var v := iv - minf(7.0, iv - SHAFT_W - 5.0) - 0.8 if k < _levels.size() - 1 else iv * 0.6     # the corridor in front of the room doors (kept clear on every kind)
 	(Game.missions as Missions).drop(&"health" if _h01(lot.index + k, 138) < 0.6 else &"energy", at(tw, u, v, y + 0.4))
+	loot_drops += 1
 
 
 func _place_actors() -> void:
@@ -1081,17 +1114,114 @@ func _place_actors() -> void:
 	for i in _actors.size():
 		var c := _actors[i]
 		c.setup(lot.index * 7 + i)
-		c.activate(&"civilian", spots[i], float(i) * 2.1 + atan2((tw["n"] as Vector3).x, (tw["n"] as Vector3).z))
+		if i == 0 and _floor == 0 and tw.has("vendor"):
+			# w137-world: the shopkeeper behind the counter / the desk, facing the customer (one of the floor's people: no extra body)
+			var kd := buy_pos(tw) - keeper_pos(tw)
+			c.activate(&"vendor", keeper_pos(tw), atan2(-kd.x, -kd.z), Color(1.0, 0.8, 0.35))
+			_keeper = c
+		else:
+			if c == _keeper:
+				_keeper = null
+			c.activate(&"civilian", spots[i], float(i) * 2.1 + atan2((tw["n"] as Vector3).x, (tw["n"] as Vector3).z))
 		c.light_with(null)
 		for m in c.find_children("Body", "MeshInstance3D", false, false):
 			(m as MeshInstance3D).material_override = _actor_mat
 
 
-func _people_off() -> void:
+## w137-world: the record of the open building (made on demand).
+func _memo() -> Dictionary:
+	var i := (_cur["lot"] as CityLayout.Lot).index
+	if not memo.has(i):
+		memo[i] = {"looted": {}, "gone": {}}
+	return memo[i]
+
+
+## w137-world: a man of this building who died (or was taken by the pool) is remembered: he is not there on the next visit.
+func _track_foes() -> void:
+	if not memory_on or _slots.is_empty():
+		return
+	for d in _slots.keys():
+		if d == null or not is_instance_valid(d) or d.dead or not d.active:
+			_memo()["gone"][_slots[d]] = true
+			_slots.erase(d)
+
+
+## w137-world: where the shopkeeper of a walk-in shop building stands (street floor): behind the counter of a SHOP AND FLATS (`_shop`), behind the reception desk of a
+## tower's lobby; `buy_pos` is where the customer stands in front of him.
+static func keeper_uv(tw: Dictionary) -> Vector2:
+	var iu := inner_u(tw)
+	var iv := inner_v(tw)
+	var du := door_u(tw)
+	if tw["kind"] == &"shopflat":
+		var cu := du + 2.6 if du + 4.2 < iu else du - 3.3
+		return Vector2(cu + 1.25 if cu > du else cu - 0.55, iv - 3.2)
+	if tw["kind"] == &"house" or tw["kind"] == &"warehouse":
+		return Vector2(clampf(du + 1.6, 1.0, iu - 1.0), iv - 2.6)
+	return Vector2(du + 2.7, iv - 4.85)          # beside the reception chair
+
+
+static func keeper_pos(tw: Dictionary) -> Vector3:
+	var uv := keeper_uv(tw)
+	return at(tw, uv.x, uv.y, 0.0)
+
+
+static func buy_pos(tw: Dictionary) -> Vector3:
+	var uv := keeper_uv(tw)
+	var du := door_u(tw)
+	if tw["kind"] == &"shopflat":
+		var cu := du + 2.6 if du + 4.2 < inner_u(tw) else du - 3.3
+		return at(tw, cu - 0.7 if cu > du else cu + 1.4, uv.y, 0.0)
+	if tw["kind"] == &"house" or tw["kind"] == &"warehouse":
+		return at(tw, uv.x - 1.6, uv.y, 0.0)
+	return at(tw, uv.x, inner_v(tw) - 2.6, 0.0)
+
+
+## w137-world: BUY beside the shopkeeper (every physics frame while he is there: a tap of the context button is one frame long).
+func _shop_tick() -> void:
+	shop_prompt = ""
+	var p := Game.player
+	if _keeper == null or not is_instance_valid(_keeper) or not _keeper.active or _cur.is_empty() or not _cur.has("vendor") or p == null or not is_instance_valid(p):
+		return
+	var kp := _keeper.global_position
+	var pp: Vector3 = p.global_position
+	if p.get(&"vehicle") != null or absf(pp.y - kp.y) > 1.5 or Vector2(pp.x - kp.x, pp.z - kp.z).length() > REACH_BUY:
+		return
+	var title := "%s %s" % [InteriorData.NAME_A[(_cur["lot"] as CityLayout.Lot).index % InteriorData.NAME_A.size()], InteriorData.title(_cur["vendor"])]
+	shop_prompt = "BUY  %s" % title
+	if Input.is_action_just_pressed(&"interact") and Game.state == &"play" and not InteriorGameplay.vendor_open:
+		var ig := InteriorGameplay.instance
+		if ig != null and is_instance_valid(ig.vendor_screen) and ig.vendor_screen.open(_cur["vendor"]):
+			ig.vendor_screen.title_override = title
+
+
+func _people_off(handoff := false) -> void:
 	for c in _actors:
 		if is_instance_valid(c):
 			c.deactivate()
+	_keeper = null
+	shop_prompt = ""
 	var mgr := Game.enemies as EnemyManager
+	if memory_on and not _cur.is_empty():
+		_track_foes()
+		var m := _memo()
+		for k in _looted:
+			m["looted"][k] = true
+		var out_n := 0
+		for d in _slots.keys():
+			if not handoff or mgr == null or not d.aware:
+				continue                 # at his post: he goes with the building and is there again next time
+			m["gone"][_slots[d]] = true  # after the hero: he leaves the building for good, an ordinary street enemy from here
+			var tw := _cur
+			if inside(d.global_position):
+				var hp: float = d.hp
+				var ty: StringName = d.type
+				mgr.release(d)
+				var e := mgr.spawn(ty, door_pos(tw, 1.6 + 1.2 * out_n) + (tw["t"] as Vector3) * (float(out_n % 2) * 2.0 - 1.0) * 0.9, true)
+				if e != null:
+					e.hp = minf(hp, e.max_hp)
+				out_n += 1
+			_foes.erase(d)               # (outside the walls already: he stays where he stands)
+	_slots.clear()
 	for d in _foes:
 		if d != null and is_instance_valid(d) and mgr != null and d.active and not d.dead:
 			mgr.release(d)
