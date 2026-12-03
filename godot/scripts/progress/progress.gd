@@ -49,6 +49,7 @@ var contracts_failed := 0
 var bosses_cleared: Array[int] = []      ## chapters whose Vael Overseer is down (saved)
 var unlocked := 1                       ## chapters the chapter select offers (>= 1, saved, never lowered by a new campaign)
 var checkpoint: Dictionary = {}          ## the running scripted chapter's checkpoint (see CampaignRunner), {} when none
+var started := false                     ## w137: the campaign was played up to a pause or a death at least once: the title offers CONTINUE even before any credit or checkpoint
 var roam_pos := Vector3.ZERO             ## w131-casual SAVE ANYWHERE: where the hero stood on foot in the open world at the last pause (CasualW131); ZERO = none
 var side_done := {}                      ## side mission id -> completions (saved in [side])
 var side_best := {}                      ## side mission id -> best time in seconds (saved in [side])
@@ -487,6 +488,7 @@ func new_campaign() -> void:
 	arena.clear()
 	checkpoint.clear()
 	roam_pos = Vector3.ZERO
+	started = false
 	collectibles.reset()
 	achievements.reset()
 	garage.reset()
@@ -538,6 +540,7 @@ func _chapter() -> int:
 
 func _on_state(s: StringName) -> void:
 	if s == &"paused" or s == &"dead":
+		started = true
 		if s == &"paused" and not CasualW131.old:
 			var spot := CasualW131.roam_spot()                         # w131-casual: save anywhere (on foot in the open world)
 			if spot != Vector3.ZERO:
@@ -922,6 +925,7 @@ func save_file() -> bool:
 			cf.set_value("checkpoint", "goal", checkpoint["goal"])
 	if roam_pos != Vector3.ZERO:
 		cf.set_value("roam", "pos", roam_pos)
+	cf.set_value("meta", "started", started)
 	last_save_ok = write_atomic(cf, path, bak_gap_s)
 	_save_pending = false
 	_last_save_ms = Time.get_ticks_msec()
@@ -944,6 +948,8 @@ func has_save() -> bool:
 		return true
 	if _num(cf.get_value("checkpoint", "step", 0)) > 0:
 		return true
+	if cf.get_value("meta", "started", false) == true or cf.has_section_key("roam", "pos"):
+		return true                                              # w137: an early quit (played, paused, left) is a run to continue; the title showed PLAY and a tap started over
 	for id: StringName in Upgrades.IDS:
 		if _num(cf.get_value("upgrades", String(id), 0)) > 0:
 			return true
@@ -1008,6 +1014,7 @@ func load_file() -> bool:
 	checkpoint = _load_checkpoint(cf)
 	var rp: Variant = cf.get_value("roam", "pos", Vector2.ZERO)            # w131-casual: the optional [roam] section (older saves have none)
 	roam_pos = rp if rp is Vector3 and (rp as Vector3).is_finite() else Vector3.ZERO
+	started = cf.get_value("meta", "started", false) == true
 	collectibles.from_save(cf.get_value("collectibles", "got", PackedInt32Array()))
 	var ast := {}
 	if cf.has_section("ach_stats"):

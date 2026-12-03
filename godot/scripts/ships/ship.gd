@@ -282,6 +282,7 @@ func engine_audio(hero: Vector3) -> void:
 			(st[0] as AudioStreamOggVorbis).loop = true
 		_snd = AudioStreamPlayer3D.new()
 		_snd.stream = st[0]
+		_snd.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"       # w137: the SFX slider and SOUND OFF reach the ship engine
 		_snd.unit_size = 40.0
 		_snd.max_distance = 500.0
 		add_child(_snd)

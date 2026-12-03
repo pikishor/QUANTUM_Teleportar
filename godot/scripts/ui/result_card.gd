@@ -204,7 +204,7 @@ func _vp() -> Vector2:
 
 
 func _s() -> float:
-	return UiUtil.ui_scale(_vp())
+	return UiUtil.menu_scale(_vp())
 
 
 func _left() -> float:
@@ -329,7 +329,7 @@ func tap(pos: Vector2) -> bool:
 # --- drawing --------------------------------------------------------------------------------------------------------------------------
 
 func _text(font: Font, pos: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	_canvas.draw_string(font, pos, text, align, width, size, col)
+	_canvas.draw_string(font, pos, Tr.t(text), align, width, size, col)       # w137: the result card speaks the chosen language
 
 
 func _draw_all() -> void:

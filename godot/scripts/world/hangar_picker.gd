@@ -115,7 +115,7 @@ func _process(_dt: float) -> void:
 		return
 	_site = Hangars.site(sid)
 	var vp := get_viewport().get_visible_rect().size
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var fs := int(24.0 * s)
 	chip.add_theme_font_size_override(&"font_size", fs)
 	chip.custom_minimum_size = Vector2(170.0, 60.0) * s
@@ -169,7 +169,7 @@ func _fill() -> void:
 	prev_b.visible = pages > 1
 	next_b.visible = pages > 1
 	var vp := get_viewport().get_visible_rect().size
-	_layout(vp, UiUtil.ui_scale(vp))
+	_layout(vp, UiUtil.menu_scale(vp))
 
 
 func _layout(vp: Vector2, s: float) -> void:

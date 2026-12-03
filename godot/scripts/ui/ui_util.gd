@@ -59,6 +59,12 @@ static func ui_scale(vp: Vector2) -> float:
 	return maxf(vp.y / BASE_H * UiSettings.s_hud_scale, 0.1)
 
 
+## Scale of every full-screen MENU (title, pause, options, shop, map, result card ...): the screens are laid out for BASE_H rows, so HUD SIZE above 100 % must not grow them
+## (w137: at 120 % the BACK rows sat below the bottom edge of a phone). The in-play HUD and the touch buttons keep ui_scale; a HUD SIZE under 100 % shrinks the menus too.
+static func menu_scale(vp: Vector2) -> float:
+	return maxf(vp.y / BASE_H * minf(UiSettings.s_hud_scale, 1.0), 0.1)
+
+
 static var _win := Vector2i.ZERO          ## window size and safe area, read from the DisplayServer at most every DISPLAY_EVERY frames (a window / JNI query per button per frame was milliseconds on a phone)
 static var _safe := Rect2i()
 static var _display_frame := -1000

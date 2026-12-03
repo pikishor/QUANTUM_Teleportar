@@ -13,16 +13,23 @@ static var quits := 0                     ## times BACK asked to leave the app f
 
 
 static func ensure(tree: SceneTree) -> void:
-	if tree.root.get_node_or_null("BackKey") == null:
+	if tree.root.get_node_or_null("BackKey") == null and not tree.root.has_meta(&"back_key"):
+		tree.root.set_meta(&"back_key", true)             # the node joins a frame later: a second ensure() in that frame (main.gd, then the HUD) must not make a second one
 		var n := BackKey.new()
 		n.name = "BackKey"
 		n.process_mode = Node.PROCESS_MODE_ALWAYS
+		tree.quit_on_go_back = not enabled                # at once (w137): the node itself joins the tree a frame later, and BACK in that gap closed the app
 		tree.root.add_child.call_deferred(n)
 		tree.root.move_child.call_deferred(n, 0)
 
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = not enabled
+
+
+func _exit_tree() -> void:
+	if get_tree() != null and get_tree().root.has_meta(&"back_key"):
+		get_tree().root.remove_meta(&"back_key")
 
 
 func _notification(what: int) -> void:
@@ -63,7 +70,7 @@ func go_back() -> StringName:
 		return &"test"
 	var hud := _first(&"hud") as Hud
 	if hud == null:
-		return &""
+		return &"loading"                                  # w137: the modules are still being built (the LOADING cover): BACK is swallowed, the app stays
 	var ms := (hud.touch.get_node_or_null("MapScreen") as MapScreen) if hud.touch != null else null
 	if ms != null and ms.is_open():
 		ms.close_screen()
@@ -113,4 +120,16 @@ func go_back() -> StringName:
 				return &"more"
 			hud.pause_game()
 			return &"pause"
+		&"dead", &"win":                                     # w137: BACK on DECOHERED / SECTOR STABILIZED goes on, as a tap does (after the same short lock); it used to do nothing
+			if hud.press_button(&"respawn" if Game.state == &"dead" else &"next"):
+				return &"continue"
+			return &"locked"
+		&"cutscene":                                         # w137: BACK skips a cutscene (as a tap does)
+			var cine := Cinematics.instance
+			if cine != null and cine.active:
+				cine.skip()
+				return &"skip" if not cine.active else &"locked"
+	if is_instance_valid(Game.story) and Game.story.has_method(&"cards_active") and bool(Game.story.call(&"cards_active")):
+		Game.story.call(&"advance_card")                    # a story card over the game: BACK is a tap on it
+		return &"card"
 	return &""

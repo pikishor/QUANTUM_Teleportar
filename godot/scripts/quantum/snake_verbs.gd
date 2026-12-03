@@ -1215,5 +1215,4 @@ func _after(secs: float, fn: Callable) -> void:
 	var tree := p.get_tree()
 	if tree == null:
 		return
-	var t := tree.create_timer(secs, false)
-	t.timeout.connect(fn)
+	PlayTimer.after(tree, secs, fn)                       # w137: game time really (the scene tree never pauses: Game.state does)

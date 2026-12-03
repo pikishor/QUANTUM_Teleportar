@@ -6,15 +6,28 @@ extends RefCounted
 
 const PER_PAGE := 12
 
-static var tab := 0                       ## 0 keyboard, 1 controller
+static var tab := 0                       ## 0 keyboard, 1 controller, 2 touch layout (w137: TouchLayout, the editor a phone opens)
 static var page := 0
 static var listening: StringName = &""    ## the action waiting for its key / button
 
 
-static func reset_state() -> void:
-	tab = 1 if ControllerInput.pad_ui else 0
+## (not `reset_state`: on a script that name is Resource.reset_state of the engine, and the call never reached this function)
+static func reset_ui() -> void:
+	tab = 1 if ControllerInput.pad_ui else (2 if touch_capable() else 0)
 	page = 0
 	listening = &""
+	TouchLayout.reset_ui()
+
+
+## True on a device with the touch controls (a phone, or --touch): BUTTON LAYOUT opens the touch layout editor there.
+static func touch_capable() -> bool:
+	var tc := OptionsScreen._touch()
+	return tc != null and tc.touch_capable
+
+
+## True when the keyboard / controller tabs are worth showing beside the touch editor: a pad is connected, or the device has no touchscreen.
+static func remap_tabs() -> bool:
+	return not touch_capable() or ControllerInput.device >= 0 or ControllerInput.pad_ui
 
 
 static func actions() -> Array[StringName]:
@@ -51,11 +64,18 @@ static func is_id(id: StringName) -> bool:
 
 
 static func layout(hud: Hud, _st: UiSettings, cx: float, s: float) -> void:
+	if tab == 2:
+		TouchLayout.layout(hud, hud.get_viewport().get_visible_rect().size, s, remap_tabs())
+		return
 	hud._add(&"ctl_tab_key", OptionsScreen.cell_rect(0, cx, s), "KEYBOARD", tab == 0)
 	hud._add(&"ctl_tab_pad", OptionsScreen.cell_rect(1, cx, s), "CONTROLLER", tab == 1)
+	var first := 2
+	if touch_capable():                                       # a phone with a pad or a keyboard: the touch editor is the third tab
+		hud._add(&"ctl_tab_touch", OptionsScreen.cell_rect(2, cx, s), "TOUCH", false)
+		first = 3
 	var acts := page_actions()
 	for j in acts.size():
-		hud._add(StringName("ctl_row_" + String(acts[j])), OptionsScreen.cell_rect(2 + j, cx, s), row_label(acts[j]), listening == acts[j])
+		hud._add(StringName("ctl_row_" + String(acts[j])), OptionsScreen.cell_rect(first + j, cx, s), row_label(acts[j]), listening == acts[j])
 	var w := (OptionsScreen.COL_W * 2.0 + OptionsScreen.GAP - 2.0 * OptionsScreen.GAP) / 3.0
 	var x0 := cx - (OptionsScreen.COL_W + OptionsScreen.GAP * 0.5) * s
 	var y := OptionsScreen.BACK_Y * s
@@ -65,6 +85,9 @@ static func layout(hud: Hud, _st: UiSettings, cx: float, s: float) -> void:
 
 
 static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font) -> void:
+	if tab == 2:
+		TouchLayout.draw(c, vp, font)
+		return
 	if listening == &"":
 		hud.header(c, vp, s, font, "CONTROLS")                       # the one screen title of every kit screen
 		return
@@ -83,6 +106,29 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		page = 0
 		listening = &""
 		return true
+	if sid == "ctl_tab_touch":
+		if not touch_capable():
+			return false
+		tab = 2
+		listening = &""
+		TouchLayout.reset_ui()
+		return true
+	if sid.begins_with("ctl_tl_"):
+		if tab != 2:
+			return false
+		var vp: Vector2 = Game.get_viewport().get_visible_rect().size
+		match sid:
+			"ctl_tl_mode":
+				TouchLayout.next_mode()
+				return true
+			"ctl_tl_minus":
+				return TouchLayout.resize(st, -1, vp)
+			"ctl_tl_plus":
+				return TouchLayout.resize(st, 1, vp)
+			"ctl_tl_reset":
+				TouchLayout.reset(st)
+				return true
+		return false
 	if sid == "ctl_page":
 		page = (page + 1) % pages()
 		listening = &""
@@ -93,6 +139,8 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		return true
 	if sid == "ctl_reset":
 		listening = &""
+		if tab == 2:
+			return false
 		if tab == 0:
 			ControlMap.reset_keys()
 			st.key_binds = {}

@@ -363,14 +363,14 @@ static func hud_cues(tc: TouchControls, s: float, sprites: Array, labels: Array)
 		_line(sprites, labels, mid + Vector2(0.0, 66.0 * s), "NO ANCHOR IN REACH", 32, s, col2, a)
 		for b: Dictionary in TouchControls.BUTTONS:
 			if b["action"] == (me.st.whiff_action if SnakeTraversal.split_buttons else &"snake") and tc.button_visible(b):       # w118-controls: the button that was pressed (SWING or ZIP)
-				sprites.append(_ring(tc._button_center(b), (float(b["r"]) * UiSettings.s_button_size + 9.0) * s, col2))
+				sprites.append(_ring(tc._button_center(b), (TouchLayout.radius(b) + 9.0) * s, col2))
 	if me.energy_warn > 0:
 		var blink := 0.55 + 0.45 * sin(me._t * (9.0 if me.energy_warn == 1 else 18.0))
 		var col3 := Color(UiUtil.MAGENTA, 0.55 + 0.45 * blink)
 		_line(sprites, labels, Vector2(mid.x, vp.y * 0.29), "ENERGY LOW  LAND" if me.energy_warn == 1 else "WINGS FAIL IN %d" % maxi(1, ceili(me.energy_left_s)), 32, s, col3, 1.0)
 		for b: Dictionary in TouchControls.BUTTONS:
 			if b["action"] == &"fly" and tc.button_visible(b):
-				sprites.append(_ring(tc._button_center(b), (float(b["r"]) * UiSettings.s_button_size + 9.0) * s, col3))
+				sprites.append(_ring(tc._button_center(b), (TouchLayout.radius(b) + 9.0) * s, col3))
 
 
 static var tag_dodge := true             ## w118 critic: false = the old place (46 px under the ring, even over a touch button: frame foot_844 had ZIP ROOF +81 M on ABILITY)
@@ -393,7 +393,7 @@ static func tag_at(tc: TouchControls, at: Vector2, text: String, fs: int, s: flo
 		var hit := false
 		for b: Dictionary in TouchControls.BUTTONS:
 			if tc.button_visible(b):
-				var r := float(b["r"]) * UiSettings.s_button_size * s
+				var r := TouchLayout.radius(b) * s
 				var bc := tc._button_center(b)
 				if plate.grow(r).has_point(bc) and Vector2(clampf(bc.x, plate.position.x, plate.end.x), clampf(bc.y, plate.position.y, plate.end.y)).distance_to(bc) < r:
 					hit = true

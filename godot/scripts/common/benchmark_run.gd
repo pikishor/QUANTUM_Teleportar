@@ -307,7 +307,7 @@ func close_panel() -> void:
 # ---------------------------------------------------------------------------------------------------------------------
 
 func _scale() -> float:
-	return UiUtil.ui_scale(get_viewport().get_visible_rect().size)
+	return UiUtil.menu_scale(get_viewport().get_visible_rect().size)
 
 
 func panel_rect() -> Rect2:

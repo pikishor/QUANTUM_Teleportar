@@ -445,7 +445,7 @@ func touch_down(id: int, pos: Vector2) -> void:
 		open_map()
 		return
 	for b: Dictionary in BUTTONS:
-		if button_visible(b) and not wheel.is_open and pos.distance_to(_button_center(b)) <= maxf(float(b["r"]) * UiSettings.s_button_size, UiUtil.TOUCH_MIN * 0.5) * _scale() * 1.15:
+		if button_visible(b) and not wheel.is_open and pos.distance_to(_button_center(b)) <= maxf(TouchLayout.radius(b), UiUtil.TOUCH_MIN * 0.5) * _scale() * 1.15:
 			if b.get("fn", &"") == &"wheel_ability":                   # ABILITY: press opens the wheel, drag and release picks, a quick tap leaves it open
 				_open_wheel(&"ability", id, pos)
 				return
@@ -529,7 +529,7 @@ func touch_up(id: int, keep_fast := false) -> void:
 		return
 	if id == _perf_finger:
 		_perf_finger = -1
-		if not _perf_long:
+		if not _perf_long and perf_tap_cycles():                # w137: only a developer's build cycles the tier here; a player's stray tap changed the graphics, unsaved
 			Game.set_tier_index((Game.tier_index() + 1) % 4)
 			_perf_t = 0.0
 		_perf_long = false
@@ -718,8 +718,17 @@ func button_visible(b: Dictionary) -> bool:
 	return true
 
 
-## The label a button shows: USE reads ENTER on foot and EXIT in a car.
+## The label a button shows, in the active language (w137: the whole touch layer drew English whatever OPTIONS > LANGUAGE said).
 func _label_of(b: Dictionary) -> String:
+	return Tr.t_count(label_en(b))
+
+
+## The English label of a button: USE reads ENTER on foot and EXIT in a car. DYNAMIC_LABELS lists every word this can return beside the table's own labels.
+const DYNAMIC_LABELS: Array[String] = ["USE", "BUY", "LAND FIRST", "EXIT", "ENTER", "JAMMED", "NO ANCHOR", "UP", "BRAKE", "HAND BRAKE", "SKIP STEP", "FLY", "LAND", "LET GO", "CLIMB", "BOOST", "SWING",
+	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "SMOKE", "FLARE", "COPIED", "SEND REPORT"]
+
+
+func label_en(b: Dictionary) -> String:
 	if b["action"] == &"snake_blast":
 		return SnakeBlasts.button_label()                          # wave 119 (w119-blasts): "FIRE 3", the species and the charges
 	if b["action"] == &"interact":
@@ -969,10 +978,10 @@ func _draw_wheel(c: Control, font: Font, s: float) -> void:
 		var cr := Rect2((_vp_size().x - cw) * 0.5, UiUtil.insets_v(_vp_size()).x + 16.0 * s, cw, 56.0 * s)
 		c.draw_rect(cr, Color(0.02, 0.05, 0.09, 0.96))
 		c.draw_rect(cr, Color(UiUtil.AMBER, 0.95), false, 2.5 * s)
-		c.draw_string(font, Vector2(cr.position.x, cr.position.y + 39.0 * s), cap, HORIZONTAL_ALIGNMENT_CENTER, cw, csz, Color(1, 1, 1, 0.98))
+		c.draw_string(font, Vector2(cr.position.x, cr.position.y + 39.0 * s), Tr.t(cap), HORIZONTAL_ALIGNMENT_CENTER, cw, csz, Color(1, 1, 1, 0.98))
 	for t: Array in texts:
-		c.draw_string(font, (t[0] as Vector2) + Vector2(1.2, 1.2) * s, t[1], HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(0, 0, 0, 0.8 * float(t[4])))
-		c.draw_string(font, t[0], t[1], HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(1, 1, 1, 0.97 * float(t[4])))
+		c.draw_string(font, (t[0] as Vector2) + Vector2(1.2, 1.2) * s, Tr.t(str(t[1])), HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(0, 0, 0, 0.8 * float(t[4])))
+		c.draw_string(font, t[0], Tr.t(str(t[1])), HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(1, 1, 1, 0.97 * float(t[4])))
 
 
 ## The touch controls on screen right now: the stick, every visible button (by action) and the pause button. Empty unless the controls are on and the game is playing.
@@ -989,9 +998,7 @@ func visible_ids() -> Array[StringName]:
 
 
 func _minimap_rect() -> Rect2:
-	var vp := _vp_size()
-	var s := _scale()
-	return Rect2(Vector2(UiUtil.insets(vp).x + 16.0 * s, 14.0 * s + UiUtil.insets_v(vp).x), Vector2(Hud.MINIMAP, Hud.MINIMAP) * s)
+	return TouchLayout.minimap_at(_vp_size())
 
 
 func open_map() -> void:
@@ -1104,12 +1111,18 @@ func _button_center(b: Dictionary) -> Vector2:
 static func centre_at(b: Dictionary, vp: Vector2) -> Vector2:
 	var s := UiUtil.ui_scale(vp)
 	var ins := UiUtil.insets(vp)
-	var x := vp.x - ins.y - float(b["dx"]) * s
+	var dx := float(b["dx"])
+	var dy := float(b["dy"])
+	if not UiSettings.s_touch_layout.is_empty():                       # w137: the player's own layout (scripts/ui/touch_layout.gd): an offset per slot
+		var e := TouchLayout.entry(b)
+		dx += float(e[0])
+		dy += float(e[1])
+	var x := vp.x - ins.y - dx * s
 	if UiSettings.s_left_hand != (b.get("side", &"") == &"left"):       # the left row (above the stick) mirrors with the stick
-		x = ins.x + float(b["dx"]) * s
+		x = ins.x + dx * s
 	if b.get("top", false):
-		return Vector2(x, UiUtil.insets_v(vp).x + float(b["dy"]) * s)
-	return Vector2(x, vp.y - UiUtil.insets_v(vp).y - float(b["dy"]) * s)
+		return Vector2(x, UiUtil.insets_v(vp).x + dy * s)
+	return Vector2(x, vp.y - UiUtil.insets_v(vp).y - dy * s)
 
 
 func _pause_center() -> Vector2:
@@ -1130,6 +1143,14 @@ static func buttons_of(mode: StringName) -> Array:
 	return out
 
 
+static var release_like := false     ## tests: behave as an exported build does (no editor feature)
+
+
+## True when a tap on the FPS box cycles the graphics tier: the editor / tool runs and the forced TEST MODE only. In a shipped build the box only reads.
+static func perf_tap_cycles() -> bool:
+	return not release_like and (TestMode.forced or OS.has_feature("editor"))
+
+
 ## The perf readout sits under the minimap and is only shown while playing or paused.
 func perf_visible() -> bool:
 	return perf_on and perf_shown and (Game.state == &"play" or Game.state == &"paused")
@@ -1143,6 +1164,9 @@ func show_perf(on: bool) -> void:
 	var po := get_tree().get_first_node_in_group(&"perf_overlay") if is_inside_tree() else null
 	if po != null:
 		(po as PerfOverlay).set_measure(on)
+	var par := get_parent()
+	if par != null and par.has_method(&"perf_toggled"):
+		par.call(&"perf_toggled", on)                       # w137: the HUD saves the choice (OPTIONS > GRAPHICS > FPS DISPLAY, or the long press)
 	_perf_t = 0.0
 	if _canvas != null:
 		_canvas.queue_redraw()
@@ -1157,8 +1181,8 @@ func _refresh_perf() -> void:
 	var draws := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	var prims := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	var tex_mb := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) / 1048576
-	_perf_text = "FPS %d  (avg %d  worst %d)\nDraws %d   Tris %dk   Tex %d MB\nTier %s - tap to change\n%s" % [
-		roundi(Engine.get_frames_per_second()), roundi(_avg_fps), roundi(_min_fps), draws, prims / 1000, tex_mb, PerfOverlay.tier_label(), PerfTimers.top_line()]
+	_perf_text = "FPS %d  (avg %d  worst %d)\nDraws %d   Tris %dk   Tex %d MB\nTier %s%s\n%s" % [
+		roundi(Engine.get_frames_per_second()), roundi(_avg_fps), roundi(_min_fps), draws, prims / 1000, tex_mb, PerfOverlay.tier_label(), " - tap to change" if perf_tap_cycles() else "", PerfTimers.top_line()]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1205,7 +1229,7 @@ func _draw_ui_body() -> void:
 		if not button_visible(b) or wheel.is_open:                 # an open wheel is the only thing on the thumb side: no button shows under or beside it
 			continue
 		var centre := _button_center(b)
-		var r := float(b["r"]) * s * UiSettings.s_button_size
+		var r := TouchLayout.radius(b) * s
 		var on := down.has(b["action"])
 		var tint := UiUtil.CYAN
 		var dim := 1.0
@@ -1319,7 +1343,7 @@ func _draw_report(c: Control, font: Font, s: float) -> void:
 	c.draw_rect(r, Color(0.4, 0.9, 1.0, 0.6), false, 1.0 * s)
 	var cr := _copy_rect()
 	c.draw_rect(cr, Color(0.1, 0.35, 0.45, 0.9))
-	c.draw_string(font, cr.position + Vector2(12, 42) * s, "COPIED" if _copied_t > 0.0 else "SEND REPORT", HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * s), Color(1, 1, 1, 0.95))
+	c.draw_string(font, cr.position + Vector2(12, 42) * s, Tr.t("COPIED" if _copied_t > 0.0 else "SEND REPORT"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * s), Color(1, 1, 1, 0.95))
 	var lines := (po as PerfOverlay).report().split("\n")
 	for i in range(1, mini(lines.size(), 9)):
 		c.draw_string(font, r.position + Vector2(6.0, 14.0 + (i - 1) * 16.0 + (30.0 if i > 5 else 0.0)) * s, lines[i], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0 * s, int(10.0 * s), Color(0.85, 1, 0.95, 0.95))

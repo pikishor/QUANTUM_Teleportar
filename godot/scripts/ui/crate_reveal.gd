@@ -94,7 +94,7 @@ static func is_showing() -> bool:
 ## Where the card is drawn (canvas px, before its pop animation): tests check that the card of a hero in the air stays out of the middle of the screen.
 func card_rect() -> Rect2:
 	var vp := size
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var centre := vp * 0.5 + Vector2(0.0, 6.0 * s)
 	if compact:
 		centre = Vector2(vp.x * 0.2, vp.y * 0.46)
@@ -171,6 +171,7 @@ static func _ease_back(t: float) -> float:
 
 
 func _txt(font: Font, pos: Vector2, text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	text = Tr.t(text)
 	draw_string(font, pos + Vector2(1.5, 1.5), text, align, width, size, Color(0, 0, 0, col.a * 0.8))
 	draw_string(font, pos, text, align, width, size, col)
 
@@ -179,7 +180,7 @@ func _draw() -> void:
 	var vp := size
 	if vp.x < 8.0:
 		return
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var font := UiUtil.font()
 	var cls := WeaponDefs.class_of(weapon)
 	var tint := UiKit.class_tint(cls)

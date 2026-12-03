@@ -43,6 +43,9 @@ var chatter := 1             ## story chatter: 0 off (urgent lines only), 1 low 
 var res_mode := -1          ## render resolution RenderRes 0 balanced .. 2 native, -1 = follow the graphics tier
 var difficulty := Difficulty.default_mode()         ## Difficulty.NAMES index (default EASY)
 var hero_mode := false       ## w131-casual: HERO MODE (CasualW131), chosen on the title or the pause menu
+var first_launch_done := false   ## w137: the FIRST LAUNCH graphics notice was shown once (AutoQuality); never again
+var fps_box := false            ## w137: OPTIONS > GRAPHICS > FPS DISPLAY, saved (it used to reset with every launch)
+var touch_layout := {}          ## w137: the touch layout editor (TouchLayout): slot key -> [dx offset, dy offset, size multiplier] in base px
 var cb_safe := false         ## colour-blind safe markers (blue / orange / white instead of red / green / magenta)
 
 const SENS_MIN := 0.3
@@ -77,6 +80,9 @@ static var s_sub_size := 1.0
 static var s_sub_bg := 1
 static var s_chatter := 1
 const CHATTER_NAMES: Array[String] = ["OFF", "LOW", "FULL"]
+static var s_quality := -1                 ## the saved graphics choice: -1 = AUTO (the governor may lower and raise the tier), 0..2 = a fixed tier the governor never touches
+static var s_touch_layout := {}            ## the live touch layout (TouchLayout reads it for every button centre and radius)
+static var locale_override := ""           ## tests: the phone's language instead of OS.get_locale_language()
 static var s_opt_tab := 0                  ## options tab (0 controls, 1 display, 2 sound, 3 play, 4 data); UI state only, never saved
 static var s_opt_page := 0                 ## options screen page (0 main, 1 accessibility); UI state only, never saved
 
@@ -94,9 +100,16 @@ static func _b(v: Variant, d := false) -> bool:
 	return bool(v) if v is bool or v is int else d
 
 
+## w137: the language of a first launch (no saved choice): the phone's own when the game speaks it, else English.
+static func device_language() -> String:
+	var l := (locale_override if locale_override != "" else OS.get_locale_language()).to_lower().substr(0, 2)
+	return l if Tr.LANGS.has(l) else "en"
+
+
 func load_file() -> void:
 	var cf := Progress._read(path)
 	if cf == null:
+		language = device_language()
 		return
 	quality = clampi(Progress._num(cf.get_value("graphics", "quality", -1)), -1, 2)
 	low_plus = quality == 0 and _b(cf.get_value("graphics", "low_plus", false))
@@ -131,8 +144,11 @@ func load_file() -> void:
 	subtitles = _b(cf.get_value("ui", "subtitles", true))
 	cb_safe = _b(cf.get_value("ui", "cb_safe", false))
 	freeze_time = _b(cf.get_value("gameplay", "freeze_time", false))
-	var lg = cf.get_value("ui", "language", "en")
+	var lg = cf.get_value("ui", "language", device_language())
 	language = lg if lg is String and Tr.LANGS.has(lg) else "en"
+	first_launch_done = _b(cf.get_value("ui", "first_launch_done", false))
+	fps_box = _b(cf.get_value("ui", "fps_box", false))
+	touch_layout = TouchLayout.sanitize(cf.get_value("ui", "touch_layout", {}))
 	var ts := clampf(_f(cf.get_value("ui", "text_scale", 1.0)), 1.0, 1.5)
 	text_scale = ts if Tr.SCALES.any(func(x): return is_equal_approx(x, ts)) else 1.0
 	cb_variant = clampi(Progress._num(cf.get_value("ui", "cb_variant", 0)), 0, 1)
@@ -169,6 +185,8 @@ func publish(engine := true) -> void:
 	s_sub_size = sub_size
 	s_sub_bg = sub_bg
 	s_chatter = chatter
+	s_quality = quality
+	s_touch_layout = touch_layout.duplicate(true)
 	if hero_mode or CasualW131.hero:
 		CasualW131.set_hero(hero_mode)                                 # w131-casual: the saved HERO MODE switch
 	RenderRes.user_mode = res_mode
@@ -254,4 +272,7 @@ func save() -> bool:
 	cf.set_value("ui", "sub_size", sub_size)
 	cf.set_value("ui", "sub_bg", sub_bg)
 	cf.set_value("ui", "chatter", chatter)
+	cf.set_value("ui", "first_launch_done", first_launch_done)
+	cf.set_value("ui", "fps_box", fps_box)
+	cf.set_value("ui", "touch_layout", touch_layout)
 	return cf.save(path) == OK

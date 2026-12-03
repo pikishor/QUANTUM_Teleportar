@@ -178,6 +178,8 @@ static func _orient(mi: Node3D, d: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not Game.is_playing():
+		return                                              # w137: rockets, missiles and bombs hang in the air behind the pause menu (they flew on and exploded while paused)
 	var i := _live.size() - 1
 	while i >= 0:
 		var r := _live[i]

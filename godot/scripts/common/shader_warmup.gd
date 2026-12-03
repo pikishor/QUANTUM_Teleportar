@@ -159,7 +159,7 @@ static func _warm_ui(host: Node) -> CanvasLayer:
 	layer.add_child(c)
 	var font := UiUtil.font()
 	var vp := host.get_viewport().get_visible_rect().size
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	c.draw.connect(func() -> void:
 		var y := 0.0
 		for sz: int in UI_SIZES:

@@ -273,6 +273,10 @@ func _draw_subtitle(vp: Vector2, s: float, font: Font, ins: Vector2) -> void:
 		y += lh
 
 
+## w137: the smallest line of the story layer (card heading, TAP TO SKIP, the speaker of a quote) in base px: 13-14 px was under the readable minimum on a phone.
+const SMALL_TEXT := 18.0
+
+
 func _draw_cards(vp: Vector2, s: float, font: Font) -> void:
 	var live := story.card_kind == &"prologue"
 	var y0 := vp.y * (CARD_TOP_LIVE if live else CARD_TOP)
@@ -284,7 +288,7 @@ func _draw_cards(vp: Vector2, s: float, font: Font) -> void:
 	var card: Dictionary = story.cards[0]
 	var width := minf(vp.x * 0.84, 880.0 * s)
 	var x0 := (vp.x - width) * 0.5
-	_shadow_text(font, Vector2(x0, y0 + 30.0 * s), str(card["head"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(14.0 * s), Color(UiUtil.CYAN, 0.95), s)
+	_shadow_text(font, Vector2(x0, y0 + 30.0 * s), str(card["head"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(SMALL_TEXT * s), Color(UiUtil.CYAN, 0.95), s)
 	var blk := scaled_block(str(card["text"]), width, 22.0 * s, 11, h - 64.0 * s - 22.0 * s)
 	var fsize: int = blk["size"]
 	var step: float = blk["step"]
@@ -301,7 +305,7 @@ func _draw_cards(vp: Vector2, s: float, font: Font) -> void:
 			break
 	var pulse := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.005)
 	var typing := story.card_typed < str(card["text"]).length()
-	_shadow_text(font, Vector2(x0, band.end.y - 10.0 * s), Tr.t("TAP TO SKIP" if typing else "TAP TO CONTINUE"), HORIZONTAL_ALIGNMENT_CENTER, width, int(14.0 * s), Color(1, 1, 1, pulse * 0.85), s)      # centred: the right end sat over the RELOAD button
+	_shadow_text(font, Vector2(x0, band.end.y - 10.0 * s), Tr.t("TAP TO SKIP" if typing else "TAP TO CONTINUE"), HORIZONTAL_ALIGNMENT_CENTER, width, int(SMALL_TEXT * s), Color(1, 1, 1, pulse * 0.85), s)      # centred: the right end sat over the RELOAD button
 
 
 ## Death quote on the DECOHERED screen: a thin band between the score lines and the RESPAWN button, the world stays visible around it.
@@ -320,7 +324,7 @@ func _draw_quote(vp: Vector2, s: float, font: Font) -> void:
 	var h: float = lines.size() * step + 40.0 * s
 	var box := Rect2((vp.x - width) * 0.5 - 16.0 * s, 296.0 * s, width + 32.0 * s, h)
 	draw_rect(box, Color(0.0, 0.0, 0.0, 0.42 * a))
-	_shadow_text(font, Vector2(0.0, box.position.y + 22.0 * s), Tr.t(speaker), HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(13.0 * s), Color(col, 0.95 * a), s)
+	_shadow_text(font, Vector2(0.0, box.position.y + 22.0 * s), Tr.t(speaker), HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(SMALL_TEXT * s), Color(col, 0.95 * a), s)
 	var y := box.position.y + 22.0 * s + step
 	for ln: String in lines:
 		_shadow_text(font, Vector2(0.0, y), ln, HORIZONTAL_ALIGNMENT_CENTER, vp.x, fsize, Color(1, 1, 1, 0.96 * a), s)
@@ -339,7 +343,7 @@ func _draw_end_card(vp: Vector2, s: float, font: Font) -> void:
 	var h: float = lines.size() * step + 40.0 * s
 	var box := Rect2((vp.x - width) * 0.5 - 16.0 * s, 296.0 * s, width + 32.0 * s, h)
 	draw_rect(box, Color(0.0, 0.0, 0.0, 0.42 * a))
-	_shadow_text(font, Vector2(0.0, box.position.y + 22.0 * s), str(c["head"]), HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(13.0 * s), Color(UiUtil.CYAN, 0.95 * a), s)
+	_shadow_text(font, Vector2(0.0, box.position.y + 22.0 * s), str(c["head"]), HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(SMALL_TEXT * s), Color(UiUtil.CYAN, 0.95 * a), s)
 	var y := box.position.y + 22.0 * s + step
 	for ln: String in lines:
 		_shadow_text(font, Vector2(0.0, y), ln, HORIZONTAL_ALIGNMENT_CENTER, vp.x, fsize, Color(1, 1, 1, 0.96 * a), s)

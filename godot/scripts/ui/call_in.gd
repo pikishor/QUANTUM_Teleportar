@@ -60,7 +60,7 @@ func _ready() -> void:
 func _row(text: String, fn: Callable) -> Button:
 	var b := Button.new()
 	b.name = "Call_" + text.capitalize().replace(" ", "")
-	b.text = text
+	b.text = Tr.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(fn)
 	_box.add_child(b)
@@ -103,7 +103,7 @@ func _draw_box() -> void:
 	var r := _rect().grow(10.0 * s)
 	_box.draw_rect(r, Color(0.0, 0.02, 0.04, 0.9))
 	_box.draw_rect(r, Color(UiUtil.CYAN, 0.5), false, 2.0 * s)
-	_box.draw_string(UiUtil.font(), r.position + Vector2(12.0, 34.0) * s, "CALL IN", HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(24.0 * s), UiUtil.CYAN)
+	_box.draw_string(UiUtil.font(), r.position + Vector2(12.0, 34.0) * s, Tr.t("CALL IN"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(24.0 * s), UiUtil.CYAN)
 
 
 func _refresh() -> void:
@@ -112,7 +112,7 @@ func _refresh() -> void:
 		var wait := 0.0
 		if k != &"car":
 			wait = ArmourSites.call_wait(k)
-		(_btns[k] as Button).text = String(r[1]) if wait <= 0.0 else "%s  %d S" % [r[1], int(ceilf(wait))]
+		(_btns[k] as Button).text = Tr.t(String(r[1])) if wait <= 0.0 else "%s  %d S" % [Tr.t(String(r[1])), int(ceilf(wait))]
 
 
 func _pick(kind: StringName) -> void:

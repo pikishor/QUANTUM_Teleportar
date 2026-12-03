@@ -987,7 +987,7 @@ func try_flush(who: Operative, at: Vector3) -> bool:
 	FX.tracer(who.muzzle_world(), at + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.7, 0.2))
 	FX.burst(at + Vector3(0.0, 0.2, 0.0), Color(1.0, 0.6, 0.2), 4, 2.0, 0.3, 0.0)
 	Sfx.play_at(&"enemy_shot", at, -6.0)
-	get_tree().create_timer(TacticsTable.FLUSH_FUSE, false).timeout.connect(_flush_blast.bind(at))
+	PlayTimer.after(get_tree(), TacticsTable.FLUSH_FUSE, _flush_blast.bind(at))       # w137: the fuse burns in play time, not behind the pause menu
 	return true
 
 

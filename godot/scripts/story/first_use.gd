@@ -1,25 +1,32 @@
 class_name FirstUse
 extends Node
-## Icon-based first-use prompts (child of Story: Game.story.first_use). Ten short imperative labels, one per mechanic (move, aim, QUANTUM TELEPORT, ENTANGLE, SUPERPOSITION,
-## COLLAPSE, cover, vehicle, map, side missions), each shown once in the order of HINTS after its `ready` condition holds, then marked seen in Game.progress (cine_seen, id
-## "hint_<id>"). A hint ends when its action is detected or after SHOW_TIME. Never while the tutorial is active. OPTIONS > HINTS (replay()) clears the seen marks.
-## The HUD draws current() as a small plate with an icon glyph. Labels go through Tr.
+## Icon-based first-use prompts (child of Story: Game.story.first_use). Short imperative labels, one per mechanic, each shown once after its `ready` condition holds, then
+## marked seen in Game.progress (cine_seen, id "hint_<id>"). A hint ends when its action is detected or after SHOW_TIME. Never while the tutorial is active.
+## OPTIONS > HINTS (replay()) clears the seen marks. The HUD draws current() as a small plate with an icon glyph. Labels go through Tr.
+## w137: on a phone every hint NAMES A BUTTON THAT IS ON SCREEN and the HUD rings it (`show`: the action of a row of TouchControls.BUTTONS, or &"stick" / &"minimap" /
+## &"pause"; `btn`: the word the button wears, which the label must contain). The old labels named an AIM button the street does not have (FIRE aims), the four powers
+## without the ABILITY wheel they live in, "TAKE COVER" for the CROUCH chip and the cut side missions; SWING, ZIP, WEAPON and MORE had no hint at all. The order is no longer
+## strict: the first unseen hint whose condition holds is shown, so a hint that waits for a car or an enemy never holds back the ones after it (the queue used to stall).
 
 signal shown(id: StringName)
 
 const SHOW_TIME := 6.0
-const GAP := 4.0                     ## seconds of quiet between two hints
+const GAP := 3.0                     ## seconds of quiet between two hints
 const HINTS: Array[Dictionary] = [
-	{"id": &"move", "kb": "MOVE WITH W A S D", "touch": "DRAG TO MOVE", "icon": &"disc", "col": Color(0.4, 0.9, 1.0)},
-	{"id": &"aim", "kb": "HOLD RIGHT MOUSE TO AIM", "touch": "HOLD TO AIM", "icon": &"ring", "col": Color(1.0, 0.8, 0.3)},
-	{"id": &"teleport", "kb": "HOLD Q TO QUANTUM TELEPORT", "touch": "HOLD TO QUANTUM TELEPORT", "icon": &"diamond", "col": Color(0.5, 0.8, 1.0)},
-	{"id": &"entangle", "kb": "PRESS E TO ENTANGLE", "touch": "TAP TO ENTANGLE", "icon": &"star", "col": Color(1.0, 0.5, 0.9)},
-	{"id": &"superposition", "kb": "PRESS R FOR SUPERPOSITION", "touch": "TAP FOR SUPERPOSITION", "icon": &"diamond", "col": Color(0.7, 1.0, 0.7)},
-	{"id": &"collapse", "kb": "PRESS C TO COLLAPSE", "touch": "TAP TO COLLAPSE", "icon": &"star", "col": Color(1.0, 0.6, 0.3)},
-	{"id": &"cover", "kb": "CROUCH BEHIND COVER", "touch": "TAP TO TAKE COVER", "icon": &"ring", "col": Color(0.8, 0.8, 0.9)},
-	{"id": &"vehicle", "kb": "PRESS F TO ENTER", "touch": "TAP USE TO ENTER", "icon": &"disc", "col": Color(1.0, 0.8, 0.3)},
-	{"id": &"map", "kb": "PRESS M FOR MAP", "touch": "OPEN THE MAP", "icon": &"diamond", "col": Color(0.4, 0.9, 1.0)},
-	{"id": &"side", "kb": "TAKE SIDE MISSIONS", "touch": "TAKE SIDE MISSIONS", "icon": &"star", "col": Color(1.0, 0.8, 0.3)},
+	{"id": &"move", "kb": "MOVE WITH W A S D", "touch": "DRAG TO MOVE", "show": &"stick", "icon": &"disc", "col": Color(0.4, 0.9, 1.0)},
+	{"id": &"aim", "kb": "HOLD RIGHT MOUSE TO AIM", "touch": "HOLD FIRE: IT AIMS FOR YOU", "show": &"fire", "btn": "FIRE", "icon": &"ring", "col": Color(1.0, 0.8, 0.3)},
+	{"id": &"weapon", "kb": "PRESS %s TO SWITCH WEAPON", "key": &"swap", "touch": "TAP WEAPON TO SWITCH GUNS", "show": &"swap", "btn": "WEAPON", "icon": &"diamond", "col": Color(1.0, 0.8, 0.3)},
+	{"id": &"swing", "kb": "", "touch": "HOLD SWING NEAR A BUILDING", "show": &"snake", "btn": "SWING", "icon": &"star", "col": Color(0.6, 1.0, 0.7)},
+	{"id": &"zip", "kb": "", "touch": "LOOK AT A LEDGE AND TAP ZIP", "show": &"snake_zip", "btn": "ZIP", "icon": &"diamond", "col": Color(0.6, 1.0, 0.7)},
+	{"id": &"teleport", "kb": "HOLD Q TO QUANTUM TELEPORT", "touch": "ABILITY: QUANTUM TELEPORT", "show": &"ability", "btn": "ABILITY", "icon": &"diamond", "col": Color(0.5, 0.8, 1.0)},
+	{"id": &"vehicle", "kb": "PRESS F TO ENTER", "touch": "TAP ENTER NEAR A CAR", "show": &"interact", "btn": "ENTER", "icon": &"disc", "col": Color(1.0, 0.8, 0.3)},
+	{"id": &"cover", "kb": "CROUCH BEHIND COVER", "touch": "TAP CROUCH TO TAKE COVER", "show": &"crouch", "btn": "CROUCH", "icon": &"ring", "col": Color(0.8, 0.8, 0.9)},
+	{"id": &"map", "kb": "PRESS M FOR MAP", "touch": "TAP THE MINIMAP FOR THE MAP", "show": &"minimap", "icon": &"diamond", "col": Color(0.4, 0.9, 1.0)},
+	{"id": &"entangle", "kb": "PRESS E TO ENTANGLE", "touch": "ABILITY: ENTANGLE", "show": &"ability", "btn": "ABILITY", "icon": &"star", "col": Color(1.0, 0.5, 0.9)},
+	{"id": &"superposition", "kb": "PRESS R FOR SUPERPOSITION", "touch": "ABILITY: SUPERPOSITION", "show": &"ability", "btn": "ABILITY", "icon": &"diamond", "col": Color(0.7, 1.0, 0.7)},
+	{"id": &"collapse", "kb": "PRESS C TO COLLAPSE", "touch": "ABILITY: COLLAPSE", "show": &"ability", "btn": "ABILITY", "icon": &"star", "col": Color(1.0, 0.6, 0.3)},
+	{"id": &"more", "kb": "", "touch": "MORE: MELEE, THROW, CALL CAR", "show": &"more", "btn": "MORE", "icon": &"ring", "col": Color(0.8, 0.8, 0.9)},
+	{"id": &"side", "kb": "ESC, THEN MISSIONS", "touch": "PAUSE, THEN MISSIONS", "show": &"pause", "icon": &"star", "col": Color(1.0, 0.8, 0.3)},
 ]
 
 var force := false                   ## run under Game.autostart (tests)
@@ -29,6 +36,7 @@ var cur := -1                        ## index into HINTS of the hint on screen, 
 var age := 0.0                       ## seconds the current hint has been up
 var _quiet := 2.0
 var _play := 0.0
+var _weapon0: StringName = &""       ## the weapon in hand when the WEAPON hint came up
 
 
 func _ready() -> void:
@@ -58,7 +66,49 @@ func current() -> Dictionary:
 func label() -> String:
 	if cur < 0:
 		return ""
-	return Tr.t(str(HINTS[cur]["touch" if use_touch() else "kb"]))
+	return label_of(cur)
+
+
+## The label of hint `i` for the current input method, translated; a keyboard label with %s carries the key the action is bound to now.
+func label_of(i: int) -> String:
+	var h := HINTS[i]
+	if use_touch():
+		return Tr.t(str(h["touch"]))
+	var kb := Tr.t(str(h["kb"]))
+	if kb.contains("%s"):
+		kb = kb % ControlMap.key_label(ControlMap.key_of(h.get("key", &"")))
+	return kb
+
+
+## The touch controls of the HUD (null on a desktop without them, and in the unit tests).
+func touch_controls() -> TouchControls:
+	var hud := get_tree().get_first_node_in_group(&"hud") if is_inside_tree() else null
+	var tc: TouchControls = (hud as Hud).touch if hud is Hud else null
+	return tc if tc != null and tc.controls_on else null
+
+
+## What hint `i` points at on a phone: {} nothing on screen now, else {"centre": Vector2, "r": float (canvas px)}. The HUD rings it.
+func target(i := -2) -> Dictionary:
+	if i == -2:
+		i = cur
+	var tc := touch_controls()
+	if i < 0 or tc == null:
+		return {}
+	var show: StringName = HINTS[i].get("show", &"")
+	var vp := tc.get_viewport().get_visible_rect().size
+	var s := UiUtil.ui_scale(vp)
+	match show:
+		&"stick":
+			return {"centre": Vector2(vp.x - 190.0 * s - UiUtil.insets(vp).y if UiSettings.s_left_hand else 190.0 * s + UiUtil.insets(vp).x, vp.y - 170.0 * s - UiUtil.insets_v(vp).y), "r": TouchControls.STICK_RADIUS * s}
+		&"pause":
+			return {"centre": TouchControls.pause_at(vp), "r": TouchControls.PAUSE_R * s}
+		&"minimap":
+			var mm: Rect2 = tc._minimap_rect()
+			return {"centre": mm.get_center(), "r": mm.size.x * 0.56} if mm.has_area() else {}
+	for b: Dictionary in TouchControls.BUTTONS:
+		if b["action"] == show and tc.button_visible(b):
+			return {"centre": TouchControls.centre_at(b, vp), "r": TouchLayout.radius(b) * s}
+	return {}
 
 
 ## Clears every seen mark so all prompts show again (OPTIONS).
@@ -108,12 +158,24 @@ func tick(delta: float) -> void:
 		return
 	for i in HINTS.size():
 		var id: StringName = HINTS[i]["id"]
-		if not is_seen(id):
-			if _is_ready(id, p):
-				cur = i
-				age = 0.0
-				shown.emit(id)
-			return                     # strict order: the first unseen hint waits for its own condition
+		if is_seen(id) or not _usable(i) or not _is_ready(id, p):
+			continue                   # w137: a hint that waits (no car near, no enemy yet, its button not on screen) never holds back the ones after it
+		cur = i
+		age = 0.0
+		var w: Variant = p.get("weapon")
+		_weapon0 = WeaponDefs.last_used if w != null else &""
+		shown.emit(id)
+		return
+
+
+## False for a hint the current input method has no words for, or (on a phone) whose button is not on screen right now.
+func _usable(i: int) -> bool:
+	var h := HINTS[i]
+	if str(h["touch" if use_touch() else "kb"]) == "":
+		return false
+	if use_touch() and touch_controls() != null and h.has("show"):
+		return not target(i).is_empty()
+	return true
 
 
 func _q(p: Node) -> Object:
@@ -125,18 +187,27 @@ func _is_ready(id: StringName, p: Node) -> bool:
 	match id:
 		&"move", &"aim":
 			return true
-		&"teleport", &"entangle", &"superposition":
+		&"teleport":
 			return _q(p) != null
+		&"entangle", &"superposition":
+			return _q(p) != null and is_seen(&"teleport")
 		&"collapse":
 			return _q(p) != null and _play > 40.0
+		&"weapon":
+			return _play > 8.0 and p.get("weapon") != null
+		&"swing", &"zip":
+			var sn: Variant = p.get("snake")
+			return sn is SnakeTraversal and (sn as SnakeTraversal).button_shown()
+		&"more":
+			return _play > 45.0
 		&"cover":
 			return not get_tree().get_nodes_in_group(&"enemy").is_empty()
 		&"vehicle":
 			return p.get("vehicle") == null and _starter_dist(p) < 25
 		&"map":
-			return _play > 60.0
+			return _play > 30.0
 		&"side":
-			return _play > 90.0
+			return _play > 60.0 and MissionBoardScreen.board() != null
 	return false
 
 
@@ -156,7 +227,17 @@ func _done(id: StringName, p: Node) -> bool:
 		&"move":
 			return (p as Node3D).global_position.distance_to(_pos0(p)) > 3.0
 		&"aim":
-			return p.get("aiming") == true
+			return p.get("aiming") == true or (use_touch() and age > 0.5 and Input.is_action_pressed(&"fire"))
+		&"weapon":
+			return age > 0.5 and _weapon0 != &"" and WeaponDefs.last_used != _weapon0
+		&"swing", &"zip":
+			var sn: Variant = p.get("snake")
+			return sn is SnakeTraversal and (sn as SnakeTraversal).mode != SnakeTraversal.Mode.NONE
+		&"more":
+			var tc := touch_controls()
+			return tc != null and tc.more_open
+		&"map":
+			return MapScreen.up
 		&"teleport":
 			return q != null and (q.get("aiming") == true or q.get("last_fix") != "")
 		&"entangle":

@@ -148,6 +148,8 @@ func _title(host: Node) -> void:
 	# NEW GAME from the title
 	Game.state = &"menu"
 	hud._ensure_layout()
+	prog.credits = 640
+	TestLib.check(hud.press_button(&"deploy") and Game.state == &"menu" and prog.credits == 640, "NEW GAME over a save: the first tap only asks (w137)")
 	TestLib.check(hud.press_button(&"deploy") and prog.credits == 0 and Upgrades.total_levels() == 0 and story.chapter == 0, "NEW GAME starts from scratch")
 	Game.state = &"menu"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))

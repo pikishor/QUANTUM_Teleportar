@@ -480,6 +480,7 @@ func _tick_gates(delta: float) -> void:
 					if st[0] is AudioStreamOggVorbis:
 						(st[0] as AudioStreamOggVorbis).loop = true
 					bell.stream = st[0]
+					bell.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"       # w137: the SFX slider reaches the crossing bell
 					bell.unit_size = 14.0
 					bell.max_distance = 220.0
 					(g["root"] as Node3D).add_child(bell)
