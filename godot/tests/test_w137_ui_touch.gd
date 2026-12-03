@@ -63,9 +63,9 @@ func run(h: Node) -> void:
 func _editor() -> void:
 	tl = load("res://scripts/ui/touch_layout.gd") as GDScript
 	TestLib.check(tl != null, "#4 there is a touch layout editor")
-	await a.goto(&"menu", ["options", "opt_controls"])
+	await a.goto(&"menu", ["options", "opt_controls", "ctl_touch_move"])         # w137 integration: BUTTON LAYOUT opens the TOUCH tab, its MOVE BUTTONS the editor
 	var open := not a.find(a.controls(), "ctl_tl_mode").is_empty()
-	TestLib.check(open and a.find(a.controls(), "ctl_row_jump").is_empty(), "#4 on a phone BUTTON LAYOUT opens the touch layout editor, not the keyboard remap list")
+	TestLib.check(open and a.find(a.controls(), "ctl_row_jump").is_empty(), "#4 on a phone BUTTON LAYOUT > MOVE BUTTONS opens the touch layout editor, not the keyboard remap list")
 	if tl == null or not open:
 		return
 	var st := a.hud.settings
@@ -131,7 +131,7 @@ func _editor() -> void:
 	a.finger_up(5)
 	await a.frames(2)
 	# the other modes, and RESET
-	await a.goto(&"paused", ["options", "opt_controls"])
+	await a.goto(&"paused", ["options", "opt_controls", "ctl_touch_move"])
 	TestLib.check(not a.find(a.controls(), "ctl_tl_mode").is_empty(), "#4 the editor opens from the pause menu too")
 	var mode0 := str(tl.get(&"mode"))
 	await _tap_id("ctl_tl_mode")
@@ -145,6 +145,8 @@ func _editor() -> void:
 		if a.px((b["rect"] as Rect2).size.y) < 43.5:
 			small.append(String(b["id"]))
 	TestLib.check(small.is_empty(), "#4 every button of the editor is finger sized %s" % str(small))
+	await _tap_id("ctl_back")
+	TestLib.check(not a.hud.touch_editor_open() and not a.find(a.controls(), "ctl_touch_move").is_empty(), "#4 BACK leaves the editor for the TOUCH tab")
 	await _tap_id("ctl_back")
 	TestLib.check(UiSettings.s_opt_page != 2 and a.hud._options_open, "#4 BACK returns to OPTIONS")
 

@@ -125,7 +125,6 @@ var _vehicle: Node3D
 ## tell "no vehicle" from "the vehicle was freed" (use is_instance_valid(), which is what _vehicle_alive() does).
 var _in_vehicle := false
 var _dead := false
-var death_pos := Vector3.INF            ## w137-missions #9: where the hero fell (the respawn picks the street beside it); INF when alive
 var _coyote := 0.0
 var _jump_buffer := 0.0
 var _jump_was_down := false
@@ -276,37 +275,6 @@ func _on_next_sector() -> void:
 	decals.clear()
 
 
-## RESPAWN after a death. w137-missions #9: back on the street nearest to where he fell (or an owned safehouse when that is nearer), not always at the city start kilometres away;
-## a running mission step then moves him to its own start (CampaignRunner._restart_step).
-func _on_respawn() -> void:
-	var at := death_pos
-	reset()
-	death_pos = Vector3.INF
-	if W137M.old or not at.is_finite():
-		return
-	teleport_to(respawn_point(at, Game.progress as Progress))
-
-
-## Where a hero who died at `d` gets up again: the nearest of the street beside the death (clamped to the city's streets), the owned safehouses' doors and the city start.
-## A death inside a building's interior space restarts at the city start (its coordinates are not the street's).
-static func respawn_point(d: Vector3, prog: Progress) -> Vector3:
-	if not d.is_finite() or InteriorSpace.contains(d):
-		return Game.SPAWN
-	var best := Game.SPAWN
-	var bd := Vector2(d.x - best.x, d.z - best.z).length()
-	var cands: Array[Vector3] = [PlayerUtil.nearest_street(d)]
-	if prog != null:
-		for id: StringName in prog.safehouses_owned:
-			if Safehouses.DEFS.has(id):
-				cands.append(Safehouses.door_pos(id))
-	for c: Vector3 in cands:
-		var cd := Vector2(d.x - c.x, d.z - c.z).length()
-		if cd < bd:
-			bd = cd
-			best = Vector3(c.x, 0.0, c.z)
-	return best
-
-
 ## Fresh state at the spawn point: full hp / energy / ammo, 1.5 s of invulnerability, foot mode, camera behind the player.
 func reset() -> void:
 	swim.reset()
@@ -356,7 +324,7 @@ func _on_respawn() -> void:
 	var at := death_pos
 	reset()
 	death_pos = Vector3.INF
-	if not was_dead or not at.is_finite():
+	if W137M.old or not was_dead or not at.is_finite():
 		return
 	var spot := respawn_spot(at)
 	if spot.distance_to(Game.SPAWN) < 0.5:
@@ -370,14 +338,14 @@ func _on_respawn() -> void:
 	_refresh_world(spot)
 
 
-## Where a hero who died at `at` comes back (see _on_respawn).
+## Where a hero who died at `at` comes back (see _on_respawn). w137-missions #9: in the city the nearest of the street beside the death and the owned safehouses' doors.
 func respawn_spot(at: Vector3) -> Vector3:
 	if not at.is_finite() or InteriorSpace.contains(at) or Vector2(at.x - Game.SPAWN.x, at.z - Game.SPAWN.z).length() <= RESPAWN_NEAR:
 		return Game.SPAWN
 	var space := get_world_3d().direct_space_state if is_inside_tree() else null
 	var world: Node = Game.world if is_instance_valid(Game.world) else null
 	if absf(at.x) <= CityLayout.WALK and absf(at.z) <= CityLayout.WALK:
-		return PlayerUtil.safe_spot(PlayerUtil.nearest_street(at) + Vector3(0.0, 0.1, 0.0), world, space)
+		return PlayerUtil.safe_spot(respawn_point(at, Game.progress as Progress) + Vector3(0.0, 0.1, 0.0), world, space)
 	for ring in 11:                                                    # outside the city: the death spot, or the nearest dry ground in rings of 20 m (never the sea floor)
 		var r := 20.0 * float(ring)
 		for k in (1 if ring == 0 else 8):
@@ -389,6 +357,26 @@ func respawn_spot(at: Vector3) -> Vector3:
 			if TerrainHeight.height_at(q.x, q.z) > TerrainHeight.SEA_LEVEL + 0.5 and TerrainHeight.water_level_for(q.x, q.z, TerrainHeight.height_at(q.x, q.z)) == TerrainHeight.NO_WATER:
 				return PlayerUtil.safe_spot(Vector3(q.x, TerrainHeight.height_at(q.x, q.z) + 0.1, q.z), world, space)
 	return Game.SPAWN
+
+
+## In the city: the nearest of the street beside a death at `d` (clamped to the city's streets), the owned safehouses' doors and the city start (w137-missions #9).
+## A death inside a building's interior space restarts at the city start (its coordinates are not the street's).
+static func respawn_point(d: Vector3, prog: Progress) -> Vector3:
+	if not d.is_finite() or InteriorSpace.contains(d):
+		return Game.SPAWN
+	var best := Game.SPAWN
+	var bd := Vector2(d.x - best.x, d.z - best.z).length()
+	var cands: Array[Vector3] = [PlayerUtil.nearest_street(d)]
+	if prog != null:
+		for id: StringName in prog.safehouses_owned:
+			if Safehouses.DEFS.has(id):
+				cands.append(Safehouses.door_pos(id))
+	for c: Vector3 in cands:
+		var cd := Vector2(d.x - c.x, d.z - c.z).length()
+		if cd < bd:
+			bd = cd
+			best = Vector3(c.x, 0.0, c.z)
+	return best
 
 
 ## Instantly move to a world position (blink, scripted moves): velocity is cleared and neither the body nor the camera streaks there.
