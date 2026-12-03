@@ -93,11 +93,12 @@ func run(h: Node) -> void:
 	L.p.energy = 100.0
 	TestLib.check(await _teleport_tap() and q.has_beacon, "a marker set on the street in front of the door")
 	await L.face(dpos - (door["normal"] as Vector3) * 3.0)
+	var door_word := UseRouter.label_for(&"door") if VehicleManager.W137 else "ENTER"     # w137 integration: the vehicles area's one USE decision names a street door GO IN (a car ENTER)
 	for i in 40:
-		if L.fg.button_label(&"interact") == "ENTER":
+		if L.fg.button_label(&"interact") == door_word:
 			break
 		await L.f(1)
-	TestLib.check(L.fg.button_label(&"interact") == "ENTER" and await L.tap(&"interact"), "ENTER by finger at the door")
+	TestLib.check(L.fg.button_label(&"interact") == door_word and await L.tap(&"interact"), "%s by finger at the door" % door_word)
 	for i in 240:
 		if InteriorGameplay.active and not ig.is_fading():
 			break

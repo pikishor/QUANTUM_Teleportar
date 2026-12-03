@@ -113,20 +113,19 @@ func go_back() -> StringName:
 			hud._screen.queue_redraw()
 			Sfx.play(&"ui_back")
 			return &"screen"
-		&"dead", &"win":
-			if not fixes:
+		&"dead", &"win":                                     # w137 (ui #15, stability): BACK on DECOHERED / SECTOR STABILIZED presses the screen's own main button (RESPAWN / NEXT),
+			if not fixes:                                    # as a tap does, after the same short lock (Hud.LOCK); it used to do nothing
 				return &""
-			var main_id := &"respawn" if Game.state == &"dead" else &"next"   # w137-stability: the screen's own main button (RESPAWN / NEXT), as a tap anywhere does
-			if hud.press_button(main_id):
-				return main_id
-			return &"wait"                                  # the screen's short lock (Hud.LOCK): the key is answered, it does not fall through to the engine
-		&"cutscene":
+			if hud.press_button(&"respawn" if Game.state == &"dead" else &"next"):
+				return &"continue"
+			return &"locked"                                 # inside the lock: the key is answered, it does not fall through to the engine
+		&"cutscene":                                         # w137: BACK skips a cutscene (as a tap does)
 			if not fixes:
 				return &""
 			var cine := Cinematics.instance
 			if cine != null and cine.active:
 				cine.skip()
-				return &"skip"
+				return &"skip" if not cine.active else &"locked"
 			return &"cutscene"
 		&"play":
 			if fixes and TowerLift.instance != null and TowerLift.instance.panel_open():
@@ -145,15 +144,6 @@ func go_back() -> StringName:
 				return &"more"
 			hud.pause_game()
 			return &"pause"
-		&"dead", &"win":                                     # w137: BACK on DECOHERED / SECTOR STABILIZED goes on, as a tap does (after the same short lock); it used to do nothing
-			if hud.press_button(&"respawn" if Game.state == &"dead" else &"next"):
-				return &"continue"
-			return &"locked"
-		&"cutscene":                                         # w137: BACK skips a cutscene (as a tap does)
-			var cine := Cinematics.instance
-			if cine != null and cine.active:
-				cine.skip()
-				return &"skip" if not cine.active else &"locked"
 	if is_instance_valid(Game.story) and Game.story.has_method(&"cards_active") and bool(Game.story.call(&"cards_active")):
 		Game.story.call(&"advance_card")                    # a story card over the game: BACK is a tap on it
 		return &"card"

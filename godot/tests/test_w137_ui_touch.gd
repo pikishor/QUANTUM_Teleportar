@@ -105,10 +105,13 @@ func _editor() -> void:
 	TestLib.check(_centre(jb).distance_to(before) < 1.0 and int(tl.get(&"denied")) == denied0 + 2, "#4 JUMP dropped on the minimap goes back too")
 	await a.drag(before, Vector2(a.vp().x * 0.5, 60.0), 8)
 	var top := _centre(jb)
-	await a.drag(top, _btn_rect("ctl_back").get_center(), 8)                # onto the editor's own BACK button
-	var hidden := _centre(jb)
+	var panel := _btn_rect("ctl_tl_mode").merge(_btn_rect("ctl_back")).merge(_btn_rect("ctl_tl_reset"))
+	var denied1 := int(tl.get(&"denied"))
+	await a.drag(top, _btn_rect("ctl_tl_minus").get_center(), 8)            # onto the editor's own SMALLER button. w137 integration: the panel stands on the minimap and the SKIP SET PIECE chip, and
+	var hidden := _centre(jb)                                                # the editor holds a moved button to the table's own rule, so the drop is refused and JUMP never hides under the panel
+	TestLib.check(not panel.grow(-4.0).has_point(hidden) and hidden.distance_to(top) < 1.0 and int(tl.get(&"denied")) == denied1 + 1 and TouchLayout.note == TouchLayout.NO_ROOM, "#4 a button dropped on the editor's own panel does not hide under it: it goes back and the editor says %s (%s -> %s)" % [TouchLayout.NO_ROOM, str(top.round()), str(hidden.round())])
 	await a.drag(hidden, before, 8)
-	TestLib.check(a.hud.touch_editor_open() and hidden.distance_to(top) > 50.0 and _centre(jb).distance_to(before) < 3.0, "#4 a button put on the editor's own panel can be taken off it again (%s -> %s -> %s)" % [str(top.round()), str(hidden.round()), str(_centre(jb).round())])
+	TestLib.check(a.hud.touch_editor_open() and _centre(jb).distance_to(before) < 3.0, "#4 and it can be taken back from there (%s)" % str(_centre(jb).round()))
 	await a.drag(before, Vector2(a.vp().x * 0.5, a.vp().y + 400.0), 6)
 	var edge := _centre(jb)
 	var rr := float(tl.call(&"radius", jb)) * UiUtil.ui_scale(a.vp())

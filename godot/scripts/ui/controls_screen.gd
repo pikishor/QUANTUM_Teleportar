@@ -140,7 +140,7 @@ static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font) -> voi
 		hud.header(c, vp, s, font, "CONTROLS")                       # the one screen title of every kit screen
 		if tab == TAB_TOUCH:
 			var y := (OptionsScreen.TOP + 2.0 * PITCH + 34.0) * s
-			for line: String in ["MOVE BUTTONS: DRAG A BUTTON WHERE YOUR THUMB WANTS IT, OR SIZE IT", "KEEP TOUCH BUTTONS: A CONTROLLER NEVER HIDES THEM", "LEFT HAND AND THE BUTTON SIZE ARE IN OPTIONS"]:
+			for line: String in ["MOVE BUTTONS: DRAG EACH BUTTON WHERE YOUR THUMB WANTS IT", "KEEP TOUCH BUTTONS: A CONTROLLER NEVER HIDES THEM", "LEFT HAND AND THE BUTTON SIZE ARE IN OPTIONS"]:
 				hud._text(c, font, Vector2(0.0, y), line, HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(22.0 * s), Color(1, 1, 1, 0.82))
 				y += 34.0 * s
 		return

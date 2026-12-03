@@ -23,7 +23,7 @@ static func after(tree: SceneTree, seconds: float, fn: Callable) -> void:
 		_node = PlayTimer.new()
 		_node.name = "PlayTimer"
 		_node.process_mode = Node.PROCESS_MODE_ALWAYS
-		tree.root.add_child(_node)
+		tree.root.add_child.call_deferred(_node)          # deferred: a call while the root sets up its children (a scene's _ready) must not lose the node
 	_node._items.append([maxf(seconds, 0.0), fn])
 
 

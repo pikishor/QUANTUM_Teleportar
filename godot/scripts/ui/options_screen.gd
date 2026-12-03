@@ -54,7 +54,7 @@ const HINTS := {
 	&"opt_post": "Glow, bloom and colour grade", &"opt_cine": "Story scenes between missions", &"opt_civ": "Bystanders can be hurt", &"opt_dmg": "Numbers when you hit",
 	&"opt_extras": "Show every hidden screen", &"opt_mute": "All game sound", &"opt_fps": "Lower saves battery", &"opt_fpsbox": "A frame counter on screen",
 	&"opt_res": "How sharp the picture is", &"opt_haptic": "Strength of the rumble", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
-	&"opt_controls": "Move touch buttons, remap a pad", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
+	&"opt_controls": "Remap keys and controller buttons", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
 }
 ## w137: the hints of rows whose meaning depends on the device or the screen.
 const HINT_TOUCH_LAYOUT := "Move and resize the touch buttons"

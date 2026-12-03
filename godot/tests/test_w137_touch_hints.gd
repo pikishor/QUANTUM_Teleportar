@@ -13,7 +13,8 @@ const TIMEOUT_SECONDS := 110
 const Audit := preload("res://tests/touch_audit_lib.gd")
 const STREET := Vector3(-30.0, 0.0, 4.0)
 ## hint id -> the action of the button it must send the player to
-const HINT_BTN := {&"aim": &"aim", &"teleport": &"ability", &"entangle": &"ability", &"superposition": &"ability", &"collapse": &"ability", &"cover": &"crouch", &"vehicle": &"interact"}
+## (w137 integration: the hint of the street AIM chip is SCOPE; the ui area's AIM hint names FIRE, which aims for the player, and is held by tests/test_w137_ui_rules.gd #5)
+const HINT_BTN := {&"scope": &"aim", &"aim": &"fire", &"teleport": &"ability", &"entangle": &"ability", &"superposition": &"ability", &"collapse": &"ability", &"cover": &"crouch", &"vehicle": &"interact"}
 const STEP_BTN := {"shoot": &"fire", "blink": &"ability", "car": &"interact"}
 const WHEEL_WORD := {&"teleport": "QUANTUM TELEPORT", &"entangle": "ENTANGLE", &"superposition": "SUPERPOSITION", &"collapse": "COLLAPSE"}
 var a: Audit
@@ -56,13 +57,13 @@ func run(h: Node) -> void:
 	TestLib.check(tc.controls_on and not InteriorGameplay.active, "the hero stands on the street with the touch buttons up")
 
 	# 0. the AIM hint waits for a frame that has an AIM button
-	TestLib.check(a.hud_button("aim").is_empty() and not bool(fu.call(&"_is_ready", &"aim", p)), "with no AIM button on the screen (the rifle, the street) the AIM hint waits")
+	TestLib.check(a.hud_button("aim").is_empty() and not bool(fu.call(&"_is_ready", &"scope", p)), "with no AIM button on the screen (the rifle, the street) the AIM hint waits")
 	var w0: StringName = p.weapon.current
 	var was_hero := WeaponDefs.hero_mode
 	WeaponDefs.hero_mode = true                                   # every weapon is the hero's
 	TestLib.check(p.weapon.switch_to(&"lance", true), "the Pulse Lance comes to hand")      # a scoped weapon: its AIM chip comes
 	await a.pframes(20)
-	TestLib.check(not a.hud_button("aim").is_empty() and bool(fu.call(&"_is_ready", &"aim", p)), "with a scoped weapon in hand the AIM chip is there and the hint may come")
+	TestLib.check(not a.hud_button("aim").is_empty() and bool(fu.call(&"_is_ready", &"scope", p)), "with a scoped weapon in hand the AIM chip is there and the hint may come")
 
 	# 1. the first-use hints (the scoped weapon stays in hand: its AIM chip is on the screen)
 	for hint: Dictionary in FirstUse.HINTS:
@@ -72,7 +73,7 @@ func run(h: Node) -> void:
 		TestLib.check(not text.contains("QUANTUM TELEPORT") or text.contains("ABILITY"), "hint %s names QUANTUM TELEPORT only as a disc of ABILITY (%s)" % [id, text])
 		if not HINT_BTN.has(id):
 			continue
-		var act: StringName = hint.get("btn", &"")
+		var act: StringName = hint.get("show", &"")       # the action of the button the hint points at (w137 integration: `show`; `btn` is the word it wears)
 		TestLib.check(act == HINT_BTN[id], "hint %s says which button it means: %s (%s)" % [id, HINT_BTN[id], act])
 		var label := _label(HINT_BTN[id])
 		TestLib.check(label != "", "hint %s: the %s button is on the phone's screen on the street" % [id, HINT_BTN[id]])
@@ -100,19 +101,19 @@ func run(h: Node) -> void:
 	# 3. the AIM hint can be done with a finger, and the touch layer rings the button the hint names
 	var aim_i := -1
 	for i in FirstUse.HINTS.size():
-		if FirstUse.HINTS[i]["id"] == &"aim":
+		if FirstUse.HINTS[i]["id"] == &"scope":
 			aim_i = i
 	fu.cur = aim_i
 	fu.age = 0.0
 	var named: Variant = tc.call(&"hint_action") if tc.has_method(&"hint_action") else &""
 	TestLib.check(named == &"aim", "while the AIM hint is up the touch layer rings AIM (%s)" % named)
-	TestLib.check(not bool(fu.call(&"_done", &"aim", p)), "before the tap the AIM hint is not done")
+	TestLib.check(not bool(fu.call(&"_done", &"scope", p)), "before the tap the AIM hint is not done")
 	var chip := a.hud_button("aim")
 	TestLib.check(not chip.is_empty(), "the AIM chip is on the street screen")
 	if not chip.is_empty():
 		await a.fast_tap(a.centre_of(chip))
 		await a.pframes(6)
-		TestLib.check(p.aiming and bool(fu.call(&"_done", &"aim", p)), "a tap on AIM does what the hint asked: the hero aims and the hint is done")
+		TestLib.check(p.aiming and bool(fu.call(&"_done", &"scope", p)), "a tap on AIM does what the hint asked: the hero aims and the hint is done")
 		await a.fast_tap(a.centre_of(chip))
 		await a.pframes(4)
 	fu.cur = -1

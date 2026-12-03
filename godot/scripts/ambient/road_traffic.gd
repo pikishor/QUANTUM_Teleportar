@@ -676,7 +676,7 @@ func hit_by_box(c: Vector3, af: Vector2, hl: float, hw: float, push: Vector3) ->
 		else:
 			_kill(i)
 			FX.burst(at + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.6, 0.3), 14, 6.0, 0.5, 9.0, 0.4)
-		Sfx.play_at(&"hit", at, 0.0)
+		Sfx.crash_at(at, 1.0)                                  # w137 audio A10: an impact is a crash, not the hit-marker tick
 		FX.shake(0.4)
 		return i
 	return -1
