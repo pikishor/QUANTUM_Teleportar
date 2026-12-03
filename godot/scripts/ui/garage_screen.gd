@@ -53,8 +53,8 @@ class _Face extends Control:
 		UiKit.panel(self, r, 1.0, tint, on, 9.0)
 		draw_set_transform(Vector2.ZERO)
 		if kind == "up":
-			draw_string(f, Vector2(18.0, 34.0), label, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 26, Color(1, 1, 1, 0.97 * a))
-			draw_string(f, Vector2(18.0, 58.0), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62, 15, Color(1, 1, 1, 0.55 * a))
+			draw_string(f, Vector2(18.0, 34.0), Tr.t(label), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 26, Color(1, 1, 1, 0.97 * a))
+			draw_string(f, Vector2(18.0, 58.0), Tr.t(sub), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62, 15, Color(1, 1, 1, 0.55 * a))
 			var seg := (size.x * 0.5 - float(max_level - 1) * 6.0) / float(max_level)
 			for i in max_level:
 				var sr := Rect2(18.0 + float(i) * (seg + 6.0), size.y - 22.0, seg, 10.0)
@@ -64,9 +64,9 @@ class _Face extends Control:
 			var chip := Rect2(size.x - 150.0, 16.0, 134.0, size.y - 32.0)
 			draw_rect(chip, Color(col, 0.18))
 			draw_rect(chip, Color(col, 0.8 if enabled or price <= 0 else 0.3), false, 2.0)
-			draw_string(f, Vector2(chip.position.x, chip.position.y + chip.size.y * 0.5 + 10.0), txt, HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 28, Color(col.lerp(Color.WHITE, 0.3), 1.0))
+			draw_string(f, Vector2(chip.position.x, chip.position.y + chip.size.y * 0.5 + 10.0), Tr.t(txt), HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 28, Color(col.lerp(Color.WHITE, 0.3), 1.0))
 		else:
-			draw_string(f, Vector2(0.0, size.y * 0.5 + 10.0), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, Color(1, 1, 1, 0.97 * a))
+			draw_string(f, Vector2(0.0, size.y * 0.5 + 10.0), Tr.t(label), HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, Color(1, 1, 1, 0.97 * a))
 
 
 func _ready() -> void:
@@ -147,10 +147,10 @@ func _draw_face() -> void:
 	var f := UiUtil.font()
 	var panel := Rect2(0.0, 0.0, W, H)
 	UiKit.panel(_face, panel, 1.0, UiUtil.CYAN, false, 18.0, true)
-	_face.draw_string(f, Vector2(24.0, 52.0), "GARAGE", HORIZONTAL_ALIGNMENT_LEFT, 300.0, 40, Color(1, 1, 1, 0.98))
+	_face.draw_string(f, Vector2(24.0, 52.0), Tr.t("GARAGE"), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 40, Color(1, 1, 1, 0.98))
 	_face.draw_line(Vector2(24.0, 64.0), Vector2(120.0, 64.0), UiUtil.MAGENTA, 3.0)
 	_face.draw_circle(Vector2(W - 170.0, 40.0), 12.0, Color(UiUtil.AMBER, 0.95))
-	_face.draw_string(f, Vector2(W - 150.0, 50.0), _credits_text, HORIZONTAL_ALIGNMENT_LEFT, 130.0, 28, Color(UiUtil.AMBER, 1.0))
+	_face.draw_string(f, Vector2(W - 150.0, 50.0), Tr.t(_credits_text), HORIZONTAL_ALIGNMENT_LEFT, 130.0, 28, Color(UiUtil.AMBER, 1.0))
 	# the kept car: its picture on a plate, its name under it
 	var pic := Rect2(24.0, 84.0, 372.0, 128.0 if big_swatches else 190.0)
 	_face.draw_rect(pic, Color(0.0, 0.0, 0.0, 0.3))
@@ -161,10 +161,10 @@ func _draw_face() -> void:
 		if tex != null:
 			ItemIcons.draw_tex(_face, tex, pic.grow(-6.0))
 	else:
-		_face.draw_string(f, Vector2(pic.position.x, pic.position.y + pic.size.y * 0.5), "EMPTY", HORIZONTAL_ALIGNMENT_CENTER, pic.size.x, 34, Color(1, 1, 1, 0.4))
-	_face.draw_string(f, Vector2(24.0, 238.0 if big_swatches else 308.0), _info_text, HORIZONTAL_ALIGNMENT_LEFT, 372.0, 22, Color(UiUtil.CYAN, 0.97))
-	_face.draw_string(f, Vector2(424.0, 82.0), "UPGRADES", HORIZONTAL_ALIGNMENT_LEFT, 300.0, 22, Color(UiUtil.AMBER, 0.97))
-	_face.draw_string(f, Vector2(24.0, 568.0), "PAINT", HORIZONTAL_ALIGNMENT_LEFT, 200.0, 15, Color(1, 1, 1, 0.0))
+		_face.draw_string(f, Vector2(pic.position.x, pic.position.y + pic.size.y * 0.5), Tr.t("EMPTY"), HORIZONTAL_ALIGNMENT_CENTER, pic.size.x, 34, Color(1, 1, 1, 0.4))
+	_face.draw_string(f, Vector2(24.0, 238.0 if big_swatches else 308.0), Tr.t(_info_text), HORIZONTAL_ALIGNMENT_LEFT, 372.0, 22, Color(UiUtil.CYAN, 0.97))
+	_face.draw_string(f, Vector2(424.0, 82.0), Tr.t("UPGRADES"), HORIZONTAL_ALIGNMENT_LEFT, 300.0, 22, Color(UiUtil.AMBER, 0.97))
+	_face.draw_string(f, Vector2(24.0, 568.0), Tr.t("PAINT"), HORIZONTAL_ALIGNMENT_LEFT, 200.0, 15, Color(1, 1, 1, 0.0))
 
 
 ## The 840 x 600 panel shrinks to fit a small screen (844 x 390 phone): scale about its centre, never above 1. Returns the scale used.

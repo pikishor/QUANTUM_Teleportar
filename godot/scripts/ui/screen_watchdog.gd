@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 
 func _place() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var ins := UiUtil.insets(vp)
 	var w := 220.0 * s
 	var h := maxf(72.0 * s, 64.0)

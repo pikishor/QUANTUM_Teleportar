@@ -168,8 +168,7 @@ func _shell() -> void:
 	var col: Color = def["color"]
 	var c := car
 	var tree := car.get_tree()
-	var timer := tree.create_timer(float(def.get("delay", 1.2)))
-	timer.timeout.connect(func() -> void:
+	PlayTimer.after(tree, float(def.get("delay", 1.2)), func() -> void:      # w137: play time (the shell does not land behind the pause menu)
 		indirect_shells += 1
 		Game.explode(land, blast, {"enemy_dmg": dmg, "car_dmg": dmg, "player_dmg": 0.0, "color": col})
 		if is_instance_valid(c):

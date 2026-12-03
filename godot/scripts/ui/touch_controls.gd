@@ -168,7 +168,6 @@ var aim_latched := false            ## wave 137: AIM was tapped: the aim action 
 var _aim_tap := {}                  ## finger index on a latching AIM button -> [press msec, press position, AIM was latched before, the finger dragged]
 static var aim_shown := false       ## an AIM button that latches is on the screen now (FirstUse: the AIM hint waits for it)
 static var pause_tap_frame := -1    ## Engine.get_process_frames() of the last finger on PAUSE (Hud.tap ignores a press of that frame: it is the press that opened the menu)
-static var touch_offsets := {}      ## wave 137, OPTIONS > CONTROLS > TOUCH: button key (offset_key) -> Vector2 in base px, added to the button's place (UiSettings publishes it)
 var _perf_text := ""
 var _copied_t := 0.0                ## seconds the COPY REPORT button shows COPIED
 var _perf_t := 0.0
@@ -632,8 +631,9 @@ func touch_up(id: int, keep_fast := false) -> void:
 		_hot_finger = -1
 		if _hot_tap:                                    # a short tap on the SHOWN readout: the next graphics tier (a long press already took the finger away: _process)
 			_hot_tap = false
-			Game.set_tier_index((Game.tier_index() + 1) % 4)
-			_perf_t = 0.0
+			if perf_tap_cycles():                       # w137 (ui #11): only a developer's build cycles the tier; a player's stray tap changed the graphics, unsaved
+				Game.set_tier_index((Game.tier_index() + 1) % 4)
+				_perf_t = 0.0
 			return
 	if id == _wheel_finger:
 		_wheel_finger = -1
@@ -893,8 +893,17 @@ static func scoped() -> bool:
 	return rig != null and rig.ads_fov <= ScopeView.SCOPED_FOV
 
 
-## The label a button shows: USE reads ENTER on foot and EXIT in a car.
+## The label a button shows, in the active language (w137: the whole touch layer drew English whatever OPTIONS > LANGUAGE said).
 func _label_of(b: Dictionary) -> String:
+	return Tr.t_count(label_en(b))
+
+
+## The English label of a button: USE reads ENTER on foot and EXIT in a car. DYNAMIC_LABELS lists every word this can return beside the table's own labels.
+const DYNAMIC_LABELS: Array[String] = ["USE", "BUY", "LAND FIRST", "EXIT", "ENTER", "JAMMED", "NO ANCHOR", "UP", "BRAKE", "HAND BRAKE", "SKIP STEP", "FLY", "LAND", "LET GO", "CLIMB", "BOOST", "SWING",
+	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "SMOKE", "FLARE", "COPIED", "SEND REPORT"]
+
+
+func label_en(b: Dictionary) -> String:
 	if b["action"] == &"snake_blast":
 		return SnakeBlasts.button_label()                          # wave 119 (w119-blasts): "FIRE 3", the species and the charges
 	if b["action"] == &"interact":
@@ -1166,10 +1175,10 @@ func _draw_wheel(c: Control, font: Font, s: float) -> void:
 		var cr := Rect2((_vp_size().x - cw) * 0.5, UiUtil.insets_v(_vp_size()).x + 16.0 * s, cw, 56.0 * s)
 		c.draw_rect(cr, Color(0.02, 0.05, 0.09, 0.96))
 		c.draw_rect(cr, Color(UiUtil.AMBER, 0.95), false, 2.5 * s)
-		c.draw_string(font, Vector2(cr.position.x, cr.position.y + 39.0 * s), cap, HORIZONTAL_ALIGNMENT_CENTER, cw, csz, Color(1, 1, 1, 0.98))
+		c.draw_string(font, Vector2(cr.position.x, cr.position.y + 39.0 * s), Tr.t(cap), HORIZONTAL_ALIGNMENT_CENTER, cw, csz, Color(1, 1, 1, 0.98))
 	for t: Array in texts:
-		c.draw_string(font, (t[0] as Vector2) + Vector2(1.2, 1.2) * s, t[1], HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(0, 0, 0, 0.8 * float(t[4])))
-		c.draw_string(font, t[0], t[1], HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(1, 1, 1, 0.97 * float(t[4])))
+		c.draw_string(font, (t[0] as Vector2) + Vector2(1.2, 1.2) * s, Tr.t(str(t[1])), HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(0, 0, 0, 0.8 * float(t[4])))
+		c.draw_string(font, t[0], Tr.t(str(t[1])), HORIZONTAL_ALIGNMENT_CENTER, t[2], int(float(t[3]) * s), Color(1, 1, 1, 0.97 * float(t[4])))
 
 
 ## The touch controls on screen right now: the stick, every visible button (by action) and the pause button. Empty unless the controls are on and the game is playing.
@@ -1305,7 +1314,7 @@ static func touch_scale(vp: Vector2) -> float:
 
 ## The radius button `b` is DRAWN with (canvas px): its table radius, the BUTTONS setting as far as its neighbours leave room (size_factor), the scale.
 func draw_radius(b: Dictionary) -> float:
-	return float(b["r"]) * size_factor(b, _vp_size()) * _scale()
+	return base_r(b) * size_factor(b, _vp_size()) * _scale()
 
 
 ## The radius of the circle that ANSWERS for `b`: a little more than what is drawn, never under 64 base px across, and never under 44 px on an 844x390 phone
@@ -1316,7 +1325,7 @@ func hit_radius(b: Dictionary) -> float:
 
 static func hit_radius_at(b: Dictionary, vp: Vector2) -> float:
 	var s := touch_scale(vp)
-	return maxf(maxf(float(b["r"]) * size_factor(b, vp), UiUtil.TOUCH_MIN * 0.5) * s * 1.15, UiUtil.TOUCH_TARGET * 0.5 * vp.y / BASE_H)
+	return maxf(maxf(base_r(b) * size_factor(b, vp), UiUtil.TOUCH_MIN * 0.5) * s * 1.15, UiUtil.TOUCH_TARGET * 0.5 * vp.y / BASE_H)
 
 
 const LH_MORE_FROM := 140.0         ## LEFT HAND: the top rows from this dy down (everything behind MORE) ...
@@ -1331,7 +1340,7 @@ static func size_factor(b: Dictionary, vp: Vector2) -> float:
 	var want := UiSettings.s_button_size
 	if want <= 1.0:
 		return want
-	var key := "%s|%s|%s|%s|%d" % [str(vp), str(UiSettings.s_left_hand), str(UiSettings.s_hud_scale), str(UiUtil.insets(vp)), touch_offsets.hash()]
+	var key := "%s|%s|%s|%s|%d" % [str(vp), str(UiSettings.s_left_hand), str(UiSettings.s_hud_scale), str(UiUtil.insets(vp)), UiSettings.s_touch_layout.hash()]
 	if not _size_cache.has(key):
 		if _size_cache.size() > 8:
 			_size_cache.clear()
@@ -1339,16 +1348,22 @@ static func size_factor(b: Dictionary, vp: Vector2) -> float:
 	return clampf(float((_size_cache[key] as Dictionary).get(BUTTONS.find(b), want)), 1.0, want)
 
 
+## w137: the radius of `b` in base px before the BUTTONS setting: the table's, times the size the player gave its slot in the MOVE BUTTONS editor (TouchLayout, 1 by default).
+static func base_r(b: Dictionary) -> float:
+	var r := float(b["r"])
+	return r if UiSettings.s_touch_layout.is_empty() else r * float(TouchLayout.entry(b)[2])
+
+
 ## The half width a button takes on screen per unit of size factor (a chip is a plate 12 % wider than its disc).
 static func _span(b: Dictionary) -> float:
-	return float(b["r"]) * (1.12 if b.get("chip", false) else 1.0)
+	return base_r(b) * (1.12 if b.get("chip", false) else 1.0)
 
 
 ## The largest size factor at which buttons `a` and `o`, whose centres are `d` base px apart, still leave SIZE_GAP between them: two discs by their radii, a chip (a plate) by its sides.
 static func pair_room(a: Dictionary, o: Dictionary, d: Vector2) -> float:
 	if not a.get("chip", false) and not o.get("chip", false):
-		return (d.length() - SIZE_GAP) / (float(a["r"]) + float(o["r"]))
-	return maxf((absf(d.x) - SIZE_GAP) / (_span(a) + _span(o)), (absf(d.y) - SIZE_GAP) / (float(a["r"]) + float(o["r"])))
+		return (d.length() - SIZE_GAP) / (base_r(a) + base_r(o))
+	return maxf((absf(d.x) - SIZE_GAP) / (_span(a) + _span(o)), (absf(d.y) - SIZE_GAP) / (base_r(a) + base_r(o)))
 
 
 ## For every row of BUTTONS: the largest factor at which its disc touches no neighbour it can share the screen with, the PAUSE button or the screen edge.
@@ -1361,7 +1376,7 @@ static func _room(vp: Vector2) -> Dictionary:
 	for i in BUTTONS.size():
 		var a: Dictionary = BUTTONS[i]
 		var ca := centre_at(a, vp)
-		var k := minf(minf(ca.x, vp.x - ca.x) / maxf(_span(a) * s, 1.0), minf(ca.y - top, bot - ca.y) / maxf(float(a["r"]) * s, 1.0))
+		var k := minf(minf(ca.x, vp.x - ca.x) / maxf(_span(a) * s, 1.0), minf(ca.y - top, bot - ca.y) / maxf(base_r(a) * s, 1.0))
 		k = minf(k, (ca.distance_to(pc) / s - PAUSE_R - SIZE_GAP) / _span(a))
 		for j in BUTTONS.size():
 			var o: Dictionary = BUTTONS[j]
@@ -1391,7 +1406,9 @@ static func centre_at(b: Dictionary, vp: Vector2) -> Vector2:
 	var d := Vector2(float(b["dx"]), float(b["dy"]))
 	if UiSettings.s_left_hand and top and not b.get("side", &"") == &"left" and d.y >= LH_MORE_FROM:
 		d.x += LH_MORE_SHIFT                              # what MORE opens steps clear of the chip rows, which LEFT HAND brings to this side
-	d += touch_offsets.get(offset_key(b), Vector2.ZERO) as Vector2
+	if not UiSettings.s_touch_layout.is_empty():         # w137: the player's own layout (OPTIONS > CONTROLS > TOUCH > MOVE BUTTONS, scripts/ui/touch_layout.gd): an offset per slot
+		var e := TouchLayout.entry(b)
+		d += Vector2(float(e[0]), float(e[1]))
 	var left: bool = b.get("side", &"") == &"left"
 	if UiSettings.s_left_hand and not top:               # LEFT HAND swaps the two thumbs: the action cluster and the row above the stick. Wave 137: the TOP rows (WEAPON, MORE and what MORE opens) stay
 		left = not left                                  # with PAUSE on the right: mirrored they stood on the minimap and the bars, which do not move (a tap on MORE opened the map)
@@ -1426,18 +1443,18 @@ static func layout_problems(vp: Vector2, keep_out := Rect2()) -> Array[String]:
 		var a: Dictionary = BUTTONS[i]
 		var ka := offset_key(a)
 		var ca := centre_at(a, vp)
-		var half := Vector2(_span(a), float(a["r"])) * s
+		var half := Vector2(_span(a), base_r(a)) * s
 		if not seen.has(ka):
 			seen[ka] = true
 			if ca.x - half.x < -0.5 or ca.x + half.x > vp.x + 0.5 or ca.y - half.y < top - 0.5 or ca.y + half.y > bot + 0.5:
 				out.append("%s leaves the screen" % a["label"])
-			if ca.distance_to(pc) < (float(a["r"]) + PAUSE_R + SIZE_GAP) * s:
+			if ca.distance_to(pc) < (base_r(a) + PAUSE_R + SIZE_GAP) * s:
 				out.append("%s is on PAUSE" % a["label"])
 			for box: Rect2 in [mm, keep_out]:
-				if box == keep_out and not touch_offsets.has(ka):
+				if box == keep_out and not UiSettings.s_touch_layout.has(ka):
 					continue                              # a prompt that stands in the middle by design (GRAB, TAKEDOWN) is not a fault: the middle is closed to buttons the player MOVES
 				if box.has_area() and box.grow_individual(half.x, half.y, half.x, half.y).has_point(ca) \
-						and Vector2(clampf(ca.x, box.position.x, box.end.x), clampf(ca.y, box.position.y, box.end.y)).distance_to(ca) < float(a["r"]) * s:
+						and Vector2(clampf(ca.x, box.position.x, box.end.x), clampf(ca.y, box.position.y, box.end.y)).distance_to(ca) < base_r(a) * s:
 					out.append("%s is on %s" % [a["label"], "the minimap" if box == mm else "the middle of the screen"])
 		for j in range(i + 1, BUTTONS.size()):
 			var o: Dictionary = BUTTONS[j]
@@ -1455,7 +1472,7 @@ static func layout_problems(vp: Vector2, keep_out := Rect2()) -> Array[String]:
 
 ## The key a button's own offset is stored under (OPTIONS > CONTROLS > TOUCH): the slot it stands in, so the labels that share a slot (JUMP / UP / BRAKE) move together.
 static func offset_key(b: Dictionary) -> String:
-	return "%s%s%d_%d" % ["t" if b.get("top", false) else "b", "l" if b.get("side", &"") == &"left" else "r", int(b["dx"]), int(b["dy"])]
+	return TouchLayout.key_of(b)
 
 
 func _pause_center() -> Vector2:
@@ -1476,6 +1493,14 @@ static func buttons_of(mode: StringName) -> Array:
 	return out
 
 
+static var release_like := false     ## tests: behave as an exported build does (no editor feature)
+
+
+## True when a tap on the FPS box cycles the graphics tier: the editor / tool runs and the forced TEST MODE only. In a shipped build the box only reads.
+static func perf_tap_cycles() -> bool:
+	return not release_like and (TestMode.forced or OS.has_feature("editor"))
+
+
 ## The perf readout sits under the minimap and is only shown while playing or paused.
 func perf_visible() -> bool:
 	return perf_on and perf_shown and (Game.state == &"play" or Game.state == &"paused")
@@ -1489,6 +1514,9 @@ func show_perf(on: bool) -> void:
 	var po := get_tree().get_first_node_in_group(&"perf_overlay") if is_inside_tree() else null
 	if po != null:
 		(po as PerfOverlay).set_measure(on)
+	var par := get_parent()
+	if par != null and par.has_method(&"perf_toggled"):
+		par.call(&"perf_toggled", on)                       # w137: the HUD saves the choice (OPTIONS > GRAPHICS > FPS DISPLAY, or the long press)
 	_perf_t = 0.0
 	if _canvas != null:
 		_canvas.queue_redraw()
@@ -1504,8 +1532,8 @@ func _refresh_perf() -> void:
 	var draws := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	var prims := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	var tex_mb := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) / 1048576
-	_perf_text = "FPS %d  (avg %d  worst %d)   Draws %d   Tris %dk   Tex %d MB\nTier %s   hold here: the panel\n%s" % [
-		roundi(Engine.get_frames_per_second()), roundi(_avg_fps), roundi(_min_fps), draws, prims / 1000, tex_mb, PerfOverlay.tier_label(), PerfTimers.top_line()]
+	_perf_text = "FPS %d  (avg %d  worst %d)   Draws %d   Tris %dk   Tex %d MB\nTier %s%s   hold here: the panel\n%s" % [
+		roundi(Engine.get_frames_per_second()), roundi(_avg_fps), roundi(_min_fps), draws, prims / 1000, tex_mb, PerfOverlay.tier_label(), " - tap to change" if perf_tap_cycles() else "", PerfTimers.top_line()]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1682,7 +1710,7 @@ func _draw_report(c: Control, font: Font, s: float) -> void:
 	c.draw_rect(r, Color(0.4, 0.9, 1.0, 0.6), false, 1.0 * s)
 	var cr := _copy_rect()
 	c.draw_rect(cr, Color(0.1, 0.35, 0.45, 0.9))
-	c.draw_string(font, cr.position + Vector2(12, 42) * s, "COPIED" if _copied_t > 0.0 else "SEND REPORT", HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * s), Color(1, 1, 1, 0.95))
+	c.draw_string(font, cr.position + Vector2(12, 42) * s, Tr.t("COPIED" if _copied_t > 0.0 else "SEND REPORT"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * s), Color(1, 1, 1, 0.95))
 	var lines := (po as PerfOverlay).report().split("\n")
 	for i in range(1, mini(lines.size(), 9)):
 		c.draw_string(font, r.position + Vector2(6.0, 14.0 + (i - 1) * 16.0 + (30.0 if i > 5 else 0.0)) * s, lines[i], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0 * s, int(10.0 * s), Color(0.85, 1, 0.95, 0.95))

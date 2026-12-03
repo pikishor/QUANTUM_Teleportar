@@ -83,6 +83,8 @@ var _safe_open := false             ## the pause menu shows the safehouse screen
 var _heist_open := false            ## the pause shop shows the heist planning screen (scripts/ui/heist_board.gd)
 var _side_open := false             ## the pause shop shows the side-mission board (scripts/ui/side_board.gd)
 var _board_open := false            ## the Mission Board screen is open (scripts/ui/mission_board_screen.gd; opened from the pause menu, the map, the result card's NEXT)
+var _about_was := false
+var _about_open := false            ## w137: the ABOUT pages (credits, licences, privacy; scripts/ui/about_screen.gd), opened from EXTRAS
 var _chapters_open := false         ## the title / pause screen shows the chapter select (scripts/ui/chapter_select.gd)
 var _camp_text := ""                ## the scripted campaign step's HUD line (CampaignRunner.hud_line), "" when none runs
 var new_armed := false               ## w137-missions #3: NEW GAME over a save was pressed once (the label asks to tap again; any other press disarms it)
@@ -105,6 +107,11 @@ var _mouse_captured := false
 var _lw := LABEL_W                  ## base px of the caption column, measured per scale (see _caption_width)
 var _lw_key := -1
 var _drag := &""                    ## the volume slider a finger / the mouse is dragging
+var newgame_armed: bool:             ## the same flag under the ui area's name (w137-ui #3 and w137-missions #3 asked for the same thing)
+	get:
+		return new_armed
+	set(v):
+		new_armed = v
 var preview_rect := Rect2()        ## where the screen drew the 3D weapon preview this frame (scripts/ui/weapon_preview.gd); a drag inside it turns the weapon
 var _pv_drag := false
 var _pv_moved := false
@@ -140,6 +147,8 @@ func _ready() -> void:
 	_hud.add_child(minimap)
 	touch = get_node_or_null("Touch") as TouchControls
 	if touch != null:
+		if settings.fps_box:
+			touch.show_perf(true)                       # w137: FPS DISPLAY is a saved choice
 		touch.pause_requested.connect(pause_game)
 		touch.wheel_requested.connect(open_wheel)
 	pad = ControllerInput.new()
@@ -222,6 +231,7 @@ func _on_state(s: StringName) -> void:
 	_look_open = false
 	_loadout_quick = false
 	_chapters_open = false
+	_about_open = false
 	_options_open = false
 	_gear_open = false
 	CasualW131.acts_page = false                                   # w131-casual: the ACTIVITIES page closes with the screen
@@ -417,8 +427,9 @@ func _input(event: InputEvent) -> void:
 				tap(st.position)
 		else:
 			end_drag()
-	elif event is InputEventScreenDrag and ControlsScreen.dragging():
-		ControlsScreen.drag_to(self, (event as InputEventScreenDrag).position)
+	elif event is InputEventScreenDrag and TouchLayout.dragging() and touch_editor_open():
+		TouchLayout.drag_to(settings, (event as InputEventScreenDrag).position, get_viewport().get_visible_rect().size)
+		_screen.queue_redraw()
 	elif event is InputEventScreenDrag and Arsenal.dragging():
 		Arsenal.drag_to(self, (event as InputEventScreenDrag).position)
 	elif event is InputEventScreenDrag and _drag != &"":
@@ -426,11 +437,12 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and _pv_drag:
 		_pv_turn((event as InputEventScreenDrag).position.x)
 	elif event is InputEventMouseMotion:
-		if ControlsScreen.dragging() and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			ControlsScreen.drag_to(self, (event as InputEventMouseMotion).position)
-			return
 		if Arsenal.dragging() and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			Arsenal.drag_to(self, (event as InputEventMouseMotion).position)
+			return
+		if TouchLayout.dragging() and touch_editor_open() and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			TouchLayout.drag_to(settings, (event as InputEventMouseMotion).position, get_viewport().get_visible_rect().size)
+			_screen.queue_redraw()
 			return
 		if _drag != &"":
 			slide(_drag, (event as InputEventMouseMotion).position.x)
@@ -447,7 +459,7 @@ func _input(event: InputEvent) -> void:
 ## Enter / Space on a screen: DEPLOY, RESUME, respawn, next sector.
 func _confirm() -> void:
 	match Game.state:
-		&"menu": press_button(&"deploy")
+		&"menu": press_button(&"continue" if _has_save else &"deploy")      # w137: Enter never starts over a save
 		&"paused": press_button(&"resume")
 		&"dead": press_button(&"respawn")
 		&"win": press_button(&"next")
@@ -461,6 +473,18 @@ func skip_plate_text() -> String:
 	return t + "   K"
 
 
+## True while the touch layout editor (OPTIONS > CONTROLS > TOUCH > MOVE BUTTONS, scripts/ui/touch_layout.gd) is the open screen.
+func touch_editor_open() -> bool:
+	return _options_open and UiSettings.s_opt_page == 2 and ControlsScreen.tab == ControlsScreen.TAB_TOUCH and ControlsScreen.editing and (Game.state == &"menu" or Game.state == &"paused")
+
+
+## TouchControls.show_perf tells the HUD: the FPS DISPLAY choice is saved (w137: it used to reset with every launch).
+func perf_toggled(on: bool) -> void:
+	if settings != null and settings.fps_box != on:
+		settings.fps_box = on
+		settings.save()
+
+
 ## A press (mouse or finger) on a screen. Returns true when it did something. On the dead and win screens a tap anywhere continues after LOCK seconds.
 func tap(pos: Vector2) -> bool:
 	if Game.state == &"play" or Game.state == &"cutscene":
@@ -468,8 +492,6 @@ func tap(pos: Vector2) -> bool:
 	if Engine.get_process_frames() == TouchControls.pause_tap_frame:
 		return false                                                    # wave 137: the press that opened the pause menu (the touch PAUSE button) never presses what the menu puts under that finger
 	_ensure_layout()
-	if ControlsScreen.begin_drag(self, pos):                           # wave 137, OPTIONS > CONTROLS > TOUCH > MOVE BUTTONS: a finger on a touch button of the editor holds it (scripts/ui/controls_screen.gd)
-		return true
 	if Arsenal.begin_drag(self, pos):                                  # a finger on the Arsenal's list: a tap presses the tile at the release, a drag scrolls (scripts/ui/arsenal.gd)
 		return true
 	var id := _button_at(pos)
@@ -477,8 +499,12 @@ func tap(pos: Vector2) -> bool:
 		_drag = id
 		slide(id, pos.x)
 		return true
-	if id != &"":
+	if id != &"" and not (touch_editor_open() and TouchLayout.hit(pos, get_viewport().get_visible_rect().size, true) != ""):   # (a touch button under the editor's panel is taken, not the panel)
 		return press_button(id)
+	if touch_editor_open() and TouchLayout.begin_drag(settings, pos, get_viewport().get_visible_rect().size):       # w137: a finger on a button of the touch layout editor: it follows the finger
+		_layout_key = ""
+		_screen.queue_redraw()
+		return true
 	if preview_rect.has_area() and preview_rect.has_point(pos) and (_loadout_open or ShopScreen.weapon_page > 0 or _look_open):
 		_pv_drag = true                                             # a finger on the 3D weapon: drag turns it, a plain tap swings it back to the side view
 		_pv_moved = false
@@ -504,7 +530,7 @@ func _button_at(pos: Vector2) -> StringName:
 			if (b["rect"] as Rect2).grow(4.0).has_point(pos):
 				return b["id"]
 		return &""
-	var need := UiUtil.TOUCH_TARGET * UiUtil.ui_scale(get_viewport().get_visible_rect().size)
+	var need := UiUtil.TOUCH_TARGET * UiUtil.menu_scale(get_viewport().get_visible_rect().size)
 	var best := &""
 	var best_d := 1.0e9
 	for b: Dictionary in buttons:
@@ -713,12 +739,37 @@ func press_button(id: StringName) -> bool:
 	if OptionsScreen.is_option(id):
 		if not _options_open or OptionsScreen.is_slider(id):
 			return false
+		if OptionsScreen.title_only(id):                    # w137: RESET PROGRESS / RESET DEMO SLOT in the pause options: off, and it says why
+			Sfx.play(&"ui_deny")
+			Game.message.emit("ONLY FROM THE TITLE SCREEN", 2.0)
+			return false
 		Sfx.play(&"ui_tap")
 		OptionsScreen.press(settings, id)
 		if Game.state == &"menu":                           # RESET PROGRESS removes the save: the title must stop offering CONTINUE
 			_has_save = Game.progress != null and bool(Game.progress.call(&"has_save"))
 		apply_settings(false)
 		settings.save()
+		_layout_key = ""
+		_screen.queue_redraw()
+		return true
+	if sid.begins_with("about"):                                       # w137: EXTRAS > ABOUT and its PREV / NEXT / BACK
+		if Game.state != &"menu" and Game.state != &"paused":
+			return false
+		if sid == "about":
+			if _about_open or not _gear_open:
+				return false
+			_about_open = true
+			AboutScreen.reset_ui()
+			Sfx.play(&"ui_confirm")
+		elif sid == "about_back":
+			if not _about_open:
+				return false
+			_about_open = false
+			Sfx.play(&"ui_back")
+		elif not _about_open or not AboutScreen.press(self, id):
+			return false
+		else:
+			Sfx.play(&"ui_tap")
 		_layout_key = ""
 		_screen.queue_redraw()
 		return true
@@ -779,6 +830,7 @@ func press_button(id: StringName) -> bool:
 			_options_open = false
 			OptionsScreen.reset_armed = false
 			OptionsScreen.reset_demo_armed = false
+			OptionsScreen.tab_reset_armed = false
 			UiSettings.s_opt_page = 0
 			UiSettings.s_opt_tab = 0
 			Sfx.play(&"ui_back")
@@ -953,12 +1005,14 @@ func press_button(id: StringName) -> bool:
 			Sfx.play(&"ui_tap")
 			settings.quality = 0
 			settings.low_plus = true
+			UiSettings.s_quality = 0
 			Game.set_low_plus(true)
 			settings.save()
 		&"q0", &"q1", &"q2":
 			Sfx.play(&"ui_tap")
 			settings.quality = int(String(id).substr(1))
 			settings.low_plus = false
+			UiSettings.s_quality = settings.quality
 			Game.set_tier_index(settings.quality + 1)
 			settings.save()
 		&"post":
@@ -1080,10 +1134,16 @@ func _tick_hold(real: float) -> void:
 
 
 func end_drag() -> void:
-	ControlsScreen.end_drag(self)                                      # the MOVE BUTTONS editor: the held touch button stays where it was dropped, or goes back
 	_hold_id = &""                                                     # w137-missions #21: the finger left the card before the hold was done: nothing is bought
 	_hold_t = 0.0
 	Arsenal.end_drag(self)                                             # the Arsenal's list: a tap presses its tile, a drag starts the flick
+	if TouchLayout.dragging():                                         # w137: the touch layout editor: the button stays where the finger left it, or goes back when that spot is taken
+		Sfx.play(&"ui_tap" if TouchLayout.end_drag(settings, get_viewport().get_visible_rect().size) else &"ui_deny")
+		settings.publish(false)
+		settings.save()
+		_layout_key = ""
+		_screen.queue_redraw()
+		return
 	if _pv_drag:
 		_pv_drag = false
 		if not _pv_moved:
@@ -1446,6 +1506,9 @@ func _process(delta: float) -> void:
 	if sig != _screen_sig:                                  # a screen opened or changed: it fades in over MENU_FADE (a cut between panels reads as clumsy)
 		_screen_sig = sig
 		_sub_t = 0.0
+	if _about_open != _about_was:
+		_about_was = _about_open
+		_sub_t = 0.0
 	_sub_t += real
 	_screen.modulate.a = 1.0 if photo_open() else clampf(0.35 + 0.65 * _sub_t / MENU_FADE, 0.0, 1.0)
 	_redraw_t -= real
@@ -1472,9 +1535,9 @@ func _clock_suffix() -> String:
 
 func _text(c: Control, font: Font, pos: Vector2, text: String, align: HorizontalAlignment, width: float, size: int, col: Color, shadow := 0.0) -> void:
 	var tt := Tr.t(text)
-	if c == _screen and size < int(BODY_MIN * UiUtil.ui_scale(c.size)):
-		size = int(BODY_MIN * UiUtil.ui_scale(c.size))                      # menus never print below BODY_MIN (22 px at 1080p): a longer text wraps or gets a wider box, it does not shrink
-	var fsz := Tr.scaled_size(font, tt, width, size)
+	if c == _screen and size < int(BODY_MIN * UiUtil.menu_scale(c.size)):
+		size = int(BODY_MIN * UiUtil.menu_scale(c.size))                      # menus never print below BODY_MIN (22 px at 1080p): a longer text wraps or gets a wider box, it does not shrink
+	var fsz := Tr.menu_size(font, tt, width, size) if c == _screen else Tr.scaled_size(font, tt, width, size)       # w137: TEXT SIZE always shows in the menus
 	if c == _screen and width > 0.0:
 		var tw := font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 		if tw > width:                                                      # the device font is wider than the box was drawn for: the box grows around the text, the size stays readable
@@ -1988,7 +2051,7 @@ func _draw_quantum_readout(c: Control, vp: Vector2, s: float, font: Font) -> voi
 	var box := Rect2(vp.x * 0.5 - w * 0.5, msg_top(s) + (MSG_H + 4.0) * s, w, 56.0 * s)
 	_rect(c, box, Color(UiUtil.PLATE, UiUtil.PLATE.a * a))
 	_frame(c, box, Color(UiUtil.CYAN, 0.55 * a), 1.0 * s)
-	_text(c, font, Vector2(box.position.x, box.position.y + 18.0 * s), "QUANTUM TELEPORT", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, int(16.0 * s), Color(UiUtil.CYAN, 0.95 * a), 1.0 * s)
+	_text(c, font, Vector2(box.position.x, box.position.y + 18.0 * s), "QUANTUM TELEPORT", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, int(18.0 * s), Color(UiUtil.CYAN, 0.95 * a), 1.0 * s)
 	for i in 2:
 		var bit: int = ro["m1"] if i == 0 else ro["m0"]
 		var gate := "X" if i == 0 else "Z"
@@ -1999,7 +2062,7 @@ func _draw_quantum_readout(c: Control, vp: Vector2, s: float, font: Font) -> voi
 		_rect(c, rb, Color(UiUtil.CYAN, (0.3 if on else 0.08) * a))
 		_frame(c, rb, Color(UiUtil.CYAN, 0.85 * a), 1.0 * s)
 		_text(c, font, Vector2(rb.position.x, rb.position.y + 22.0 * s), str(bit), HORIZONTAL_ALIGNMENT_CENTER, rb.size.x, int(UiUtil.TEXT_MIN * s), Color(1, 1, 1, a), 1.0 * s)
-		_text(c, font, Vector2(rb.end.x + 4.0 * s, rb.position.y + 21.0 * s), "m%d >" % (1 - i), HORIZONTAL_ALIGNMENT_LEFT, 44.0 * s, int(16.0 * s), Color(1, 1, 1, 0.85 * a), 1.0 * s)
+		_text(c, font, Vector2(rb.end.x + 4.0 * s, rb.position.y + 21.0 * s), "m%d >" % (1 - i), HORIZONTAL_ALIGNMENT_LEFT, 44.0 * s, int(18.0 * s), Color(1, 1, 1, 0.85 * a), 1.0 * s)
 		var rg := Rect2(x + 84.0 * s, y, 28.0 * s, 28.0 * s)
 		_rect(c, rg, Color(UiUtil.MAGENTA, (0.5 if on else 0.06) * a))
 		_frame(c, rg, Color(UiUtil.MAGENTA, (0.9 if on else 0.4) * a), 1.0 * s)
@@ -2270,6 +2333,7 @@ func _ensure_layout() -> void:
 	key += "|r%s%s%s%s" % [_arena_open, ArenaBoard.mode, ArenaBoard.diff, ArenaBoard.mods]
 	key += "|k%s%d%d%d" % [_skills_open, SkillTree.xp, SkillTree.spent(), _wallet()]
 	key += "|a%s%d" % [_ach_open, _ach_page]
+	key += "|N%s%s%s%d%s" % [new_armed, OptionsScreen.tab_reset_armed, _about_open, AboutScreen.page, Tr.lang]
 	key += "|H%s%s" % [CasualW131.hero_on(), CasualW131.acts_page]                              # w131-casual: the HERO MODE card's label
 	key += "|c%s%d%d%d%d%s%d" % [_craft_open, CraftScreen.page, CraftScreen.grid_page, Crafting.rev, CraftScreen.sel_item, CraftScreen.sel_bp, WeaponDefs.last_used.hash()]
 	key += "|%s%s%s%s%d%s%d" % [_look_open, str(Game.progress.hero.to_save()) if Game.progress != null and Game.progress.get("hero") != null else "", _loadout_open, _loadout_w, Attachments.owned.size(), str(Attachments.equipped).hash(), WeaponDefs.unlocked.size() * 10 + LoadoutScreen.page + ShopScreen.weapon_page * 100 + str(WeaponsScreen.sel).hash() % 997 * 1000]
@@ -2278,14 +2342,14 @@ func _ensure_layout() -> void:
 		key += "|A" + Arsenal.state_key(&"loadout" if _loadout_open else &"catalogue")
 	key += "|G%s%s" % [_gear_open, _hero_hub]
 	key += "|%s%d%d%d%d%d%s" % [_options_open, int(settings.hud_scale * 100.0), UiSettings.s_opt_page, UiSettings.s_opt_tab, ControlsScreen.tab, ControlsScreen.page, ControlsScreen.listening]
-	key += "|T%s%d%s%d" % [ControlsScreen.editing, ControlsScreen.edit_mode, settings.touch_always, TouchControls.touch_offsets.hash()] + "%s%s" % [settings.touch_aim, settings.touch_teleport]
+	key += "|T%s%s%s" % [ControlsScreen.editing, settings.touch_always, settings.touch_aim] + "%s|L%s%s%d%s" % [settings.touch_teleport, TouchLayout.mode, TouchLayout.sel, str(settings.touch_layout).hash(), UiSettings.s_left_hand]
 	if photo != null and photo.active:
 		key += "|p%s%s%s%d%d%s%d%d%d%d" % [photo.hide_ui, photo.hide_hero, photo.pan_mode, photo.filter_i, photo.pose_i, photo.hour_text(), roundi(photo.fov), roundi(photo.dof * 100.0), roundi(photo.dist * 10.0), int(photo.status_left > 0.0)]
 	if key == _layout_key:
 		return
 	_layout_key = key
 	buttons.clear()
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var cx := vp.x * 0.5
 	match Game.state:
 		&"menu":
@@ -2296,6 +2360,8 @@ func _ensure_layout() -> void:
 				ArenaBoard.layout(self, cx, s)
 			elif _chapters_open:
 				ChapterSelect.layout(self, cx, s)
+			elif _about_open:
+				AboutScreen.layout(self, cx, s)
 			elif _gear_open:
 				_layout_more(vp, cx, s)
 			else:                                                      # PLAY / CONTINUE, OPTIONS, MORE: nothing else on the title
@@ -2337,6 +2403,8 @@ func _ensure_layout() -> void:
 				AchievementsScreen.layout(self, cx, s, _ach_page)
 			elif _safe_open:
 				SafehouseScreen.layout(self, cx, s)
+			elif _about_open:
+				AboutScreen.layout(self, cx, s)
 			elif _gear_open:
 				_layout_more(vp, cx, s)
 			elif Game.progress != null:                                 # RESUME, MISSIONS, MAP, LOADOUT, UPGRADES, OPTIONS and EXTRAS: the whole pause menu (two columns: what is going on, and the buttons)
@@ -2379,6 +2447,7 @@ func more_items() -> Array:
 			items.append([&"demo", "DEMO"])
 			if MenuFlags.offered(&"arena_open"):
 				items.append([&"arena_open", "ARENA"])
+		items.append([&"about", "ABOUT"])                                 # w137: credits, licences, privacy
 	else:
 		items = [[&"look_open", "SUIT"], [&"photo_open", "PHOTO"]]
 		if not CasualW131.old:
@@ -2389,7 +2458,7 @@ func more_items() -> Array:
 		for cut: Array in [[&"side_open", "SIDE JOBS"], [&"heist_open", "HEISTS"], [&"sh_open", "SAFEHOUSE"], [&"ach", "ACHIEVEMENTS"], [&"arena_open", "ARENA"]]:
 			if MenuFlags.offered(cut[0]):
 				items.append(cut)
-		items.append([&"menu", "ABORT TO MENU"])
+		items.append([&"menu", "ABORT TO MENU"])                          # (ABOUT is on the title's EXTRAS only: the pause page stays six cells, tests/test_menu_cut.gd)
 	return items
 
 
@@ -2403,7 +2472,7 @@ const MORE_PITCH := 126.0
 const MORE_META := {
 	&"deploy": [&"plus", "Start over"], &"chapters": [&"chapters", "Pick a chapter"], &"demo": [&"demo", "Everything open"], &"arena_open": [&"arena", "Waves and bosses"],
 	&"hero_open": [&"hero", "Upgrades and skills"], &"side_open": [&"missions", "Side jobs"], &"heist_open": [&"heists", "Big scores"], &"look_open": [&"suit", "Colours and looks"],
-	&"sh_open": [&"safehouse", "Save points"], &"ach": [&"achievements", "Medals"], &"photo_open": [&"photo", "Photo mode"], &"menu": [&"abort", "Leave the game"],
+	&"sh_open": [&"safehouse", "Save points"], &"ach": [&"achievements", "Medals"], &"photo_open": [&"photo", "Photo mode"], &"menu": [&"abort", "Leave the game"], &"about": [&"more", "Credits and licences"],
 }
 
 
@@ -2435,21 +2504,21 @@ func more_test_rect() -> Rect2:
 	if not _gear_open or not (Game.state == &"menu" or Game.state == &"paused") or not _main_screen() or not TestMode.entry_shown():
 		return Rect2()
 	var vp := get_viewport().get_visible_rect().size
-	return more_cell(more_items().size(), vp.x * 0.5, UiUtil.ui_scale(vp))
+	return more_cell(more_items().size(), vp.x * 0.5, UiUtil.menu_scale(vp))
 
 
 func _layout_more(vp: Vector2, cx: float, s: float) -> void:
 	var items := more_items()
 	for k in items.size():
 		var meta: Array = CasualW131.act_meta(items[k][0]) if (String(items[k][0]).begins_with("act") or items[k][0] == &"hero_mode") else MORE_META.get(items[k][0], [&"more", ""])
-		_add_card(items[k][0], more_cell(k, cx, s), items[k][1], meta[0], meta[1], false, UiUtil.RED if items[k][0] == &"menu" else (UiUtil.AMBER if items[k][0] == &"hero_mode" and CasualW131.hero_on() else Color(0, 0, 0, 0)))
+		_add_card(items[k][0], more_cell(k, cx, s), items[k][1], meta[0], meta[1], false, UiUtil.RED if (items[k][0] == &"menu" or (items[k][0] == &"deploy" and new_armed)) else (UiUtil.AMBER if items[k][0] == &"hero_mode" and CasualW131.hero_on() else Color(0, 0, 0, 0)))
 	var n := items.size() + (1 if TestMode.entry_shown() else 0)
 	_add_card(&"more_back", more_cell(n, cx, s), "BACK", &"back", "", false, UiUtil.AMBER)
 
 
 ## True on the plain title or pause screen (no sub screen open): the only place the gear shows.
 func _main_screen() -> bool:
-	if _options_open or _arena_open or _chapters_open or photo_open():
+	if _options_open or _arena_open or _chapters_open or _about_open or photo_open():
 		return false
 	if Game.state == &"paused":
 		return not (_board_open or _craft_open or _skills_open or _heist_open or _side_open or _look_open or _loadout_open or _shop_open or _ach_open or _safe_open)
@@ -2493,7 +2562,7 @@ func _add_row(id: StringName, r: Rect2, label: String, on: bool) -> void:
 func _draw_screen(_ignored: Control = null) -> void:
 	var c := _screen
 	var vp := c.size
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var font := UiUtil.font()
 	var cx := vp.x * 0.5
 	var t0 := PerfTimers.start()
@@ -2534,6 +2603,8 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 			ArenaBoard.draw(self, c, vp, s, font, cx)
 		&"menu" when _chapters_open:
 			ChapterSelect.draw(self, c, vp, s, font, cx)
+		&"menu" when _about_open:
+			AboutScreen.draw(self, c, vp, s, font, cx)
 		&"menu" when _gear_open:
 			header(c, vp, s, font, "EXTRAS")
 		&"menu":
@@ -2586,6 +2657,8 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 				SafehouseScreen.draw(self, c, vp, s, font, cx)
 			elif _shop_open:
 				ShopScreen.draw(self, c, vp, s, font, cx)
+			elif _about_open:
+				AboutScreen.draw(self, c, vp, s, font, cx)
 			elif _gear_open:
 				header(c, vp, s, font, "ACTIVITIES" if CasualW131.acts_page else "EXTRAS")
 			else:
@@ -2624,6 +2697,8 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 				UiKit.toggle_row(self, c, r, str(b["name"]), on, hot, s, font, str(b["value"]), Tr.t(str(b.get("hint", ""))))
 			else:
 				UiKit.row(self, c, r, str(b["name"]), str(b["value"]), on, hot or _drag == b["id"], float(b["frac"]), s, font, Tr.t(str(b.get("hint", ""))))
+			if b.get("disabled", false):
+				c.draw_rect(r, Color(UiUtil.INK, 0.45))            # w137: a row that is off here recedes (RESET PROGRESS in the pause options)
 			if focus_ring and b["id"] == pad.focus:
 				c.draw_rect(r.grow(3.0 * s), Color(UiUtil.AMBER, 0.95), false, 2.0 * s)
 			continue
@@ -2865,14 +2940,33 @@ func header(c: Control, vp: Vector2, s: float, font: Font, title: String, sub :=
 		_text(c, font, Vector2(0.0, (HEAD_Y + 44.0) * s), sub, HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(UiUtil.BAR_LABEL * s), sub_col, 1.0 * s)
 
 
+const FOOTER_SIZE := 18.0             ## base px of the controls line under the title and the pause menu
+
+
+## The controls line as rows that fit `width` at `size`: the hints (separated by four spaces) fill a row, the next hint starts a new one. Never shrinks the text.
+static func footer_rows(font: Font, line: String, width: float, size: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var cur := ""
+	for part: String in line.split("    ", false):
+		var tryl := part if cur == "" else cur + "    " + part
+		if cur != "" and font.get_string_size(tryl, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x > width:
+			out.append(cur)
+			cur = part
+		else:
+			cur = tryl
+	if cur != "":
+		out.append(cur)
+	return out
+
+
 func _footer(c: Control, vp: Vector2, s: float, font: Font) -> void:
 	var line := (CONTROLS_PAD_PLAY if Game.state == &"menu" else CONTROLS_PAD_MENU) if ControllerInput.pad_ui else (CONTROLS_TOUCH if touch_ui_on() else CONTROLS_DESKTOP)
-	var size := int(18.0 * s)
-	while size > int(12.0 * s) and _text_width(font, line, size) > vp.x - 40.0 * s:      # a wider fallback font must still fit the screen
-		size -= 1
-	_text(c, font, Vector2(0.0, vp.y - 44.0 * s), line, HORIZONTAL_ALIGNMENT_CENTER, vp.x, size, Color(1, 1, 1, 0.75), 1.0 * s)
+	var size := int(FOOTER_SIZE * s)
+	var rows := footer_rows(font, Tr.t(line), vp.x - 40.0 * s, size)
+	for i in rows.size():                                    # w137: a line too wide for the screen WRAPS at a gap between two hints (it used to shrink to 12 px, under the readable minimum)
+		_text(c, font, Vector2(0.0, vp.y - 44.0 * s - float(rows.size() - 1 - i) * float(size) * 1.25), rows[i], HORIZONTAL_ALIGNMENT_CENTER, vp.x, size, Color(1, 1, 1, 0.75), 1.0 * s)
 	if Game.state == &"menu":
-		_text(c, font, Vector2(0.0, vp.y - 90.0 * s), "BEST  %d" % settings.best, HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(UiUtil.TEXT_MIN * s), Color(UiUtil.AMBER, 0.95), 1.0 * s)
+		_text(c, font, Vector2(0.0, vp.y - 90.0 * s - float(maxi(rows.size() - 2, 0)) * float(size) * 1.25), "BEST  %d" % settings.best, HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(UiUtil.TEXT_MIN * s), Color(UiUtil.AMBER, 0.95), 1.0 * s)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -3553,6 +3647,11 @@ func _draw_first_use(c: Control, vp: Vector2, s: float, font: Font) -> void:
 	_plate(c, r, s, Color(UiUtil.CYAN, 0.7))
 	var isz := 30.0 * s
 	_sprite(c, d["icon"], Rect2(r.position.x + 12.0 * s, r.position.y + (h - isz) * 0.5, isz, isz), d["col"])
+	if touch_ui_on():                                       # w137: on a phone the hint rings the button it talks about (a pulse, so the eye finds it)
+		var tg: Dictionary = fu.call(&"target")
+		if not tg.is_empty() and TouchControls.hint_action() == &"":       # a button the hint names is ringed by the touch layer itself (TouchControls.hint_action): one ring, not two
+			var pulse := 0.5 + 0.5 * sin(_t * 6.0)
+			c.draw_arc(tg["centre"], float(tg["r"]) + (8.0 + 6.0 * pulse) * s, 0.0, TAU, 48, Color(UiUtil.AMBER, 0.55 + 0.4 * pulse), 4.0 * s, true)
 	_text(c, font, Vector2(r.position.x + 48.0 * s, r.position.y + h - 16.0 * s), text, HORIZONTAL_ALIGNMENT_CENTER, w - 52.0 * s, size, Color(1, 1, 1, 0.98), 1.5 * s)
 
 

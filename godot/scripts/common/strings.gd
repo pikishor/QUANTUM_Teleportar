@@ -40,6 +40,8 @@ const _ES_TASKS := preload("res://scripts/common/strings_es_tasks.gd")
 const _HI_TASKS := preload("res://scripts/common/strings_hi_tasks.gd")
 const _ES_MENU := preload("res://scripts/common/strings_es_menu.gd")
 const _HI_MENU := preload("res://scripts/common/strings_hi_menu.gd")
+const _ES_W137 := preload("res://scripts/common/strings_es_w137.gd")
+const _HI_W137 := preload("res://scripts/common/strings_hi_w137.gd")
 const _ES_ROSTER := preload("res://scripts/common/strings_es_roster.gd")
 const _HI_ROSTER := preload("res://scripts/common/strings_hi_roster.gd")
 const _HERO := preload("res://scripts/common/strings_hero.gd")      ## the SUIT screen (wave 112)
@@ -68,6 +70,7 @@ static func table(l: String) -> Dictionary:
 			d.merge(_ES_ROSTER.S)
 			d.merge(_ES_MENU.S)
 			d.merge(_ES_TASKS.S)
+			d.merge(_ES_W137.S)
 			d.merge(_HERO.es())
 			d.merge(_WV3.ES)
 			d.merge(_WV4.ES)
@@ -82,6 +85,7 @@ static func table(l: String) -> Dictionary:
 			d.merge(_HI_ROSTER.S)
 			d.merge(_HI_MENU.S)
 			d.merge(_HI_TASKS.S)
+			d.merge(_HI_W137.S)
 			d.merge(_HERO.hi())
 			d.merge(_WV3.HI)
 			d.merge(_WV4.HI)
@@ -190,6 +194,19 @@ static func has_tr(l: String, key: String) -> bool:
 	return table(l).has(key) or _t_numeric(l, key) != key
 
 
+## w137: a button word with a count behind it ("FLARE 12", "MISSILE 8", "LOCKED 4"): the whole line when the table knows it, else the word alone, the number kept.
+static func t_count(key: String) -> String:
+	if lang == "en":
+		return key
+	var r := t(key)
+	if r != key:
+		return r
+	var cut := key.rfind(" ")
+	if cut > 0 and key.substr(cut + 1).is_valid_int():
+		return t(key.substr(0, cut)) + key.substr(cut)
+	return key
+
+
 static func set_lang(l: String) -> void:
 	lang = l if LANGS.has(l) else "en"
 
@@ -211,5 +228,21 @@ static func scaled_size(font: Font, text: String, width: float, base: int) -> in
 	if sz <= base or width <= 0.0:
 		return base if width <= 0.0 else sz
 	while sz > base and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > width:
+		sz -= 1
+	return sz
+
+
+## w137: the size of a MENU line at `base` px. TEXT SIZE 125 / 150 % always shows: an unbounded line (`width` <= 0) takes the full scale, a line in a box is shrunk towards its
+## width but never below MENU_KEEP of the step (112 % / 125 %), and Hud._text lets the box grow around what is left. scaled_size (the in-play HUD) fell back to 100 % whenever
+## the box was drawn for 100 % text, so the option often changed nothing.
+const MENU_KEEP := 0.5
+
+
+static func menu_size(font: Font, text: String, width: float, base: int) -> int:
+	var sz := int(round(float(base) * text_scale))
+	if sz <= base or width <= 0.0:
+		return maxi(sz, base)
+	var keep := int(ceil(float(base) * (1.0 + (text_scale - 1.0) * MENU_KEEP)))
+	while sz > keep and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > width:
 		sz -= 1
 	return sz

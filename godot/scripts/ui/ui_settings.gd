@@ -28,7 +28,6 @@ var button_size := 1.0       ## touch button size multiplier, BTN_MIN..BTN_MAX
 var touch_always := false    ## wave 137, KEEP TOUCH BUTTONS: a controller (or a device that looks like one) never hides the touch buttons on a touchscreen
 var touch_aim := false       ## wave 137, AIM BUTTON: false = the AIM chip shows on the street with a scoped weapon in hand (SCOPED), true = with every weapon (ALWAYS)
 var touch_teleport := false  ## wave 137, TELEPORT BUTTON: the QUANTUM TELEPORT chip of its own on foot (off: the ABILITY wheel has it, a finger kept on its disc aims)
-var touch_offsets := {}      ## wave 137, MOVE BUTTONS: slot key (TouchControls.offset_key) -> Vector2 in base px, at most OFFSET_MAX each way
 var fps_cap := 60            ## one of FPS_CHOICES (0 = uncapped)
 var vibration := true
 var haptic_level := 1        ## haptic intensity 0 light, 1 normal, 2 strong (HAPTIC_NAMES)
@@ -47,6 +46,9 @@ var chatter := 1             ## story chatter: 0 off (urgent lines only), 1 low 
 var res_mode := -1          ## render resolution RenderRes 0 balanced .. 2 native, -1 = follow the graphics tier
 var difficulty := Difficulty.default_mode()         ## Difficulty.NAMES index (default EASY)
 var hero_mode := false       ## w131-casual: HERO MODE (CasualW131), chosen on the title or the pause menu
+var first_launch_done := false   ## w137: the FIRST LAUNCH graphics notice was shown once (AutoQuality); never again
+var fps_box := false            ## w137: OPTIONS > GRAPHICS > FPS DISPLAY, saved (it used to reset with every launch)
+var touch_layout := {}          ## w137: the touch layout editor (TouchLayout): slot key -> [dx offset, dy offset, size multiplier] in base px
 var cb_safe := false         ## colour-blind safe markers (blue / orange / white instead of red / green / magenta)
 
 const SENS_MIN := 0.3
@@ -55,7 +57,6 @@ const HUD_MIN := 0.8
 const HUD_MAX := 1.2
 const BTN_MIN := 0.8
 const BTN_MAX := 1.4
-const OFFSET_MAX := 260.0        ## base px a touch button may be moved from its place, each way
 const FPS_CHOICES: Array[int] = [30, 60, 90, 120, 0]
 const HAPTIC_NAMES: Array[String] = ["LIGHT", "NORMAL", "STRONG"]
 const HAPTIC_SCALE: Array[float] = [0.5, 1.0, 1.6]
@@ -85,6 +86,9 @@ static var s_sub_size := 1.0
 static var s_sub_bg := 1
 static var s_chatter := 1
 const CHATTER_NAMES: Array[String] = ["OFF", "LOW", "FULL"]
+static var s_quality := -1                 ## the saved graphics choice: -1 = AUTO (the governor may lower and raise the tier), 0..2 = a fixed tier the governor never touches
+static var s_touch_layout := {}            ## the live touch layout (TouchLayout reads it for every button centre and radius)
+static var locale_override := ""           ## tests: the phone's language instead of OS.get_locale_language()
 static var s_opt_tab := 0                  ## options tab (0 controls, 1 display, 2 sound, 3 play, 4 data); UI state only, never saved
 static var s_opt_page := 0                 ## options screen page (0 main, 1 accessibility); UI state only, never saved
 
@@ -102,9 +106,16 @@ static func _b(v: Variant, d := false) -> bool:
 	return bool(v) if v is bool or v is int else d
 
 
+## w137: the language of a first launch (no saved choice): the phone's own when the game speaks it, else English.
+static func device_language() -> String:
+	var l := (locale_override if locale_override != "" else OS.get_locale_language()).to_lower().substr(0, 2)
+	return l if Tr.LANGS.has(l) else "en"
+
+
 func load_file() -> void:
 	var cf := Progress._read(path)
 	if cf == null:
+		language = device_language()
 		return
 	quality = clampi(Progress._num(cf.get_value("graphics", "quality", -1)), -1, 2)
 	low_plus = quality == 0 and _b(cf.get_value("graphics", "low_plus", false))
@@ -133,7 +144,6 @@ func load_file() -> void:
 	touch_always = _b(cf.get_value("controls", "touch_always", false))
 	touch_aim = _b(cf.get_value("controls", "touch_aim", false))
 	touch_teleport = _b(cf.get_value("controls", "touch_teleport", false))
-	touch_offsets = sanitize_offsets(cf.get_value("controls", "touch_offsets", {}))
 	var cap := Progress._num(cf.get_value("graphics", "fps_cap", 60), 60)
 	fps_cap = cap if FPS_CHOICES.has(cap) else 60
 	vibration = _b(cf.get_value("controls", "vibration", true))
@@ -143,8 +153,11 @@ func load_file() -> void:
 	subtitles = _b(cf.get_value("ui", "subtitles", true))
 	cb_safe = _b(cf.get_value("ui", "cb_safe", false))
 	freeze_time = _b(cf.get_value("gameplay", "freeze_time", false))
-	var lg = cf.get_value("ui", "language", "en")
+	var lg = cf.get_value("ui", "language", device_language())
 	language = lg if lg is String and Tr.LANGS.has(lg) else "en"
+	first_launch_done = _b(cf.get_value("ui", "first_launch_done", false))
+	fps_box = _b(cf.get_value("ui", "fps_box", false))
+	touch_layout = TouchLayout.sanitize(cf.get_value("ui", "touch_layout", {}))
 	var ts := clampf(_f(cf.get_value("ui", "text_scale", 1.0)), 1.0, 1.5)
 	text_scale = ts if Tr.SCALES.any(func(x): return is_equal_approx(x, ts)) else 1.0
 	cb_variant = clampi(Progress._num(cf.get_value("ui", "cb_variant", 0)), 0, 1)
@@ -154,18 +167,6 @@ func load_file() -> void:
 	sub_size = ss if Tr.SCALES.any(func(x): return is_equal_approx(x, ss)) else 1.0
 	sub_bg = clampi(Progress._num(cf.get_value("ui", "sub_bg", 1), 1), 0, 2)
 	chatter = clampi(Progress._num(cf.get_value("ui", "chatter", 1), 1), 0, 2)
-
-
-## The saved button places, cleaned: text keys, finite Vector2 values inside OFFSET_MAX, nothing else (a hand-edited or damaged file never moves a button off the screen).
-static func sanitize_offsets(v: Variant) -> Dictionary:
-	var out := {}
-	if not (v is Dictionary):
-		return out
-	for k: Variant in (v as Dictionary):
-		var o: Variant = (v as Dictionary)[k]
-		if k is String and o is Vector2 and (o as Vector2).is_finite() and (o as Vector2) != Vector2.ZERO:
-			out[k] = Vector2(clampf((o as Vector2).x, -OFFSET_MAX, OFFSET_MAX), clampf((o as Vector2).y, -OFFSET_MAX, OFFSET_MAX))
-	return out
 
 
 ## Next FPS cap in FPS_CHOICES (wraps).
@@ -184,7 +185,6 @@ func publish(engine := true) -> void:
 	s_touch_always = touch_always
 	s_touch_aim = touch_aim
 	s_touch_teleport = touch_teleport
-	TouchControls.touch_offsets = touch_offsets.duplicate()
 	s_vibration = vibration
 	s_haptic = haptic_level
 	ControlMap.pad_binds = pad_binds.duplicate()
@@ -197,6 +197,8 @@ func publish(engine := true) -> void:
 	s_sub_size = sub_size
 	s_sub_bg = sub_bg
 	s_chatter = chatter
+	s_quality = quality
+	s_touch_layout = touch_layout.duplicate(true)
 	if hero_mode or CasualW131.hero:
 		CasualW131.set_hero(hero_mode)                                 # w131-casual: the saved HERO MODE switch
 	RenderRes.user_mode = res_mode
@@ -268,7 +270,6 @@ func save() -> bool:
 	cf.set_value("controls", "touch_always", touch_always)
 	cf.set_value("controls", "touch_aim", touch_aim)
 	cf.set_value("controls", "touch_teleport", touch_teleport)
-	cf.set_value("controls", "touch_offsets", touch_offsets)
 	cf.set_value("graphics", "fps_cap", fps_cap)
 	cf.set_value("graphics", "res_mode", res_mode)
 	cf.set_value("controls", "vibration", vibration)
@@ -286,4 +287,7 @@ func save() -> bool:
 	cf.set_value("ui", "sub_size", sub_size)
 	cf.set_value("ui", "sub_bg", sub_bg)
 	cf.set_value("ui", "chatter", chatter)
+	cf.set_value("ui", "first_launch_done", first_launch_done)
+	cf.set_value("ui", "fps_box", fps_box)
+	cf.set_value("ui", "touch_layout", touch_layout)
 	return cf.save(path) == OK

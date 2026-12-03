@@ -193,12 +193,12 @@ func _ready() -> void:
 
 
 func _s() -> float:
-	return UiUtil.ui_scale(get_viewport().get_visible_rect().size)
+	return UiUtil.menu_scale(get_viewport().get_visible_rect().size)
 
 
 func _label(text: String, size: int, col: Color) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = Tr.t(text)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	l.add_theme_constant_override("outline_size", 4)
@@ -222,7 +222,7 @@ func _style(fill: Color, border: Color, bw: int) -> StyleBoxFlat:
 func _button(text: String, nm: StringName) -> Button:
 	var b := Button.new()
 	b.name = String(nm)
-	b.text = text
+	b.text = Tr.t(text)
 	b.custom_minimum_size = Vector2(64, BTN_H)
 	b.add_theme_font_size_override("font_size", 22)
 	b.focus_mode = Control.FOCUS_NONE
@@ -258,7 +258,7 @@ func _layout() -> void:
 	if _map == null or _zoom_btn == null or _side_btns.is_empty():
 		return
 	var vp := get_viewport().get_visible_rect().size
-	var s := UiUtil.ui_scale(vp)
+	var s := UiUtil.menu_scale(vp)
 	var ins := UiUtil.insets(vp)
 	var x0 := ins.x + 12.0 * s
 	_x0 = x0
@@ -652,7 +652,7 @@ func set_region_mode() -> void:
 func cycle_route_mode() -> void:
 	route_mode = ROUTE_MODES[(ROUTE_MODES.find(route_mode) + 1) % ROUTE_MODES.size()]
 	if _route_btn != null:
-		_route_btn.text = "GPS " + String(route_mode).to_upper()
+		_route_btn.text = "GPS " + Tr.t(String(route_mode).to_upper())
 	activity += 1
 	_rebuild_route()
 	if _map != null:
@@ -719,7 +719,7 @@ func _after_zoom() -> void:
 	activity += 1
 	_clamp_view()
 	if _zoom_btn != null:
-		_zoom_btn.text = ("REGION" if region_view() else "WORLD") if world_mode else "ZOOM %dX" % zoom
+		_zoom_btn.text = Tr.t(("REGION" if region_view() else "WORLD") if world_mode else "ZOOM %dX" % zoom)
 	if _map != null:
 		_map.queue_redraw()
 
@@ -1132,7 +1132,7 @@ func _refresh_chips() -> void:
 		var n := int(_counts.get(k, 0))
 		var t := Tr.t(String(KIND_LABEL[k])) if LOD_KINDS.has(k) else "%s  %d" % [Tr.t(String(KIND_LABEL[k])), n]
 		if b.text != t:
-			b.text = t
+			b.text = Tr.t(t)
 	if _map != null:
 		_charted = roundi(100.0 * float(discovered_count()) / float(CELLS * CELLS))
 		var t2 := "%d%% CHARTED" % _charted
@@ -1420,7 +1420,7 @@ func _draw_biome_key(font: Font, s: float) -> void:
 	_map.draw_rect(Rect2(x, y - 6.0 * s, _legend_rect.size.x, row * TerrainMap.BIOME_KEY.size() + 10.0 * s), Color(0.0, 0.015, 0.03, 0.9))
 	for e: Array in TerrainMap.BIOME_KEY:
 		_map.draw_rect(Rect2(x + 10.0 * s, y + 3.0 * s, 26.0 * s, 14.0 * s), e[1])
-		_map.draw_string(font, Vector2(x + 46.0 * s, y + 17.0 * s), String(e[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16.0 * s), Color(1, 1, 1, 0.9))
+		_map.draw_string(font, Vector2(x + 46.0 * s, y + 17.0 * s), Tr.t(String(e[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16.0 * s), Color(1, 1, 1, 0.9))
 		y += row
 
 
@@ -1464,7 +1464,7 @@ func _draw_map() -> void:
 	_placed.clear()
 	_glyph_names.clear()                                    # w136-world
 	if label_fix:
-		_placed.append(Rect2(0.0, 0.0, sz.x, 52.0 * UiUtil.ui_scale(sz)))      # w119-hud5: the title row (MAP + the charted / route line) is drawn last: no map label is written under it
+		_placed.append(Rect2(0.0, 0.0, sz.x, 52.0 * UiUtil.menu_scale(sz)))      # w119-hud5: the title row (MAP + the charted / route line) is drawn last: no map label is written under it
 	if scan_on:
 		scan_log.clear()
 	drawn = {"badges": [], "roads": 0, "lots": 0, "markers": 0, "labels": 0, "route": false, "you": false, "danger": 0}

@@ -621,7 +621,7 @@ static func begin_drag(hud: Hud, pos: Vector2) -> bool:
 static func drag_to(hud: Hud, pos: Vector2) -> void:
 	if _gest.is_empty():
 		return
-	var s := UiUtil.ui_scale(hud.get_viewport().get_visible_rect().size)
+	var s := UiUtil.menu_scale(hud.get_viewport().get_visible_rect().size)
 	var mode: StringName = _gest["mode"]
 	if not bool(_gest["moved"]):
 		if absf(pos.y - float((_gest["pos"] as Vector2).y)) < 12.0 * s and (pos - (_gest["pos"] as Vector2)).length() < 16.0 * s:
