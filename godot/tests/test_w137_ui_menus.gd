@@ -180,6 +180,18 @@ func run(h: Node) -> void:
 		for line: String in (about.get_script_constant_map()["PAGES"][0][1] as Array):
 			first += line + "\n"
 		TestLib.check(first.contains("no personal data") and first.contains("vibration"), "#20 the first page says what the game collects (nothing) and the one permission it uses")
+		var credits := ""
+		for line: String in (about.get_script_constant_map()["PAGES"][1][1] as Array):
+			credits += line + "\n"
+		TestLib.check(credits.contains("Godot Engine") or credits.contains("GODOT ENGINE"), "#20 the credits name the engine")
+		TestLib.check(credits.contains("FluidR3") and credits.contains("Frank Wen") and credits.contains("MIT"), "#20 the credits carry the notice of the one part that is not CC0: the music's SoundFont (docs/THIRD_PARTY.md)")
+		for l in ["es", "hi"]:
+			var miss: Array[String] = []
+			for pg: Array in about.get_script_constant_map()["PAGES"]:
+				for line: String in pg[1]:
+					if line != "" and line != "QUANTUM TELEPORTAR" and not Tr.has_tr(l, line):
+						miss.append(line)
+			TestLib.check(miss.is_empty(), "#20 %s: every line of ABOUT and CREDITS has a translation %s" % [l, str(miss)])
 
 	# --- #1: HUD SIZE never pushes a menu button off the screen --------------------------------------------------------------
 	var title_paths := [[], [&"options"], [&"options", &"opt_tab_1"], [&"options", &"opt_tab_2"], [&"options", &"opt_tab_3"], [&"options", &"opt_tab_4"], [&"options", &"opt_controls"],

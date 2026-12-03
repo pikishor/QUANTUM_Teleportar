@@ -49,7 +49,7 @@ func run(h: Node) -> void:
 		return
 	TestLib.check(not a.tree.quit_on_go_back, "#15 the engine's own 'BACK closes the app' is off")
 	TestLib.check(a.root.find_children("*", "BackKey", true, false).size() == 1, "#15 one node answers the BACK key (%d)" % a.root.find_children("*", "BackKey", true, false).size())
-	TestLib.check(FileAccess.get_file_as_string("res://scripts/main.gd").find("BackKey.ensure(") < FileAccess.get_file_as_string("res://scripts/main.gd").find("LoadingOverlay.new()"),
+	TestLib.check(FileAccess.get_file_as_string("res://scripts/main.gd").find("BackKey.ensure(") >= 0 and FileAccess.get_file_as_string("res://scripts/main.gd").find("BackKey.ensure(") < FileAccess.get_file_as_string("res://scripts/main.gd").find("LoadingOverlay.new()"),
 		"#15 main.gd takes the BACK key before it builds anything (BACK during the load closed the app)")
 	await _editor()
 	await _hints()
@@ -240,4 +240,33 @@ func _back() -> void:
 	await a.back_key()
 	await a.frames(6)
 	TestLib.check(BackKey.last == &"continue" and Game.state == &"play", "#15 BACK on the death screen goes on, as a tap does ('%s', state %s)" % [BackKey.last, Game.state])
+	await a.to_root(&"play")
+	# a cutscene: BACK skips it, as a tap does
+	var ci := Cinematics.instance
+	TestLib.check(ci != null, "the game has its cutscenes")
+	if ci != null:
+		var force0 := ci.force
+		ci.force = true
+		var started := ci.play(&"intro")
+		await a.frames(3)
+		TestLib.check(started and ci.active and Game.state == &"cutscene", "the intro cutscene runs (state %s)" % Game.state)
+		ci.t = maxf(ci.t, 2.0)                               # past the short lock in which a tap does not skip either
+		await a.back_key()
+		await a.frames(4)
+		TestLib.check(BackKey.last == &"skip" and not ci.active and Game.state == &"play", "#15 BACK skips a cutscene ('%s', state %s)" % [BackKey.last, Game.state])
+		if ci.active:
+			ci.skip()
+		ci.force = force0
+	# the win screen: BACK goes on to the next sector, as a tap does
+	await a.to_root(&"play")
+	Game.win()
+	await a.frames(6)
+	TestLib.check(Game.state == &"win", "the sector is cleared (state %s)" % Game.state)
+	a.hud.screen_age = 0.0
+	await a.back_key()
+	TestLib.check(BackKey.last == &"locked" and Game.state == &"win", "#15 BACK on the win screen waits out the short lock, as a tap does ('%s')" % BackKey.last)
+	a.hud.screen_age = 5.0
+	await a.back_key()
+	await a.frames(6)
+	TestLib.check(BackKey.last == &"continue" and Game.state != &"win", "#15 BACK on the win screen goes on ('%s', state %s)" % [BackKey.last, Game.state])
 	await a.to_root(&"play")

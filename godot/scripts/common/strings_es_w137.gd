@@ -148,6 +148,7 @@ const S := {
 	"MATERIALS AND SKIES": "MATERIALES Y CIELOS",
 	"Poly Haven (polyhaven.com): scanned surfaces and sky probes by Dimitrios Savva, Rob Tuytel, Greg Zaal, Amal Kumar, Jan Burghardt, Charlotte Baglioni, Dario Barresi, Jenelle van Heerden, Rico Cilliers. CC0 1.0.": "Poly Haven (polyhaven.com): superficies escaneadas y cielos de Dimitrios Savva, Rob Tuytel, Greg Zaal, Amal Kumar, Jan Burghardt, Charlotte Baglioni, Dario Barresi, Jenelle van Heerden, Rico Cilliers. CC0 1.0.",
 	"Recordings from OpenGameArt.org contributors and Kenney (kenney.nl). CC0 1.0. Thank you.": "Grabaciones de colaboradores de OpenGameArt.org y de Kenney (kenney.nl). CC0 1.0. Gracias.",
+	"Written for the game. Instruments: FluidR3 GM SoundFont by Frank Wen, MIT licence.": "Escrita para el juego. Instrumentos: FluidR3 GM SoundFont de Frank Wen, licencia MIT.",
 	"GODOT ENGINE": "GODOT ENGINE",
 	"COMPONENTS INSIDE THE ENGINE": "COMPONENTES DEL MOTOR",
 	"Pull to targets and snake anchors": "Atrae a objetivos y anclajes",

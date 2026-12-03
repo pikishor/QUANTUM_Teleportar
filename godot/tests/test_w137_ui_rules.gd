@@ -39,6 +39,7 @@ func run(host: Node) -> void:
 	await _paused_time(host)
 	await _governor(host)
 	await _cover(host)
+	await _back_while_loading(host)
 
 
 # --- #2 #23 ---------------------------------------------------------------------------------------------------------------
@@ -372,3 +373,26 @@ func _cover(host: Node) -> void:
 	var main_src := _src("res://scripts/main.gd")
 	TestLib.check(main_src.contains("overlay.hold = true") and main_src.contains("overlay.hold = false") and main_src.contains("overlay.progress"), "#21 main.gd holds the cover until the warm-up is done and reports progress")
 	await TestLib.frames(host, 2)
+
+
+# --- #15 ------------------------------------------------------------------------------------------------------------------
+## BACK while the game loads (no HUD yet): the app must not close. This test has no main scene, which is exactly the state of the tree behind the LOADING cover.
+func _back_while_loading(host: Node) -> void:
+	var tree := host.get_tree()
+	var q0 := tree.quit_on_go_back
+	var old := tree.root.get_node_or_null("BackKey")
+	TestLib.check(old == null and tree.get_first_node_in_group(&"hud") == null, "(no BACK key node and no HUD yet, as while loading)")
+	tree.quit_on_go_back = true                              # the engine default: BACK closes the app
+	BackKey.ensure(tree)
+	TestLib.check(not tree.quit_on_go_back, "#15 the moment main.gd asks for the BACK key the engine no longer closes the app on BACK (not a frame later)")
+	BackKey.ensure(tree)                                     # main.gd, then the HUD, in the same frame
+	await TestLib.frames(host, 3)
+	var made := tree.root.find_children("*", "BackKey", true, false)
+	TestLib.check(made.size() == 1, "#15 asked twice in one frame there is still one BACK key node (%d)" % made.size())
+	if made.size() >= 1:
+		var answer: StringName = (made[0] as BackKey).go_back()
+		TestLib.check(answer == &"loading" and BackKey.quits == 0, "#15 BACK behind the LOADING cover is swallowed ('%s')" % answer)
+	for n: Node in made:
+		n.queue_free()
+	await TestLib.frames(host, 2)
+	tree.quit_on_go_back = q0

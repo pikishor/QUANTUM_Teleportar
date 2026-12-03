@@ -149,6 +149,7 @@ const S := {
 	"MATERIALS AND SKIES": "सतहें और आसमान",
 	"Poly Haven (polyhaven.com): scanned surfaces and sky probes by Dimitrios Savva, Rob Tuytel, Greg Zaal, Amal Kumar, Jan Burghardt, Charlotte Baglioni, Dario Barresi, Jenelle van Heerden, Rico Cilliers. CC0 1.0.": "Poly Haven (polyhaven.com): स्कैन की गई सतहें और आसमान: Dimitrios Savva, Rob Tuytel, Greg Zaal, Amal Kumar, Jan Burghardt, Charlotte Baglioni, Dario Barresi, Jenelle van Heerden, Rico Cilliers. CC0 1.0.",
 	"Recordings from OpenGameArt.org contributors and Kenney (kenney.nl). CC0 1.0. Thank you.": "OpenGameArt.org के योगदानकर्ताओं और Kenney (kenney.nl) की रिकॉर्डिंग। CC0 1.0. धन्यवाद।",
+	"Written for the game. Instruments: FluidR3 GM SoundFont by Frank Wen, MIT licence.": "खेल के लिए लिखा गया। वाद्य: Frank Wen का FluidR3 GM SoundFont, MIT लाइसेंस।",
 	"GODOT ENGINE": "GODOT ENGINE",
 	"COMPONENTS INSIDE THE ENGINE": "इंजन के अंदर के हिस्से",
 	"Pull to targets and snake anchors": "निशानों और पकड़ की ओर खींचता है",

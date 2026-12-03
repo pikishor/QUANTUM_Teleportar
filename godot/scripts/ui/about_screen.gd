@@ -39,6 +39,9 @@ const PAGES := [
 		"",
 		"SOUND",
 		"Recordings from OpenGameArt.org contributors and Kenney (kenney.nl). CC0 1.0. Thank you.",
+		"",
+		"MUSIC",
+		"Written for the game. Instruments: FluidR3 GM SoundFont by Frank Wen, MIT licence.",
 	]],
 ]
 
