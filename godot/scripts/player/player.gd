@@ -158,7 +158,7 @@ var _aim_cache := {}
 func _ready() -> void:
 	add_to_group(&"player")
 	collision_layer = Game.L_PLAYER
-	collision_mask = Game.L_WORLD | Game.L_VEHICLE
+	collision_mask = Game.L_WORLD | Game.L_VEHICLE | (FreedomData.RAMP_LAYER if FreedomData.solid_ramps else 0)
 	floor_snap_length = 0.35
 	floor_max_angle = deg_to_rad(50.0)
 	floor_stop_on_slope = true
@@ -624,7 +624,7 @@ func _apply_vehicle_state() -> void:
 		camera_rig.snap()
 	else:
 		collision_layer = Game.L_PLAYER
-		collision_mask = Game.L_WORLD | Game.L_VEHICLE
+		collision_mask = Game.L_WORLD | Game.L_VEHICLE | (FreedomData.RAMP_LAYER if FreedomData.solid_ramps else 0)
 		body.visible = true
 		camera_rig.mode = &"foot"
 		camera_rig.follow_target = self

@@ -25,6 +25,8 @@ var role: StringName = &""
 var shield_hp := 0.0
 var shield_max := 0.0
 var shield_node: MeshInstance3D
+var _shield_mat: StandardMaterial3D
+static var curved_shield := OS.get_environment("W137L_OLD") != "1"      ## w137-w136left: false = the wave 136 shield (one flat quad: the BULWARK boss carried a flat hex card, review_w136)
 var tell: MeshInstance3D                   ## the role's emissive tell mesh (EnemyTells), null for shield / sniper-less roles
 
 var _shield_flash := 0.0
@@ -123,13 +125,54 @@ func _build_shield() -> void:
 	mat.albedo_texture = EnemyTells.shield_texture()
 	mat.albedo_color = Color(1.25, 1.25, 1.25, 0.6)
 	bm.material = mat
+	_shield_mat = mat
 	shield_node.mesh = bm
+	if curved_shield and role != &"carrier":              # w137-w136left: the shield bearer's and the BULWARK's ward is a curved shell that wraps the front arc it blocks, not a flat card
+		var cm := shield_shell()
+		cm.surface_set_material(0, mat)
+		shield_node.mesh = cm
 	shield_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shield_node.position = Vector3(0.0, 1.05 * _base_scale, -0.95 * _base_scale)
 	add_child(shield_node)
 
 
 # --- the shield ------------------------------------------------------------------------------------------------------
+
+static var _shell: ArrayMesh
+
+
+## The curved ward: a shell 1.5 m wide and 1.8 m tall round the front (55 degrees to each side, inside the 60 degree arc that blocks shots), its top and bottom edge
+## drawn in towards the body. Local frame as the old quad: centred on the node, the front at z = 0, the sides curve back to +Z (the body). 48 triangles, built once.
+static func shield_shell() -> ArrayMesh:
+	if _shell != null:
+		return _shell.duplicate() as ArrayMesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := 8
+	var rows := 3
+	var half := deg_to_rad(55.0)
+	var rad := 0.75 / sin(half)
+	for j in rows + 1:
+		var v := float(j) / float(rows)
+		var pull := 0.16 * pow(absf(v - 0.5) * 2.0, 2.0)
+		for i in cols + 1:
+			var u := float(i) / float(cols)
+			var a := lerpf(-half, half, u)
+			var r := rad - pull
+			st.set_normal(Vector3(sin(a), 0.0, -cos(a)))
+			st.set_uv(Vector2(u, v))
+			st.add_vertex(Vector3(sin(a) * r, (0.5 - v) * 1.8, rad - cos(a) * r))
+	for j in rows:
+		for i in cols:
+			var p0 := j * (cols + 1) + i
+			var p1 := p0 + 1
+			var p2 := p0 + cols + 1
+			var p3 := p2 + 1
+			for k: int in [p0, p1, p2, p1, p3, p2]:
+				st.add_index(k)
+	_shell = st.commit()
+	return _shell.duplicate() as ArrayMesh
+
 
 ## Does a shot from `from` hit the shield? (a shield up, the shooter inside the frontal arc)
 func shield_blocks(from: Vector3) -> bool:
@@ -244,7 +287,7 @@ func _animate(delta: float) -> void:
 		EnemyLook.boost_tell(tell, threat_charge())
 	if shield_node != null and shield_node.visible:
 		_shield_flash = maxf(0.0, _shield_flash - delta)
-		var m := (shield_node.mesh as QuadMesh).material as StandardMaterial3D
+		var m := _shield_mat
 		m.albedo_color.a = 0.6 + 0.4 * clampf(_shield_flash / 0.12, 0.0, 1.0) + 0.05 * sin(_clock * 6.0)
 		m.albedo_color.r = EnemyLook.plate_glow(threat_charge()) + 2.4 * clampf(_shield_flash / 0.12, 0.0, 1.0)
 		m.albedo_color.g = m.albedo_color.r

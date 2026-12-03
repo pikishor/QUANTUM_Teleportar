@@ -286,6 +286,10 @@ static func build_inland_mesh(skip: int, cross: int, lake_segments: int) -> Arra
 		uv2.append(Vector2.ZERO)
 		tans.append_array([1.0, 0.0, 0.0, 1.0])
 		var fr := [0.45, 0.8, 1.12]
+		var lake_all := lake_segments
+		if WaterLayout.w137 and r < 50.0:                 # w137: a pond (CREEK POND, 38 m) is half the fan and two rings: with the shorter creek the inland water has fewer triangles than before
+			lake_segments = maxi(8, lake_all / 2)
+			fr = [0.6, 1.12]
 		for ring in fr.size():
 			for s in lake_segments:
 				var a := TAU * float(s) / float(lake_segments)
@@ -303,6 +307,7 @@ static func build_inland_mesh(skip: int, cross: int, lake_segments: int) -> Arra
 				var c := a + lake_segments
 				var d := b + lake_segments
 				idx.append_array([a, c, b, b, c, d])
+		lake_segments = lake_all
 	var norms := PackedVector3Array()
 	norms.resize(verts.size())
 	norms.fill(Vector3.UP)

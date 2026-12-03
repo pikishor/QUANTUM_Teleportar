@@ -106,6 +106,53 @@ static func destination(kind: StringName, k: int) -> Vector3:
 	return junction(Vector2i(clampi(g.x + sx * dx, 1, n), clampi(g.y + sz * dz, 1, n)))
 
 
+## w137-w136left: the stunt ramps are SOLID for the hero (a wedge collider on this layer: only the hero's mask holds it, so cars, which are lifted over a ramp by Jobs, traffic and
+## bullets are not touched) and the camera never sits inside one. W137L_OLD=1 = the wave 136 ramps (a flat vertex-coloured wedge, no collider).
+const RAMP_LAYER := 1 << 12
+static var solid_ramps := OS.get_environment("W137L_OLD") != "1"
+static var _ramp_list: Array[Dictionary] = []
+
+
+static func ramps() -> Array[Dictionary]:
+	if _ramp_list.is_empty():
+		for i in RAMPS.size():
+			_ramp_list.append(ramp(i))
+	return _ramp_list
+
+
+## y of the top of a stunt ramp over (x, z), -INF off every ramp. `margin` widens the footprint (a lens beside a ramp's wall counts as over it).
+static func ramp_top(x: float, z: float, margin := 0.0) -> float:
+	for r in ramps():
+		var pos: Vector3 = r["pos"]
+		var dx := x - pos.x
+		var dz := z - pos.z
+		if absf(dx) > RAMP_LEN + margin or absf(dz) > RAMP_LEN + margin:
+			continue
+		var dir: Vector3 = r["dir"]
+		var along := dx * dir.x + dz * dir.z
+		var across := absf(-dx * dir.z + dz * dir.x)
+		if along < -margin or along > RAMP_LEN + margin or across > RAMP_WID * 0.5 + margin:
+			continue
+		return pos.y + RAMP_H * clampf((along + margin) / RAMP_LEN, 0.0, 1.0)
+	return -INF
+
+
+## True when `p` is inside the body of a stunt ramp (under its deck, above the road).
+static func in_ramp(p: Vector3, margin := 0.0) -> bool:
+	var top := ramp_top(p.x, p.z, margin)
+	return top > -INF and p.y < top + margin
+
+
+## A camera position lifted clear of the ramps: at least `clear` metres over the deck when it would be inside a ramp or skim its surface.
+static func ramp_clear(p: Vector3, clear := 0.45) -> Vector3:
+	if not solid_ramps:
+		return p
+	var top := ramp_top(p.x, p.z, 0.4)
+	if top > -INF and p.y < top + clear:
+		p.y = top + clear
+	return p
+
+
 ## Ramp i: {pos (low end on the road centre line), dir (unit xz), yaw, land (centre of the landing zone)}.
 static func ramp(i: int) -> Dictionary:
 	var r: Array = RAMPS[i]

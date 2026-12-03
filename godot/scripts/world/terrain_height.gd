@@ -89,12 +89,18 @@ static func base_height(x: float, z: float) -> float:
 
 ## The ground height with rivers and lakes carved in.
 static func height_at(x: float, z: float) -> float:
-	return TestAreaData.carve(x, z, LandscapeSites.carve(x, z, height_pre(x, z)))       # w131-testarea: then the island of the TEST GROUNDS in the south-west sea (scripts/testarea/test_area_data.gd); wave 112: then the waterfalls (cliff streams, plunge pools) and the grass airstrips (scripts/landscape/landscape_sites.gd)
+	var p := height_pre(x, z)
+	var l: float = LandscapeSites.carve(x, z, p)
+	if l != p:
+		l = WaterLayout.keep(x, z, p, l, true)        # w137: a waterfall's pool, rim, face and trenches stay out of a river's water and banks
+	return TestAreaData.carve(x, z, l)       # w131-testarea: then the island of the TEST GROUNDS in the south-west sea (scripts/testarea/test_area_data.gd); wave 112: then the waterfalls (cliff streams, plunge pools) and the grass airstrips (scripts/landscape/landscape_sites.gd)
 
 
 ## The ground before the landscape features (waterfall pools, airstrips) are carved: LandscapeSites searches its sites on this one.
 static func height_pre(x: float, z: float) -> float:
-	return Airport.carve(x, z, OutskirtsSites.carve(x, z, Harbour.carve(x, z, RailNet.carve(x, z, TerrainRoads.carve(x, z, WaterLayout.carve(x, z, base_height(x, z)))))))       # land, then the rivers, then the road benches (scripts/terrain/terrain_roads.gd), then the railway benches (scripts/rail/rail_net.gd), then the harbour quay (scripts/world/harbour.gd), then the pads of the mountain and outskirt sites (scripts/terrain/outskirts_sites.gd)
+	var w := WaterLayout.carve(x, z, base_height(x, z))
+	var h: float = Airport.carve(x, z, OutskirtsSites.carve(x, z, Harbour.carve(x, z, RailNet.carve(x, z, TerrainRoads.carve(x, z, w)))))       # land, then the rivers, then the road benches (scripts/terrain/terrain_roads.gd), then the railway benches (scripts/rail/rail_net.gd), then the harbour quay (scripts/world/harbour.gd), then the pads of the mountain and outskirt sites (scripts/terrain/outskirts_sites.gd)
+	return WaterLayout.keep(x, z, w, h) if h < w else h       # w137: none of them digs under a river's water or through its banks
 
 
 ## y of the water surface over (x, z), NO_WATER where the ground is dry.
