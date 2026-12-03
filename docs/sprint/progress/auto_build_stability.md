@@ -1,6 +1,10 @@
-# build:stability (running)
+# build:stability (done)
 
-agent id a695fd0b007bf001d, 43 events, first activity 2026-12-03T08:40:53.863Z, last activity 2026-12-03T08:41:42.265Z
+agent id a695fd0b007bf001d, 64 events, first activity 2026-12-03T08:40:53.863Z, last activity 2026-12-03T08:52:26.872Z
+
+## Final report
+
+Worktree: /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-7 Branch: worktree-wf_5e8637df-835-7 Commit: c8489603f32e6a3e297d7e64eddf1b7f18790c42 ("Wave 137 stability: CONTINUE keeps alien and interior progress, full reset, demo isolation, BACK, pause timers, battery, photos"). It is committed only, not pushed, and main was not touched. Progress doc: docs/sprint/progress/w137-stability.md A previous run had left the fixes in this worktree uncommitted. I committed that work, then ran every new test and the related tests, one at a time under flock with timeouts. One test was failing: test_soak_slope_w137 did not catch the leak it injects on purpose. I fixed the cause. The probe in tests/bot_soak.gd now counts the size of each whole subtree. Before, leaked sibling nodes each landed in their own bucket with a count of 1, so nothing seemed to grow. No limit was raised and no test was loosened. Per finding: 1. FIXED (test_stability_w137): CONTINUE keeps cleared alien sites, defeated bosses and alien parts. NEW GAME still clears them. 2. FIXED (test_stability_w137): CONTINUE from a street save keeps interior jobs, hints and rumours. 3. FIXED (test_stability_w137): RESET PROGRESS deletes all 7 profile files and clears what they hold in memory (new ProfileFiles). The test presses RESET with touch. 4. FIXED (test_haptics_permission_w137): both Android presets now have vibrate=true. check_release_ready.sh now fails a preset that is missing it. 5. FIXED (test_stability_w137): DEMO mode uses its own demo_* copies of the module files. The real profile stays byte for byte the same. 6. FIXED (test_stability_w137_b): BACK now works on the death, win and cutscene screens. In play it first closes the lift panel and the CALL IN list before it pauses. 7. FIXED (test_stability_w137_b): the howitzer shell, the enemy flush grenade and SnakeVerbs now use new PlayTimers, which only count down during play. 8. FIXED (test_interior_gameplay, which now counts every node): the streamers use the street door as the hero's position while the hero is inside a building. 9. PARTLY FIXED (test_stability_w137_b): the FSR request is now Forward+ only, so there is no more warning on the Mobile renderer. NOT FIXED: sharpening or a higher LOW scale. It costs GPU fill rate on the phone, and this headless box cannot measure that against the LOW budget. 10. FIXED (test_stability_w137_b): the pause menu and title are capped at 30 fps, and the screen may sleep after 120 s with no touch. 11. FIXED (test_stability_w137_b, test_photo_mode): at most 40 photos are kept. On Android they go to Pictures/Quantum Teleportar. The dead SHARE button is hidden. Not checked on a device: whether the Gallery shows the folder right away. 12. NOT FIXED: the chapter 3 escort timeout is intermittent and needs a long AUDIT_FROM reproduction. The root cause is not proven. 13. NOT FIXED: invisible prop colliders. No mismatch between collider and drawn prop was proven. The CI miss traces to how the te...
 
 ## Last notes of the agent
 
@@ -16,6 +20,13 @@ agent id a695fd0b007bf001d, 43 events, first activity 2026-12-03T08:40:53.863Z, 
 - 08:41:34 grep -rn W137S_OLD godot --include=*.gd --include=*.sh | head -30; cat /home/user/QUANTUM_Teleportar/docs/sprint/audit_w137/stability.md | cut -c1-300
 - 08:41:39 git add -A godot docs/sprint/progress/w137-stability.md && git commit -q -m "Wave 137 stability: CONTINUE keeps alien and interior progress, full reset, demo isolation...
 - 08:41:42 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-7/godot && for t in test_stability_w137 test_stability_w137_b test_haptics_permission_w137 test_soak...
+- 08:45:42 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-7/godot && cat tests/test_soak_slope_w137.gd; git diff HEAD~1 -- tests/bot_soak.gd
+- 08:45:46 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-7/godot && grep -n "Lib\b\|const Lib" tests/bot_soak.gd | head -3; grep -rn "func census\b\|func cen...
+- 08:45:48 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-7/godot && sed -n 40,100p tests/soak_lib.gd; grep -n "func _settle" -A25 tests/bot_soak.gd | head -40
+- 08:46:03 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-7/godot && python3 - <<'EOF' p='tests/bot_soak.gd' s=open(p).read() s=s.replace(''' var ca := Lib.ce...
+- 08:47:04 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_5e8637df-835-7/godot && for t in test_stability_w137 test_stability_w137_b; do echo "== OLD $t"; W137S_OLD=1 time...
+- 08:52:11 python3 - <<'EOF' p='docs/sprint/progress/w137-stability.md' s=open(p).read() s=s.replace("It prints the per-subtree diff every run.","It prints the per-subtree diff e...
+- 08:52:26 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
