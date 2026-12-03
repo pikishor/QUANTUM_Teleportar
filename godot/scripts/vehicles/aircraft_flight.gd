@@ -103,10 +103,26 @@ static func air(c: VehicleCraft.State) -> Air:
 
 
 ## The ground level under (x, z) for an aircraft: the city plateau is the node's rest height, outside it the finished terrain (with the airport apron, the pads and the runways carved in).
+## w137 #10: over the sea, a river or a lake the floor is the WATER SURFACE (it was max(base_y, the bed): an invisible floor at y 0 over a sea at -2 m on which a helicopter
+## settled and the pilot stepped out, and the bed of a lake under the water). Touching it is a ditching (VehicleCraft._ditch). W137V_OLD=1: the old floor.
 static func ground_y_at(x: float, z: float, base_y: float) -> float:
 	if absf(x) <= TerrainHeight.CITY_HALF and absf(z) <= TerrainHeight.CITY_HALF:
 		return base_y
+	if VehicleManager.W137:
+		var w := water_under(x, z)
+		if w != TerrainHeight.NO_WATER:
+			return w
 	return maxf(base_y, TerrainHeight.height_at(x, z))
+
+
+## The water surface standing over (x, z) outside the city (NO_WATER over dry land and in the city).
+static func water_under(x: float, z: float) -> float:
+	if absf(x) <= TerrainHeight.CITY_HALF and absf(z) <= TerrainHeight.CITY_HALF:
+		return TerrainHeight.NO_WATER
+	var w := TerrainHeight.water_level_at(x, z)
+	if w != TerrainHeight.NO_WATER and w > TerrainHeight.height_at(x, z) + 0.3:
+		return w
+	return TerrainHeight.NO_WATER
 
 
 static func ground_y(v: Vehicle) -> float:

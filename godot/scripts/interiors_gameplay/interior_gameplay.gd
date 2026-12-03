@@ -704,6 +704,8 @@ func _tick_outside(delta: float) -> void:
 			var d := nearest_door(p.global_position)
 			var near_car: Vehicle = Game.vehicles.call(&"nearest", p.global_position, 4.2) if is_instance_valid(Game.vehicles) and Game.vehicles.has_method(&"nearest") else null
 			var cars_near := near_car != null and absf(near_car.speed) > 1.5       # a car rolling by wins (a carjack); a parked one or a queue at the light never stands between the hero and a door (wave 111 parks cars at every kerb: the door must stay enterable)
+			if VehicleManager.W137:
+				cars_near = false                                                # w137 #4: the door stays a candidate; UseRouter decides between it and the car per press
 			if not d.is_empty() and not cars_near:
 				_near_door = d
 				var why := block_reason()
@@ -711,8 +713,13 @@ func _tick_outside(delta: float) -> void:
 				if why == "" and not _tip_shown and Game.autostart == false:
 					_tip_shown = true
 					Game.say("GLOWING DOORS LEAD INSIDE: USE TO ENTER", 3.0)
-	if Input.is_action_just_pressed(&"interact") and not _near_door.is_empty() and prompt.begins_with("ENTER"):
+	if Input.is_action_just_pressed(&"interact") and not _near_door.is_empty() and prompt.begins_with("ENTER") and UseRouter.owns(&"door"):
 		enter(_near_door)
+
+
+## w137: the street door the hero stands at ({} none), for UseRouter.
+func near_door() -> Dictionary:
+	return _near_door
 
 
 func _tick_inside(delta: float) -> void:

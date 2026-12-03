@@ -45,7 +45,7 @@ func lay(pos: Vector3, dir: Vector3) -> Node3D:
 			k = i
 	var b := _bars[k]
 	b.visible = true
-	b.global_position = Vector3(pos.x, 0.07, pos.z)
+	b.global_position = Vector3(pos.x, (pos.y if VehicleManager.W137 else 0.0) + 0.07, pos.z)        # w137 #9: on the road's own height (a highway in the hills), not at y 0 under the terrain
 	b.rotation = Vector3(0.0, atan2(-dir.x, -dir.z), 0.0)
 	_life[k] = VehicleSpecs.SPIKE_LIFE
 	laid += 1
@@ -83,6 +83,8 @@ func _physics_process(dt: float) -> void:
 			if absf(v.speed) < 2.0:
 				continue
 			var d := v.global_position - b.global_position
+			if VehicleManager.W137 and absf(d.y) > 1.5:
+				continue                                                 # a car on a bridge over the strip, or under it
 			var along := d.dot(-b.global_transform.basis.z)
 			var across := d.dot(b.global_transform.basis.x)
 			if absf(along) < VehicleSpecs.SPIKE_HALF_DEPTH + float(v.spec["len"]) * 0.3 and absf(across) < VehicleSpecs.SPIKE_HALF_WIDTH:

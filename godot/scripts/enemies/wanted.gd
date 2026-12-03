@@ -158,6 +158,9 @@ func reset() -> void:
 	_inside_t = 0.0
 	_disguise_t = 0.0
 	_veh_id = 0
+	_seen_veh = 0
+	_last_in = 0
+	_disguise_ready = 0.0
 	_was_hot = false
 	last_level = 0
 	_dispatch_t = 1.0
@@ -191,6 +194,7 @@ func tick(delta: float) -> void:
 		level_changed.emit(lv)
 	if heat > 0.0:
 		_was_hot = true
+	_clock += delta
 	_track_vehicle(heat)
 	_watch_t -= delta
 	if _watch_t <= 0.0:
@@ -277,7 +281,49 @@ func _count_watchers() -> void:
 		for e in em.list:
 			if e.active and not e.dead and e.aware and e.los:
 				n += 1
+	if VehicleManager.W137:
+		n += _vehicle_watchers()
+		if hunters != null and hunters.heli_sees:
+			n += 1                                       # w137 #7: the police helicopter has him in its light
 	watchers = n
+
+
+const CAR_SEES := 60.0                 ## w137 #7: m: a chasing police / patrol car this close with a clear line sees the hero
+
+
+## w137 #7: the chasing police and patrol cars that see the hero (within CAR_SEES, a clear line from the car to him). They were not counted: with a cop car on his bumper the
+## HUD said HIDDEN and the heat drained.
+func _vehicle_watchers() -> int:
+	var vm := Game.vehicles as VehicleManager
+	var p := Game.player as Node3D
+	if vm == null or not is_instance_valid(p):
+		return 0
+	var hp := p.global_position + Vector3(0.0, 1.2, 0.0)
+	var n := 0
+	for v in vm.list:
+		if not (v.cop or v.patrol) or not v.chasing or not v.active or v.dead or v.driver_is_player:
+			continue
+		var vp := v.global_position + Vector3(0.0, 1.2, 0.0)
+		if vp.distance_to(hp) > CAR_SEES:
+			continue
+		if v.is_inside_tree():
+			var q := PhysicsRayQueryParameters3D.create(vp, hp, Game.L_WORLD)
+			var ex: Array[RID] = [v.get_rid()]
+			var pv: Variant = p.get(&"vehicle")
+			if pv is CollisionObject3D:
+				ex.append((pv as CollisionObject3D).get_rid())
+			q.exclude = ex
+			if not v.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				continue
+		n += 1
+	return n
+
+
+const DISGUISE_COOLDOWN := 25.0        ## w137 #8: s before another vehicle swap can disguise him again
+var _last_in := 0                      ## w137 #8: the last vehicle he sat in (getting back into it is no disguise)
+var _seen_veh := 0                     ## w137 #8: the vehicle he was last SEEN in (0 on foot)
+var _disguise_ready := 0.0
+var _clock := 0.0
 
 
 func _track_vehicle(heat: float) -> void:
@@ -287,6 +333,23 @@ func _track_vehicle(heat: float) -> void:
 		var v: Variant = p.get(&"vehicle")
 		if v is Node3D and is_instance_valid(v):
 			id = (v as Node3D).get_instance_id()
+	if VehicleManager.W137:
+		# w137 #8: a DISGUISE is getting into ANOTHER vehicle than the one he was seen in, while nobody watches, once per DISGUISE_COOLDOWN. Any exit or re-entry (even of the same car)
+		# used to be one: two taps on EXIT / ENTER took about 2 stars off.
+		if watchers > 0:
+			_seen_veh = id
+		if id != _veh_id:
+			var swap := id != 0 and id != _seen_veh and id != _last_in
+			if id == 0 and _veh_id != 0 and _veh_id != _last_in:
+				swap = true                              # a vehicle id this tracker never saw him get into (only tests/test_factions_wanted.gd sets one by hand): the old "id change" still counts, an exit of a car he was tracked in never does
+			if heat > 0.0 and swap and watchers == 0 and _clock >= _disguise_ready:
+				_disguise_t = DISGUISE_TIME
+				_disguise_ready = _clock + DISGUISE_COOLDOWN
+				_seen_veh = id
+			if id != 0:
+				_last_in = id
+			_veh_id = id
+		return
 	if id != _veh_id:
 		if heat > 0.0:
 			_disguise_t = DISGUISE_TIME

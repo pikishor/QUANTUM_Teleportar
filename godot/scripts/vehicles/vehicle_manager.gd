@@ -95,6 +95,21 @@ func cap() -> int:
 
 var _fixed_n := 0                    ## live vehicles that wear the `fixed` meta (waiting on a fixed place, or called in and not yet driven)
 
+## w137-vehicles (docs/sprint/audit_w137/vehicles.md, the verified vehicle audit): the hero's own ride is never streamed away, ENTER is one decision (UseRouter) that prefers his own
+## car and never promotes a street car from the HUD's poll, CALL CAR works on the hills, hunters spawn on the highways, aircraft hit what they fly into. W137V_OLD=1 = the wave 136 code
+## (the fail-first runs of tests/test_w137_vehicles_*.gd).
+static var W137 := OS.get_environment("W137V_OLD") != "1"
+const RIDE_KEEP := 600.0             ## m: the hero's last ride stays in the world while he is closer than this (it is streamed away like any car beyond it)
+var ride: Vehicle                    ## the vehicle the hero drove last (w137: never streamed away, recycled for a slot or trimmed while he is within RIDE_KEEP)
+
+
+## w137 #1: the hero's last ride and his garage car are his: no streaming pass, slot hunt or trim takes them while he is within RIDE_KEEP.
+func is_ride(v: Vehicle) -> bool:
+	if not W137 or not is_instance_valid(v) or not (v == ride or v.garage_car):
+		return false
+	var ppos := _player_pos()
+	return not ppos.is_finite() or _dist(v, ppos) < RIDE_KEEP
+
 
 ## A fixed or called-in vehicle becomes an ordinary one (the hero took it, or it is released): inside the cap and streamed like any car from now on.
 func _unfix(v: Vehicle) -> void:
@@ -146,7 +161,143 @@ const HUSK_SMOULDER := 6.0                  ## s a husk smoulders after its flam
 
 ## The car the hero can take from `pos`: the nearest within the old 4.2 m (middle to middle) or whose hull edge is within VehicleSpecs.ENTER_REACH (a long bus or truck is
 ## taken at its flank), a moving car adds ENTER_MOVING per m/s so a hijack on the run works. Null when none.
+## w137 #1 / #5 / #11: the ACTION of ENTER (a tap): the car reach_query picks, a street car of the near / highway / kerb layers promoted to a real one only now (the HUD's poll used to promote the
+## passing cars, which took free slots and streamed the hero's own parked aircraft away). W137V_OLD=1: the wave 136 search (promotes everything in reach, no preference for his own car).
 func reach_car(pos: Vector3) -> Vehicle:
+	if not W137:
+		return _reach_car_old(pos)
+	var q := reach_query(pos)
+	if q.is_empty():
+		return null
+	if q["car"] != null:
+		return q["car"] as Vehicle
+	_ride_gives_way()
+	match StringName(q["src"]):
+		&"near":
+			return NearTraffic.instance.promote(int(q["i"])) if NearTraffic.instance != null else null
+		&"road":
+			return RoadTraffic.instance.promote(int(q["i"])) if RoadTraffic.instance != null else null
+		&"parked":
+			return ParkedCars.instance.promote(int(q["i"])) if ParkedCars.instance != null else null
+	return null
+
+
+var ride_gave_way := 0               ## times the hero's parked ride or garage car gave its slot to the street car he pressed ENTER at (tests)
+
+
+## w137 #1 / #11 (checker): the hero pressed ENTER at a street car and every slot of the car cap is held by vehicles no slot hunt may take (the starter, his parked ride, his garage
+## car, a mission's car: on LOW+ the cap is 2, the starter and the ride fill it). The press must not do nothing under a button that says ENTER: the farthest of his own parked
+## vehicles gives its slot to the car he is taking, which becomes his ride (as in wave 136, where any car could go). Police spawns and the streaming still never take the ride.
+func _ride_gives_way() -> void:
+	if list.size() < cap():
+		return
+	var far: Vehicle = null
+	var far_d := -1.0
+	var ppos := _player_pos()
+	for v in list:
+		if v == starter or v.driver_is_player or v.patrol or v.has_meta(&"hold"):
+			continue
+		if not is_ride(v):
+			return                                   # an ordinary car is there for _free_slot to take
+		var d := _dist(v, ppos) if ppos.is_finite() else 0.0
+		if d > far_d:
+			far_d = d
+			far = v
+	if far != null:
+		_release(far)
+		ride_gave_way += 1
+
+
+var reach_blocked := false           ## (reach_query) a car is in reach but the hero stands 2 m or more over it (a bus roof, a ledge): ENTER is not offered, the hint says GET DOWN TO ENTER
+const OWN_BONUS := 3.0               ## m taken off the score of the hero's own ride, the starter, his garage car, a called-in or fixed vehicle and a mission's ride
+const MOVING_PENALTY := 1.0          ## m added for a car that rolls by (a parked one wins over a passing one at the same distance: no accidental HIJACK star)
+const FACING_BONUS := 0.4            ## m taken off for the car straight in front of the hero
+
+
+## w137 #5 / #11: the car ENTER would take from `pos`, decided WITHOUT promoting anything (the HUD asks it several times a second): {} when none, else
+## {"car": the real Vehicle or null, "src": &"real" / &"near" / &"road" / &"parked", "i": the layer's index, "kind", "ai": a driver sits in it, "edge": m to its hull, "score"}.
+## The hero's own car wins (OWN_BONUS), a standing car wins over a passing one (MOVING_PENALTY), then the one he faces; a car 2 m or more under his feet (he stands on a roof over it) is
+## never offered (toggle_enter_exit refused it while the button said ENTER) and sets reach_blocked.
+func reach_query(pos: Vector3) -> Dictionary:
+	reach_blocked = false
+	if Vehicle.SEAL_ON and InteriorGameplay.active:
+		return {}
+	if TowerLift.instance != null and not is_instance_valid(driven) and TowerLift.instance.use_prompt() != "":
+		return {}
+	var p := Game.player
+	var yaw := float(p.get(&"yaw")) if is_instance_valid(p) and p.get(&"yaw") != null else 0.0
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	var best := {}
+	var best_s := INF
+	for c in list:
+		if c.dead or not c.active or c.wreck or c.sunk or c.driver_is_player:
+			continue
+		var dy := pos.y - c.global_position.y
+		if absf(dy) > 6.0:
+			continue
+		var flat := Vector2(c.global_position.x - pos.x, c.global_position.z - pos.z).length()
+		var edge := c.edge_distance(pos)
+		var reach := VehicleSpecs.ENTER_REACH + minf(absf(c.speed) * VehicleSpecs.ENTER_MOVING, VehicleSpecs.ENTER_MOVING_MAX)
+		if not (edge <= reach or flat <= 4.2):
+			continue
+		if dy >= 2.0 and c.craft == null:
+			reach_blocked = true
+			continue
+		var score := minf(edge, flat - 2.0)
+		var own := c == ride or c == starter or c.garage_car
+		if own or (ArmourSites.pick_on and (c.has_meta(&"called") or c.has_meta(&"fixed") or c.has_meta(&"spawned") or c.has_meta(&"mission_ride"))):
+			score -= OWN_BONUS
+		score += _reach_bias(Vector2(c.global_position.x - pos.x, c.global_position.z - pos.z), c.speed, fwd)
+		if score < best_s:
+			best_s = score
+			best = {"car": c, "src": &"real", "i": -1, "kind": c.kind, "ai": c.ai or c.chasing or c.path_road >= 0, "edge": edge, "score": score}
+	if not is_instance_valid(driven):
+		var r := VehicleSpecs.ENTER_REACH + 0.6
+		var nt := NearTraffic.instance
+		if nt != null:
+			var i := nt.car_near(pos, r)
+			if i >= 0:
+				var q := nt.car_position(i)
+				best_s = _reach_layer(best, best_s, &"near", i, NearTraffic.KINDS[nt._kind[i]], nt.near_d, q, nt._spd[i], pos, fwd, true)
+		var rt := RoadTraffic.instance
+		if rt != null:
+			var i := rt.car_near(pos, r)
+			if i >= 0:
+				best_s = _reach_layer(best, best_s, &"road", i, NearTraffic.KINDS[rt._kind[i]], rt.near_d, Vector3(rt._pos[i].x, rt._y[i], rt._pos[i].y), rt._spd[i], pos, fwd, true)
+		var pc := ParkedCars.instance
+		if pc != null:
+			var i := pc.car_near(pos, r)
+			if i >= 0:
+				best_s = _reach_layer(best, best_s, &"parked", i, NearTraffic.KINDS[pc._kind[i]], pc.near_d, Vector3(pc._x[i], float(pc._y_site.get(i, 0.0)), pc._z[i]), 0.0, pos, fwd, false)
+	return best
+
+
+## The score terms every candidate shares: a car that rolls by loses to a standing one, the car in front of the hero wins a tie.
+static func _reach_bias(to: Vector2, speed: float, fwd: Vector2) -> float:
+	var s := MOVING_PENALTY if absf(speed) > 1.5 else 0.0
+	if to.length_squared() > 1e-4:
+		s -= FACING_BONUS * clampf(to.normalized().dot(fwd), 0.0, 1.0)
+	return s
+
+
+## One candidate of a street layer (near / highway / kerb car) for reach_query; writes `best` in place when it wins and returns the best score.
+func _reach_layer(best: Dictionary, best_s: float, src: StringName, i: int, kind: StringName, edge: float, at: Vector3, spd: float, pos: Vector3, fwd: Vector2, driver: bool) -> float:
+	var dy := pos.y - at.y
+	if absf(dy) > 6.0:
+		return best_s
+	if dy >= 2.0:
+		reach_blocked = true
+		return best_s
+	var score := edge + _reach_bias(Vector2(at.x - pos.x, at.z - pos.z), spd, fwd)
+	if score >= best_s:
+		return best_s
+	best.clear()
+	best.merge({"car": null, "src": src, "i": i, "kind": kind, "ai": driver, "edge": edge, "score": score})
+	return score
+
+
+## The wave 136 search (W137V_OLD=1): promotes every street car in reach, then takes the nearest real car.
+func _reach_car_old(pos: Vector3) -> Vehicle:
 	var best: Vehicle = null
 	var best_d := INF
 	if Vehicle.SEAL_ON and InteriorGameplay.active:
@@ -184,12 +335,25 @@ func toggle_enter_exit() -> bool:
 		return false
 	if driven != null or p.get(&"vehicle") != null:
 		if driven != null and not VehicleCraft.can_exit(driven):
+			if W137 and VehicleCraft.can_bail(driven):
+				bail_out()                       # w137 #19: EXIT in the air is a bail-out (the hero drops clear and can FLY / glide)
+				return true
 			Game.say("LAND TO GET OUT", 1.4)
 			return true
 		exit_vehicle()
 		return true
 	if p.has_method(&"is_dead") and p.call(&"is_dead"):
 		return false
+	if W137:                                 # w137 #4 / #11 / #12: ONE decision per press (UseRouter): a door, a ride, a lift or this car, never two of them
+		if UseRouter.target() != &"car":
+			if reach_blocked and UseRouter.target() == &"":
+				Game.say("GET DOWN TO ENTER", 1.2)
+			return false
+		var rc := reach_car(p.global_position)
+		if rc == null:
+			return false
+		enter(rc)
+		return true
 	if not InteriorGameplay.active and InteriorGameplay.prompt.begins_with("ENTER"):
 		return false                         # a door's ENTER prompt is up (no real car is near it, or the prompt would be empty): USE takes the door, not the kerb car beside it (the interior test bot boarded the parked van next to a shop door and every door after it said LEAVE THE VEHICLE)
 	var car := reach_car(p.global_position)
@@ -218,6 +382,8 @@ func enter(car: Vehicle) -> void:
 	car.driver_is_player = true
 	driven = car
 	_unfix(car)
+	if W137:
+		ride = car                                       # w137 #1: his ride from now on (kept while he is within RIDE_KEEP, see is_ride)
 	var side_in := 1.0 if (p.global_position - car.global_position).dot(car.right()) >= 0.0 else -1.0
 	p.set(&"vehicle", car)
 	car.on_enter()
@@ -260,6 +426,41 @@ func exit_vehicle() -> void:
 			(p as CharacterBody3D).velocity = car.forward() * signf(car.speed) * minf(exit_speed * 0.5, 9.0)
 		if not car.dead and exit_speed > VehicleSpecs.EXIT_SAFE_SPEED and p.has_method(&"damage"):
 			p.call(&"damage", (exit_speed - VehicleSpecs.EXIT_SAFE_SPEED) * VehicleSpecs.EXIT_HURT)      # bailing out of a fast car hurts
+
+
+var bailouts := 0                    ## w137 #19: bail-outs from a flying aircraft so far (tests)
+
+
+## w137 #19: the hero jumps out of the aircraft he flies (EXIT in the air, or the machine is about to blow up): he drops clear below and beside it with its speed, falling (the FLY button
+## shows in the air: the snake glide), and the machine flies on unmanned and comes down. A car that blows up throws him clear the same way (Vehicle.explode).
+func bail_out() -> void:
+	var p := Game.player as CharacterBody3D
+	var car := driven
+	if car == null and is_instance_valid(p):
+		car = p.get(&"vehicle") as Vehicle
+	if car == null or not is_instance_valid(p):
+		return
+	driven = null
+	car.driver_is_player = false
+	car.steer_in = 0.0
+	car.braking = false
+	car.on_exit()
+	AirDraws.own(car.visual, false)
+	var side := car.right() * (float(car.spec.get("wid", 2.0)) * 0.5 + 2.4)
+	var at := car.global_position + side + Vector3(0.0, -1.0, 0.0)
+	var gy := AircraftFlight.ground_y_at(at.x, at.z, 0.0) if car.craft != null else TerrainHeight.drive_height_at(at.x, at.z, at.y)
+	at.y = maxf(at.y, gy + 0.3)
+	p.set(&"vehicle", null)
+	p.global_position = at                                 # not teleport_to: that snaps him to the ground
+	var cv := car.vel
+	if car.craft != null:
+		cv.y = car.craft.vy
+	p.velocity = Vector3(cv.x * 0.6, minf(cv.y, 0.0) * 0.5 - 1.0, cv.z * 0.6) + side.normalized() * 3.0
+	if p.get(&"camera_rig") != null:
+		(p.get(&"camera_rig") as Object).call(&"snap")
+	bailouts += 1
+	Sfx.play(&"pickup")
+	Game.say("BAILED OUT  FLY TO GLIDE" if car.is_aloft() else "BAILED OUT", 1.8)
 
 
 ## A horn (`&"horn"`), gunshot (`&"gun"`) or crash (`&"crash"`) at `pos`: traffic reacts (Vehicle.hear). Returns how many cars reacted.
@@ -424,6 +625,7 @@ func _reset_all() -> void:
 	if is_instance_valid(p) and p.get(&"vehicle") is Vehicle:
 		p.set(&"vehicle", null)
 	driven = null
+	ride = null
 	for v in list.duplicate():
 		_release(v)
 	_clear_wrecks()
@@ -471,6 +673,8 @@ func on_destroyed(v: Vehicle) -> void:
 		driven = null
 	if v == starter:
 		starter = null
+	if v == ride:
+		ride = null
 	list.erase(v)
 	v.is_starter = false
 	if v.has_meta(&"spawn_id"):                              # a roster vehicle of a fixed point: that point is empty for a while
@@ -535,6 +739,8 @@ func _sanity() -> void:
 
 
 func _release(v: Vehicle) -> void:
+	if v == ride:
+		ride = null
 	if v.has_meta(&"spawn_id"):
 		v.remove_meta(&"spawn_id")
 	list.erase(v)
@@ -626,7 +832,7 @@ func summon_garage() -> Vehicle:
 	var g := get_garage()
 	if not is_instance_valid(p) or not Game.is_playing() or not g.has_car() or driven != null or p.get(&"vehicle") != null:
 		return null
-	if InteriorGameplay.active or p.global_position.y >= 2.0:
+	if InteriorGameplay.active or _above_ground(p.global_position) >= 2.0:
 		Game.say("CALL CAR NEEDS OPEN STREET", 1.4)
 		return null
 	if _clock < _summon_ready:
@@ -643,11 +849,11 @@ func summon_garage() -> Vehicle:
 		if list.size() >= cap():
 			_release_farthest(p.global_position)
 		car = _acquire(g.kind)
-		car.activate(pos, yaw)
+		car.activate(Vector3(pos.x, p.global_position.y, pos.z) if W137 else pos, yaw)
 		car.apply_garage(g)
 		list.append(car)
 	else:
-		car.global_position = Vector3(pos.x, 0.0, pos.z)
+		car.global_position = Vector3(pos.x, _summon_y(car, pos, p.global_position.y), pos.z)
 		car.rotation = Vector3(0.0, yaw, 0.0)
 		car.heading = yaw
 		car._heading_set = yaw
@@ -672,7 +878,7 @@ func summon_hoverbike() -> Vehicle:
 	var p := Game.player
 	if not is_instance_valid(p) or not Game.is_playing() or driven != null or p.get(&"vehicle") != null:
 		return null
-	if InteriorGameplay.active or p.global_position.y >= 2.0:
+	if InteriorGameplay.active or _above_ground(p.global_position) >= 2.0:
 		Game.say("HOVER-BIKE NEEDS OPEN STREET", 1.4)
 		return null
 	if _clock < _bike_ready:
@@ -694,10 +900,10 @@ func summon_hoverbike() -> Vehicle:
 		if list.size() >= cap():
 			_release_farthest(p.global_position)
 		car = _acquire(&"hoverbike")
-		car.activate(Vector3(pos.x, 0.0, pos.z), yaw)
+		car.activate(Vector3(pos.x, p.global_position.y if W137 else 0.0, pos.z), yaw)
 		list.append(car)
 	else:
-		car.global_position = Vector3(pos.x, 0.0, pos.z)
+		car.global_position = Vector3(pos.x, _summon_y(car, pos, p.global_position.y), pos.z)
 		car.rotation = Vector3(0.0, yaw, 0.0)
 		car.heading = yaw
 		car._heading_set = yaw
@@ -705,18 +911,33 @@ func summon_hoverbike() -> Vehicle:
 		car.speed = 0.0
 		car.ai = false
 	car.update_lod(0.0)
-	FX.burst(Vector3(pos.x, 0.8, pos.z), Color(0.35, 0.95, 1.0), 14, 4.0, 0.5, 0.0)
+	FX.burst(Vector3(pos.x, car.global_position.y + 0.8, pos.z), Color(0.35, 0.95, 1.0), 14, 4.0, 0.5, 0.0)
 	Sfx.play_at(&"blink", pos, -6.0)
 	_bike_ready = _clock + HOVERBIKE_COOLDOWN
 	Game.say("HOVER-BIKE INBOUND", 1.4)
 	return car
 
 
+## w137 #2: how high `pos` stands over the ground under it (the city plateau, the terrain or a bridge deck outside it). CALL CAR used to test the absolute height
+## (y >= 2): outside the city the land is higher than 2 m almost everywhere and the call was refused on every hill ("NEEDS OPEN STREET").
+static func _above_ground(pos: Vector3) -> float:
+	if not W137:
+		return pos.y
+	return pos.y - Vehicle._spawn_y(pos)
+
+
+## w137 #2: the height a summoned vehicle that is already in the world is put at (it was y 0: under the terrain outside the city).
+static func _summon_y(car: Vehicle, pos: Vector3, hint_y: float) -> float:
+	if not W137:
+		return 0.0
+	return car.base_y + Vehicle._spawn_y(Vector3(pos.x, hint_y, pos.z))
+
+
 func _release_farthest(from: Vector3) -> void:
 	var far: Vehicle = null
 	var best := -1.0
 	for v in list:
-		if v == driven or v.driver_is_player or v.garage_car or (release_in_cap and (outside_cap(v) or v.has_meta(&"hold"))):
+		if v == driven or v.driver_is_player or v.garage_car or is_ride(v) or (release_in_cap and (outside_cap(v) or v.has_meta(&"hold"))):
 			continue
 		var d := _dist(v, from)
 		if d > best:
@@ -824,6 +1045,8 @@ func _sync_driver() -> void:
 			Game.add_heat(VehicleSpecs.CARJACK_HEAT)
 		v.driver_is_player = true
 		driven = v
+		if W137:
+			ride = v
 
 
 ## Hull-to-hull contacts between the live cars (oriented boxes of the real sizes, separating-axis test) wherever at least one car is not following its lane: the driven car, a knocked
@@ -846,7 +1069,10 @@ func _collide_all() -> void:
 			if not is_instance_valid(b) or b.dead or not b.active or b.dead or a.dead or not a.active:
 				continue
 			if a.is_aloft() or b.is_aloft():                    # an aircraft overhead touches nothing on the street
-				continue
+				if not W137 or a.has_meta(&"air_puppet") or b.has_meta(&"air_puppet") or not hulls_meet_y(a, b):
+					continue                                    # w137 #17: a low aircraft hits the bus it flies into (its hull's height span meets the other's); only a mission's puppet passes
+				if (a.cls == &"heli" or a.cls == &"plane") and (b.cls == &"heli" or b.cls == &"plane"):
+					continue                                    # (checker) ... but not another AIRCRAFT: a plane's box is its wing span by its tail height, mostly air (a helicopter lifting off the HELI LINE beside a parked airliner hung in that box 11 m up: tests/test_helis_w125.gd); two aircraft meet on the ground only, as before
 			var reach := (float(a.spec["len"]) + float(b.spec["len"])) * 0.5 + 0.4
 			var dx := a.global_position.x - b.global_position.x
 			var dz := a.global_position.z - b.global_position.z
@@ -897,9 +1123,9 @@ func _separate_lane_cars(a: Vehicle, b: Vehicle) -> void:
 	if a.lane_ovl > LANE_OVERLAP_KILL or b.lane_ovl > LANE_OVERLAP_KILL:
 		var ppos := _player_pos()
 		var out := a if (not ppos.is_finite() or _dist(a, ppos) >= _dist(b, ppos)) else b
-		if out == starter or out.driver_is_player or out.has_meta(&"hold") or out.garage_car:
+		if out == starter or out.driver_is_player or out.has_meta(&"hold") or out.garage_car or is_ride(out):
 			out = b if out == a else a
-		if out != starter and not out.driver_is_player and not out.has_meta(&"hold"):
+		if out != starter and not out.driver_is_player and not out.has_meta(&"hold") and not is_ride(out):
 			_release(out)
 		a.lane_ovl = 0.0
 		b.lane_ovl = 0.0
@@ -1046,7 +1272,7 @@ func _stream() -> void:
 	var i := list.size() - 1
 	while i >= 0:
 		var v := list[i]
-		if v != starter and not v.driver_is_player and not v.has_meta(&"hold") and not (v.patrol and v.chasing) and _dist(v, ppos) > VehicleSpecs.DESPAWN_RADIUS:
+		if v != starter and not v.driver_is_player and not v.has_meta(&"hold") and not (v.patrol and v.chasing) and not is_ride(v) and _dist(v, ppos) > VehicleSpecs.DESPAWN_RADIUS:
 			_release(v)
 		i -= 1
 	_trim_to_cap()
@@ -1244,11 +1470,25 @@ func lay_spikes_ahead() -> Node3D:
 	var f := driven.forward()
 	f.y = 0.0
 	var at := driven.global_position + f.normalized() * VehicleSpecs.SPIKE_AHEAD
+	var outside := absf(at.x) > CityLayout.HALF or absf(at.z) > CityLayout.HALF
+	if W137 and outside:                                                 # w137 #9: in the open world the strip lies across the car's own lane of the road it drives, at the road's height
+		var rn := RoadLanes.nearest(at.x, at.z)
+		if int(rn[0]) >= 0 and float(rn[2]) < 14.0:
+			var sm := RoadLanes.sample(int(rn[0]), float(rn[1]))
+			var tan := Vector2(sm[2], sm[3])
+			var dir := 1 if tan.dot(Vector2(f.x, f.z)) >= 0.0 else -1
+			var lp: Array = RoadLanes.lane_point(int(rn[0]), float(rn[1]), dir)
+			var q: Vector2 = lp[0]
+			var lf: Vector2 = lp[1]
+			return spikes.lay(Vector3(q.x, float(lp[2]), q.y), Vector3(lf.x, 0.0, lf.y))
+		at.y = TerrainHeight.drive_height_at(at.x, at.z, driven.global_position.y)
+		return spikes.lay(at, Vector3(f.x, 0.0, f.z).normalized())
 	var axis := 0 if absf(f.x) > absf(f.z) else 1                      # travelling along x: the road centre line is z = road_center(...)
 	if axis == 0:
 		at.z = VehicleSpecs.road_center(VehicleSpecs.road_index(at.z))
 	else:
 		at.x = VehicleSpecs.road_center(VehicleSpecs.road_index(at.x))
+	at.y = 0.0
 	return spikes.lay(at, Vector3(f.x, 0.0, f.z).normalized())
 
 
@@ -1276,7 +1516,7 @@ func spawn_cop() -> Vehicle:
 
 ## A road spot for a hunting car (police interceptor, patrol vehicle): w130-hunters, never where the camera sees it (Hunters.in_view; up to 5 tries). W130H_OLD=1: the first spot found.
 func _hunter_spot(ppos: Vector3, rmin: float, rmax: float, kind: StringName) -> Array:
-	var spot := _find_spot(ppos, false, rmin, rmax, kind, false)
+	var spot := _hunter_try(ppos, rmin, rmax, kind)
 	if not Hunters.on:
 		return spot
 	var tries := 0
@@ -1285,8 +1525,57 @@ func _hunter_spot(ppos: Vector3, rmin: float, rmax: float, kind: StringName) -> 
 		tries += 1
 		if tries >= 5:
 			return []
-		spot = _find_spot(ppos, false, rmin, rmax, kind, false)
+		spot = _hunter_try(ppos, rmin, rmax, kind)
 	return spot
+
+
+## One spot for a hunter: the city grid in the city; w137 #9: on the highways and tracks of the open world (RoadLanes, the lanes the road traffic drives) outside it, where the city
+## grid had none (no pursuit car came after a hero on the north highway at five stars). W137V_OLD=1: the city grid only.
+func _hunter_try(ppos: Vector3, rmin: float, rmax: float, kind: StringName) -> Array:
+	var outside := absf(ppos.x) > CityLayout.HALF - 40.0 or absf(ppos.z) > CityLayout.HALF - 40.0
+	if W137 and outside:
+		var ls := _lane_spot(ppos, rmin, rmax, kind)
+		if not ls.is_empty() or absf(ppos.x) > CityLayout.HALF + rmax or absf(ppos.z) > CityLayout.HALF + rmax:
+			return ls
+	return _find_spot(ppos, false, rmin, rmax, kind, false)
+
+
+var _lane_rng := RandomNumberGenerator.new()
+
+
+## w137 #9: a free lane point of the open-world roads `rmin`..`rmax` from `ppos`, the car heading along the lane towards the hero: [pos, -1, dir, 0, heading] or [].
+func _lane_spot(ppos: Vector3, rmin: float, rmax: float, kind: StringName) -> Array:
+	RoadLanes.ensure()
+	if RoadLanes.roads.is_empty():
+		return []
+	var spec: Dictionary = VehicleSpecs.SPECS.get(kind, VehicleSpecs.SPECS[&"sedan"])
+	for attempt in 8:
+		var pick := RoadLanes.random_near(Vector2(ppos.x, ppos.z), rmin, rmax, _lane_rng)
+		if pick.x < 0:
+			return []
+		var road: Dictionary = RoadLanes.roads[pick.x]
+		var s := (road["cum"] as PackedFloat32Array)[pick.y]
+		if s < 12.0 or s > float(road["len"]) - 12.0:
+			continue
+		var dir := 1
+		var a: Array = RoadLanes.lane_point(pick.x, s + 6.0, 1)
+		var b: Array = RoadLanes.lane_point(pick.x, s - 6.0, 1)
+		if (b[0] as Vector2).distance_to(Vector2(ppos.x, ppos.z)) < (a[0] as Vector2).distance_to(Vector2(ppos.x, ppos.z)):
+			dir = -1                                                           # the lane that runs towards the hero
+		var lp: Array = RoadLanes.lane_point(pick.x, s, dir)
+		var q: Vector2 = lp[0]
+		var f: Vector2 = lp[1]
+		if absf(q.x) < CityLayout.HALF and absf(q.y) < CityLayout.HALF:
+			continue                                                           # inside the city: the grid's
+		var pos := Vector3(q.x, float(lp[2]), q.y)
+		if TerrainHeight.depth_at(q.x, q.y) > 0.6 and not Bridges.on_deck(q.x, q.y, pos.y):
+			continue
+		if not _spot_free(pos, 10.0):
+			continue
+		if not TrafficField.clear(q.x, q.y, f.x, f.y, float(spec["len"]) * 0.5, float(spec["wid"]) * 0.5, 1.0):
+			continue
+		return [pos, -1, dir, 0.0, atan2(-f.x, -f.y)]
+	return []
 
 
 ## Place one chasing patrol vehicle (null when no free road spot or no slot could be made).
@@ -1315,7 +1604,7 @@ func _free_slot() -> bool:
 	var far: Vehicle = null
 	var far_d := -1.0
 	for v in list:
-		if v == starter or v.driver_is_player or v.patrol or v.has_meta(&"hold"):
+		if v == starter or v.driver_is_player or v.patrol or v.has_meta(&"hold") or is_ride(v):
 			continue
 		var d := _dist(v, ppos) if ppos.is_finite() else 0.0
 		if d > far_d:
@@ -1333,7 +1622,7 @@ func _trim_to_cap() -> void:
 		var far: Vehicle = null
 		var far_d := -1.0
 		for v in list:
-			if v == starter or v.driver_is_player or v.has_meta(&"hold") or (v.patrol and v.chasing):       # a mission's target car (Contracts) is never recycled, nor a chasing patrol
+			if v == starter or v.driver_is_player or v.has_meta(&"hold") or (v.patrol and v.chasing) or is_ride(v):       # a mission's target car (Contracts) is never recycled, nor a chasing patrol, nor the hero's own ride (w137)
 				continue
 			var d := _dist(v, ppos) if ppos.is_finite() else 0.0
 			if d > far_d:
@@ -1475,6 +1764,24 @@ func _exit_clear(car: Vehicle, p: Vector3) -> bool:
 	return space.intersect_shape(sq, 1).is_empty()
 
 
+## w137 #21: the nearest dry spot within a few metres of a boat's hull (ahead of the bow first: a beached boat points at the shore), on ground that is not a cliff. INF when none.
+func _beach_exit(car: Vehicle) -> Vector3:
+	var base := car.global_position
+	var f := car.forward()
+	var r := car.right()
+	var half := float(car.spec["len"]) * 0.5
+	var side := float(car.spec["wid"]) * 0.5 + 1.0
+	for off: Vector3 in [f * (half + 1.0), r * side + f * (half * 0.6), -r * side + f * (half * 0.6), r * side, -r * side, f * (half + 2.5), r * (side + 1.5), -r * (side + 1.5)]:
+		var p := base + off
+		if TerrainHeight.depth_at(p.x, p.z) > 0.0 or FloodZone.contains(p.x, p.z, 0.0):
+			continue
+		var gy := TerrainHeight.drive_height_at(p.x, p.z, base.y)
+		if absf(gy - base.y) > 2.5:
+			continue                                                                   # a bank higher than a step
+		return Vector3(p.x, gy + 0.1, p.z)
+	return Vector3.INF
+
+
 ## Where the player stands after getting out: the first free side of the car (right, left, behind, ahead).
 func _exit_point(car: Vehicle) -> Vector3:
 	var base := car.global_position
@@ -1505,10 +1812,16 @@ func _exit_point(car: Vehicle) -> Vector3:
 		var dock := Harbour.exit_point(base)
 		if dock.is_finite():
 			return dock
+		if W137:
+			var land := _beach_exit(car)
+			if land.is_finite():
+				return land                                                            # w137 #21: a boat on the beach: out onto the dry sand, not into the water
 		var wy := WaterWorld.surface_y(best.x, best.z)
 		if wy != TerrainHeight.NO_WATER:
 			return Vector3(best.x, wy + 0.25, best.z)
 	var gy := TerrainHeight.drive_height_at(best.x, best.z, car.global_position.y) if (absf(best.x) > TerrainHeight.CITY_HALF or absf(best.z) > TerrainHeight.CITY_HALF) else 0.0
+	if W137 and gy == 0.0 and car.is_inside_tree() and Vehicle.near_drivable(best, 1.0):
+		gy = Vehicle.city_floor_at(car.get_world_3d().direct_space_state, best.x, best.z, car.global_position.y + 1.5)      # w137 #20: out onto the raised plaza the car stands on
 	return Vector3(best.x, (gy + 0.1) if car.craft == null or car.cls == &"boat" or car.cls == &"tank" else car.global_position.y + 0.1, best.z)
 
 
