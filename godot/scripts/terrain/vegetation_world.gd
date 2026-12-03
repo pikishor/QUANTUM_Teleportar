@@ -308,7 +308,7 @@ func _ahead() -> Vector2:
 		var ts := tt
 		if spd < START_V:                                                        # at rest or pulling away: PREFETCH at least the stretch a start covers, along the way it faces / moves
 			along = maxf(along, START_ACC_CAR if _in_vehicle() else START_ACC_FOOT)
-			if not START_OLD:
+			if not START_OLD and _in_vehicle():                                 # a car only: on foot the start is slow and short (and the MED forest triangle budget of test_outskirts_sites has no room)
 				ts = maxf(tt, START_T)                                           # w136-ci: the refill a start sets off is the slow one (see START_T)
 		if along > 0.5 and dirn != Vector2.ZERO:
 			a += dirn * 0.5 * minf(along, ACC_MAX) * ts * ts
@@ -318,7 +318,7 @@ func _ahead() -> Vector2:
 ## w136-ci: the start prefetch was sized by the refill lag of the hero standing still (0.05-0.3 s, so LOOK_S = 2 s: 12 m for a car), but the refill a start sets off is the
 ## slowest of all (new cells all along the way: 1.6 s on the CI runner): the car pulled out of the prefetched stretch before it landed and shrubs and grass 20-45 m ahead
 ## dissolved in from nothing (test_popin_forest_w134_b "driving", the same fern on both CI attempts of run 46948295741). At rest the prefetch now covers a START_T s start
-## (19 m for a car, 6 m on foot). A fixed time, not the measured lag: a lag-sized prefetch makes a bigger refill, a longer lag and so on (tried: 3-4 s refills).
+## (19 m) when the hero is in a vehicle. A fixed time, not the measured lag: a lag-sized prefetch makes a bigger refill, a longer lag and so on (tried: 3-4 s refills).
 ## On the move nothing changes. `W136V_OLD=1` = off.
 const START_T := 2.5
 static var START_OLD := OS.get_environment("W136V_OLD") == "1"
