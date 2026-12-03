@@ -84,13 +84,31 @@ func _exit_tree() -> void:
 ## `rain` drives the streaks, splashes, lens droplets, haze and the rain-dependent materials; `wetness` is how soaked and
 ## reflective the world looks (the ground shader reads it), so wet streets can stay shiny after the rain stops.
 func set_weather(rain: float, wetness: float, instant := false) -> void:
-	rain_target = clampf(rain, 0.0, 1.0)
+	rain_out = clampf(rain, 0.0, 1.0)
+	rain_target = 0.0 if indoor else rain_out          # w137-world: inside a USE room the weather goes on outside, the room stays dry
 	wetness_target = clampf(wetness, 0.0, 1.0)
 	if instant:
 		rain_now = rain_target
 		wetness_now = wetness_target
 		_globals_dirty = true
 		_push_weather()
+
+
+## w137-world: the hero is inside a USE room (InteriorGameplay, a room 1 km from the street under its own ceiling). While on, the rain value is 0 whatever the Weather cycle
+## sets (it rained indoors after the first state change, and the Sfx rain bed came back); `rain_out` keeps the weather outside, and leaving puts THAT back at once (the
+## pair stored at the door was written back before: a storm that began meanwhile stayed dry until the next state change).
+var indoor := false
+var rain_out := 0.0
+
+
+func set_indoor(v: bool) -> void:
+	if indoor == v:
+		return
+	indoor = v
+	rain_target = 0.0 if indoor else rain_out
+	rain_now = rain_target
+	_globals_dirty = true
+	_push_weather()
 
 
 ## 0 low, 1 medium, 2 high: scales the rain density, the splash count and which post effects exist. LOW draws no ground splashes

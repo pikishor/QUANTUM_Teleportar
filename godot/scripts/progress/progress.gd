@@ -682,7 +682,7 @@ func snapshot() -> Dictionary:
 		"version": SAVE_VERSION, "credits": credits, "levels": levels.duplicate(), "reputation": reputation, "sector": sector,
 		"weapons": WeaponDefs.unlocked.duplicate(), "weapon": WeaponDefs.last_used, "attachments": Attachments.to_save(), "bosses": bosses_cleared.duplicate(),
 		"best": maxi(best, Game.score), "tutorial_done": tutorial_done, "cine_seen": cine_seen.duplicate(), "ammo_type": ammo_type, "contracts_done": contracts_done, "contracts_failed": contracts_failed,
-		"unlocked": unlocked, "checkpoint": checkpoint.duplicate(), "weather": Weather.current,
+		"unlocked": unlocked, "checkpoint": checkpoint.duplicate(), "weather": Weather.current, "hour": DayNight.hour_now(),
 	}
 
 
@@ -805,6 +805,7 @@ func reset_progress() -> void:
 	ammo_type = 0
 	_save_pending = false
 	_fail_streak = 0
+	DayNight.restore_hour(DayNight.START_HOUR)              # w137-world: a wiped save starts at the first evening again
 	for f: String in [path, path + ".bak", path + ".tmp", path + ".bak.tmp", "user://map.cfg", "user://interiors.cfg", "user://activities.cfg"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
@@ -856,6 +857,8 @@ func save_file() -> bool:
 	cf.set_value("flags", "cine_seen", cs)
 	cf.set_value("weapons", "ammo_type", int(d["ammo_type"]))
 	cf.set_value("weather", "state", String(d["weather"]))
+	if WorldW137.fix("hour"):
+		cf.set_value("weather", "hour", float(d["hour"]))      # w137-world: the time of day is part of the save (every launch began at 21:00)
 	var names := PackedStringArray()
 	for id: StringName in WeaponDefs.unlocked:
 		names.append(String(id))
@@ -1103,6 +1106,9 @@ func load_file() -> bool:
 		var av: Variant = cf.get_value("arena", ak, 0)
 		if av is int and int(av) > 0:
 			arena[ak] = mini(int(av), 99999999)
+	var hv: Variant = cf.get_value("weather", "hour", -1.0)
+	if WorldW137.fix("hour") and (hv is float or hv is int) and is_finite(float(hv)) and float(hv) >= 0.0 and float(hv) <= 24.0:
+		DayNight.restore_hour(float(hv))
 	var ws := StringName(str(cf.get_value("weather", "state", "rain")))
 	if Weather.PRESETS.has(ws):
 		var wn: Weather = Game.atmosphere.get(&"weather") if is_instance_valid(Game.atmosphere) else null

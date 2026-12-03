@@ -90,6 +90,10 @@ static var _glow_tex: Texture2D
 var has_beacon := false
 var beacon_pos := Vector3.ZERO
 var beacon_left := 0.0
+var beacon_paid := 0.0              ## w137-world: the coherence the marker on the ground cost (given back when it is lost unused)
+var beacon_indoors := false         ## w137-world: the marker was set inside a USE room (InteriorGameplay): it is only good on the same side of the door
+var recharging_said := 0            ## w137-world: taps answered with TELEPORT RECHARGING (tests)
+var markers_lost := 0               ## w137-world: markers that ran out or were dropped at a door (tests)
 var clone: Node3D = null               ## the ghost while it exists (group "clone"), else null
 var clone_left := 0.0
 var _boost := 0.0                      ## the speed boost SUPERPOSITION gave (SUPER_SPEED x skill tree), to take it back exactly
@@ -188,7 +192,10 @@ func _physics_process_body(delta: float) -> void:
 	if has_beacon:
 		beacon_left -= delta
 		if beacon_left <= 0.0:
-			_remove_beacon()
+			if WorldW137.fix("marker"):
+				drop_marker("MARKER LOST · COHERENCE BACK")      # w137-world: an unused marker ate its cost and its cooldown without a word
+			else:
+				_remove_beacon()
 	if clone != null:
 		clone_left -= delta
 		if clone_left <= 0.0:
@@ -343,6 +350,10 @@ func blink() -> bool:
 	if has_beacon:
 		return teleport()
 	if cd_blink > 0.0:
+		if WorldW137.fix("marker"):                       # w137-world: a tap during the cooldown did nothing at all (no line, no sound)
+			Game.say("TELEPORT RECHARGING  %.1f S" % cd_blink, 0.9)
+			Sfx.play(&"ui_deny")
+			recharging_said += 1
 		return false
 	if _p.energy < HeroPower.cost(BLINK_COST) * SkillTree.cost_mult(&"teleport"):
 		Game.say("NOT ENOUGH COHERENCE", 1.0)
@@ -350,7 +361,10 @@ func blink() -> bool:
 	beacon_pos = _aim_floor_point()
 	has_beacon = true
 	beacon_left = BEACON_LIFE
+	beacon_indoors = InteriorGameplay.active
+	var e0: float = _p.energy
 	_p.energy -= HeroPower.cost(BLINK_COST) * SkillTree.cost_mult(&"teleport")
+	beacon_paid = e0 - float(_p.energy)
 	cd_blink = HeroPower.cd(BLINK_CD)
 	_show_beacon()
 	FX.burst(beacon_pos + Vector3(0.0, 0.5, 0.0), CYAN, _fx_count(14), 4.0, 0.5, 0.0)
@@ -378,6 +392,9 @@ func _aim_floor_point() -> Vector3:
 ## Second press: move the player onto the beacon and show Alice's bits and Bob's correction.
 func teleport() -> bool:
 	if not has_beacon or _p == null:
+		return false
+	if WorldW137.fix("marker") and beacon_indoors != InteriorGameplay.active:      # w137-world: a marker on the other side of a door (the room strip is 1 km from the street) is no destination
+		drop_marker("MARKER LOST · COHERENCE BACK")
 		return false
 	var from := _p.global_position + Vector3(0.0, 1.0, 0.0)
 	var dest := beacon_pos
@@ -435,6 +452,23 @@ static func fix_for(m0: int, m1: int) -> String:
 	if m0 == 1:
 		return "Z"
 	return "NOTHING"
+
+
+## w137-world: the marker on the ground is given up unused (it ran out, or a door closed between it and the hero): its coherence comes back, the cooldown ends, the
+## player is told. An aim in progress (held button) is cancelled too. Returns true when a marker was dropped.
+func drop_marker(line := "") -> bool:
+	cancel_aim()
+	if not has_beacon:
+		return false
+	_remove_beacon()
+	if _p != null:
+		_p.energy += beacon_paid
+	beacon_paid = 0.0
+	cd_blink = 0.0
+	markers_lost += 1
+	if line != "":
+		Game.say(line, 1.4)
+	return true
 
 
 func _remove_beacon() -> void:

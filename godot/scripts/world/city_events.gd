@@ -24,6 +24,13 @@ const MAX_ACTIVE := 2
 const SPAWN_INTERVAL := 25.0        ## seconds between scheduler attempts
 const KIND_COOLDOWN := 90.0         ## the same kind does not repeat inside this window
 const RIFT_GRAVITY := 0.35
+## w137-world (audit world.md 5, 6, 7, 12). W137W_OLD=1 = the wave 136 events.
+const RIFT_NEED := 6.0              ## seconds the hero must float inside a rift for its pay (it paid on time-out with the hero nowhere near)
+const REACH_DY := 2.5               ## a rescue / drop / rift counts only this close to the street in height (a roof or a tower floor 20 m above completed them)
+const HOW := {&"ambush": "TAKE THEM DOWN", &"race": "DRIVE TO THE START RING", &"rescue": "REACH THE HOSTAGE", &"drop": "GRAB THE CRATE", &"rift": "FLOAT INSIDE 6 S"}
+const WON := {&"ambush": "AMBUSH BEATEN", &"race": "RACE WON", &"rescue": "HOSTAGE FREED", &"drop": "DROP TAKEN", &"rift": "RIFT CHARTED"}
+const LOST := {&"ambush": "AMBUSH OVER · THEY GOT AWAY", &"race": "RACE LOST", &"rescue": "RESCUE FAILED · TOO LATE", &"drop": "DROP GONE · TOO LATE", &"rift": "RIFT CLOSED"}
+var closed := 0                     ## events that ended neither won nor lost (a rift nobody entered, a race nobody joined)
 
 var events: Array[Dictionary] = []
 var clock := 0.0
@@ -72,16 +79,35 @@ func tick(dt: float, player_pos: Vector3) -> void:
 		e["ttl"] = float(e["ttl"]) - dt
 		var inside := player_pos != Vector3.INF and _flat(player_pos, e["pos"]) <= float(DEF[e["kind"]]["radius"])
 		var k: StringName = e["kind"]
+		var w137 := WorldW137.fix("events")
+		if w137 and inside and absf(player_pos.y - float(e["pos"].y)) > REACH_DY:
+			inside = false                             # on a roof or a tower floor over the spot is not AT the spot
+		if w137 and k == &"rift" and inside:
+			e["in_t"] = float(e.get("in_t", 0.0)) + dt
+			if float(e["in_t"]) >= RIFT_NEED:
+				resolve(int(e["id"]), true)
+				continue
 		var st := Actors.step(e, dt, player_pos) if spawn_actors and player_pos != Vector3.INF else -1
 		if st >= 0:
 			resolve(int(e["id"]), st == 1 and (k != &"ambush" or CriticW130.event_hero_took_part(e["pos"], player_pos)))      # w130-critic: an ambush the hero was nowhere near (its foes went back to the pool) is no success: no heat, no pay
 		elif inside and (k == &"rescue" or k == &"drop"):
 			resolve(int(e["id"]), true)
 		elif float(e["ttl"]) <= 0.0:
-			resolve(int(e["id"]), k == &"rift")     # a rift simply closes; the rest expire as failures
-	if player_pos != Vector3.INF and clock >= next_spawn and CriticW130.city_event_may_spawn(player_pos):     # w130-critic: not while the hero is out of the city (they were clamped to the city's edge, 300 m off)
+			if w137 and (k == &"rift" or (k == &"race" and not Actors.race_started(e))):
+				resolve(int(e["id"]), false, true)     # w137-world: a rift the hero never floated in pays nothing; a race nobody joined is called off (neither won nor lost)
+			else:
+				resolve(int(e["id"]), k == &"rift")     # a rift simply closes; the rest expire as failures
+	if player_pos != Vector3.INF and clock >= next_spawn and CriticW130.city_event_may_spawn(player_pos) and may_schedule(player_pos):     # w130-critic: not while the hero is out of the city (they were clamped to the city's edge, 300 m off)
 		next_spawn = clock + SPAWN_INTERVAL
 		spawn_near(player_pos)
+
+
+## w137-world: the scheduler waits while the hero has a running objective (a story step, a contract, a board mission, a heist: an ambush of 3 aware men and 2 patrol
+## cars landed next to a mission fight, and its banner replaced the mission line) and while he is up on a floor of a walk-in tower (a street event 60 m below).
+func may_schedule(player_pos: Vector3) -> bool:
+	if not WorldW137.fix("events"):
+		return true
+	return not WorldW137.objective_active() and not TowerFloors.inside(player_pos)
 
 
 ## Scheduler step: pick a kind that is off cooldown and place it MIN_DIST..MAX_DIST from the player. Returns the event or {}.
@@ -118,11 +144,13 @@ func spawn_near(player_pos: Vector3, kind: StringName = &"") -> Dictionary:
 		Hunters.spawn_rejects += 1
 		if attempt == 5:
 			return {}
+	if WorldW137.fix("events") and (k == &"rescue" or k == &"drop"):
+		pos = sidewalk_spot(pos, axis, road, player_pos)      # w137-world: the hostage and the crate stood on the centre line of a road, in the traffic
 	var e := {"axis": axis, "road": road, "id": _next_id, "kind": k, "pos": pos, "ttl": float(DEF[k]["ttl"])}
 	_next_id += 1
 	_cool[k] = clock + KIND_COOLDOWN
 	events.append(e)
-	Game.say(String(DEF[k]["label"]))
+	Game.say(("%s · %s" % [DEF[k]["label"], HOW[k]]) if WorldW137.fix("events") else String(DEF[k]["label"]), 3.0 if WorldW137.fix("events") else 2.0)
 	if spawn_actors:
 		Actors.build(self, e)
 	spawned.emit(e)
@@ -130,7 +158,7 @@ func spawn_near(player_pos: Vector3, kind: StringName = &"") -> Dictionary:
 
 
 ## End an event: success pays credits and applies heat, failure only counts. Returns false for an unknown id.
-func resolve(id: int, success: bool) -> bool:
+func resolve(id: int, success: bool, neutral := false) -> bool:
 	for i in events.size():
 		if int(events[i]["id"]) == id:
 			var d: Dictionary = DEF[events[i]["kind"]]
@@ -138,7 +166,12 @@ func resolve(id: int, success: bool) -> bool:
 			events.remove_at(i)
 			Actors.finish(ev, success)
 			ended.emit(ev, success)
-			if success:
+			if WorldW137.fix("events"):                 # w137-world: every event ended without a word (the only sign of a win was the credits counter)
+				var kk: StringName = ev["kind"]
+				Game.say(("%s  +%d CR" % [WON[kk], int(d["credits"])]) if success else ("STREET RACE CALLED OFF" if neutral and kk == &"race" else String(LOST[kk])), 2.4)
+			if neutral and not success:
+				closed += 1
+			elif success:
 				completed += 1
 				if is_instance_valid(Game.progress):
 					Game.progress.add_credits(int(d["credits"]))
@@ -171,6 +204,24 @@ func _active(k: StringName) -> bool:
 		if e["kind"] == k:
 			return true
 	return false
+
+
+## The kerb-side spot next to a road point: off the centre line by half the road and a metre of sidewalk, on the hero's side of the road.
+static func sidewalk_spot(pos: Vector3, axis: int, road: int, hero: Vector3) -> Vector3:
+	var rc := CityLayout.road_center(road)
+	var off := CityLayout.ROAD * 0.5 + 1.0
+	var q := pos
+	var along := q.x if axis == 0 else q.z
+	var o := CityLayout.road_offset(along)
+	if absf(o) < CityLayout.ROAD * 0.5 + 2.0:                  # in a junction the "sidewalk" is the crossing street: on to the corner's far side
+		along += (CityLayout.ROAD * 0.5 + 3.0) * (1.0 if o >= 0.0 else -1.0) - o
+	if axis == 0:
+		q.x = along
+		q.z = rc + off * (1.0 if hero.z >= rc else -1.0)
+	else:
+		q.z = along
+		q.x = rc + off * (1.0 if hero.x >= rc else -1.0)
+	return q
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:

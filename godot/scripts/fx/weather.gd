@@ -152,6 +152,7 @@ func _process(delta: float) -> void:
 		_strike_in -= delta
 		if _strike_in <= 0.0:
 			strike()
+	_roof_k = move_toward(_roof_k, 1.0 if _sheltered() else 0.0, delta * 3.0)
 	if flash > 0.0:
 		flash = maxf(0.0, flash - delta * 4.0)
 	_apply_env()
@@ -160,8 +161,23 @@ func _process(delta: float) -> void:
 ## One lightning flash (storm; also callable by tests).
 func strike() -> void:
 	strikes += 1
-	flash = 1.0
+	flash = 0.0 if _sheltered() else 1.0               # w137-world: no white flash of the whole tower floor / shop / room every 5-16 s of a storm
 	_strike_in = _rng.randf_range(5.0, 16.0)
+
+
+## w137-world: the lens is under a roof the player walked under (tower floor, street shop, USE room): no lightning flash, and the room's air is the clear state's
+## (the storm's fog made a tower floor hazy). `_roof_k` eases the fog over a third of a second at the doorway.
+var _roof_k := 0.0
+
+
+func _sheltered() -> bool:
+	if not WorldW137.fix("roof"):
+		return false
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam == null:
+		return InteriorGameplay.active
+	return WorldW137.sheltered(cam.global_position)
 
 
 func _apply_env() -> void:
@@ -172,9 +188,13 @@ func _apply_env() -> void:
 			return
 		_base_fog = _env.fog_density
 		_base_exposure = _env.tonemap_exposure
-	var dens := _base_fog * fog_mult * lerpf(1.0, 0.3, TerrainWorld.fog_zone)      # thinner haze in the outskirts so the mountains read
+	var roof := _sheltered()
+	if roof:
+		flash = 0.0
+	var fm := lerpf(fog_mult, minf(fog_mult, float(PRESETS[&"clear"]["fog"])), _roof_k)
+	var dens := _base_fog * fm * lerpf(1.0, 0.3, TerrainWorld.fog_zone)      # thinner haze in the outskirts so the mountains read
 	if not AIR_OLD:
-		dens = minf(dens, air_cap(_cam_alt(), Game.quality) * fog_mult)                 # w134-world: clear air from above (fly, heli, plane, high viewpoints)
+		dens = minf(dens, air_cap(_cam_alt(), Game.quality) * fm)                 # w134-world: clear air from above (fly, heli, plane, high viewpoints)
 	_env.fog_density = dens * (1.0 + MountainWeather.fog_boost)                         # thicker inside the cloud deck of the mountains
 	if not _env.has_meta(&"fog_energy_base"):
 		_env.set_meta(&"fog_energy_base", _env.fog_light_energy)
