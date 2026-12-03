@@ -3,8 +3,8 @@
 Source: docs/sprint/audit_w137/missions.md (21 findings). All 21 are fixed. Every fix has a check that fails on the old code. Run the old code with `W137M_OLD=1` (scripts/missions/w137m.gd). The check names below are the TestLib labels. Labels marked `[old fails]` fail under the old switch.
 
 New tests (godot/tests):
-- `test_missions_w137.gd` (A): live-scene and logic checks. 35 checks; 23 fail on the old code.
-- `test_missions_w137_b.gd` (B): UI through real touch events (tests/w116_fingers.gd). 28 checks; 12 fail on the old code.
+- `test_missions_w137.gd` (A): live-scene and logic checks. 40 checks; 27 fail on the old code.
+- `test_missions_w137_b.gd` (B): UI through real touch events (tests/w116_fingers.gd). 32 checks; 14 fail on the old code (a 15th is not reached there).
 - `test_missions_w137_c.gd` (C): death and retry on the real scene. 8 checks; 3 fail on the old code.
 
 | # | Finding | Status | Test (check) |
@@ -45,3 +45,18 @@ New tests (godot/tests):
 - test_mission_guide.gd: an idle player is not auto-recovered (the offer stays, #11). Recovery is still tested through a real failure (goal moved outside the play area), and the goal is re-anchored.
 
 Also run and passing: test_story_acts, test_demo_mode, test_campaign_runner.
+
+## Checker pass
+
+Every `[old fails]` check was run with `W137M_OLD=1` and on the new code: A 27 of 40 fail on the old code, B 14 of 32, C 3 of 8; all pass on the new code.
+
+Found and fixed by the checker:
+- #2: CONTINUE with a story progression past 0 played the retired campaign's "CHAPTER n" banner and ORACLE intro of that number, and its heat radio lines ("Glass District, shelter in place") played during play. CONTINUE now moves the chapter quietly in the live game and those lines stay silent past chapter 0. Checks: test_missions_w137 "#2 CONTINUE keeps the story's progression", "#2 that CONTINUE shows no banner or intro of the retired campaign's chapter", "#2 the retired campaign's chapter n radio line does not play at one heat star". The last two fail on the first w137 build (`W137M_QUIET_OFF=1`) and on the old code.
+- #18: the builder's fix only sent a toast, which is not drawn over the board screen, and the cards were not grey. The board's head line now reads "CANNOT START   <reason>" in red and the cards are grey while nothing can start. Checks: test_missions_w137_b "#18 the board's own head line says why no card starts", "#18 the cards that cannot start are grey" (both through a real touch).
+- #12: the check "finishing STORY MISSION 1 grants the revolver" passed on the old code for the wrong reason (the board mission had already dropped the revolver). It now takes the revolver away first and fails on the old code. Added a check that the BOSS route really grants its weapon ("#12 the BOSS route grants its weapon when a boss is down, not before"); this one tests WeaponLadder.on_boss_down directly, not the alien boss fight that calls it.
+
+Left open (not bugs of this wave's fixes, for the owner to know):
+- #2 makes the story chapter move from 0 up to 6 during THE LONG TOMORROW. Everything keyed to it follows: enemy health +10 % and damage +6 % per chapter, the enemy type mix, mission bonus. That is the audit's plan, but the perf death peaks were not measured at the higher chapters in this pass.
+- #2 also opens EXTRAS > CHAPTERS after two story missions (it reads the same unlock count). It starts the old scripted campaign's chapters, as it always did for a save with two chapters unlocked.
+- #9: a death far outside the city in free roam gets up at the nearest city street (the nearest street point is clamped to the city), which can still be far away. A mission death restarts at the step.
+- #13: the SKILLS tab is offered only while a point is unspent; with all points spent the tab (and the respec in it) is hidden again unless ALL EXTRAS is on.

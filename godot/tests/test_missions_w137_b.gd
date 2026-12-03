@@ -165,9 +165,24 @@ func _deny_reason() -> void:
 	InteriorGameplay.active = true
 	msgs.clear()
 	await _touch(&"board_pick_0")
+	# checker: the toast is not drawn over a menu screen, so the reason must be ON the board (its head line) and the cards grey
+	var head := str(MissionBoardScreen.head_line(board)[0])
+	_rect(&"board_pick_0")
+	var card: Dictionary = {}
+	for bt: Dictionary in hud.buttons:
+		if bt["id"] == &"board_pick_0":
+			card = bt
+	TestLib.check(hud._board_open and head.contains("LEAVE THE BUILDING"), "#18 the board's own head line says why no card starts ('%s') [old fails]" % head)
+	TestLib.check(not card.is_empty() and (card.get("tint", Color.WHITE) as Color).is_equal_approx(MissionBoardScreen.BLOCKED_TINT) and not bool(card.get("primary", false)), "#18 the cards that cannot start are grey [old fails]")
 	InteriorGameplay.active = false
 	TestLib.check(board.state == &"idle", "the card did not start inside a building")
 	TestLib.check(board.deny_reason.contains("LEAVE THE BUILDING") and msgs.has(board.deny_reason), "#18 the card says why it cannot start ('%s') [old fails]" % board.deny_reason)
+	_rect(&"board_pick_0")
+	var free: Dictionary = {}
+	for bt: Dictionary in hud.buttons:
+		if bt["id"] == &"board_pick_0":
+			free = bt
+	TestLib.check(not str(MissionBoardScreen.head_line(board)[0]).contains("CANNOT START") and not free.is_empty() and not (free.get("tint", Color.WHITE) as Color).is_equal_approx(MissionBoardScreen.BLOCKED_TINT), "out of the building the cards are in colour again and no reason is shown")
 	Game.state = &"play"
 	await L.f(4)
 

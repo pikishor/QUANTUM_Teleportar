@@ -73,6 +73,7 @@ var _frac := 0.0
 var _in_score := false
 var _continue_pending := false
 var _select_pending := false            ## start_chapter() is starting a run that keeps the wallet (no continued flag: the saved interior is not resumed)
+static var W137M_QUIET_OFF := OS.get_environment("W137M_QUIET_OFF") == "1"     ## checker switch: the loud CONTINUE of the first w137 build (tests prove the quiet one against it)
 const STORY_ACT_MAX := 6                ## w137-missions #2: the highest gate of the economy (HEIST_CHAPTER datacenter, SAFEHOUSE_CHAPTER bunker)
 var fresh_game := false                 ## the last new_game was a NEW game (progress reset; the map forgets its discovery too)
 var continued := false                  ## the last new_game was a CONTINUE (scripts/interiors_gameplay/ resumes the saved interior)
@@ -652,9 +653,11 @@ func start_chapter(index: int) -> bool:
 
 ## Shared by CONTINUE and the chapter select after the run has started: the story, the cores and the scripted steps go to chapter `chapter`.
 func _begin_chapter_run(chapter: int, cp := {}, explicit := false) -> void:
-	if is_instance_valid(Game.story) and Game.story.has_method(&"set_chapter"):
-		Game.story.call(&"set_chapter", chapter)
 	var m := Game.missions as Missions
+	if is_instance_valid(Game.story) and Game.story.has_method(&"set_chapter"):
+		# w137-missions #2: the sector now follows the story missions, so CONTINUE past chapter 0 must not play the retired campaign's banner and intro of that number
+		var quiet := not W137M_QUIET_OFF and not W137M.old and not explicit and chapter > 0 and m != null and m.board_mode and m.board != null and m.board.story_acts
+		Game.story.call(&"set_chapter", chapter, quiet)
 	if m != null:
 		m.rounds = chapter
 		if not m.board_mode:

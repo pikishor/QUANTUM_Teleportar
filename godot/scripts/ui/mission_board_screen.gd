@@ -38,7 +38,7 @@ static func key() -> String:
 	var ids := ""
 	for o: Dictionary in b.offers:
 		ids += "%d," % int(o["id"])
-	return "%s|%s|%d|%s|%s" % [b.state, ids, Difficulty.current, str(b.last_result.get("title", "")), str(b.active.get("title", ""))]
+	return "%s|%s|%d|%s|%s|%s" % [b.state, ids, Difficulty.current, str(b.last_result.get("title", "")), str(b.active.get("title", "")), b.block_reason() if not W137M.old else ""]
 
 
 static func tint_of(t: StringName) -> Color:
@@ -83,19 +83,20 @@ static func layout(hud: Hud, cx: float, s: float) -> void:
 			y += BAR_H + GAP
 		_bottom(hud, cx, s, y + 8.0, false, cw)
 		return
+	var blocked := not W137M.old and not b.can_start()                  # w137-missions #18: cards that cannot start now are grey (head_line says why)
 	var story := b.story_offer()
 	if not story.is_empty():
 		var story_sub := "The next chapter. Longer, with a boss."
 		if story.has("meta"):                                                              # THE LONG TOMORROW: "ACT 2  MISSION 5 OF 12" over the one-line brief
 			story_sub = "%s   %s" % [str(story["meta"]), str(story["brief"])]
-		hud._add_card(&"board_story", Rect2(x, y * s, cw * s, CARD_H * s), "STORY  " + str(story["title"]), &"chapters", story_sub, false, UiUtil.MAGENTA)
+		hud._add_card(&"board_story", Rect2(x, y * s, cw * s, CARD_H * s), "STORY  " + str(story["title"]), &"chapters", story_sub, false, BLOCKED_TINT if blocked else UiUtil.MAGENTA)
 		if story.has("meta"):
 			hud.buttons[hud.buttons.size() - 1]["rpad"] = (CHIP_W + 26.0) * s
 		y += CARD_H + GAP
 	for i in b.offers.size():
 		var o: Dictionary = b.offers[i]
 		var t := StringName(o["type"])
-		hud._add_card(StringName("board_pick_%d" % i), Rect2(x, y * s, cw * s, CARD_H * s), str(o["title"]), ICON_OF.get(t, &"missions"), sub_of(b, o), i == 0 and story.is_empty(), tint_of(t))
+		hud._add_card(StringName("board_pick_%d" % i), Rect2(x, y * s, cw * s, CARD_H * s), str(o["title"]), ICON_OF.get(t, &"missions"), sub_of(b, o), i == 0 and story.is_empty() and not blocked, BLOCKED_TINT if blocked else tint_of(t))
 		hud.buttons[hud.buttons.size() - 1]["rpad"] = (CHIP_W + 26.0) * s                      # the text keeps clear of the pay chip
 		y += CARD_H + GAP
 	_bottom(hud, cx, s, y + 8.0, true, cw)
@@ -122,15 +123,17 @@ static func _bottom(hud: Hud, cx: float, s: float, y: float, with_new: bool, cw:
 		hud._add(&"board_back", Rect2(rest_x, y * s, rest_w, BAR_H * s), "BACK TO THE GAME", false)
 
 
-static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font, _cx: float) -> void:
-	var b := board()
-	hud.header(c, vp, s, font, "MISSIONS")
-	if b == null:
-		return
+## The line under the header: the last result, or what the board asks for. w137-missions #18: while no card can start (inside a building, a job running) it says why in red:
+## the toast of a denied tap is not drawn over a menu screen, so the reason was never on the screen. Returns [text, colour].
+static func head_line(b: MissionBoard) -> Array:
 	var prog := Game.progress as Progress
 	var line := ""
 	var col := Color(UiUtil.AMBER, 0.97)
-	if not b.last_result.is_empty():
+	var why := b.block_reason() if (not W137M.old and b.state == &"idle") else ""
+	if why != "":
+		line = "CANNOT START   %s" % why
+		col = Color(UiUtil.RED, 0.98)
+	elif not b.last_result.is_empty():
 		var lr := b.last_result
 		if bool(lr["ok"]):
 			line = "%s COMPLETE   +%d CREDITS" % [str(lr["title"]), int(lr["reward"])]
@@ -144,6 +147,17 @@ static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font, _cx: f
 		line = "PICK ONE   THE NEXT ARE ALWAYS HERE"
 	if prog != null:
 		line += "      CREDITS  %d" % prog.credits
+	return [line, col]
+
+
+static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font, _cx: float) -> void:
+	var b := board()
+	hud.header(c, vp, s, font, "MISSIONS")
+	if b == null:
+		return
+	var hl := head_line(b)
+	var line: String = hl[0]
+	var col: Color = hl[1]
 	hud._text(c, font, Vector2(0.0, (HEAD_LINE_Y) * s), line, HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(UiUtil.BAR_LABEL * 1.15 * s), col, 1.0 * s)
 	_draw_pay(hud, c, s, font, b)
 
@@ -193,3 +207,4 @@ static func draw_after(hud: Hud, c: Control, s: float) -> void:
 
 
 const HEAD_LINE_Y := 112.0
+const BLOCKED_TINT := Color(0.45, 0.47, 0.52, 1.0)      ## w137-missions #18: the tint of a card that cannot start right now

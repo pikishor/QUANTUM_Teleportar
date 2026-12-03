@@ -105,8 +105,23 @@ func _rewards_and_ladder() -> void:
 	var txt := WeaponLadder.route_text(&"revolver") + " " + WeaponLadder.route_text(&"lance") + " " + " ".join(PackedStringArray(WeaponStats.where(&"auto")))
 	TestLib.check(not txt.contains("CHAPTER") and not txt.contains("SECTOR"), "#12 the weapon routes name story missions and bosses the game offers ('%s') [old fails]" % txt)
 	board.story.enabled = true
+	WeaponDefs.unlocked.erase(&"revolver")                 # checker: on the old code the board mission above already dropped it, which made the next check pass for the wrong reason
 	board.story.on_finished({"story_act": true, "story_id": str(StoryActs.mission(0)["id"]), "story_index": 0}, true)
 	TestLib.check(WeaponDefs.unlocked.has(&"revolver"), "#12 finishing STORY MISSION 1 grants the revolver it names [old fails]")
+	# checker: the BOSS route ("DEFEAT A BOSS") is a real grant: nothing without a boss down, the LANCE with one
+	var bosses_was := AlienSites.bosses_down.duplicate()
+	var lance_was := WeaponDefs.unlocked.has(&"lance")
+	WeaponDefs.unlocked.erase(&"lance")
+	AlienSites.bosses_down.clear()
+	var none := WeaponLadder.on_boss_down()
+	AlienSites.bosses_down[&"w137_test_boss"] = true
+	var got := WeaponLadder.on_boss_down()
+	TestLib.check(none.is_empty() and got.has(&"lance") and WeaponDefs.unlocked.has(&"lance"), "#12 the BOSS route grants its weapon when a boss is down, not before (%s / %s)" % [none, got])
+	if not lance_was:
+		WeaponDefs.unlocked.erase(&"lance")
+	AlienSites.bosses_down.clear()
+	for k: Variant in bosses_was:
+		AlienSites.bosses_down[k] = bosses_was[k]
 	board.story.enabled = false
 	prog.story_done.clear()
 	prog.sector = 0
@@ -297,6 +312,32 @@ func _continue_after_board() -> void:
 	TestLib.check(not camp.is_running() and prog.checkpoint.is_empty(), "#1 CONTINUE after quitting a board mission: free roam, no retired campaign chapter resumed (runner %s, chapter %d) [old fails]" % [camp.state, camp.chapter_index])
 	TestLib.check(not won[0] and not camp._win_pending and Game.state == &"play", "#1 no SECTOR win screen is armed")
 	Game.state_changed.disconnect(cb)
+	camp.abort()
+	# checker, #2: CONTINUE with four story missions done: the progression is kept, and the retired campaign's "CHAPTER 3" banner / intro of that number does not play
+	var story_was := bool(Game.story.get("enabled"))
+	Game.story.set("enabled", true)
+	for i in 4:
+		prog.story_done[str(StoryActs.mission(i)["id"])] = 1
+	prog.sector = 0
+	prog.unlocked = 1
+	prog.checkpoint.clear()
+	prog.save_file()
+	Game.state = &"menu"
+	await L.f(2)
+	TestLib.check(prog.continue_game(), "CONTINUE loads the save with four story missions done")
+	await L.f(3)
+	var st_ch := int(Game.story.get("chapter"))
+	TestLib.check(prog.sector == 2 and st_ch == 2 and Safehouses.chapter_ok(prog, &"depot"), "#2 CONTINUE keeps the story's progression: sector %d, story chapter %d [old fails]" % [prog.sector, st_ch])
+	var intro := (Game.story.get("shown") as Array).has("c%d.intro" % (st_ch + 1))
+	TestLib.check(prog.sector == 2 and not bool(Game.story.call(&"banner_visible")) and not intro, "#2 that CONTINUE shows no banner or intro of the retired campaign's chapter %d (banner %s, intro queued %s) [old fails]" % [st_ch + 1, Game.story.call(&"banner_visible"), intro])
+	var heat_line := bool(Game.story.call(&"trigger_chapter", "heat1"))
+	TestLib.check(prog.sector == 2 and not heat_line and not (Game.story.get("shown") as Array).has("c%d.heat1" % (st_ch + 1)), "#2 the retired campaign's chapter %d radio line does not play at one heat star (queued %s) [old fails]" % [st_ch + 1, heat_line])
+	Game.story.call(&"_clear_transient")
+	Game.story.set("enabled", story_was)
+	prog.story_done.clear()
+	prog.sector = 0
+	prog.unlocked = 1
+	Game.story.set("chapter", 0)
 	camp.abort()
 	board.set_story_acts(false)
 	await L.f(2)
