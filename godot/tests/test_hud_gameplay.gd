@@ -148,6 +148,8 @@ func _title(host: Node) -> void:
 	# NEW GAME from the title
 	Game.state = &"menu"
 	hud._ensure_layout()
+	# w137-missions #3 (docs/sprint/audit_w137/missions.md): NEW GAME over a save asks for a second press before it erases anything
+	TestLib.check(hud.press_button(&"deploy") and Game.state == &"menu" and prog.credits == 640 and Upgrades.level(&"armour") == 2, "the first NEW GAME press over a save only arms it")
 	TestLib.check(hud.press_button(&"deploy") and prog.credits == 0 and Upgrades.total_levels() == 0 and story.chapter == 0, "NEW GAME starts from scratch")
 	Game.state = &"menu"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))

@@ -224,7 +224,32 @@ func _tick_active(delta: float) -> void:
 		offers += 1
 		_say("STUCK?  SKIP STEP", 4.0)
 	if idle_seconds >= STUCK_OFFER + STUCK_RECOVER:
-		recover()
+		if W137M.old:
+			recover()
+		else:
+			var why := failure(g, foes)
+			if why != "":
+				recover()                                         # w137-missions #11: only a detected failure is recovered by itself; an idle or exploring player keeps the SKIP STEP offer
+				last_reason = why
+			else:
+				idle_seconds = STUCK_OFFER                        # the offer stays up; nothing is moved and nothing is paid
+
+
+## w137-missions #11: why the running step cannot be finished by playing it ("" when it can): the target is gone, the step has no goal and nothing to fight, the goal lies outside
+## the world, or a fight step's foes never came. A player who stands still or explores the other way is not a failure.
+func failure(g: Vector3, foes: int) -> String:
+	if camp == null:
+		return ""
+	var k := camp.kind
+	if k == &"kill_target" and (camp.target == null or not is_instance_valid(camp.target) or camp.target.get(&"dead") == true):
+		return "target lost"
+	if g.is_finite() and (absf(g.x) > CityLayout.PLAY_HALF or absf(g.z) > CityLayout.PLAY_HALF):
+		return "goal outside the world"
+	if not g.is_finite() and foes <= 0 and camp.progress < 0.0:
+		return "no goal"
+	if k in [&"kill_target", &"defend", &"survive", &"smash"] and foes <= 0 and camp.progress <= 0.0 and not g.is_finite():
+		return "spawn failed"
+	return ""
 
 
 func _fighting(p: Vector3) -> bool:
@@ -251,6 +276,8 @@ func skip_step() -> bool:
 	last_reason = "skipped by the player"
 	offering = false
 	idle_seconds = 0.0
+	if not W137M.old:
+		camp.unpaid_next = true                                   # w137-missions #11: a skipped step pays nothing
 	return camp.skip_step()
 
 

@@ -157,6 +157,8 @@ func on_finished(o: Dictionary, ok: bool) -> void:
 			_local_done[id] = int(_local_done.get(id, 0)) + 1
 			_local_cp = {}
 		_say_line(StoryActs.mission(idx)["outro"], "outro.%s" % id)
+		if not W137M.old:
+			WeaponLadder.on_story_done(idx)                    # w137-missions #12: the MISSION route weapons are the story missions' rewards
 		if idx >= StoryActs.count() - 1:
 			_queue_finale()
 	mission_finished.emit(id, ok)

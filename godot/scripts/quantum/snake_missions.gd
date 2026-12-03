@@ -31,6 +31,12 @@ static var tutorial_running := false       ## wave 115 critic: SWING ACROSS THE 
 static var _loaded := false
 
 
+## w137-missions #14: the flags are read from the file again on the next query (the demo ended).
+static func reload() -> void:
+	tutorial_done = false
+	_loaded = false
+
+
 static func _load() -> void:
 	if _loaded:
 		return
@@ -41,6 +47,8 @@ static func _load() -> void:
 
 
 static func save_flags(extra := {}) -> void:
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14
 	var cf := ConfigFile.new()
 	cf.load(SAVE)
 	cf.set_value("missions", "tutorial_done", tutorial_done)

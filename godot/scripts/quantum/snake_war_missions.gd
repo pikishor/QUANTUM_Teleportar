@@ -61,6 +61,12 @@ static func reset_flags() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
 
+## w137-missions #14: the hints are read from the file again on the next query (the demo ended).
+static func reload() -> void:
+	seen.clear()
+	_loaded = false
+
+
 static func _load() -> void:
 	if _loaded:
 		return
@@ -72,6 +78,8 @@ static func _load() -> void:
 
 
 static func _save() -> void:
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14
 	var cf := ConfigFile.new()
 	for k: Variant in seen:
 		cf.set_value("hints", str(k), seen[k])

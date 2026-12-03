@@ -258,6 +258,13 @@ static func cleared_count() -> int:
 	return cleared.size()
 
 
+## w137-missions #14: forget the in-memory state and read the file again on the next query (the demo ended).
+static func reload() -> void:
+	cleared.clear()
+	bosses_down.clear()
+	_loaded = false
+
+
 static func reset_all() -> void:
 	cleared.clear()                                          
 	bosses_down.clear()
@@ -287,6 +294,8 @@ static func _load() -> void:
 
 
 static func save() -> void:
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14: the DEMO's clears never reach the real profile
 	var cf := ConfigFile.new()
 	cf.load(SAVE_PATH)
 	for k: StringName in cleared:

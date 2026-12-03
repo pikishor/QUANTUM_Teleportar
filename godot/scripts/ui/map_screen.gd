@@ -26,6 +26,9 @@ const CELLS := 52
 const CELL := 40.0                                  ## metres per cell (CELLS * CELL = 2080 = 2 * CityLayout.HALF)
 const HALF := CELLS * CELL * 0.5
 const ZOOMS: Array[int] = [1, 2, 4]
+const WCELL := 150.0                                ## w137-missions #16: metres per discovery cell of the whole 9 km world (outskirts, airport, mountains)
+const WCELLS := 60                                  ## WCELLS * WCELL = 9000 = 2 * TerrainHeight.WORLD_HALF
+const WAYPOINT_REACHED := 15.0                      ## w137-missions #8: metres from your own waypoint that count as arrived (it clears itself)
 const OPEN_ZOOM_F := 3.0                          ## the 2080 m map opens at 3x (a 693 m frame, about what 2x gave on the 1280 m map: the district labels stay apart)
 const OPEN_ZOOM := 2                              ## the zoom the map opens at (1 = the whole city)
 const ZOOM_MAX := 8.0
@@ -96,6 +99,7 @@ var _pinch_d0 := 0.0
 var _pinch_z0 := 1.0
 var _gesture := false                                ## a pinch happened since the last finger went down: its lift is not a tap
 var _seen := PackedByteArray()
+var _seen_w := PackedByteArray()                     ## w137-missions #16: the coarse discovery cells of the world beyond the city grid (WCELL metres each)
 var _open := false
 var _resume := &"play"
 var _root: Control
@@ -142,7 +146,9 @@ func _ready() -> void:
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
+	add_to_group(&"map_screen")
 	_seen.resize(CELLS * CELLS)
+	_seen_w.resize(WCELLS * WCELLS)
 	_load()
 	reveal_start()
 	if not Game.new_game.is_connected(_on_new_game):
@@ -301,8 +307,18 @@ func _process(delta: float) -> void:
 	_t = 0.0
 	if Game.state == &"play" and is_instance_valid(Game.player):
 		discover(Game.player.global_position, reveal_radius())
+		var gp := Game.player.global_position
+		if not W137M.old and has_waypoint() and Vector2(gp.x - waypoint.x, gp.z - waypoint.z).length() <= WAYPOINT_REACHED:
+			clear_waypoint()                                     # w137-missions #8: your own waypoint clears on arrival (it used to override the mission route for ever)
+			Game.say("WAYPOINT REACHED", 2.0)
 	if _dirty:
 		_save()
+
+
+## w137-missions #8: a mission started: your own waypoint gives the route back to the mission.
+func on_mission_started() -> void:
+	if not W137M.old and has_waypoint():
+		clear_waypoint()
 
 
 ## Esc, the pad's B and the phone's back button close the map first (they used to reach the pause menu under it and resume the game).
@@ -357,6 +373,31 @@ func discover(pos: Vector3, radius := DISCOVER_R) -> void:
 			if _seen[i] == 0 and cell_center(i).distance_to(Vector2(pos.x, pos.z)) <= radius + CELL * 0.5:
 				_seen[i] = 1
 				_dirty = true
+	if W137M.old:
+		return
+	if _seen_w.size() != WCELLS * WCELLS:
+		_seen_w.resize(WCELLS * WCELLS)
+	var w0 := wcell_of(pos.x - radius - WCELL, pos.z - radius - WCELL)
+	var w1 := wcell_of(pos.x + radius + WCELL, pos.z + radius + WCELL)
+	for wz in range(w0 / WCELLS, w1 / WCELLS + 1):
+		for wx in range(w0 % WCELLS, w1 % WCELLS + 1):
+			var j := wz * WCELLS + wx
+			if _seen_w[j] == 0 and wcell_center(j).distance_to(Vector2(pos.x, pos.z)) <= radius + WCELL * 0.5:
+				_seen_w[j] = 1
+				_dirty = true
+
+
+## w137-missions #16: the world discovery cell of a position (the whole 9 km world, WCELL metres a cell).
+static func wcell_of(x: float, z: float) -> int:
+	var h := WCELLS * WCELL * 0.5
+	var cx := clampi(int(floor((x + h) / WCELL)), 0, WCELLS - 1)
+	var cz := clampi(int(floor((z + h) / WCELL)), 0, WCELLS - 1)
+	return cz * WCELLS + cx
+
+
+static func wcell_center(i: int) -> Vector2:
+	var h := WCELLS * WCELL * 0.5
+	return Vector2(-h + (i % WCELLS + 0.5) * WCELL, -h + (i / WCELLS + 0.5) * WCELL)
 
 
 ## How far around the hero the map charts itself right now: DISCOVER_R on foot, wider the faster the hero (or the car) moves.
@@ -373,6 +414,8 @@ func reveal_radius() -> float:
 
 
 func is_discovered(x: float, z: float) -> bool:
+	if not W137M.old and (absf(x) >= HALF or absf(z) >= HALF):
+		return _seen_w.size() == WCELLS * WCELLS and _seen_w[wcell_of(x, z)] == 1       # w137-missions #16: beyond the city grid its edge cells used to stand in for the whole world
 	return _seen.size() == CELLS * CELLS and _seen[cell_of(x, z)] == 1
 
 
@@ -850,6 +893,8 @@ func _tap_at(p: Vector2) -> void:
 	var mk := marker_at(p)
 	if not mk.is_empty():
 		var pos: Vector3 = mk["pos"]
+		if not W137M.old and mk.has("offer_id") and _open_offer(int(mk["offer_id"]), pos):
+			return                                               # w137-missions #17: a Mission Board pin opens the board with that offer kept on it
 		if has_waypoint() and Vector2(waypoint.x - pos.x, waypoint.z - pos.z).length() < 1.0:
 			clear_waypoint()
 		else:
@@ -858,6 +903,21 @@ func _tap_at(p: Vector2) -> void:
 		Sfx.play(&"ui_tap")
 		return
 	_tap(p)
+
+
+## w137-missions #17: an offer pin was tapped: the route goes to it, the board keeps that offer through its refresh, the map closes and the board opens on its card.
+func _open_offer(id: int, pos: Vector3) -> bool:
+	var m := Game.missions as Missions
+	var bd: MissionBoard = m.board if m != null else null
+	if bd == null or not bd.pin_offer(id):
+		return false
+	set_waypoint(pos)
+	Sfx.play(&"ui_confirm")
+	close_screen()
+	var hud := get_tree().get_first_node_in_group(&"hud") as Hud if is_inside_tree() else null
+	if hud != null:
+		hud.open_board()
+	return true
 
 
 ## A tap at control position p: on the waypoint removes it, on the map places it.
@@ -904,7 +964,7 @@ func collect_markers() -> Array[Dictionary]:
 			for o: Dictionary in (bd as MissionBoard).offers:           # the three offers of the Mission Board: pins on the map ("MISSIONS" lists them)
 				var op: Vector3 = o.get("pos", Vector3.INF)
 				if op.is_finite():
-					out.append({"kind": &"side", "pos": op, "fog": false, "label": str(o["title"])})
+					out.append({"kind": &"side", "pos": op, "fog": false, "label": str(o["title"]), "offer_id": int(o["id"])})
 		var con: Object = m.get("contracts")
 		if con != null and StringName(con.get("state")) in [&"offered", &"active"]:
 			var cp: Vector3 = con.get("pos")
@@ -1881,6 +1941,8 @@ func _forget_if_new() -> void:
 func forget() -> void:
 	_seen = PackedByteArray()
 	_seen.resize(CELLS * CELLS)
+	_seen_w = PackedByteArray()
+	_seen_w.resize(WCELLS * WCELLS)
 	waypoint = Vector3.INF
 	reveal_start()
 	_fog_hash = 0
@@ -1893,6 +1955,9 @@ func reveal_all() -> void:
 	_seen = PackedByteArray()
 	_seen.resize(CELLS * CELLS)
 	_seen.fill(1)
+	_seen_w = PackedByteArray()
+	_seen_w.resize(WCELLS * WCELLS)
+	_seen_w.fill(1)
 	_dirty = true
 	_save()
 
@@ -1901,6 +1966,8 @@ func reveal_all() -> void:
 func reload() -> void:
 	_seen = PackedByteArray()
 	_seen.resize(CELLS * CELLS)
+	_seen_w = PackedByteArray()
+	_seen_w.resize(WCELLS * WCELLS)
 	waypoint = Vector3.INF
 	_dirty = false
 	_load()
@@ -1911,7 +1978,9 @@ func _save() -> void:
 	_dirty = false
 	var cf := ConfigFile.new()
 	cf.set_value("map", "seen", _seen)
-	cf.set_value("map", "waypoint", waypoint if waypoint.is_finite() else Vector3(1e9, 0, 1e9))
+	cf.set_value("map", "waypoint", waypoint if waypoint.is_finite() and W137M.old else Vector3(1e9, 0, 1e9))      # w137-missions #8: your own waypoint is not kept across sessions
+	if not W137M.old:
+		cf.set_value("map", "world_seen", _seen_w)
 	cf.save(file_path())
 
 
@@ -1941,5 +2010,8 @@ func _load() -> void:
 			if old[k] == 1:
 				_seen[(k / 16 + off) * CELLS + (k % 16 + off)] = 1
 	var w: Variant = cf.get_value("map", "waypoint", null)
-	if w is Vector3 and absf((w as Vector3).x) < 1e6:
+	if w is Vector3 and absf((w as Vector3).x) < 1e6 and W137M.old:
 		waypoint = w
+	var ws: Variant = cf.get_value("map", "world_seen", null)
+	if ws is PackedByteArray and (ws as PackedByteArray).size() == WCELLS * WCELLS:
+		_seen_w = ws

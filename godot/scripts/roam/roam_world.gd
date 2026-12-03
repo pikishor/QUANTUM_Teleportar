@@ -540,7 +540,7 @@ func _load() -> void:
 
 
 func _save() -> void:
-	if DemoMode.active:
+	if DemoMode.active or not ProfileFiles.writable():
 		return
 	var cf := ConfigFile.new()
 	for sec: Array in [["pads", pads_found], ["relics", relics_found], ["photos", photos], ["hunts", hunts]]:
@@ -561,6 +561,14 @@ func _save() -> void:
 
 func save_now() -> void:
 	_save()
+
+
+## w137-missions #14: the demo ended: forget what it found and read the real profile's file again.
+func reload() -> void:
+	for d: Dictionary in [pads_found, relics_found, photos, fish_log, hunts, stunts, races_done, events_done]:
+		d.clear()
+	ladder_paid = 0
+	_load()
 
 
 ## Forget everything (tests, a fresh game).

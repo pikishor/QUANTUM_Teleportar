@@ -25,6 +25,12 @@ static func reset() -> void:
 	_loaded = true
 
 
+## w137-missions #14: forget the in-memory loot and read the file again on the next query (the demo ended).
+static func reload() -> void:
+	reset()
+	_loaded = false
+
+
 static func count(part: StringName) -> int:
 	_load()
 	return int(counts.get(part, 0))
@@ -92,6 +98,8 @@ static func _load() -> void:
 
 
 static func save() -> void:
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14
 	var cf := ConfigFile.new()
 	cf.load(SAVE_PATH)
 	for k: StringName in counts:

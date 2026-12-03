@@ -550,6 +550,8 @@ func _load() -> void:
 
 
 func _save() -> void:
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14: the DEMO's finds never reach the real profile
 	var cf := ConfigFile.new()
 	for id: StringName in best:
 		cf.set_value("best", String(id), float(best[id]))
@@ -559,6 +561,16 @@ func _save() -> void:
 		cf.set_value("found", str(i), true)
 	cf.set_value("meta", "treasure_paid", treasure_paid)
 	cf.save(SAVE_PATH)
+
+
+## w137-missions #14: the demo ended: forget what it found and read the real profile's file again.
+func reload() -> void:
+	best.clear()
+	rewarded.clear()
+	found.clear()
+	revealed.clear()
+	treasure_paid = 0
+	_load()
 
 
 ## Forget everything (tests, a fresh game).
