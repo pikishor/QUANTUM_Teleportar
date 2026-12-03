@@ -141,7 +141,7 @@ static func cell_rect(hud: Hud, cx: float, s: float, i: int) -> Rect2:
 static func tile_status(id: StringName) -> String:
 	if is_gear(id):
 		return "OWNED" if Gear.is_owned(id) else "SHOP  %d" % Economy.gear_price(id)
-	if WeaponDefs.is_unlocked(id):
+	if WeaponDefs.is_owned(id):
 		return "OWNED"
 	var e := WeaponLadder.entry(id)
 	if e.is_empty():
@@ -150,7 +150,7 @@ static func tile_status(id: StringName) -> String:
 		WeaponLadder.CRATE:
 			return "MAP CRATE  %d" % WeaponDefs.price(id)
 		WeaponLadder.MISSION:
-			return "CHAPTER %d  %d" % [int(e["arg"]) + 1, WeaponDefs.price(id)]
+			return ("STORY %d  %d" if not W137M.old else "CHAPTER %d  %d") % [int(e["arg"]) + 1, WeaponDefs.price(id)]      # w137-missions #12
 		WeaponLadder.BOSS:
 			return "BOSS  %d" % WeaponDefs.price(id)
 		WeaponLadder.DROP:

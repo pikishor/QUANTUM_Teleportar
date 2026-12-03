@@ -85,6 +85,10 @@ var _side_open := false             ## the pause shop shows the side-mission boa
 var _board_open := false            ## the Mission Board screen is open (scripts/ui/mission_board_screen.gd; opened from the pause menu, the map, the result card's NEXT)
 var _chapters_open := false         ## the title / pause screen shows the chapter select (scripts/ui/chapter_select.gd)
 var _camp_text := ""                ## the scripted campaign step's HUD line (CampaignRunner.hud_line), "" when none runs
+var new_armed := false               ## w137-missions #3: NEW GAME over a save was pressed once (the label asks to tap again; any other press disarms it)
+var _hold_id: StringName = &""       ## w137-missions #21: the upgrade card a finger is holding down (it buys after HOLD_BUY seconds)
+var _hold_t := 0.0
+const HOLD_BUY := 0.45                ## seconds a finger must stay on an upgrade card before it buys (one brush of the whole card used to spend and save)
 var _has_save := false              ## a save file exists (the title offers CONTINUE)
 var _hint_text := ""
 var _text_t := 0.0
@@ -222,6 +226,8 @@ func _on_state(s: StringName) -> void:
 	_gear_open = false
 	CasualW131.acts_page = false                                   # w131-casual: the ACTIVITIES page closes with the screen
 	_hero_hub = false
+	new_armed = false                                              # w137-missions #3 / #21: a new screen starts disarmed
+	_hold_id = &""
 	if s == &"menu":
 		_has_save = Game.progress != null and bool(Game.progress.call(&"has_save"))
 	if s == &"dead" or s == &"win":
@@ -400,13 +406,15 @@ func _input(event: InputEvent) -> void:
 		if mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			Arsenal.wheel(self, mb.position, -1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			tap(mb.position)
+			if not _hold_start(mb.position):
+				tap(mb.position)
 		elif not mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			end_drag()
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
-			tap(st.position)
+			if not _hold_start(st.position):
+				tap(st.position)
 		else:
 			end_drag()
 	elif event is InputEventScreenDrag and Arsenal.dragging():
@@ -438,6 +446,14 @@ func _confirm() -> void:
 		&"paused": press_button(&"resume")
 		&"dead": press_button(&"respawn")
 		&"win": press_button(&"next")
+
+
+## The SKIP plate under the objective. w137-missions #20: the keyboard hint " K" only when no touch controls are up (a phone has no K key).
+func skip_plate_text() -> String:
+	var t := "SKIP STEP" if step_skip_offered() else "SKIP SET PIECE"
+	if not W137M.old and touch != null and touch.controls_on:
+		return t
+	return t + "   K"
 
 
 ## A press (mouse or finger) on a screen. Returns true when it did something. On the dead and win screens a tap anywhere continues after LOCK seconds.
@@ -535,6 +551,9 @@ func _press_look(sid: String) -> bool:
 ## The effect of every screen button (the tests press them through here).
 func press_button(id: StringName) -> bool:
 	var sid := String(id)
+	if id != &"deploy" and new_armed:
+		new_armed = false                                               # w137-missions #3: any other press disarms NEW GAME
+		_layout_key = ""
 	if sid.begins_with("ars_") or sid.begins_with("wheel_") or sid.begins_with("wsel_") or (sid.begins_with("buy_") and _loadout_open):       # the Arsenal's tiles, chips and actions (scripts/ui/arsenal.gd)
 		if Arsenal.press(self, sid):
 			return true
@@ -886,6 +905,16 @@ func press_button(id: StringName) -> bool:
 		&"deploy":
 			if Game.state != &"menu":
 				return false
+			if not W137M.old and _has_save and not new_armed:
+				new_armed = true                                      # w137-missions #3: NEW GAME over a save asks first (it erases the save)
+				Sfx.play(&"ui_tap")
+				Game.say("NEW GAME ERASES YOUR SAVE  TAP AGAIN", 3.0)
+				_layout_key = ""
+				_screen.queue_redraw()
+				return true
+			if not W137M.old and _has_save and Game.progress is Progress:
+				(Game.progress as Progress).backup_old()             # and keeps the old save as save.cfg.old
+			new_armed = false
 			Sfx.play(&"ui_confirm")
 			Game.start_new_game()
 		&"demo":
@@ -999,7 +1028,50 @@ func _pv_turn(x: float) -> void:
 
 
 ## Ends a slider drag: the value is saved and a tap confirms it (a quiet sound, so the new SFX level is audible).
+## w137-missions #21: a finger (or the mouse) goes down on the screen: on an upgrade card of the shop it starts a hold that buys after HOLD_BUY seconds (the strip fills), a brush
+## over the card buys nothing. True when a hold started (the press is not a tap then). tap() itself stays the completed press of a button (keyboard, pads, tools).
+func _hold_start(pos: Vector2) -> bool:
+	if W137M.old or Game.state != &"paused":
+		return false
+	_ensure_layout()
+	var id := _button_at(pos)
+	if id == &"" or not _is_upgrade_buy(id):
+		return false
+	_hold_id = id
+	_hold_t = 0.0
+	_screen.queue_redraw()
+	return true
+
+
+## w137-missions #21: a `buy_<upgrade>` card of the shop's UPGRADES page.
+func _is_upgrade_buy(id: StringName) -> bool:
+	var sid := String(id)
+	return sid.begins_with("buy_") and Upgrades.IDS.has(StringName(sid.substr(4))) and _shop_open and not _loadout_open and Game.state == &"paused"
+
+
+## 0..1 of the running hold on upgrade card `id` (the card draws its fill), 0 when no finger holds it.
+func hold_fraction(id: StringName) -> float:
+	return clampf(_hold_t / HOLD_BUY, 0.0, 1.0) if _hold_id == id else 0.0
+
+
+func _tick_hold(real: float) -> void:
+	if _hold_id == &"":
+		return
+	if not _is_upgrade_buy(_hold_id):
+		_hold_id = &""
+		return
+	_hold_t += real
+	_screen.queue_redraw()
+	if _hold_t >= HOLD_BUY:
+		var id := _hold_id
+		_hold_id = &""
+		_hold_t = 0.0
+		press_button(id)
+
+
 func end_drag() -> void:
+	_hold_id = &""                                                     # w137-missions #21: the finger left the card before the hold was done: nothing is bought
+	_hold_t = 0.0
 	Arsenal.end_drag(self)                                             # the Arsenal's list: a tap presses its tile, a drag starts the flick
 	if _pv_drag:
 		_pv_drag = false
@@ -1308,6 +1380,7 @@ const MENU_FADE := 0.16                ## seconds a menu screen takes to fade in
 func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.05)       # screens and locks count real seconds, so a slow-motion death never delays the respawn button
 	_t += real
+	_tick_hold(real)
 	if Game.state == &"play" and is_instance_valid(Game.player):                 # hit-confirm: a tiny camera tick (a bigger one on a kill) next to the crosshair X
 		var lh := UiUtil.num(Game.player, &"last_hit_time", -100.0)
 		if lh > _seen_hit:
@@ -2282,7 +2355,7 @@ func more_items() -> Array:
 		if not CasualW131.old:
 			items.append([&"hero_mode", CasualW131.label()])               # w131-casual: HERO MODE first on the title's EXTRAS (the menu cut keeps the title at three buttons)
 		if _has_save:
-			items.append([&"deploy", "NEW GAME"])
+			items.append([&"deploy", "TAP AGAIN: ERASE SAVE" if new_armed else "NEW GAME"])
 		if _chapters_ok():
 			items.append([&"chapters", "CHAPTERS"])
 		if Game.progress != null:
@@ -2989,12 +3062,18 @@ func _press_board(sid: String) -> bool:
 		settings.save()
 		Sfx.play(&"ui_tap")
 	elif sid == "board_new":
+		board.pinned_id = -1
 		board.generate()
 		Sfx.play(&"ui_tap")
 	elif sid == "board_story" or sid.begins_with("board_pick_"):
 		var idx := -1 if sid == "board_story" else int(sid.substr(11))
 		if not board.can_start() or (idx >= 0 and idx >= board.offers.size()) or (idx < 0 and board.story_offer().is_empty()):
 			Sfx.play(&"ui_deny")
+			if not W137M.old and not board.can_start():
+				board.deny_reason = board.block_reason()               # w137-missions #18: say why (the header line shows it and a toast repeats it)
+				Game.say(board.deny_reason, 2.5)
+				_layout_key = ""
+				_screen.queue_redraw()
 			return false
 		Game.state = &"play"                                            # _on_state closes the board; the mission starts in the live city
 		if not board.accept(idx):
@@ -3117,7 +3196,11 @@ func _press_arena(sid: String) -> bool:
 		if r == null:
 			return false
 		if Game.state == &"menu":
-			Game.start_new_game()                                      # the title entry: deploy into the city first (like DEPLOY), then the run begins
+			var pg := Game.progress as Progress
+			if not W137M.old and pg != null and pg.has_save():
+				pg.continue_game()                                     # w137-missions #4: the saved run is loaded first (a plain DEPLOY erased the campaign)
+			else:
+				Game.start_new_game()                                  # the title entry: deploy into the city first (like DEPLOY), then the run begins
 		elif not r.can_start():
 			Sfx.play(&"ui_deny")
 			return false
@@ -3268,7 +3351,7 @@ func _draw_priority(c: Control, vp: Vector2, s: float, font: Font, y: float) -> 
 	var r := _plate_text(c, font, vp.x * 0.5, y, text, size, col, s, accent, 260.0 * s)
 	var end := r.end.y
 	if camp and skip_available():
-		var sr := _plate_text(c, font, vp.x * 0.5, end + 6.0 * s, ("SKIP STEP   K" if step_skip_offered() else "SKIP SET PIECE   K"), int(UiUtil.BAR_LABEL * s), Color(UiUtil.AMBER, 0.95), s, Color(UiUtil.AMBER, 0.6), 160.0 * s)
+		var sr := _plate_text(c, font, vp.x * 0.5, end + 6.0 * s, skip_plate_text(), int(UiUtil.BAR_LABEL * s), Color(UiUtil.AMBER, 0.95), s, Color(UiUtil.AMBER, 0.6), 160.0 * s)
 		end = sr.end.y
 	if k == null:
 		return end

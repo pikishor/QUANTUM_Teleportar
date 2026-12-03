@@ -150,9 +150,9 @@ static func where(id: StringName) -> Array[String]:
 			WeaponLadder.CRATE:
 				out.append("CRATE  %s" % String(WeaponLadder.CRATES[int(e["arg"])]["name"]))
 			WeaponLadder.MISSION:
-				out.append("MISSION REWARD  CHAPTER %d" % (int(e["arg"]) + 1))
+				out.append(("MISSION REWARD  STORY MISSION %d" if not W137M.old else "MISSION REWARD  CHAPTER %d") % (int(e["arg"]) + 1))      # w137-missions #12
 			WeaponLadder.BOSS:
-				out.append("BOSS DROP  SECTOR %d" % int(e["arg"]))
+				out.append(WeaponLadder.route_text(id) if not W137M.old else "BOSS DROP  SECTOR %d" % int(e["arg"]))
 			WeaponLadder.DROP:
 				out.append("ENEMY DROP  %s" % String(e["arg"]).to_upper())
 	out.append("SHOP  %d" % WeaponDefs.price(id))

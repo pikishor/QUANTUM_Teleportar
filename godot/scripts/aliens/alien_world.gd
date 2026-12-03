@@ -114,9 +114,19 @@ func cap_of(cls: StringName) -> int:
 
 
 func _on_new_game() -> void:
-	AlienSites.reset_all()
+	if W137M.old:
+		AlienSites.reset_all()
+	else:
+		_reset_if_new.call_deferred()                    # w137-missions #5: only a NEW game forgets the cleared camps / nests / lairs (CONTINUE, chapter select and the demo keep them)
 	clear_all()
 	roster.reset()
+
+
+## Deferred like MapScreen._forget_if_new: Progress sets fresh_game in its own new_game handler, which may run after this node's.
+func _reset_if_new() -> void:
+	var prog := Game.progress as Progress
+	if prog == null or (prog.fresh_game and not DemoMode.active):
+		AlienSites.reset_all()
 
 
 func _physics_process(delta: float) -> void:
@@ -644,6 +654,8 @@ func _check_site(id: StringName, dead_one: AlienCreature) -> void:
 			if b != null and (not is_instance_valid(b) or (b as AlienCreature).dead):
 				done = true
 				AlienSites.mark_boss(StringName(s.get("boss", &"")))
+				if not W137M.old:
+					WeaponLadder.on_boss_down()             # w137-missions #12: the BOSS route of the weapon ladder is a real boss
 				boss_defeated.emit(StringName(s.get("boss", &"")))
 			elif b == null and kind == &"crash":
 				done = _guards_down(id)

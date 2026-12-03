@@ -502,6 +502,8 @@ static func award(source: StringName) -> Dictionary:
 		learn(d["bp"] as StringName)
 	drops += 1
 	var text := drop_text(d)
+	if not W137M.old and not MenuFlags.offered(&"hero_tab_craft"):
+		return d                                                        # w137-missions #13: the CRAFT tab is cut from the default menus: no toast about parts nobody can use yet
 	if QUIET_SOURCES.has(source):
 		var now := PlayerUtil.now()
 		if d["bp"] != &"" or now - _toast_t >= TOAST_GAP:

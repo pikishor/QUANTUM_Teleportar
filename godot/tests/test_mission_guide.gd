@@ -122,10 +122,18 @@ func _wander_and_stuck() -> void:
 	TestLib.check(camp.state == &"active", "(another step)")
 	p.global_position = Vector3(-30.0, 0.0, 4.0)
 	g.recoveries = 0
+	# w137-missions #11 (docs/sprint/audit_w137/missions.md): a player who only stands still (or explores elsewhere) is NOT recovered: the step stays, SKIP STEP stays on offer
+	var pos_idle := camp.pos
+	for i in int(MissionGuide.STUCK_OFFER + MissionGuide.STUCK_RECOVER) + 2:
+		g.tick(1.0)
+	TestLib.check(g.recoveries == 0 and camp.state == &"active" and g.offering and camp.pos.distance_to(pos_idle) < 0.5, "no progress but nothing wrong with the step: no recovery, SKIP STEP stays offered")
+	# a detected failure (here: the goal lies outside the world) is recovered by the game
+	camp.pos = Vector3(9000.0, 0.0, 0.0)
 	for i in int(MissionGuide.STUCK_OFFER + MissionGuide.STUCK_RECOVER) + 2:
 		g.tick(1.0)
 	var now := p.global_position
 	TestLib.check(g.recoveries == 1 and camp.state == &"active" and Vector2(camp.pos.x - now.x, camp.pos.z - now.z).length() < 40.0, "no progress for %d s: the goal is moved beside the player (%.0f m)" % [int(MissionGuide.STUCK_OFFER + MissionGuide.STUCK_RECOVER), Vector2(camp.pos.x - now.x, camp.pos.z - now.z).length()])
+	camp.pos = Vector3(9000.0, 0.0, 0.0)                    # and it fails again after the move: the game completes the step
 	for i in int(MissionGuide.STUCK_OFFER + MissionGuide.STUCK_RECOVER) + 2:
 		g.tick(1.0)
 		if camp.state != &"active":

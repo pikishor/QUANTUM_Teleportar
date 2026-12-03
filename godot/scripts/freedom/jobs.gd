@@ -163,6 +163,9 @@ func _tick_idle(step: float) -> void:
 	var kind: StringName = m["kind"]
 	_near_kind = kind
 	_near_k = int(m["k"])
+	if not W137M.old and mission_busy():
+		_dwell = 0.0                                             # w137-missions #10: no street job starts by itself while a mission runs (a delivery marker on the route stole it)
+		return
 	var drv := _driven()
 	var name_s: String = FreedomData.NAMES[kind]
 	if (kind == FreedomData.RACE or kind == FreedomData.TAXI) and drv == null:
@@ -179,6 +182,23 @@ func _tick_idle(step: float) -> void:
 	_dwell += step
 	if _dwell >= FreedomData.DWELL:
 		start(kind, _near_k)
+
+
+## w137-missions #10: true while a mission of any system runs (the board, a story / scripted chapter, a side job, a heist, chase, stealth job, the arena, a contract).
+static func mission_busy() -> bool:
+	var m := Game.missions as Missions
+	if m == null:
+		return false
+	if m.board != null and m.board.state != &"idle":
+		return true
+	if m.campaign != null and m.campaign.is_running():
+		return true
+	if m.sides != null and m.sides.active:
+		return true
+	for r: Object in [m.heists, m.chases, m.stealth, m.arena]:
+		if r != null and bool(r.call(&"is_running")):
+			return true
+	return m.contracts != null and bool(m.contracts.is_active())
 
 
 ## Starts job `k` of `kind` now (tests and the auto start). False when one is running or the preconditions fail.
@@ -677,6 +697,21 @@ func _pulse_goal() -> void:
 
 # --- save ---------------------------------------------------------------------------------------------------------------------------
 
+## w137-missions #14: the demo ended: forget its bests and read the real profile's file again.
+func reload() -> void:
+	stunts.clear()
+	best_race.fill(0.0)
+	_load()
+
+
+## w137-missions #15: RESET PROGRESS / a fresh NEW GAME: the stunt and race bests go with the file.
+func clear_profile() -> void:
+	stunts.clear()
+	best_race.fill(0.0)
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+
 func _load() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(save_path) != OK:
@@ -689,6 +724,8 @@ func _load() -> void:
 
 
 func _save() -> void:
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14: the DEMO's bests never reach the real profile
 	var cf := ConfigFile.new()
 	for i in best_race.size():
 		if best_race[i] > 0.0:

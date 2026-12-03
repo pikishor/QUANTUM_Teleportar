@@ -253,10 +253,18 @@ static func mark_found(id: StringName) -> void:
 	if bool(_found.get(id, false)):
 		return
 	_found[id] = true
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14: the DEMO's finds never reach the real profile
 	var cf := ConfigFile.new()
 	cf.load(SAVE_PATH)
 	cf.set_value("found", String(id), true)
 	cf.save(SAVE_PATH)
+
+
+## w137-missions #14: forget the in-memory finds and read the file again on the next query (the demo ended).
+static func reload() -> void:
+	_found.clear()
+	_loaded = false
 
 
 ## Forget what was found (tests, new game).

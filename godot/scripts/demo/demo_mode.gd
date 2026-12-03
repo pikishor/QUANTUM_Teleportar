@@ -76,6 +76,8 @@ static func _finish() -> void:
 	Upgrades.show_all = false
 	TestMode.reset_toggles()
 	Difficulty.set_mode(int(_stash.get("difficulty", Difficulty.NORMAL)))
+	if not W137M.old:
+		ProfileFiles.reload_side()                    # w137-missions #14: the side systems forget the demo's finds and read the real profile again
 	if prog != null:
 		_point_files(false, prog)
 		prog.autosave_enabled = bool(_stash.get("autosave", false))

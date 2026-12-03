@@ -73,6 +73,7 @@ var _frac := 0.0
 var _in_score := false
 var _continue_pending := false
 var _select_pending := false            ## start_chapter() is starting a run that keeps the wallet (no continued flag: the saved interior is not resumed)
+const STORY_ACT_MAX := 6                ## w137-missions #2: the highest gate of the economy (HEIST_CHAPTER datacenter, SAFEHOUSE_CHAPTER bunker)
 var fresh_game := false                 ## the last new_game was a NEW game (progress reset; the map forgets its discovery too)
 var continued := false                  ## the last new_game was a CONTINUE (scripts/interiors_gameplay/ resumes the saved interior)
 
@@ -334,6 +335,8 @@ func respec_skills() -> bool:
 	SkillTree.respec()
 	Crafting.refresh_weapon()
 	changed.emit()
+	if not W137M.old:
+		soft_save()                                                 # w137-missions #21: the credits spent on a respec were lost on a restart
 	return true
 
 
@@ -407,7 +410,7 @@ func equip_part(weapon: StringName, part: StringName) -> bool:
 
 
 func can_buy_weapon(id: StringName) -> bool:
-	return WeaponDefs.DEFS.has(id) and id != &"carbine" and not WeaponDefs.is_unlocked(id) and credits >= weapon_price(id)
+	return WeaponDefs.DEFS.has(id) and id != &"carbine" and not WeaponDefs.is_owned(id) and credits >= weapon_price(id)
 
 
 func buy_weapon(id: StringName) -> bool:
@@ -433,7 +436,7 @@ func _give_weapon(id: StringName) -> void:
 
 
 func grant_weapon(id: StringName) -> bool:
-	if WeaponDefs.is_unlocked(id) or not WeaponDefs.DEFS.has(id):
+	if WeaponDefs.is_owned(id) or not WeaponDefs.DEFS.has(id):
 		return false
 	CrateReveal.next_source = "MISSION REWARD"
 	_give_weapon(id)
@@ -513,6 +516,8 @@ func _on_new_game() -> void:
 		_select_pending = false
 	else:
 		new_campaign()
+		if not W137M.old and not DemoMode.active:
+			ProfileFiles.wipe_side()                                # w137-missions #15: a NEW game forgets the side progress files as well
 		if autosave_enabled:
 			save_file()
 
@@ -655,8 +660,10 @@ func _begin_chapter_run(chapter: int, cp := {}, explicit := false) -> void:
 		if not m.board_mode:
 			m.new_round(mini(Missions.CORE_MAX, 6 + chapter))          # the Mission Board has no core hunt (board_mode, the live game)
 		if m.campaign != null and m.campaign.enabled:                 # off under tools / tests / bots (Game.autostart): they keep the plain core hunt
-			if m.board_mode and cp.is_empty() and not explicit:
-				pass                                                  # CONTINUE after board missions: free roam, the board offers the story chapter as its highlighted card
+			if m.board_mode and not explicit and (cp.is_empty() or (not W137M.old and m.board != null and m.board.story_acts)):
+				if not W137M.old:
+					checkpoint.clear()                                # w137-missions #1: the live game never resumes a scripted chapter on CONTINUE (story missions resume through StoryRunner.story_cp)
+				pass                                                 # CONTINUE after board missions: free roam, the board offers the story chapter as its highlighted card
 			elif cp.is_empty() or not m.campaign.resume(cp):
 				m.campaign.start_chapter(chapter)
 	_apply_to_player()
@@ -795,7 +802,16 @@ func reset_progress() -> void:
 	for f: String in [path, path + ".bak", path + ".tmp", path + ".bak.tmp", "user://map.cfg", "user://interiors.cfg", "user://activities.cfg"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	if not W137M.old:
+		ProfileFiles.wipe_side()                                    # w137-missions #15: every other progress file of the profile too (outskirts, alien world, snakes, street jobs, world finds)
 	changed.emit()
+
+
+## w137-missions #3: NEW GAME over a save keeps a copy of it as `<save>.old` before the fresh campaign overwrites it. True when a copy was made.
+func backup_old() -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	return DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".old")) == OK
 
 
 ## Separate confirm in the options: the DEMO slot (its own save, backups, map, interiors and activities files) is erased too. Only when no demo runs.
@@ -920,6 +936,8 @@ func save_file() -> bool:
 		cf.set_value("checkpoint", "tp", bool(checkpoint.get("tp", false)))
 		if checkpoint.get("goal", null) is Vector3:
 			cf.set_value("checkpoint", "goal", checkpoint["goal"])
+		if bool(checkpoint.get("custom", false)):
+			cf.set_value("checkpoint", "custom", true)                # w137-missions #1: a board / story / heist run's checkpoint (CONTINUE drops it)
 	if roam_pos != Vector3.ZERO:
 		cf.set_value("roam", "pos", roam_pos)
 	last_save_ok = write_atomic(cf, path, bak_gap_s)
@@ -1107,6 +1125,8 @@ static func _load_checkpoint(cf: ConfigFile) -> Dictionary:
 	var g: Variant = cf.get_value("checkpoint", "goal", Vector2.ZERO)
 	if g is Vector3 and (g as Vector3).is_finite():
 		cp["goal"] = g
+	if bool(cf.get_value("checkpoint", "custom", false)):
+		cp["custom"] = true
 	return cp
 
 
@@ -1127,7 +1147,26 @@ func story_finish(id: String) -> void:
 	story_done[id] = mini(int(story_done.get(id, 0)) + 1, 9999)
 	if str(story_cp.get("id", "")) == id:
 		story_cp = {}
+	if not W137M.old:
+		advance_story_act()
 	_autosave()
+
+
+## w137-missions #2: the progression index of THE LONG TOMORROW, one step for every two story missions finished (0..6): it is the sector the heists, side jobs, stealth jobs,
+## safehouses, the mission bonus and the chapter select read (they were keyed to the old campaign's chapters, which the live game never finishes).
+func story_act() -> int:
+	return clampi(StoryActs.done_count(story_done) / 2, 0, STORY_ACT_MAX)
+
+
+## Pushes story_act() into the sector, the unlocked chapters and the story's chapter (never backwards). Called when a story mission is finished.
+func advance_story_act() -> void:
+	var act := story_act()
+	if act > sector:
+		sector = act
+	unlock(sector)
+	if is_instance_valid(Game.story) and Game.story.get("chapter") != null and int(Game.story.get("chapter")) < act:
+		Game.story.set("chapter", act)                              # quietly: no chapter banner or intro of the old campaign
+	changed.emit()
 
 
 func story_mark_seen(key: StringName) -> bool:
@@ -1172,6 +1211,11 @@ func continue_game() -> bool:
 	var cp := checkpoint.duplicate()
 	Game.start_new_game()
 	_continue_pending = false
+	if not W137M.old:
+		sector = maxi(sector, story_act())                               # w137-missions #2: a save from before the fix gets the progression its finished story missions earned
+		unlock(sector)
+		if bool(cp.get("custom", false)):
+			cp = {}                                                      # w137-missions #1: a board / story / heist run's checkpoint: its chapter is gone after a restart
 	var chapter := sector
 	checkpoint = cp if int(cp.get("chapter", -1)) == chapter else {}          # a checkpoint of another chapter is stale (the chapter select replayed one)
 	_begin_chapter_run(chapter, checkpoint)
