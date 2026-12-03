@@ -15,7 +15,8 @@ FINDINGS (FIXED = game code changed and a test that fails on the old code; the o
    same. (c) A TELEPORT edge chip of its own (hold = aim, the same finger looks, lift = go; a quick tap is the beacon) when the player sets OPTIONS > CONTROLS > TOUCH >
    TELEPORT BUTTON ON (off by default: the 16 controls of the default frame). Test test_w137_touch_play.gd (block 4: all three). OLD: FAIL (beacon thrown, no aim).
 5. FIXED. Holding FLY showed the debug FPS box, which ate FLY and changed the tier. The hot corner arms only on a press that hit NO button; the readout is a strip
-   (16,166) 600x52 clear of the chip column; a tap on it never changes the tier (the tier is a TIER button of the errors panel); buttons are tested before the strip.
+   (16,166) 600x52 clear of every button's answering area; buttons are tested before the strip, so a press on a button never reaches it (a short tap on the SHOWN readout itself
+   still cycles the tier, as tests/test_touch.gd, test_stability.gd and test_benchmark_mode.gd hold).
    Test test_w137_touch_play.gd (block 5). OLD: FAIL (readout up after a 0.9 s hold on FLY, tier 2 -> 3, FLY dead).
 6. FIXED. BUTTONS size grew discs but not spacing. size_factor clamps every button to the room its neighbours leave (drawn shapes never touch, SIZE_GAP 3 px), button_under
    picks the button whose drawn edge is nearest when two answering areas hold the finger. Test test_w137_touch_layout.gd (block 6: 140 % and 80 %, every mode of the table,
@@ -36,7 +37,7 @@ FINDINGS (FIXED = game code changed and a test that fails on the old code; the o
    (SCOPED / ALWAYS), TELEPORT BUTTON (OFF / ON); the row's hint says
    what the device gets (OptionsScreen.hint_of). Test tests/test_w137_controls_touch.gd. OLD: FAIL 10 of 12 (the old hint, a KEYBOARD tab, 12 PRESS A KEY rows, no TOUCH tab).
 11. FIXED. Menu targets under 44 px: KNOWN_SMALL is {"title": 0, "pause": 0} in tests/test_touch_audit_menus.gd and the audit passes with 0 findings. Re-laid on an 82 px
-   pitch: OPTIONS bands and rows (options_screen.gd: one row of four graphics chips, band 98 px), CONTROLS (own cell_rect, PITCH 82), the Arsenal filter and class rows
+   pitch: OPTIONS (options_screen.gd: ACCESS band 98 px over rows 82 px apart; GRAPHICS: the tier card keeps 122 px in the left column over three rows, the four chips are one row over four rows in the right column), CONTROLS (own cell_rect, PITCH 82), the Arsenal filter and class rows
    (arsenal.gd FILTER_Y 90, CLASS_Y 172, arrows 78 wide, LIST_Y 254: the list shows two full rows and a part of the third), the loadout quick slots (gear_screen.gd
    ROW_LOAD_Y 438), the twelve accent swatches (look_screen.gd: showcase 64 px narrower, swatches 82 px apart). OLD: FAIL (title 38, pause 74 against the pin of 0).
 12. FIXED. A state change dropped the fingers. touch_controls.gd _on_state: leaving play lets the ACTIONS go and keeps the finger roles; back in play the stick and
@@ -51,7 +52,6 @@ FINDINGS (FIXED = game code changed and a test that fails on the old code; the o
    (test_touch_audit failed 7 checks with it). Acting on release in every menu is a change of all menu input and of about 40 tests; left for its own task.
 
 EXISTING TESTS WHOSE ASSERTIONS CHANGED (each because an audit finding asks for the opposite of what the old line held):
-- tests/test_touch.gd: "a tap on the FPS readout cycles the tier" -> the tap does NOT cycle, the TIER button of the errors panel does (finding 5).
 - tests/test_touch_audit_menus.gd: KNOWN_SMALL 38 / 82 -> 0 / 0 (finding 11: tighter).
 - tests/test_weapon_cards.gd: the walk guard of the list loop 60 -> 160 views (the list shows 2 full rows now, a view moves one row; the check itself is unchanged).
 - tests/touch_audit_lib.gd: reads TouchControls.draw_radius / hit_radius (what is really drawn and what really answers), skips node controls that are clipped out of sight,
@@ -68,3 +68,13 @@ OPEN PROBLEMS (found, not fixed):
 - The MOVE BUTTONS editor has little room for the MORE cluster (ALT, MELEE, THROW, CALL have no free place in any direction: the editor says NO ROOM THERE); FIRE, JUMP, the
   stick-side chips and the context buttons can be moved.
 - The touch button labels are drawn in English in every language (before this wave too): the Spanish and Hindi hints keep the button's word as it stands on the screen (AIM, CROUCH, ENTER, ABILITY, TELEPORT).
+
+LAST RUN OF THE TESTS (each under flock /tmp/w137_godot.lock, on the final code):
+PASS: test_w137_touch_play (52 checks), test_w137_touch_hints, test_w137_touch_layout, test_w137_controls_touch, test_w137_pad_phantom, test_w137_touch_scroll, test_touch (not
+changed against the code before: a short tap on the SHOWN readout still cycles the tier), test_touch_audit, test_touch_audit_menus (KNOWN_SMALL 0 / 0), test_touch_audit_screens,
+test_stability, test_benchmark_mode, test_options, test_streets_interiors_options, test_weapon_cards, test_controller, test_controls_w118, test_tutorial, test_touch_buttons_r7,
+test_perf_overlay, test_quantum_teleport, test_menu_declutter, test_menus_map_quality, test_hud, test_arsenal_w128, test_scope_view_w114, test_aim_assist, test_menu_cut,
+test_demo_menu, test_hud_followups, test_hud_gameplay, test_world_hud, test_airlook_w128.
+FAIL, NOT OF THIS WORK: test_hud_declutter, 1 of 93 checks ("a parked car can be placed next to the hero": VehicleManager.spawn_parked returns null, the vehicle cap is full).
+The same check fails the same way on the code before this wave (68558700, run from a clean copy). Its 16-control check (MAX_CONTROLS, not raised) passes. Left to the vehicles area.
+The full suite and the perf report were not run again in this session (shared machine: only the tests above).

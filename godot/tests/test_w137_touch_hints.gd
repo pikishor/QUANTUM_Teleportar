@@ -57,7 +57,10 @@ func run(h: Node) -> void:
 
 	# 0. the AIM hint waits for a frame that has an AIM button
 	TestLib.check(a.hud_button("aim").is_empty() and not bool(fu.call(&"_is_ready", &"aim", p)), "with no AIM button on the screen (the rifle, the street) the AIM hint waits")
-	p.weapon.switch_to(&"lance", true)                            # a scoped weapon: its AIM chip comes
+	var w0: StringName = p.weapon.current
+	var was_hero := WeaponDefs.hero_mode
+	WeaponDefs.hero_mode = true                                   # every weapon is the hero's
+	TestLib.check(p.weapon.switch_to(&"lance", true), "the Pulse Lance comes to hand")      # a scoped weapon: its AIM chip comes
 	await a.pframes(20)
 	TestLib.check(not a.hud_button("aim").is_empty() and bool(fu.call(&"_is_ready", &"aim", p)), "with a scoped weapon in hand the AIM chip is there and the hint may come")
 
@@ -113,7 +116,8 @@ func run(h: Node) -> void:
 		await a.fast_tap(a.centre_of(chip))
 		await a.pframes(4)
 	fu.cur = -1
-	p.weapon.switch_to(&"rifle", true)
+	p.weapon.switch_to(w0, true)
+	WeaponDefs.hero_mode = was_hero
 	await a.pframes(6)
 	TestLib.check(tc.has_method(&"hint_action") and tc.call(&"hint_action") == &"", "no hint, no ring")
 	await a.shutdown()

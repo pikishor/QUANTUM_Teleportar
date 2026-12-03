@@ -168,6 +168,7 @@ func _fly_and_readout() -> void:
 
 func _aim_street() -> void:
 	await _home()
+	var w0: StringName = p.weapon.current
 	p.weapon.switch_to(&"lance", true)
 	await a.pframes(20)
 	_ck(p.camera_rig.ads_fov <= ScopeView.SCOPED_FOV, "the Pulse Lance is a scoped weapon (aimed view %.0f degrees)" % p.camera_rig.ads_fov)
@@ -204,11 +205,12 @@ func _aim_street() -> void:
 	await a.frames(4)
 	await a.pframes(4)
 	_ck(during and not p.aiming and tc.get(&"aim_latched") != true, "a held AIM aims while the finger is down and lets go on the lift (during %s, after %s)" % [during, p.aiming])
-	p.weapon.switch_to(&"rifle", true)
+	p.weapon.switch_to(w0, true)
 	await a.pframes(10)
+	_ck(p.weapon.current == w0 and p.camera_rig.ads_fov > ScopeView.SCOPED_FOV, "the hero's own weapon (%s) is back in hand and has no scope" % w0)
 	# the default play frame keeps its 16 controls: with a weapon that has no scope the chip stays away, unless the player asks for it (OPTIONS > CONTROLS > TOUCH > AIM BUTTON)
 	var us: Script = UiSettings
-	_ck(_btn("aim").is_empty(), "with the rifle in hand the street frame has no AIM chip")
+	_ck(_btn("aim").is_empty(), "with a weapon that has no scope the street frame has no AIM chip")
 	us.set(&"s_touch_aim", true)
 	await a.pframes(4)
 	_ck(not _btn("aim").is_empty(), "AIM BUTTON ALWAYS shows the chip with every weapon")
@@ -434,9 +436,14 @@ func _aim_indoors() -> void:
 		await a.pframes(4)
 	_ck(not Input.is_action_pressed(&"aim") and tc.get(&"aim_latched") != true, "out on the street a tap on the AIM chip lets the latch go (it was %s)" % ("still on" if kept else "off"))
 	# in a car there is no latching AIM: the latch never follows the hero into another set of buttons (aim is ROCKET in a tank)
-	a.fast_tap(a.centre_of(_btn("aim")))
-	await a.frames(4)
+	var us: Script = UiSettings
+	us.set(&"s_touch_aim", true)                                 # AIM BUTTON ALWAYS: the street has its chip with the hero's own weapon (no scope) too
 	await a.pframes(4)
+	if _ck(not _btn("aim").is_empty(), "the street has an AIM chip to latch (AIM BUTTON ALWAYS)"):
+		a.fast_tap(a.centre_of(_btn("aim")))
+		await a.frames(4)
+		await a.pframes(4)
+	us.set(&"s_touch_aim", false)
 	var latched: bool = tc.get(&"aim_latched") == true
 	var vm := Game.vehicles as VehicleManager
 	DemoMenu.spawn_vehicle(&"sedan")

@@ -339,13 +339,15 @@ const ROW_TOP := 190.0              ## rows of a tab without a band: four per co
 const ROW_BOX := 84.0
 const ROW_PITCH := 104.0
 ## Wave 137 (controls audit 11): the rows under a band stood 72 px apart, the four graphics chips 72 px apart in two rows, the band 12 px under the tabs: none of them answered
-## on 44 px at 844x390 (82 base px, UiUtil.TOUCH_TARGET). The band is lower and flatter now (the chips are one row of four), and every row has its 82 px.
+## on 44 px at 844x390 (82 base px, UiUtil.TOUCH_TARGET). Every row has its 82 px now. ACCESS: a flatter band (98) over its eight rows. GRAPHICS: the tier card keeps its
+## height (CARD_H, the left column, three rows under it), the four chips are one row at the top of the right column with four rows under them.
 const BAND_TOP := 182.0
 const BAND_H := 98.0
 const BAND_ROW_TOP := 298.0         ## rows under a band
 const BAND_ROW_BOX := 64.0
 const BAND_ROW_PITCH := 82.0
-const CARD_SHARE := 0.5             ## the tier card's share of the graphics band; the four chips have the rest
+const CARD_H := 122.0               ## the tier card (GRAPHICS, left column)
+const CARD_ROWS := 3                ## rows under the card; the rest of the tab's rows stand under the chips
 const OPT_BACK_Y := 626.0
 const BAND_TABS := [1, 3]
 ## Per graphics tier (LOW+, LOW, MED, HIGH): what it costs and what it shows (three [name, value] lines and a battery note).
@@ -400,17 +402,24 @@ static func band_rect(cx: float, s: float) -> Rect2:
 	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, (2.0 * w + 16.0) * s, BAND_H * s)
 
 
-## The tier card (left of the graphics band) and the four chips (right, one row).
+## GRAPHICS: the tier card (the top of the left column) and the four chips (one row at the top of the right column).
 static func card_rect(cx: float, s: float) -> Rect2:
-	var b := band_rect(cx, s)
-	return Rect2(b.position, Vector2(b.size.x * CARD_SHARE, b.size.y))
+	var w := _col_w(s)
+	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, w * s, CARD_H * s)
 
 
 static func chip_rect(i: int, cx: float, s: float) -> Rect2:
-	var b := band_rect(cx, s)
-	var x0 := b.position.x + b.size.x * CARD_SHARE + 12.0 * s
-	var cw := (b.end.x - x0 - 3.0 * 8.0 * s) * 0.25
-	return Rect2(x0 + float(i) * (cw + 8.0 * s), b.position.y + (b.size.y - 64.0 * s) * 0.5, cw, 64.0 * s)
+	var w := _col_w(s)
+	var cw := (w - 3.0 * 8.0) * 0.25
+	return Rect2(cx + (8.0 + float(i) * (cw + 8.0)) * s, BAND_TOP * s, cw * s, 64.0 * s)
+
+
+## GRAPHICS: row slot `row` (0 .. 6): CARD_ROWS under the card, the rest under the chips, 82 px apart and 18 px under what stands above them.
+static func graphics_row_rect(row: int, cx: float, s: float) -> Rect2:
+	var w := _col_w(s)
+	if row < CARD_ROWS:
+		return Rect2(cx - (w + 8.0) * s, (BAND_TOP + CARD_H + 18.0 + float(row) * BAND_ROW_PITCH) * s, w * s, BAND_ROW_BOX * s)
+	return Rect2(cx + 8.0 * s, (BAND_TOP + 64.0 + 18.0 + float(row - CARD_ROWS) * BAND_ROW_PITCH) * s, w * s, BAND_ROW_BOX * s)
 
 
 ## The line under the name of row `id`. BUTTON LAYOUT says what this device can do there (it promised a phone "move, resize and remap" and offered a keyboard page).
@@ -510,7 +519,7 @@ static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
 		if id == &"opt_tier":                                  # the tier card of the graphics band: a sample and what the tier costs; a tap cycles the tier
 			hud.buttons.append({"id": id, "rect": card_rect(cx, s), "label": label(st, id), "on": true, "opt": true, "prev": true, "name": pr[0], "value": pr[1], "frac": -1.0})
 			continue
-		hud.buttons.append({"id": id, "rect": row_rect(slot, cx, s, band), "label": label(st, id), "on": is_slider(id) or is_on(st, id), "opt": true, "name": pr[0], "value": pr[1], "frac": fraction(st, id) if is_slider(id) else -1.0, "hint": hint_of(id), "toggle": TOGGLES.has(id) or id == &"opt_mute" or id == &"opt_fpsbox" or id == &"opt_post"})
+		hud.buttons.append({"id": id, "rect": graphics_row_rect(slot, cx, s) if tab == 1 else row_rect(slot, cx, s, band), "label": label(st, id), "on": is_slider(id) or is_on(st, id), "opt": true, "name": pr[0], "value": pr[1], "frac": fraction(st, id) if is_slider(id) else -1.0, "hint": hint_of(id), "toggle": TOGGLES.has(id) or id == &"opt_mute" or id == &"opt_fpsbox" or id == &"opt_post"})
 		slot += 1
 	if tab == 1:
 		for i in 4:

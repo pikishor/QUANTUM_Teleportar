@@ -199,6 +199,7 @@ var _swap_pulse := 0.0              ## seconds the swap action stays pressed aft
 var _hot_finger := -1               ## the finger held on the readout's corner, shown or hidden (it still drives the stick or the look, the readout only listens); never a finger that pressed a button
 var _hot_held := 0.0
 var _hot_from := Vector2.ZERO
+var _hot_tap := false               ## the press went down on the SHOWN readout: its lift cycles the tier
 var _was_driving := false
 ## Wave 116 touch audit: a tap that goes down and up inside ONE rendered frame (a quick thumb at the 13 to 30 FPS the owner measured: both events arrive in the same input flush)
 ## pressed and released its action before any physics tick ran, so everything that polls Input.is_action_pressed (SNAKE, FLY / LAND, FIRE, the vehicle weapons) never saw it:
@@ -502,12 +503,6 @@ func touch_down(id: int, pos: Vector2) -> void:
 			_copied_t = 2.0
 			(po as PerfOverlay).copy_report()
 		return
-	if perf_visible() and errors_on and _tier_rect().has_point(pos):       # wave 137: the graphics tier is a button of the debug panel (a tap on the readout used to cycle it: every FLY press that landed on the box changed the graphics)
-		Game.set_tier_index((Game.tier_index() + 1) % 4)
-		_perf_t = 0.0
-		Sfx.play(&"ui_tap")
-		_canvas.queue_redraw()
-		return
 	var live := controls_on and Game.is_playing()
 	if live and pos.distance_to(_pause_center()) <= PAUSE_R * _scale() * 1.3:
 		pause_tap_frame = Engine.get_process_frames()
@@ -528,6 +523,9 @@ func touch_down(id: int, pos: Vector2) -> void:
 		_hot_finger = id                                # the FPS corner: a long STILL hold steps the readout (the press is NOT taken, the finger keeps playing). Wave 137: only a press that hit no button arms it
 		_hot_held = 0.0
 		_hot_from = pos
+		_hot_tap = perf_visible()
+		if _hot_tap:
+			return                                      # the readout is up: the press is its own (a short tap cycles the tier, as before; no button's answering area reaches the strip and a button wins the press: audit 5)
 	if not live:
 		return
 	var stick_side := pos.x > _vp_size().x * 0.58 if UiSettings.s_left_hand else pos.x < _vp_size().x * 0.42
@@ -625,6 +623,11 @@ func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
 func touch_up(id: int, keep_fast := false) -> void:
 	if id == _hot_finger:
 		_hot_finger = -1
+		if _hot_tap:                                    # a short tap on the SHOWN readout: the next graphics tier (a long press already took the finger away: _process)
+			_hot_tap = false
+			Game.set_tier_index((Game.tier_index() + 1) % 4)
+			_perf_t = 0.0
+			return
 	if id == _wheel_finger:
 		_wheel_finger = -1
 		if wheel.is_open:
@@ -1627,12 +1630,6 @@ func _copy_rect() -> Rect2:
 	return Rect2(r.position + Vector2(r.size.x - 204.0 * s, 4.0 * s), Vector2(200.0, 64.0) * s)      # a 64 px touch target
 
 
-## Wave 137: the graphics tier button of the debug panel, under SEND REPORT.
-func _tier_rect() -> Rect2:
-	var cr := _copy_rect()
-	return Rect2(cr.position + Vector2(0.0, cr.size.y + 8.0 * _scale()), cr.size)
-
-
 ## Debug panel part two: the live device report (same text the COPY REPORT button sends) and the button.
 func _draw_report(c: Control, font: Font, s: float) -> void:
 	var po := get_tree().get_first_node_in_group(&"perf_overlay")
@@ -1644,9 +1641,6 @@ func _draw_report(c: Control, font: Font, s: float) -> void:
 	var cr := _copy_rect()
 	c.draw_rect(cr, Color(0.1, 0.35, 0.45, 0.9))
 	c.draw_string(font, cr.position + Vector2(12, 42) * s, "COPIED" if _copied_t > 0.0 else "SEND REPORT", HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(18.0 * s), Color(1, 1, 1, 0.95))
-	var tr := _tier_rect()
-	c.draw_rect(tr, Color(0.1, 0.35, 0.45, 0.9))
-	c.draw_string(font, tr.position + Vector2(12, 42) * s, "TIER %s  >" % PerfOverlay.tier_label(), HORIZONTAL_ALIGNMENT_LEFT, tr.size.x - 16.0 * s, int(18.0 * s), Color(1, 1, 1, 0.95))
 	var lines := (po as PerfOverlay).report().split("\n")
 	for i in range(1, mini(lines.size(), 9)):
 		c.draw_string(font, r.position + Vector2(6.0, 14.0 + (i - 1) * 16.0 + (30.0 if i > 5 else 0.0)) * s, lines[i], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 12.0 * s, int(10.0 * s), Color(0.85, 1, 0.95, 0.95))
