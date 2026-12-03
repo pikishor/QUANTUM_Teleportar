@@ -138,7 +138,15 @@ func _doors() -> void:
 	# prompts at the nearest, the farthest and some middle doors; the farthest one really opens a room
 	# w134-integrator: of the USE doors: a walk-in building's street door (TowerFloors._claim_doors, d.tower) or a walk-in shop has no ENTER by design (the hero walks in)
 	var use_doors: Array = doors.filter(func(dd: Dictionary) -> bool: return not dd.get("walk_in", false))
-	TestLib.check(use_doors.size() > lots / 2, "most lots keep a USE door (%d of %d)" % [use_doors.size(), lots])
+	if TowerFloors.outer_fix:
+		# w137 integration: wave 137 world (audit world.md 1 / 4) opened the outer districts' buildings, and tests/test_towers_w137.gd now asks that AT LEAST HALF of the doors
+		# lead into a walk-in building. "More than half keep a USE door" cannot hold at the same time (one door per lot), so with the wave 137 world the check here is that
+		# every lot keeps exactly one way in: its USE door, or the street door of a walk-in building / shop. W137W_OLD=1 (or W137W_SKIP=outer) runs the wave 120 check unchanged.
+		var walk: Array = doors.filter(func(dd: Dictionary) -> bool: return dd.get("walk_in", false))
+		var no_room := walk.filter(func(dd: Dictionary) -> bool: return not (dd.get("tower", false) or dd.has("shop")))
+		TestLib.check(use_doors.size() + walk.size() == lots and no_room.is_empty(), "every lot keeps one way in: %d USE doors + %d walk-in doors of %d lots (%d walk-in doors without a building or shop)" % [use_doors.size(), walk.size(), lots, no_room.size()])
+	else:
+		TestLib.check(use_doors.size() > lots / 2, "most lots keep a USE door (%d of %d)" % [use_doors.size(), lots])
 	var order: Array[int] = [0, use_doors.size() - 1, use_doors.size() / 2, use_doors.size() / 3]
 	var farthest := 0
 	var fd := -1.0

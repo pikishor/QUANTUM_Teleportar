@@ -114,7 +114,7 @@ func _loadout_picture() -> void:
 func _story_cards() -> void:
 	TestLib.check(StoryView.CARD_TOP_LIVE + StoryView.CARD_H_LIVE < StoryView.CARD_TOP, "the prologue band (%.2f .. %.2f) ends above the old mid-screen band (from %.2f), clear of the hero" % [StoryView.CARD_TOP_LIVE, StoryView.CARD_TOP_LIVE + StoryView.CARD_H_LIVE, StoryView.CARD_TOP])
 	var code := FileAccess.get_file_as_string("res://scripts/story/story_view.gd")
-	TestLib.check(code.contains("HORIZONTAL_ALIGNMENT_CENTER, width, int(14.0 * s), Color(1, 1, 1, pulse * 0.85)"), "TAP TO SKIP is centred in the band (its right end sat over RELOAD)")
+	TestLib.check(code.contains("HORIZONTAL_ALIGNMENT_CENTER, width, int(SMALL_TEXT * s), Color(1, 1, 1, pulse * 0.85)"), "TAP TO SKIP is centred in the band (its right end sat over RELOAD)")       # w137 integration: the ui area set the hint to the SMALL_TEXT floor (was 14 px)
 
 
 # --- 4 -------------------------------------------------------------------------------------------------------------------------

@@ -854,8 +854,9 @@ func button_visible(b: Dictionary) -> bool:
 			return hud != null and hud.has_method(&"skip_available") and bool(hud.call(&"skip_available"))
 		&"radio":
 			return more_open and is_instance_valid(Game.vehicles) and Game.vehicles.get("radio") != null and _driving()
-		&"nitro":            # w137 #3: everything with wheels or a hull that has a nitro tank (not the aircraft or a tank)
-			return VehicleManager.W137 and is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane", &"tank"])
+		&"nitro":            # w137 #3: everything with wheels or a hull that has a nitro tank (not the aircraft or a tank). w137 integration: only while GAS (or the nitro itself)
+			return VehicleManager.W137 and is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane", &"tank"]) \
+					and (Input.is_action_pressed(&"move_forward") or Input.is_action_pressed(&"sprint"))       # is held: the nitro only burns under throttle, and the frame at rest stays the owner's seven circles (test_director_round2_c)
 	return true
 
 

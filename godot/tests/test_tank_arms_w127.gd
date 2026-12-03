@@ -290,8 +290,21 @@ func _place(v: Vehicle, at: Vector3, face: Vector3) -> void:
 	v.speed = 0.0
 
 
+## w137 integration (setup): a street car the streamer put on the field (since wave 137 traffic and hunters also come on the open-world roads) is taken out of the line of
+## fire, so the round reaches the tank the check is about. Only streamed cars (no `air_target` or `hold` meta) are released.
+func _clear_lane(v: Vehicle, pt: Vector3) -> void:
+	var a := v.global_position
+	for o: Vehicle in vm.list.duplicate():
+		if o == v or o.has_meta(&"air_target") or o.has_meta(&"hold") or o.driver_is_player or not o.active:
+			continue
+		var t := clampf((o.global_position - a).dot(pt - a) / maxf((pt - a).length_squared(), 0.01), 0.0, 1.0)
+		if o.global_position.distance_to(a + (pt - a) * t) < 8.0:
+			vm._release(o)
+
+
 ## Holds the crosshair on `pt` until the turret points there (the bot's thumb on the target).
 func _aim(v: Vehicle, pt: Vector3, secs := 3.0) -> bool:
+	_clear_lane(v, pt)
 	v.set_meta(&"aim_at", pt)
 	return await _until(func() -> bool: return (pt - v.muzzle_pos()).normalized().angle_to(v.aim_dir()) < 0.02, secs)
 

@@ -20,6 +20,7 @@ const DEF := {
 }
 const MIN_DIST := 45.0
 const MAX_DIST := 140.0
+const RACE_LEAVE := 2.0 * MAX_DIST    ## w137 integration: m from a race that has not started at which it is called off (twice the farthest spot an event is put at)
 const MAX_ACTIVE := 2
 const SPAWN_INTERVAL := 25.0        ## seconds between scheduler attempts
 const KIND_COOLDOWN := 90.0         ## the same kind does not repeat inside this window
@@ -92,6 +93,9 @@ func tick(dt: float, player_pos: Vector3) -> void:
 			resolve(int(e["id"]), st == 1 and (k != &"ambush" or CriticW130.event_hero_took_part(e["pos"], player_pos)))      # w130-critic: an ambush the hero was nowhere near (its foes went back to the pool) is no success: no heat, no pay
 		elif inside and (k == &"rescue" or k == &"drop"):
 			resolve(int(e["id"]), true)
+		elif w137 and k == &"race" and player_pos != Vector3.INF and not Actors.race_started(e) and _flat(player_pos, e["pos"]) > RACE_LEAVE:
+			resolve(int(e["id"]), false, true)         # w137 integration: a race still waiting on its grid when the hero has gone far away is called off (its 3 held rivals took 3 of the
+			                                           # 5 traffic slots for the whole 75 s while he was elsewhere: the streets round him emptied, tests/test_flight_cost_w116.gd)
 		elif float(e["ttl"]) <= 0.0:
 			if w137 and (k == &"rift" or (k == &"race" and not Actors.race_started(e))):
 				resolve(int(e["id"]), false, true)     # w137-world: a rift the hero never floated in pays nothing; a race nobody joined is called off (neither won nor lost)
