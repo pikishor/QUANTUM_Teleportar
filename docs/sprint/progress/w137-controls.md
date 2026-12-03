@@ -78,3 +78,14 @@ test_demo_menu, test_hud_followups, test_hud_gameplay, test_world_hud, test_airl
 FAIL, NOT OF THIS WORK: test_hud_declutter, 1 of 93 checks ("a parked car can be placed next to the hero": VehicleManager.spawn_parked returns null, the vehicle cap is full).
 The same check fails the same way on the code before this wave (68558700, run from a clean copy). Its 16-control check (MAX_CONTROLS, not raised) passes. Left to the vehicles area.
 The full suite and the perf report were not run again in this session (shared machine: only the tests above).
+
+CHECKER (wave 137, after 67c55b57): no game code or test changed by the checker.
+- Each of the six new tests was run again on the final code and on a plain copy of 68558700 (scripts compared file by file: identical but for terrain/vegetation_world.gd, a leftover no control code reads) with the six test files copied in (each under flock /tmp/w137_godot.lock).
+  NEW: all six PASS. OLD: scroll FAIL 5 of 12, layout FAIL 25 of 58, play FAIL 21 of 41, hints FAIL 28 of 77, pad_phantom FAIL 11 of 16, controls_touch FAIL 15 of 18.
+  Every old failure is a real check that failed (no script or parse error), and the failed lines cover findings 1 to 10 and 12 to 15.
+- Finding 11: test_touch_audit_menus PASS on the final code with KNOWN_SMALL 0 / 0 (not run on the old code: the pin was 38 / 82 there, so 0 / 0 fails by the old count).
+- Also PASS on the final code: test_touch_audit, test_touch, test_weapon_cards, test_options, test_controller, test_tutorial.
+- test_hud_declutter: FAIL 1 of 93 ("a parked car can be placed next to the hero") on the final code AND the same on the clean 68558700: not of this work.
+- Changed existing tests read: KNOWN_SMALL tightened; test_weapon_cards only a loop guard (60 -> 160), the assertion is the same; touch_audit_lib reads the real radii and skips
+  rows a list clips. No limit raised, no check removed.
+- Not run by the checker: the full suite, the perf report (the one-sprite chip claim is not measured again), the other tests of the builder's list.
