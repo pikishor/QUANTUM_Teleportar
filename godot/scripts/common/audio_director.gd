@@ -156,12 +156,51 @@ static func engine_loops(variant: StringName) -> Array[StringName]:
 	return [StringName("engine_%s_low" % variant), StringName("engine_%s_high" % variant)]
 
 
-## What the feet hear. indoors: the listener stands in an interior (room = its type); y: the world height; climbing: a stair or ledge.
-static func footstep_surface(y: float, climbing: bool, indoors: bool, room: StringName) -> StringName:
+## What the feet hear. indoors: the listener stands in an interior (room = its type); y: the world height; climbing: a stair or ledge; natural: the ground kind
+## outside the city (Sfx.natural_surface: grass, dirt, sand, snow, rock, asphalt; empty in the city and on anything built). Height alone never makes a roof out there.
+static func footstep_surface(y: float, climbing: bool, indoors: bool, room: StringName, natural: StringName = &"") -> StringName:
 	if indoors:
 		return &"carpet" if room in CARPET_ROOMS else &"tile"
+	if natural != &"":
+		return natural
 	if y > 0.5:
 		return &"roof"
 	if climbing or y > 0.12:
 		return &"stairs"
 	return &"asphalt"
+
+
+## 0..1: how much of the city a listener hears `outside` metres beyond the city plateau (0 or less = in it) at world height `y`. The traffic and the hum fade over
+## the first 700 m of open land and thin out high above the roofs (an aircraft at 600 m hears a fifth of them).
+static func city_presence(outside: float, y: float) -> float:
+	return (1.0 - smoothstep(0.0, 700.0, outside)) * (1.0 - 0.8 * smoothstep(120.0, 600.0, y))
+
+
+static func _cls(kind) -> String:
+	return String((VehicleSpecs.SPECS.get(kind, {}) as Dictionary).get("cls", "car")) if kind != null else "car"
+
+
+static func is_boat(cls, kind) -> bool:
+	return (cls != null and String(cls) == "boat") or _cls(kind) == "boat"
+
+
+static func is_tank(kind) -> bool:
+	return _cls(kind) == "tank"
+
+
+## 0..1: how loud the water along a boat's hull is at `speed` m/s (silent while it drifts).
+static func hull_wash(speed: float) -> float:
+	return clampf((absf(speed) - 1.0) / 13.0, 0.0, 1.0)
+
+
+## How far (m) another vehicle's engine is heard, by engine family: aircraft carry far, heavy diesels further than cars.
+static func emitter_range(variant: StringName) -> float:
+	if variant == &"rotor" or variant == &"prop" or variant == &"jet":
+		return 220.0
+	return 90.0 if variant == &"heavy" else 60.0
+
+
+## True for an enemy type that walks on feet (its steps are heard); drones and hoverers do not.
+static func walks(type: StringName) -> bool:
+	var t: Dictionary = EnemyTypes.TYPES.get(type, {})
+	return not t.is_empty() and not bool(t.get("drone", false)) and float(t.get("hover", 0.0)) <= 0.0

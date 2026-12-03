@@ -391,7 +391,7 @@ func enter(car: Vehicle) -> void:
 	car.visual.door_cycle(side_in)                       # the door the hero comes through swings open and shuts
 	Sfx.play(&"pickup")
 	if radio != null:
-		radio.auto_tune()
+		radio.auto_tune(car.kind)
 	if car.craft != null:                                    # the roster craft say how to drive them (plain words, the HUD readout then keeps the next step)
 		Game.say(VehicleSpecs.name_of(car.kind) + "  " + String(CRAFT_HINTS.get(car.kind, "")), 2.6)
 
@@ -464,8 +464,12 @@ func bail_out() -> void:
 
 
 ## A horn (`&"horn"`), gunshot (`&"gun"`) or crash (`&"crash"`) at `pos`: traffic reacts (Vehicle.hear). Returns how many cars reacted.
+var heard := {}                         ## what -> times hear() was called with it (tests: one horn blast = one call)
+
+
 func hear(pos: Vector3, what: StringName) -> int:
 	var n := 0
+	heard[what] = int(heard.get(what, 0)) + 1
 	if NearTraffic.instance != null:
 		NearTraffic.instance.hear(pos, what)                  # the near cars flee too; the count stays that of the real cars
 	if RoadTraffic.instance != null:
@@ -820,6 +824,7 @@ func save_driven() -> bool:
 	if old != null and old != driven:
 		_release(old)
 	driven.apply_garage(g)                                # the saved car wears the garage tuning from now on
+	Sfx.play(&"garage_door", -4.0)                         # the garage shutter runs down on it
 	Game.say("CAR SAVED TO GARAGE", 1.6)
 	Cinematics.first_time(&"garage_reveal")
 	return true
@@ -1179,7 +1184,8 @@ func collide_cars(a: Vehicle, b: Vehicle) -> float:
 		if a.driver_is_player or b.driver_is_player:
 			FX.shake(clampf(closing / 22.0, 0.15, 0.9))
 		FX.burst(Vector3(p.x, 0.7, p.z), Color(1.0, 0.75, 0.38), 6, 4.0, 0.3, 7.0, 0.3)
-		Sfx.play_at(&"hit", p, -3.0)
+		if not (a.driver_is_player or b.driver_is_player):              # the hero's own crash is heard through Sfx._step_vehicle (the crash() calls below)
+			Sfx.crash_at(p, (closing - 4.0) / 20.0)
 		a.crash(closing, p, n, mb)
 		b.crash(closing, p, -n, ma)
 	return closing

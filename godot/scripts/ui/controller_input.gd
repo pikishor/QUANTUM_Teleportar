@@ -551,4 +551,4 @@ func _haptics(dt: float) -> void:
 	if device >= 0:
 		Input.start_joy_vibration(device, amp, 0.0, ENGINE_PERIOD + 0.05)
 	elif DisplayServer.is_touchscreen_available():
-		Input.vibrate_handheld(12, minf(amp, 0.5))
+		Input.vibrate_handheld(UiSettings.MIN_MS, minf(amp, 0.5))

@@ -853,7 +853,7 @@ func _tick_jumps(delta: float) -> void:
 		if k >= 1.0:
 			_set_lift(_air_car, 0.0)
 			FX.shake(0.25)
-			Sfx.play_at(&"hit", _air_car.global_position, -6.0)
+			Sfx.crash_at(_air_car.global_position, 0.25)
 			_air_car = null
 		return
 	var car := run_vehicle if run == &"track" else null

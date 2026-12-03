@@ -32,5 +32,5 @@ Since we hold no personal data about you, there is nothing to access, correct or
 ## Owner checklist before publishing
 - [ ] Legal review (consider GDPR, UK GDPR, CCPA/CPRA, COPPA/children's rules in your target regions)
 - [ ] Fill in publisher name, address, contact email, dates, age rating
-- [ ] Confirm the final build really requests no permissions (`godot/tools/release/check_release_ready.sh`) and contains no SDK that collects data
+- [ ] Confirm the final build requests no permission except VIBRATE (`godot/tools/release/check_release_ready.sh`) and contains no SDK that collects data
 - [ ] Publish at a stable public HTTPS URL and paste it into Play Console and App Store Connect

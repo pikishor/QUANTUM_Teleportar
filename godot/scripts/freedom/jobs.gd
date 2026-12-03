@@ -427,7 +427,7 @@ func _land_car() -> void:
 	var err := Vector2(car.global_position.x - land.x, car.global_position.z - land.z).length()
 	FX.burst(car.global_position + Vector3(0.0, 0.3, 0.0), Color(0.7, 0.7, 0.75), 8, 4.0, 0.5, 2.0)
 	FX.shake(0.3)
-	Sfx.play_at(&"hit", car.global_position, -6.0)
+	Sfx.crash_at(car.global_position, 0.25, &"car", car.get(&"driver_is_player") == true)      # the car comes down off the ramp: a suspension thud
 	_stunt_result(i, err <= FreedomData.LAND_RADIUS, err)
 	_air_ramp = -1
 

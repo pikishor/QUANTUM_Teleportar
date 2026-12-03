@@ -72,7 +72,7 @@ func _launch(shooter: Vehicle, def: Dictionary, origin: Vector3, dir: Vector3, t
 	_orient(mi, d)
 	launched += 1
 	FX.burst(origin, Color(1.0, 0.9, 0.6, 0.7), 5, 4.0, 0.35, 0.0, 1.2)             # the launch puff
-	Sfx.play_at(&"shot", origin, -2.0)
+	WeaponAudio.vehicle_fire(&"bomb" if (look == &"bomb" or look == &"crate") else (&"missile" if target != null else &"rocket"), origin, is_instance_valid(shooter) and shooter.driver_is_player)
 	return true
 
 
@@ -267,7 +267,8 @@ func _detonate(at: Vector3, def: Dictionary, col: Object, shooter: Vehicle = nul
 		if drops.size() > 16:
 			drops.pop_front()
 		FX.burst(at + Vector3(0.0, 0.4, 0.0), Color(0.85, 0.75, 0.55), 10, 4.0, 0.6, 2.0, 0.8)
-		Sfx.play_at(&"hit", at, -6.0, 0.7)
+		Sfx.play_at(&"impact_wood", at, -1.0, 0.8)                                   # the crate thumps down
+		Sfx.play_at(&"car_bump", at, -6.0, 0.8)
 		return
 	detonations += 1
 	last_blast = at

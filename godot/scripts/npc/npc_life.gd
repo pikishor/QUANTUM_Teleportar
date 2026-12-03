@@ -409,6 +409,7 @@ func _say(text: String, seconds: float) -> void:
 		return
 	last_line = text
 	lines_said += 1
+	Sfx.play(&"npc_blip", -9.0)                 # every spoken line opens with a soft blip (the follow-up lines of an exchange had no sound at all)
 	Game.say(text, seconds)
 
 

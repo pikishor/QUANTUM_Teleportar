@@ -1304,7 +1304,8 @@ func _bounce(col: KinematicCollision3D) -> void:
 			if driver_is_player:
 				FX.shake(minf(1.0, vimp / 25.0))
 			FX.burst(Vector3(at.x, 0.8, at.z), Color(1.0, 0.75, 0.38), 8, 5.0, 0.3, 8.0, 0.3)
-			Sfx.play_at(&"hit", global_position, -4.0)
+			if not driver_is_player:                                   # the hero's own car is heard (and felt) through Sfx._step_vehicle, from the crash() just above
+				Sfx.crash_at(global_position, (vimp - 4.0) / 20.0)
 	else:
 		var vn := vel.dot(n)
 		if vn < 0.0:
@@ -1316,7 +1317,7 @@ func _bounce(col: KinematicCollision3D) -> void:
 				if driver_is_player:
 					FX.shake(minf(1.0, impact / 25.0))
 				FX.burst(Vector3(at.x, 0.8, at.z), Color(1.0, 0.75, 0.38), 8, 5.0, 0.3, 8.0, 0.3)
-				Sfx.play_at(&"hit", global_position, -4.0)
+				Sfx.crash_at(global_position, (impact - 4.0) / 20.0, &"car", driver_is_player)
 	var rem := col.get_remainder()
 	rem -= n * rem.dot(n)
 	rem.y = 0.0
@@ -1833,7 +1834,7 @@ func blow_tires() -> void:
 	tires_flat = VehicleSpecs.TIRES_TIME
 	hp = maxf(hp - VehicleSpecs.TIRES_DAMAGE, 1.0)
 	FX.burst(global_position + Vector3(0.0, 0.3, 0.0), Color(1.0, 0.8, 0.4), 12, 6.0, 0.4, 5.0, 0.3)
-	Sfx.play_at(&"hit", global_position, -2.0)
+	Sfx.crash_at(global_position, 0.6, &"tyre", driver_is_player)      # the tyres burst: a bang and the air, not the hit-marker tick
 	if driver_is_player:
 		FX.shake(0.4)
 		Game.say("TYRES SHOT")
@@ -1848,7 +1849,7 @@ func _ram(pl: Node) -> void:
 	vel *= -0.35
 	speed = vel.dot(forward())
 	FX.burst(global_position + Vector3(0.0, 0.9, 0.0) + forward() * 2.0, Color(0.6, 1.0, 0.4), 8, 5.0, 0.3, 8.0, 0.3)
-	Sfx.play_at(&"hit", global_position, -3.0)
+	Sfx.crash_at(global_position, 0.5)                             # the ram: car against car (the driven car's hull hit is felt through Player.damage)
 
 
 # --- visuals ------------------------------------------------------------------------------------------------------------

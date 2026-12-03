@@ -244,7 +244,7 @@ static func _touchdown(v: Vehicle, A: Air) -> void:
 
 static func _crash_fx(v: Vehicle) -> void:
 	FX.burst(v.global_position + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.7, 0.3), 14, 7.0, 0.5, 8.0, 0.5)
-	Sfx.play_at(&"hit", v.global_position, 0.0)
+	Sfx.crash_at(v.global_position, 1.0, &"air", v.driver_is_player)     # the airframe folding, metal and glass (and the phone buzzes when it is the hero's)
 	if v.driver_is_player:
 		FX.shake(0.7)
 

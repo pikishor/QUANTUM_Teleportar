@@ -5,7 +5,8 @@ extends Node
 ## Switch: the `radio_next` action (key V, registered here when missing) cycles OFF -> NEON FM -> VAEL STATIC -> RIFT CLUB -> LOFI ORBIT -> OFF while driving; a touch button calls
 ## `Game.vehicles.radio.cycle()` the same way. The stations are rendered once, lazily, on a worker thread (a few seconds of 12 kHz mono, looped), so there is no
 ## hitch when the player first tunes in; nothing is shipped as a file and nothing is allocated per frame. Audio goes through the existing Music bus of `Sfx`
-## (volume, mute and the in-car low-pass of Sfx apply); the adaptive score is stopped while the radio is audible and restarted when it is not.
+## (volume, mute and the in-car low-pass of Sfx apply). The adaptive score is never stopped: while the radio is on air (`Sfx.radio_on_air`) Sfx holds it silent, and
+## when the action starts (a chase, a wanted level, a boss: `Sfx.score_over_radio()`) the radio steps back and the score takes over, stings included.
 ## It is audible only while the player drives and the game is playing (paused: the stream pauses).
 
 signal changed(on: bool, station: int)
@@ -27,8 +28,9 @@ var _player: AudioStreamPlayer
 var _streams: Array = [null, null, null, null]
 var _tasks: Array[int] = [-1, -1, -1, -1]
 var _data: Array = [null, null, null, null]
-var _stopped_music := false
 var _audible := false
+var _yield := 0.0                             ## dB: the radio steps back while the score has to be heard (Sfx.score_over_radio)
+var _auto_on := false                         ## the radio was switched on by auto_tune, not by the player's own hand
 ## Radio shows (AUDIO v3, RadioShows): songs, host chatter and ads in a fixed programme per station. The loop is the song, a talk or ad segment ducks it.
 var seg_index := 0
 var segment: Dictionary = {}                  ## the segment on air (RadioShows.segment), empty when off
@@ -61,6 +63,7 @@ func _exit_tree() -> void:
 			WorkerThreadPool.wait_for_task_completion(_tasks[i])
 			_tasks[i] = -1
 	_set_audible(false)
+	Sfx.radio_on_air = false
 
 
 static func ensure_action() -> void:
@@ -82,10 +85,29 @@ static var last_station := 0                   ## the station the hero last had 
 
 ## Getting into a car switches the radio on at the last station (GTA style; V / RADIO changes it or switches it off) unless it is already on or the player turned it off on purpose
 ## during this ride. A headless run (the test suite) skips it unless `auto_headless` is set, so the tests keep their OFF start.
-func auto_tune() -> void:
-	if on or muted_by_player or (DisplayServer.get_name() == "headless" and not auto_headless):
+## A tank or an aircraft has no car radio: nothing tunes in there by itself, and a radio that only an earlier car's auto tune-in left on goes quiet (the player can
+## still switch it on himself). The OFF choice is remembered across world loads and sessions (UiSettings.s_radio_off).
+func auto_tune(kind: StringName = &"sedan") -> void:
+	if not has_radio(kind):
+		if on and _auto_on:
+			_auto_on = false
+			on = false
+			_player.stop()
+			_talk_player.stop()
+			segment = {}
+			_set_audible(false)
+			changed.emit(on, station)
+		return
+	if on or muted_by_player or UiSettings.s_radio_off or (DisplayServer.get_name() == "headless" and not auto_headless):
 		return
 	set_station(last_station)
+	_auto_on = true
+
+
+## True for the vehicle kinds whose radio tunes in by itself: road vehicles and boats; not tanks, helicopters or planes.
+static func has_radio(kind: StringName) -> bool:
+	var cls := String((VehicleSpecs.SPECS.get(kind, {}) as Dictionary).get("cls", "car"))
+	return cls != "tank" and cls != "heli" and cls != "plane"
 
 
 var muted_by_player := false                   ## the hero cycled the radio to OFF himself: no automatic tune-in afterwards
@@ -99,6 +121,8 @@ func cycle() -> bool:
 	else:
 		turn_off()
 		muted_by_player = true
+	_auto_on = false
+	UiSettings.remember_radio_off(not on)                    # the player's own choice: OFF stays off in the next car, the next world and the next session
 	return on
 
 
@@ -143,6 +167,7 @@ func _process(delta: float) -> void:
 		_player.play()
 	_player.stream_paused = not Game.is_playing()
 	_talk_player.stream_paused = not Game.is_playing()
+	Sfx.radio_on_air = want and (Game.is_playing() or Game.state == &"paused")     # a pause keeps the radio's place: the score does not start under the pause menu
 	_set_audible(want and Game.is_playing())
 	if not driving and _player.playing:
 		_player.stop()
@@ -152,7 +177,9 @@ func _process(delta: float) -> void:
 	if _audible and Game.is_playing():
 		advance_show(delta)
 	_duck = move_toward(_duck, _duck_goal, 70.0 * delta)
-	_player.volume_db = VOLUME_DB + _duck
+	_yield = move_toward(_yield, -60.0 if Sfx.score_over_radio() else 0.0, 120.0 * delta)
+	_player.volume_db = VOLUME_DB + _duck + _yield
+	_talk_player.volume_db = VOLUME_DB + 2.0 + _yield
 
 
 # --- shows -----------------------------------------------------------------------------------------------------------------
@@ -219,14 +246,6 @@ func _set_audible(v: bool) -> void:
 	if v == _audible:
 		return
 	_audible = v
-	if v:
-		if Sfx.is_music_playing():
-			Sfx.stop_music()
-			_stopped_music = true
-	elif _stopped_music:
-		_stopped_music = false
-		if Game.state != &"menu" and Game.state != &"dead":
-			Sfx.play_music()
 
 
 # --- rendering ----------------------------------------------------------------------------------------------------------------

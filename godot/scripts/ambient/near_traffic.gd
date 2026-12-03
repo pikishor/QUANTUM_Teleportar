@@ -1584,7 +1584,8 @@ func collide_vehicle(v: Vehicle) -> int:
 				if v.driver_is_player:
 					FX.shake(clampf(closing / 22.0, 0.15, 0.9))
 				FX.burst(Vector3(at.x, 0.7, at.z), Color(1.0, 0.75, 0.38), 6, 4.0, 0.3, 7.0, 0.3)
-				Sfx.play_at(&"hit", at, -3.0)
+				if not v.driver_is_player:                                  # the hero's own crash is heard and felt through Sfx._step_vehicle (the crash() below)
+					Sfx.crash_at(at, (closing - 4.0) / 20.0)
 				honk(i)
 				v.crash(closing, at, n, NEAR_MASS)
 			v.lane_lost(closing)

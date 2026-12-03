@@ -387,8 +387,14 @@ static func explosion(pos: Vector3, radius: float, vol := -3.0, pitch := 1.0) ->
 	explosions += 1
 	Sfx.play_at(nm, pos, vol, pitch * lerpf(1.08, 0.92, clampf(radius / 24.0, 0.0, 1.0)))
 	var size := &"blast_small" if nm == &"bm_small" else (&"blast_medium" if nm == &"bm_medium" else (&"blast_large" if nm == &"bm_large" else &"blast_huge"))
-	if is_instance_valid(Game.player) and (Game.player as Node3D).global_position.distance_to(pos) < radius * 3.0 + 12.0:
-		haptic(size)
+	if is_instance_valid(Game.player):
+		var pd := (Game.player as Node3D).global_position.distance_to(pos)
+		if pd < radius * 1.5 + 4.0 and Game.is_playing():
+			GameFeel.fire(&"explosion")                              # the hero is IN the blast: the camera kicks and the phone thumps (the game-feel profile)
+			if int(HAPTIC_MS[size]) > int(GameFeel.PROFILES[&"explosion"]["buzz"]):
+				haptic(size)                                         # a large blast is never felt LESS from inside it than from across the street
+		elif pd < radius * 3.0 + 12.0:
+			haptic(size)
 
 
 ## A material hit by a bullet: wood, dirt, foliage, water, armour and shield have their own impact, the five of Sfx the rest; metal and stone (and glancing concrete) ricochet with their own whine.
@@ -435,6 +441,52 @@ static func hit_marker(weapon_id: StringName, kill: bool, crit: bool, victim_kin
 		haptic(&"hit")
 	if StringName(h[2]) != &"":
 		Sfx.play(StringName(h[2]), -9.0, float(h[0]) + 0.3)
+
+
+## Vehicle arms (tank guns, aircraft rockets and bombs, car guns): kind -> [body, dB, pitch, mechanism or "", tail or "", haptic kind]. Their own recordings, not the
+## rifle's `shot` or a quiet `shot_flux`.
+const VEHICLE_ARMS := {
+	&"cannon": [&"shot_v4_mortar", 0.0, 0.8, &"tank_gear", &"wt_huge", &"shot_huge"],
+	&"autocannon": [&"shot_chaingun", -4.0, 0.9, &"", &"wt_medium", &"shot_heavy"],
+	&"mg": [&"shot_v3_rotary", -6.0, 1.0, &"", &"", &"shot_light"],
+	&"rocket": [&"shot_v4_rocket", -2.0, 1.0, &"", &"wt_medium", &"shot_heavy"],
+	&"missile": [&"shot_cmissile", -2.0, 1.0, &"", &"wt_large", &"shot_heavy"],
+	&"bomb": [&"tank_gear", -5.0, 1.5, &"", &"", &"shot_heavy"],
+	&"flare": [&"shot_v4_gl", -7.0, 1.5, &"", &"", &"shot_light"],
+}
+static var vehicle_shots := 0                ## vehicle_fire calls (tests)
+static var last_vehicle: StringName = &""    ## the body sound of the last one
+
+
+## The kind of a hitscan vehicle gun from its def: a shell that bursts is a cannon, flak and heavy rounds an autocannon, the rest a machine gun.
+static func vehicle_gun_kind(def: Dictionary) -> StringName:
+	if bool(def.get("flak", false)):
+		return &"autocannon"
+	if float(def.get("blast", 0.0)) > 0.0:
+		return &"cannon"
+	return &"autocannon" if float(def.get("dmg", 0.0)) >= 30.0 else &"mg"
+
+
+## A vehicle weapon fires at `pos`. `own`: the hero is at the controls, so he also gets the mechanism, the tail in the space around him and the haptic kick
+## (automatic guns kick on every third round).
+static func vehicle_fire(kind: StringName, pos: Vector3, own := false, pitch := 1.0) -> void:
+	if not VEHICLE_ARMS.has(kind):
+		return
+	var row: Array = VEHICLE_ARMS[kind]
+	vehicle_shots += 1
+	last_vehicle = row[0]
+	Sfx.play_at(row[0], pos, float(row[1]), float(row[2]) * pitch * randf_range(0.97, 1.03), &"vshot")
+	if not own:
+		return
+	var auto := kind == &"mg" or kind == &"autocannon"
+	if StringName(row[3]) != &"":
+		mechs += 1
+		Sfx.play(StringName(row[3]), -8.0, 1.0)
+	if StringName(row[4]) != &"" and (not auto or vehicle_shots % 3 == 1):
+		_build()
+		_tail(StringName(row[4]), float(row[1]), false)
+	if not auto or vehicle_shots % 3 == 0:
+		haptic(StringName(row[5]))
 
 
 ## A haptic pulse by kind (UiSettings.buzz honours the vibration setting and the device).

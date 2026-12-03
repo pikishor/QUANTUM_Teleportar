@@ -19,6 +19,7 @@ var all_extras := false      ## the cut screens (crafting, heists, safehouse, ac
 var civilians := true        ## the people in the street can be hurt and killed (a quantum dissolve, no gore); off = they only run and shots pass through them (Game.civilian_casualties)
 var auto_fire := false       ## hold the trigger automatically while the crosshair is on an enemy
 var intro_seen := false      ## the intro plays once, at the first DEPLOY
+var radio_off := false       ## the player switched the car radio OFF himself: no automatic tune-in until he switches it on again
 var look_x := 1.0            ## look sensitivity multipliers (touch drag and mouse), SENS_MIN..SENS_MAX
 var look_y := 1.0
 var ads_sens := 1.0          ## extra look multiplier at full ADS
@@ -73,6 +74,7 @@ static var s_touch_aim := false      ## wave 137: AIM BUTTON ALWAYS (OPTIONS > C
 static var s_touch_teleport := false ## wave 137: TELEPORT BUTTON ON
 static var s_touch_always := false   ## wave 137: KEEP TOUCH BUTTONS (OPTIONS > CONTROLS > TOUCH): a controller never hides the touch buttons on a touchscreen
 static var s_vibration := true
+static var s_radio_off := false            ## mirrors `radio_off` (CarRadio.auto_tune reads it)
 static var s_haptic := 1
 static var buzzed := 0                     ## buzzes issued (tests)
 static var last_plan := {}                 ## the last buzz plan (tests)
@@ -126,6 +128,8 @@ func load_file() -> void:
 	best = maxi(Progress._num(cf.get_value("progress", "best", 0)), 0)
 	cutscenes = _b(cf.get_value("graphics", "cutscenes", true))
 	intro_seen = _b(cf.get_value("progress", "intro_seen", false))
+	radio_off = _b(cf.get_value("audio", "radio_off", false))
+	s_radio_off = radio_off
 	test_mode = _b(cf.get_value("debug", "test_mode", false))
 	aim_assist = _b(cf.get_value("gameplay", "aim_assist", true))
 	auto_fire = _b(cf.get_value("gameplay", "auto_fire", false))
@@ -187,6 +191,7 @@ func publish(engine := true) -> void:
 	s_touch_teleport = touch_teleport
 	s_vibration = vibration
 	s_haptic = haptic_level
+	s_radio_off = radio_off
 	ControlMap.pad_binds = pad_binds.duplicate()
 	s_subtitles = subtitles
 	s_cb_safe = cb_safe
@@ -219,6 +224,30 @@ func publish(engine := true) -> void:
 		ControlMap.apply_keys(key_binds)
 
 
+## The car radio was switched off (true) or on (false) by the player. Kept for the session, and written to the settings file through the HUD's live settings
+## object when there is one (a bare test scene has none: nothing is written there). A headless run (the test suite, which shares one user:// folder) does not
+## write unless `radio_persist_headless` is set: a test that cycles the radio to OFF in the real scene must not leave OFF behind for the next test's auto tune-in.
+static var radio_persist_headless := false
+static var radio_writes := 0               ## settings files written for the radio's OFF choice (tests)
+
+
+static func remember_radio_off(v: bool) -> void:
+	if s_radio_off == v:
+		return
+	s_radio_off = v
+	if DisplayServer.get_name() == "headless" and not radio_persist_headless:
+		return
+	var hud: Node = Game.get_tree().get_first_node_in_group(&"hud") if Game.is_inside_tree() else null
+	var st = hud.get(&"settings") if hud != null else null
+	if st is UiSettings:
+		(st as UiSettings).radio_off = v
+		if (st as UiSettings).save():
+			radio_writes += 1
+
+
+const MIN_MS := 18                  ## the shortest pulse sent: a phone's vibration motor does not move for less (a 5 ms hit tick was never felt)
+
+
 ## What a buzz of `ms` does with the settings applied: {ms, amp 0..1, weak, strong}; empty when vibration is off. The intensity level scales the length and the strength;
 ## reduce-motion keeps haptics but caps them (short, at most 40 % strength) and drops the continuous engine rumble (ControllerInput).
 static func haptic_plan(ms: int) -> Dictionary:
@@ -226,7 +255,7 @@ static func haptic_plan(ms: int) -> Dictionary:
 		return {}
 	var k := HAPTIC_SCALE[clampi(s_haptic, 0, 2)]
 	var amp := clampf(float(ms) / 120.0 * k, 0.15, 1.0)
-	var dur := clampf(float(ms) * k, 10.0, 400.0)
+	var dur := clampf(float(ms) * k, float(MIN_MS), 400.0)
 	if s_reduce_motion:
 		amp = minf(amp, 0.4)
 		dur = minf(dur, float(REDUCED_MS))
@@ -256,6 +285,7 @@ func save() -> bool:
 	cf.set_value("progress", "best", best)
 	cf.set_value("graphics", "cutscenes", cutscenes)
 	cf.set_value("progress", "intro_seen", intro_seen)
+	cf.set_value("audio", "radio_off", radio_off)
 	cf.set_value("debug", "test_mode", test_mode)
 	cf.set_value("gameplay", "aim_assist", aim_assist)
 	cf.set_value("gameplay", "auto_fire", auto_fire)
