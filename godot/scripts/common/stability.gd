@@ -21,14 +21,18 @@ const AUDIT_EVERY := 0.5
 const INPUT_ACTIONS: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"sprint", &"reload", &"blink",
 		&"entangle", &"superpose", &"collapse", &"interact", &"fire", &"aim", &"crouch", &"takedown", &"melee", &"throw_item", &"gadget", &"shield", &"slip", &"arc"]
 
-## w137-stability BATTERY: on the pause menu and the title (not in photo mode) the frame rate is capped at MENU_FPS, and after MENU_DIM_S seconds without a touch the
+## w137-stability BATTERY: on the pause menu and the title (not in photo mode) the frame rate is capped at MENU_FPS once no finger has touched the screen for
+## MENU_TOUCH_GRACE seconds (a finger scrolling the map or a list gets the player's full frame rate back at once), and after MENU_DIM_S seconds without a touch the
 ## screen may sleep; play puts the player's cap and keep-screen-on back. Off under the test runner and bots (Game.autostart) unless `battery_in_tests`; W137S_OLD=1 = off.
 const MENU_FPS := 30
 const MENU_DIM_S := 120.0
+const MENU_TOUCH_GRACE := 1.5
 static var battery_on := OS.get_environment("W137S_OLD") != "1"
 static var battery_in_tests := false
 static var user_fps := 0                     ## the player's FPS cap (UiSettings.apply writes it through set_user_fps; 0 = no cap)
-var menu_idle := false                       ## the menu cap is in force
+var menu_idle := false                       ## a menu the battery rules apply to is up
+var menu_capped := false                     ## the MENU_FPS cap is in force (menu_idle and no touch for MENU_TOUCH_GRACE)
+var _fingers := {}                           ## touch indices down now (a held finger keeps the full frame rate)
 var menu_dimmed := false                     ## keep-screen-on was let go after MENU_DIM_S without a touch
 var _idle_touch_t := 0.0
 
@@ -66,7 +70,7 @@ func _ready() -> void:
 ## UiSettings.apply: the player's cap. Under the menu cap the lower of the two stays in force.
 static func set_user_fps(cap: int) -> void:
 	user_fps = cap
-	Engine.max_fps = menu_cap(cap) if current != null and current.menu_idle else cap
+	Engine.max_fps = menu_cap(cap) if current != null and current.menu_capped else cap
 
 
 static func menu_cap(cap: int) -> int:
@@ -89,23 +93,45 @@ func _battery_step(real: float) -> void:
 	if want != menu_idle:
 		menu_idle = want
 		_idle_touch_t = 0.0
-		Engine.max_fps = menu_cap(user_fps) if want else user_fps
-		if not want and menu_dimmed:
-			menu_dimmed = false
-			DisplayServer.screen_set_keep_on(bool(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on", true)))
+		_fingers.clear()
+		if not want:
+			_set_capped(false)
+			if menu_dimmed:
+				menu_dimmed = false
+				DisplayServer.screen_set_keep_on(bool(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on", true)))
 	if not menu_idle:
 		return
-	_idle_touch_t += real
+	if not _fingers.is_empty():
+		_idle_touch_t = 0.0
+	else:
+		_idle_touch_t += real
+	_set_capped(_idle_touch_t >= MENU_TOUCH_GRACE)
 	if not menu_dimmed and _idle_touch_t >= MENU_DIM_S:
 		menu_dimmed = true
 		DisplayServer.screen_set_keep_on(false)
 
 
+func _set_capped(on: bool) -> void:
+	if on == menu_capped:
+		return
+	menu_capped = on
+	Engine.max_fps = menu_cap(user_fps) if on else user_fps
+
+
 func _input(event: InputEvent) -> void:
 	if not menu_idle:
 		return
-	if event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_fingers[st.index] = true
+		else:
+			_fingers.erase(st.index)
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton \
+			or (event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask != 0) \
+			or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5):
 		_idle_touch_t = 0.0
+		_set_capped(false)                                  # the finger gets the full frame rate at once
 		if menu_dimmed:
 			menu_dimmed = false
 			DisplayServer.screen_set_keep_on(bool(ProjectSettings.get_setting("display/window/energy_saving/keep_screen_on", true)))
@@ -114,7 +140,7 @@ func _input(event: InputEvent) -> void:
 func _exit_tree() -> void:
 	if menu_idle:
 		menu_idle = false
-		Engine.max_fps = user_fps
+		_set_capped(false)
 	end_slowmo()
 	_set_menu_light(false)
 	release_inputs()

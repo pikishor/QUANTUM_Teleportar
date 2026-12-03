@@ -57,6 +57,7 @@ func run(h: Node) -> void:
 	await _hud_and_minimap()
 	await _save_and_respawn()
 	await _stub_room()
+	await _stream_anchor()
 	await _teardown()
 	_end()
 
@@ -473,6 +474,38 @@ func _stub_room() -> void:
 ## The terrain draws its map picture on a worker thread and its 96 far tiles arrive one a frame after that (the same streamer test_ambient waits for): on a loaded machine they were still
 ## coming during the count below (+15 and +19 nodes on both attempts of the wave 115 full suite, all `Terrain/FarTiles/Far_x_y`; a quiet run counts +3). The count waits until every far
 ## tile stands (progress based and in real time, like test_ambient._settle_terrain); the check itself, that the doors leak nothing, is unchanged.
+## w137-stability row 8: in a room (about 1 km from the street) the streamers keep working around the street door, not around the room.
+## Fail-first: W137S_OLD=1 (they follow the hero: the street is unloaded and wildlife, alien sites and cars are placed around the room).
+func _stream_anchor() -> void:
+	if InteriorGameplay.active:
+		ig.leave(true)
+		await frames(4)
+	var street := p.global_position
+	var d := ig.doors_of(&"bar", street)[0]
+	ig.enter(d, true)
+	await frames(8)
+	TestLib.check(InteriorGameplay.active and ig.door.has("pos"), "set-up: the hero is in a room")
+	if not InteriorGameplay.active or not ig.door.has("pos"):
+		return
+	var door := ig.door["pos"] as Vector3
+	var away := Vector2(p.global_position.x - door.x, p.global_position.z - door.z).length()
+	TestLib.check(away > 300.0, "the room is far from its street door (%.0f m)" % away)
+	var vm := Game.vehicles as VehicleManager
+	var vpos: Vector3 = vm.call(&"_player_pos")
+	TestLib.check(Vector2(vpos.x - door.x, vpos.z - door.z).length() < 2.0, "in a room the car streamer works around the street door (%.0f m from it)" % Vector2(vpos.x - door.x, vpos.z - door.z).length())
+	var al := city.get_node_or_null(^"Aliens") as AlienWorld
+	if al != null:
+		TestLib.check(Vector2(al.hero_pos.x - door.x, al.hero_pos.z - door.z).length() < 2.0, "in a room the alien sites stream around the street door (%.0f m from it)" % Vector2(al.hero_pos.x - door.x, al.hero_pos.z - door.z).length())
+	var wl := city.get_node_or_null(^"Wildlife")
+	if wl != null and wl.get(&"_hero2") != null:
+		var w2: Vector2 = wl.get(&"_hero2")
+		TestLib.check((w2 - Vector2(door.x, door.z)).length() < 2.0, "in a room the wildlife streams around the street door (%.0f m from it)" % (w2 - Vector2(door.x, door.z)).length())
+	ig.leave(true)
+	await frames(6)
+	var back: Vector3 = vm.call(&"_player_pos")
+	TestLib.check(back.distance_to(p.global_position) < 0.5, "back on the street the streamers follow the hero again")
+
+
 func _settle_terrain() -> void:
 	var terrain := city.terrain
 	if terrain == null:

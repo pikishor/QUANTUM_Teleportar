@@ -2,9 +2,10 @@ extends RefCounted
 ## WAVE 137 STABILITY, part B (docs/sprint/audit_w137/stability.md rows 6, 7, 9, 10, 11). The real main scene as a phone (tests/touch_audit_lib.gd); the BACK key is the
 ## platform's own go-back request (the window notification Android sends), the photo controls are pressed by a real finger.
 ##   6. BACK answers the death screen (RESPAWN), the win screen (NEXT) and a cutscene (SKIP); in play it closes the CALL IN list and the lift's floor panel before it pauses.
-##   7. A howitzer shell in flight does not land under the pause menu (the tree is never paused); it lands after RESUME.
+##   7. A howitzer shell, an enemy flush grenade and a snake verb's delayed step do not go off under the pause menu (the tree is never paused); they do after RESUME.
 ##   9. The quality apply never asks the Mobile renderer for FSR 1.0 (Godot 4.6: Forward+ only; it logged a warning every time and fell back to bilinear).
-##  10. Battery: the pause menu and the title cap the frame rate at 30; play puts the player's cap back.
+##  10. Battery: the pause menu and the title cap the frame rate at 30 once no finger is on the screen (a touch gets the full rate back); the screen may sleep after two
+##      minutes; play puts the player's cap back.
 ##  11. Photos: at most MAX_PHOTOS kept, the oldest deleted; SHARE is not offered without a share layer.
 ## Fail-first: W137S_OLD=1 tools/test.sh tests/test_stability_w137_b.gd
 ## Run: tools/test.sh tests/test_stability_w137_b.gd
@@ -134,6 +135,49 @@ func _shell_pause() -> void:
 	if art.active and not art.driver_is_player:
 		vm._release(art)                                            # back to the pool (a plain free left a dead entry in the manager's list)
 	vm._count_fixed()
+	# the enemy flush grenade: the same fuse rule (its blast is 80 m from the hero here)
+	var em := Game.enemies as EnemyManager
+	TestLib.check(em != null and em.has_method(&"_arm_flush"), "the enemy manager arms the flush grenade's fuse")
+	if em != null and em.has_method(&"_arm_flush"):
+		var live0 := em._flush_live
+		em.call(&"_arm_flush", p.global_position + Vector3(80.0, 0.0, 0.0))
+		await A.frames(1)
+		Game.state = &"paused"
+		await _wait_ms(int(TacticsTable.FLUSH_FUSE * 1000.0) + 900)
+		TestLib.check(em._flush_live == live0 + 1, "the flush grenade does not burst while the game is paused (%d in flight)" % (em._flush_live - live0))
+		Game.state = &"play"
+		t0 = Time.get_ticks_msec()
+		while em._flush_live > live0 and Time.get_ticks_msec() - t0 < 4000:
+			await A.frames(1)
+		TestLib.check(em._flush_live == live0, "after RESUME the flush grenade bursts")
+	# the snake verbs' scheduler (the retract of a long tendril)
+	var war := SnakeWar.instance
+	TestLib.check(war != null and war.verbs != null, "the snake verbs are in the game")
+	if war != null and war.verbs != null:
+		var ran := [0]
+		war.verbs.call(&"_after", 0.3, func() -> void: ran[0] += 1)
+		await A.frames(1)
+		Game.state = &"paused"
+		await _wait_ms(1200)
+		TestLib.check(ran[0] == 0, "a snake verb's delayed step does not run while the game is paused (%d ran)" % ran[0])
+		Game.state = &"play"
+		t0 = Time.get_ticks_msec()
+		while ran[0] == 0 and Time.get_ticks_msec() - t0 < 3000:
+			await A.frames(1)
+		TestLib.check(ran[0] == 1, "after RESUME it runs once (%d)" % ran[0])
+
+
+func _wait_ms(ms: int) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < ms:
+		await A.frames(1)
+
+
+## Frames until the menu's battery cap is in force (no touch for Stability.MENU_TOUCH_GRACE), at most `ms`.
+func _wait_capped(ms := 5000) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Stability.current != null and not Stability.current.menu_capped and Time.get_ticks_msec() - t0 < ms:
+		await A.frames(1)
 
 
 # --- 9: FSR on Mobile ------------------------------------------------------------------------------------------------------------
@@ -160,9 +204,38 @@ func _battery() -> void:
 	await A.frames(3)
 	await A.to_root(&"paused")
 	await A.frames(3)
+	await _wait_capped()                                            # the cap comes MENU_TOUCH_GRACE seconds after the last touch
 	TestLib.check(Engine.max_fps > 0 and Engine.max_fps <= 30, "the pause menu renders at 30 fps or less (cap %d)" % Engine.max_fps)
+	# a finger on the menu (scrolling the map, a list, a slider) gets the player's frame rate back at once, and keeps it while it is down
+	var vp_size := Vector2((A.root as Window).get_visible_rect().size)
+	var quiet := vp_size * Vector2(0.5, 0.02)                       # set-up: a spot at the top edge
+	var state0 := Game.state
+	A.finger_down(quiet, 3)
+	await A.frames(2)
+	TestLib.check(Engine.max_fps == 60, "a finger on the pause menu gets the full 60 fps back at once (cap %d)" % Engine.max_fps)
+	await _wait_ms(int(Stability.MENU_TOUCH_GRACE * 1000.0) + 600)
+	TestLib.check(Engine.max_fps == 60, "the frame rate stays full while the finger is down (cap %d)" % Engine.max_fps)
+	A.finger_up(3)
+	await A.frames(2)
+	if Game.state == state0:
+		await _wait_capped()
+		TestLib.check(Engine.max_fps > 0 and Engine.max_fps <= 30, "with the finger off, the cap comes back (cap %d)" % Engine.max_fps)
+	# the screen may sleep after MENU_DIM_S without a touch; a touch keeps it on again
+	await A.to_root(&"paused")
+	var st := Stability.current
+	TestLib.check(st != null, "the stability node is up")
+	if st != null:
+		st._idle_touch_t = Stability.MENU_DIM_S - 0.2                # set-up: two minutes on the pause menu, nobody touching
+		await _wait_ms(700)
+		TestLib.check(st.menu_dimmed and Engine.max_fps <= 30 and Engine.max_fps > 0, "after %d s without a touch the screen may sleep (dimmed %s)" % [int(Stability.MENU_DIM_S), str(st.menu_dimmed)])
+		A.finger_down(quiet, 3)
+		await A.frames(2)
+		A.finger_up(3)
+		await A.frames(2)
+		TestLib.check(not st.menu_dimmed, "a touch keeps the screen on again")
 	await A.to_root(&"menu")
 	await A.frames(3)
+	await _wait_capped()
 	TestLib.check(Engine.max_fps > 0 and Engine.max_fps <= 30, "the title renders at 30 fps or less (cap %d)" % Engine.max_fps)
 	await A.to_root(&"play")
 	await A.frames(3)
@@ -192,6 +265,7 @@ func _photos() -> void:
 		if f.ends_with(".png"):
 			n += 1
 	TestLib.check(n <= cap, "after %d shots at most %d photos are kept (%d on disk)" % [cap + 3, cap, n])
+	TestLib.check(n == cap and ph.last_path != "" and FileAccess.file_exists(ph.last_path), "the newest photo is among the %d kept, only the oldest went (%d on disk)" % [cap, n])
 	PhotoMode.share_hook = Callable()
 	A.hud._layout_key = ""
 	await A.frames(2)
