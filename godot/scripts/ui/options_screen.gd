@@ -54,7 +54,7 @@ const HINTS := {
 	&"opt_post": "Glow, bloom and colour grade", &"opt_cine": "Story scenes between missions", &"opt_civ": "People and traffic in the streets", &"opt_dmg": "Numbers when you hit",
 	&"opt_extras": "Show every hidden screen", &"opt_mute": "All game sound", &"opt_fps": "Lower saves battery", &"opt_fpsbox": "A frame counter on screen",
 	&"opt_res": "How sharp the picture is", &"opt_haptic": "Strength of the rumble", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
-	&"opt_controls": "Move, resize and remap buttons", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
+	&"opt_controls": "Move touch buttons, remap a pad", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
 }
 static var reset_armed := false
 ## The demo slot has its own confirm (`opt_reset_demo`): press, then press again.
@@ -338,11 +338,16 @@ const TAB_H := 64.0
 const ROW_TOP := 190.0              ## rows of a tab without a band: four per column
 const ROW_BOX := 84.0
 const ROW_PITCH := 104.0
-const BAND_TOP := 176.0
-const BAND_H := 136.0
-const BAND_ROW_TOP := 326.0         ## rows under a band
+## Wave 137 (controls audit 11): the rows under a band stood 72 px apart, the four graphics chips 72 px apart in two rows, the band 12 px under the tabs: none of them answered
+## on 44 px at 844x390 (82 base px, UiUtil.TOUCH_TARGET). Every row has its 82 px now. ACCESS: a flatter band (98) over its eight rows. GRAPHICS: the tier card keeps its
+## height (CARD_H, the left column, three rows under it), the four chips are one row at the top of the right column with four rows under them.
+const BAND_TOP := 182.0
+const BAND_H := 98.0
+const BAND_ROW_TOP := 298.0         ## rows under a band
 const BAND_ROW_BOX := 64.0
-const BAND_ROW_PITCH := 72.0
+const BAND_ROW_PITCH := 82.0
+const CARD_H := 122.0               ## the tier card (GRAPHICS, left column)
+const CARD_ROWS := 3                ## rows under the card; the rest of the tab's rows stand under the chips
 const OPT_BACK_Y := 626.0
 const BAND_TABS := [1, 3]
 ## Per graphics tier (LOW+, LOW, MED, HIGH): what it costs and what it shows (three [name, value] lines and a battery note).
@@ -397,17 +402,33 @@ static func band_rect(cx: float, s: float) -> Rect2:
 	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, (2.0 * w + 16.0) * s, BAND_H * s)
 
 
-## The tier card (left of the graphics band) and the four chips (right, two by two).
+## GRAPHICS: the tier card (the top of the left column) and the four chips (one row at the top of the right column).
 static func card_rect(cx: float, s: float) -> Rect2:
-	var b := band_rect(cx, s)
-	return Rect2(b.position, Vector2(b.size.x * 0.58, b.size.y))
+	var w := _col_w(s)
+	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, w * s, CARD_H * s)
 
 
 static func chip_rect(i: int, cx: float, s: float) -> Rect2:
-	var b := band_rect(cx, s)
-	var x0 := b.position.x + b.size.x * 0.58 + 12.0 * s
-	var cw := (b.end.x - x0 - 8.0 * s) * 0.5
-	return Rect2(x0 + float(i % 2) * (cw + 8.0 * s), b.position.y + float(i / 2) * (64.0 + 8.0) * s, cw, 64.0 * s)
+	var w := _col_w(s)
+	var cw := (w - 3.0 * 8.0) * 0.25
+	return Rect2(cx + (8.0 + float(i) * (cw + 8.0)) * s, BAND_TOP * s, cw * s, 64.0 * s)
+
+
+## GRAPHICS: row slot `row` (0 .. 6): CARD_ROWS under the card, the rest under the chips, 82 px apart and 18 px under what stands above them.
+static func graphics_row_rect(row: int, cx: float, s: float) -> Rect2:
+	var w := _col_w(s)
+	if row < CARD_ROWS:
+		return Rect2(cx - (w + 8.0) * s, (BAND_TOP + CARD_H + 18.0 + float(row) * BAND_ROW_PITCH) * s, w * s, BAND_ROW_BOX * s)
+	return Rect2(cx + 8.0 * s, (BAND_TOP + 64.0 + 18.0 + float(row - CARD_ROWS) * BAND_ROW_PITCH) * s, w * s, BAND_ROW_BOX * s)
+
+
+## The line under the name of row `id`. BUTTON LAYOUT says what this device can do there (it promised a phone "move, resize and remap" and offered a keyboard page).
+static func hint_of(id: StringName) -> String:
+	if id == &"opt_controls":
+		if ControlsScreen.touch_only():
+			return "Move the touch buttons, remap a pad"
+		return "Move touch buttons, remap keys and pads" if ControlsScreen.has_touch() else "Remap the keys and a controller"
+	return String(HINTS.get(id, ""))
 
 
 ## Name and value halves of an option for the row look ("AIM ASSIST", "ON").
@@ -498,7 +519,7 @@ static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
 		if id == &"opt_tier":                                  # the tier card of the graphics band: a sample and what the tier costs; a tap cycles the tier
 			hud.buttons.append({"id": id, "rect": card_rect(cx, s), "label": label(st, id), "on": true, "opt": true, "prev": true, "name": pr[0], "value": pr[1], "frac": -1.0})
 			continue
-		hud.buttons.append({"id": id, "rect": row_rect(slot, cx, s, band), "label": label(st, id), "on": is_slider(id) or is_on(st, id), "opt": true, "name": pr[0], "value": pr[1], "frac": fraction(st, id) if is_slider(id) else -1.0, "hint": String(HINTS.get(id, "")), "toggle": TOGGLES.has(id) or id == &"opt_mute" or id == &"opt_fpsbox" or id == &"opt_post"})
+		hud.buttons.append({"id": id, "rect": graphics_row_rect(slot, cx, s) if tab == 1 else row_rect(slot, cx, s, band), "label": label(st, id), "on": is_slider(id) or is_on(st, id), "opt": true, "name": pr[0], "value": pr[1], "frac": fraction(st, id) if is_slider(id) else -1.0, "hint": hint_of(id), "toggle": TOGGLES.has(id) or id == &"opt_mute" or id == &"opt_fpsbox" or id == &"opt_post"})
 		slot += 1
 	if tab == 1:
 		for i in 4:
@@ -540,9 +561,11 @@ static func draw_card(hud: Hud, c: Control, r: Rect2, hot: bool, s: float, font:
 	var facts: Array = TIER_FACTS[tier]
 	var x := pic.end.x + 14.0 * s
 	var wd := r.end.x - x - 8.0 * s
+	var lh := (r.size.y - 10.0 * s) / 4.0                    # four lines in the card, whatever its height
+	var fsz := int(minf(17.0 * s, lh * 0.76))
 	for i in 3:
-		hud._text(c, font, Vector2(x, r.position.y + (31.0 + 31.0 * float(i)) * s), "%s  %s" % [Tr.t(String((facts[i] as Array)[0])), Tr.t(String((facts[i] as Array)[1]))], HORIZONTAL_ALIGNMENT_LEFT, wd, int(17.0 * s), Color(1, 1, 1, 0.95))
-	hud._text(c, font, Vector2(x, r.position.y + (31.0 + 31.0 * 3.0) * s), String(facts[3]), HORIZONTAL_ALIGNMENT_LEFT, wd, int(17.0 * s), Color(UiUtil.AMBER, 0.95))
+		hud._text(c, font, Vector2(x, r.position.y + lh * float(i + 1) - 1.0 * s), "%s  %s" % [Tr.t(String((facts[i] as Array)[0])), Tr.t(String((facts[i] as Array)[1]))], HORIZONTAL_ALIGNMENT_LEFT, wd, fsz, Color(1, 1, 1, 0.95))
+	hud._text(c, font, Vector2(x, r.position.y + lh * 4.0 - 1.0 * s), String(facts[3]), HORIZONTAL_ALIGNMENT_LEFT, wd, fsz, Color(UiUtil.AMBER, 0.95))
 
 
 static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font, cx: float) -> void:
@@ -555,17 +578,20 @@ static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font, cx: fl
 		var b2 := band_rect(cx, s)
 		UiKit.panel(c, b2, s, UiUtil.CYAN, false, 12.0)
 		var st2: UiSettings = hud.settings
-		var plate := Rect2(b2.position + Vector2(14.0, 14.0) * s, Vector2(b2.size.x * 0.62, b2.size.y - 28.0 * s))
+		var plate := Rect2(b2.position + Vector2(10.0, 10.0) * s, Vector2(b2.size.x * 0.62, b2.size.y - 20.0 * s))
 		var pa: float = [0.45, 0.72, 0.95][clampi(st2.sub_bg, 0, 2)]
 		c.draw_rect(plate, Color(0.02, 0.03, 0.05, pa))
 		var fsz := int(20.0 * s * st2.sub_size * st2.text_scale)
-		hud._text(c, font, Vector2(plate.position.x + 14.0 * s, plate.position.y + 30.0 * s), "ORACLE" if st2.subtitles else "SUBTITLES OFF", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, int(17.0 * s), Color(UiUtil.CYAN, 0.9))
+		var named := not st2.subtitles or float(fsz) <= 30.0 * s        # the speaker's name has its line while the sample leaves it room (the band is 98 px tall)
+		if named:
+			hud._text(c, font, Vector2(plate.position.x + 14.0 * s, plate.position.y + 24.0 * s), "ORACLE" if st2.subtitles else "SUBTITLES OFF", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, int(17.0 * s), Color(UiUtil.CYAN, 0.9))
 		if st2.subtitles:
-			hud._text(c, font, Vector2(plate.position.x + 14.0 * s, plate.position.y + 30.0 * s + fsz * 1.35), "Cross the floor to the beacon.", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, fsz, Color(1, 1, 1, 0.97))
+			var base := plate.position.y + (24.0 * s + float(fsz) * 1.3 if named else plate.size.y * 0.5 + float(fsz) * 0.36)
+			hud._text(c, font, Vector2(plate.position.x + 14.0 * s, base), "Cross the floor to the beacon.", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, fsz, Color(1, 1, 1, 0.97))
 		var sx := plate.end.x + 18.0 * s
 		var names := ["HOSTILE", "FRIEND", "GOAL"]
 		var cols: Array[Color] = [UiUtil.hostile_col(), UiUtil.friend_col(), UiUtil.objective_col()]
 		for k in 3:
-			var sy := b2.position.y + (20.0 + 36.0 * float(k)) * s
-			c.draw_circle(Vector2(sx + 14.0 * s, sy + 12.0 * s), 12.0 * s, cols[k])
-			hud._text(c, font, Vector2(sx + 38.0 * s, sy + 22.0 * s), names[k], HORIZONTAL_ALIGNMENT_LEFT, b2.end.x - sx - 46.0 * s, int(18.0 * s), Color(1, 1, 1, 0.85))
+			var sy := b2.position.y + (11.0 + 27.0 * float(k)) * s
+			c.draw_circle(Vector2(sx + 14.0 * s, sy + 11.0 * s), 10.0 * s, cols[k])
+			hud._text(c, font, Vector2(sx + 38.0 * s, sy + 18.0 * s), names[k], HORIZONTAL_ALIGNMENT_LEFT, b2.end.x - sx - 46.0 * s, int(18.0 * s), Color(1, 1, 1, 0.85))

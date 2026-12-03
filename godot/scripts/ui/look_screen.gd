@@ -10,11 +10,11 @@ const BTN_H := 64.0
 const GAP := 8.0
 ## the hero column (left) and the controls column (right): base px from the screen centre, the layout is 1248 px wide and needs the 16:9 width of 1280
 const SHOW_X := -624.0
-const SHOW_W := 312.0
+const SHOW_W := 248.0                ## wave 137 (controls audit 11): 64 px narrower, the controls column has them: twelve swatches 72 px apart did not answer on 44 px on a phone
 const SHOW_Y := 148.0
 const SHOW_H := 498.0
-const RX := -296.0                  ## left edge of the controls column
-const RW := 920.0                   ## its width (right edge 624)
+const RX := -360.0                  ## left edge of the controls column
+const RW := 984.0                   ## its width (right edge 624)
 const CARD_Y := 148.0               ## the suit cards: 3 columns x 2 rows
 const CARD_H := 104.0
 const CARD_COLS := 3
@@ -23,15 +23,15 @@ const SCHEME_Y := 396.0             ## the eight scheme chips
 const HUE_CAP_Y := 484.0
 const HUE_Y := 490.0                ## the twelve 64 px accent swatches
 const HUE_SIZE := 64.0
-const HUE_GAP := 8.0
+const HUE_GAP := 18.0                ## 82 px from swatch to swatch (UiUtil.TOUCH_TARGET): 44 px under the finger at 844x390
 const FOOT_CAP_Y := 578.0
 const FOOT_Y := 582.0               ## person buttons, ACCENT BUY and BACK
 ## The person (HeroCharacter): four 64 px buttons that cycle the body, the skin tone, the hair style and the beard.
 const PERSON: Array[String] = ["body", "skin", "hair", "beard"]
 const PERSON_W := 140.0
-const BUY_X := 592.0
+const BUY_X := 656.0
 const BUY_W := 170.0
-const BACK_X := 770.0
+const BACK_X := 834.0
 const BACK_W := 150.0
 
 

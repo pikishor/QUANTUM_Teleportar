@@ -409,6 +409,8 @@ func _input(event: InputEvent) -> void:
 			tap(st.position)
 		else:
 			end_drag()
+	elif event is InputEventScreenDrag and ControlsScreen.dragging():
+		ControlsScreen.drag_to(self, (event as InputEventScreenDrag).position)
 	elif event is InputEventScreenDrag and Arsenal.dragging():
 		Arsenal.drag_to(self, (event as InputEventScreenDrag).position)
 	elif event is InputEventScreenDrag and _drag != &"":
@@ -416,6 +418,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and _pv_drag:
 		_pv_turn((event as InputEventScreenDrag).position.x)
 	elif event is InputEventMouseMotion:
+		if ControlsScreen.dragging() and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			ControlsScreen.drag_to(self, (event as InputEventMouseMotion).position)
+			return
 		if Arsenal.dragging() and ((event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			Arsenal.drag_to(self, (event as InputEventMouseMotion).position)
 			return
@@ -444,7 +449,11 @@ func _confirm() -> void:
 func tap(pos: Vector2) -> bool:
 	if Game.state == &"play" or Game.state == &"cutscene":
 		return false
+	if Engine.get_process_frames() == TouchControls.pause_tap_frame:
+		return false                                                    # wave 137: the press that opened the pause menu (the touch PAUSE button) never presses what the menu puts under that finger
 	_ensure_layout()
+	if ControlsScreen.begin_drag(self, pos):                           # wave 137, OPTIONS > CONTROLS > TOUCH > MOVE BUTTONS: a finger on a touch button of the editor holds it (scripts/ui/controls_screen.gd)
+		return true
 	if Arsenal.begin_drag(self, pos):                                  # a finger on the Arsenal's list: a tap presses the tile at the release, a drag scrolls (scripts/ui/arsenal.gd)
 		return true
 	var id := _button_at(pos)
@@ -1000,6 +1009,7 @@ func _pv_turn(x: float) -> void:
 
 ## Ends a slider drag: the value is saved and a tap confirms it (a quiet sound, so the new SFX level is audible).
 func end_drag() -> void:
+	ControlsScreen.end_drag(self)                                      # the MOVE BUTTONS editor: the held touch button stays where it was dropped, or goes back
 	Arsenal.end_drag(self)                                             # the Arsenal's list: a tap presses its tile, a drag starts the flick
 	if _pv_drag:
 		_pv_drag = false
@@ -1772,7 +1782,7 @@ func _draw_hud_body() -> void:
 					if not tcn.button_visible(tb) and not (tb["action"] == &"grab" or tb["action"] == &"fly"):       # GRAB and FLY come and go by themselves: the feed keeps off their spots always (it must not jump when one appears)
 						continue
 					var bc := tcn._button_center(tb)
-					var br := float(tb["r"]) * s * UiSettings.s_button_size + 6.0 * s
+					var br := tcn.draw_radius(tb) + 6.0 * s
 					if bc.y - br < fb and bc.y + br > fy and bc.x + br > fr - HudFeed.MAX_W * s and bc.x - br < fr:
 						fr = bc.x - br
 		feed.draw(self, c, font, fr, fy, s, now)
@@ -2189,6 +2199,7 @@ func _ensure_layout() -> void:
 		key += "|A" + Arsenal.state_key(&"loadout" if _loadout_open else &"catalogue")
 	key += "|G%s%s" % [_gear_open, _hero_hub]
 	key += "|%s%d%d%d%d%d%s" % [_options_open, int(settings.hud_scale * 100.0), UiSettings.s_opt_page, UiSettings.s_opt_tab, ControlsScreen.tab, ControlsScreen.page, ControlsScreen.listening]
+	key += "|T%s%d%s%d" % [ControlsScreen.editing, ControlsScreen.edit_mode, settings.touch_always, TouchControls.touch_offsets.hash()] + "%s%s" % [settings.touch_aim, settings.touch_teleport]
 	if photo != null and photo.active:
 		key += "|p%s%s%s%d%d%s%d%d%d%d" % [photo.hide_ui, photo.hide_hero, photo.pan_mode, photo.filter_i, photo.pose_i, photo.hour_text(), roundi(photo.fov), roundi(photo.dof * 100.0), roundi(photo.dist * 10.0), int(photo.status_left > 0.0)]
 	if key == _layout_key:

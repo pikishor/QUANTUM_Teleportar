@@ -581,12 +581,12 @@ const TUTORIAL: Array[Dictionary] = [
 		"done": {"s": O, "t": "Good. Legs work. Sprint by pushing the stick all the way, or holding shift."}},
 	{"id": "look", "kb": "LOOK AROUND WITH THE MOUSE", "touch": "DRAG THE RIGHT SIDE TO LOOK",
 		"done": {"s": O, "t": "Eyes work too. Keep the crosshair on the Vael and off the sky."}},
-	{"id": "shoot", "kb": "HOLD LEFT MOUSE TO FIRE", "touch": "HOLD THE FIRE BUTTON TO SHOOT",
+	{"id": "shoot", "kb": "HOLD LEFT MOUSE TO FIRE", "touch": "HOLD THE FIRE BUTTON TO SHOOT", "btn": &"fire",
 		"done": {"s": O, "t": "Rifle online. Reload when it clicks, and keep aiming high for the head."}},
-	{"id": "blink", "kb": "PRESS Q TO MARK A BEACON", "touch": "TAP QUANTUM TELEPORT TO THROW A BEACON",
-		"kb2": "PRESS Q AGAIN TO BLINK THERE", "touch2": "TAP QUANTUM TELEPORT AGAIN TO JUMP THERE",
+	{"id": "blink", "kb": "PRESS Q TO MARK A BEACON", "touch": "ABILITY: TAP QUANTUM TELEPORT FOR A BEACON", "btn": &"ability",
+		"kb2": "PRESS Q AGAIN TO BLINK THERE", "touch2": "ABILITY: TAP QUANTUM TELEPORT AGAIN TO JUMP",
 		"done": {"s": K, "t": "Two bits crossed the dark and I came out the other side. I will never get used to that."}},
-	{"id": "car", "kb": "WALK TO THE CAR AND PRESS F", "touch": "WALK TO THE CAR AND TAP USE",
+	{"id": "car", "kb": "WALK TO THE CAR AND PRESS F", "touch": "WALK TO THE CAR AND TAP ENTER", "btn": &"interact",
 		"done": {"s": O, "t": "Four wheels. Contracts show up as markers on your map. Take one, earn credits, buy upgrades."}},
 ]
 

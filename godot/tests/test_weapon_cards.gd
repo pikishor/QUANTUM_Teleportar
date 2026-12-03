@@ -177,7 +177,7 @@ func _live() -> void:
 		TestLib.check(cls == &"" or listed.size() >= 3, "class %s lists %d items" % [cls, listed.size()])
 		var seen_here := {}
 		var guard := 0
-		while guard < 60:
+		while guard < 160:                                             # wave 137: the list shows two full rows now (its chips have their 82 px), a view moves one row: the walk needs more views, the check below is the same
 			guard += 1
 			hud._layout_key = ""
 			hud._ensure_layout()

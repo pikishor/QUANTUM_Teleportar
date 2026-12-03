@@ -141,7 +141,7 @@ func button_circles() -> Array:
 	var s := UiUtil.ui_scale(_vp())
 	for b: Dictionary in TouchControls.BUTTONS:
 		if bool(tc.call(&"button_visible", b)):
-			out.append([tc.call(&"_button_center", b), float(b["r"]) * s])
+			out.append([tc.call(&"_button_center", b), float(tc.call(&"draw_radius", b))])
 	return out
 
 
