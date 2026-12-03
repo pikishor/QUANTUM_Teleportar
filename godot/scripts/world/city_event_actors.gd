@@ -37,11 +37,16 @@ static func build(parent: Node, e: Dictionary) -> void:
 				pts.append(Vector3(along, 0.0, CityLayout.road_center(road)) if axis == 0 else Vector3(CityLayout.road_center(road), 0.0, along))
 			a["pts"] = pts
 			if is_instance_valid(Game.vehicles):
+				var vm := Game.vehicles as VehicleManager
 				for k in 3:
+					if WorldW137.fix("events") and vm != null and vm.list.size() >= vm.cap():
+						vm._free_slot()                   # w137-world: with the traffic at its cap (the usual state of a busy street) no rival came at all: a race against nobody. The farthest ordinary car makes room, as for a patrol
 					var v: Vehicle = Game.vehicles.call(&"spawn_traffic", &"sport", axis, road, dir, base - dir * k * 6.0 + dir * 4.0)
 					if v != null:
 						v.ai_cruise = 20.0 + 2.0 * k
 						a["ai"].append(v)
+						if WorldW137.fix("events"):
+							v.set_meta(&"hold", true)     # at once: the room made for the next rival must not be this one
 			_marker(parent, a, Color(1.0, 0.85, 0.3), 3.0, 14.0)
 			a["node"].global_position = pts[0]
 			if WorldW137.fix("events"):                  # w137-world: the rivals wait on the grid until the hero drives into the start ring (they left at once, 45-140 m from him, and the 75 s ran from the spawn)

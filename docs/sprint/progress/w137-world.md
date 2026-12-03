@@ -11,7 +11,7 @@ Checks (all the real main scene at the phone's 844x390 with REAL fingers through
 | tests/test_towers_w137.gd | PASS 17 of 17 | FAIL 6 of 14 |
 | tests/test_towers_w137_b.gd | PASS 13 of 13 | FAIL 10 of 13 |
 | tests/test_world_w137.gd | PASS 18 of 18 | FAIL 7 of 18 |
-| tests/test_world_w137_b.gd | PASS 18 of 18 | FAIL 9 of 11 |
+| tests/test_world_w137_b.gd | PASS 19 of 19 | FAIL 9 of 12 |
 | tests/test_world_w137_c.gd | PASS 12 of 12 | FAIL 6 of 12 |
 | tests/test_events_w137.gd | PASS 21 of 21 | FAIL 15 of 20 |
 
@@ -65,3 +65,21 @@ Checks (all the real main scene at the phone's 844x390 with REAL fingers through
 - 15 not fixed (budgets, see the table).
 - The ability wheel's disc holds its action for a fixed pulse; on a very slow frame (under 8 fps) that pulse is longer than the 0.22 s hold limit and QUANTUM TELEPORT becomes "aim and go" instead of a tap (seen in a loaded headless run, not on a phone frame rate). Not changed here (controls area).
 - Walking OUT of a tower the camera is still in the doorway for a step, so the storm's flash and haze come back about a metre later than the hero's own exit.
+
+## CHECKER (second pass on the builder's commit 1ba6a2d6)
+
+Read the whole diff against the 15 findings, ran the six new checks on the new code and with `W137W_OLD=1`. All six fail on the old code. On the new code three of the six FAILED in the first run; what was found and done:
+
+- Finding 5, a real gap, FIXED (test_world_w137_b: "with the traffic at its cap the race still has its 3 rivals"): a street race got NO rival whenever the traffic stood at its cap (`VehicleManager.spawn_traffic` returns null then), which is the usual state of a busy street: 2 of 3 runs of the builder's check had "0 rival(s)", a race against nobody. `CityEventActors.build` now makes room for each rival (`VehicleManager._free_slot`, the farthest ordinary car, as for a patrol) and holds each rival the moment it spawns. The check fills the traffic to the cap first and wants all 3 rivals; it fails with `W137W_OLD=1` (0 rivals).
+- test_world_w137_c "a strike flashes" was a timing flake (1 of 3 runs): the exposure was read one frame after `strike()`, and one long frame of the loaded machine is longer than the whole flash. The three flash reads now happen in the strike's own frame (`strike()` + `Weather._apply_env()`); same thresholds, still fails on the old code.
+- test_towers_w137_b "FIRE held by the finger kills one of them" failed once in 4 runs (cause not reproduced; the old loop kept the first man of the list as its target even when a nearer one stood in the open). The loop now aims at the nearest man, turns with the right thumb while FIRE stays held, prints the state if nobody falls, and counts a kill only when a man of the floor is DEAD (it counted a man who walked off the floor too). 3 of 3 runs pass after the change; that is not a proof the flake is gone.
+
+Runs after the last change (all under `flock /tmp/w137_godot.lock`): test_towers_w137_b, test_world_w137_b, test_world_w137_c 3 of 3 PASS each and FAIL with `W137W_OLD=1` (10 of 13, 9 of 12, 6 of 12); test_events_w137, test_towers_w137, test_world_w137 PASS once and FAIL with `W137W_OLD=1` (16 of 21, 6 of 14, 8 of 18). Related, once each, all PASS: test_city_events_live, test_city_events, test_weather_states, test_day_night, test_progress, test_quantum, test_quantum_teleport, test_buildings_w134, test_reach_w120, test_interior_gameplay_vendors, test_shops_w122, test_floors_w121, test_save_robustness, test_player_robustness.
+
+Perf gate, measured (the builder had only reasoned): `PERF_CHECK=1 PERF_AIR=0 tools/perf_report.sh` (staged view and the 4-enemy death; the airfield views were NOT run). No limit was touched.
+- MED: total 131 draws, 279 055 and 278 143 triangles in two runs (limit 280 000), death 146 / 147 (limit 150): OK. With `W137W_OLD=1`: 278 033. The wave costs triangles on MED: about 0.1 to 1.0 k, so the room is about 1 k now, not 2 k.
+- HIGH: total 153 draws, 391 572 triangles, death 169 (limit 170): OK (one run).
+- LOW: total 100, 101, 102 or 103 draws from run to run (limit 100), death 111 to 113 (limit 115). NOT caused by this wave: with `W137W_OLD=1` the same view gave 100 three times and 103 once (81 visible draws, 145 826 triangles), in a clean user folder each time. A census of every visible mesh, old against new in the same state, differs in ONE thing: the street-detail mesh has 450 more triangles (the door surrounds of the doors that are walk-in now), no draw more. So the builder's "no draw added" holds, "nothing added" does not (+450 triangles LOW, more on MED), and the LOW gate itself flips between OK and OVER on the wave 136 code already. That flip is open for whoever owns the perf gate; I did not find its cause.
+- The numbers also move with what other runs leave in the shared user folder (saves of other tests): compare only runs made with their own `XDG_DATA_HOME`.
+
+Left as the builder said, checked by reading only: finding 9's swim and snake branches have no check of their own; finding 13's "hour waits for the city" check proves the waiting value, not that `DayNight.setup` then applies it (read in code: it does); finding 4's 58 % is a census (walk-in building + a box that can be switched off), walked for real in 5 buildings (4 block, 1 setback). The full suite was not run.

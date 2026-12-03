@@ -26,6 +26,14 @@ func run(h: Node) -> void:
 	await L.finish()
 
 
+## One lightning strike and the picture it makes, as a factor of the base exposure. Read in the strike's own frame (Weather writes the exposure from its flash level
+## in `_apply_env`): the flash lasts a quarter of a second, and one long frame of a loaded machine is longer than that, so a read a frame later could miss it.
+func _strike(w: Weather, env: Environment) -> float:
+	w.strike()
+	w._apply_env()
+	return env.tonemap_exposure / float(env.get_meta(&"base_exposure", 1.0))
+
+
 func _roof() -> void:
 	var atm := Game.atmosphere as Atmosphere
 	var w := atm.weather
@@ -48,29 +56,24 @@ func _roof() -> void:
 	w.set_state(&"storm", true)
 	await L.secs(0.5)
 	var fog_storm := env.fog_density
-	w.strike()
-	await L.f(1)
-	var base: float = env.get_meta(&"base_exposure", 1.0)
-	TestLib.check(env.tonemap_exposure > base * 1.3 and fog_storm > fog_clear * 1.5, "on the street a storm is hazy (x %.1f) and a strike flashes (exposure x %.2f)" % [fog_storm / fog_clear, env.tonemap_exposure / base])
+	var ex := _strike(w, env)
+	TestLib.check(ex > 1.3 and fog_storm > fog_clear * 1.5, "on the street a storm is hazy (x %.1f) and a strike flashes (exposure x %.2f)" % [fog_storm / fog_clear, ex])
 	await L.secs(1.0)
 	var r := await L.step(deep, 9.0)
 	await L.secs(1.0)
 	var cam := L.host.get_viewport().get_camera_3d()
 	TestLib.check(r["reached"] and TowerFloors.inside(L.p.global_position) and TowerFloors.inside(cam.global_position), "the stick walks him 7 m into the tower, the lens under its ceiling too")
-	w.strike()
+	ex = _strike(w, env)
+	TestLib.check(absf(ex - 1.0) < 0.01 and Weather.flash <= 0.0, "a lightning strike does not flash the tower floor (exposure x %.2f) [old: x 1.7]" % ex)
 	await L.f(2)
-	base = env.get_meta(&"base_exposure", 1.0)
-	TestLib.check(absf(env.tonemap_exposure - base) < 0.01 * base and Weather.flash <= 0.0, "a lightning strike does not flash the tower floor (exposure x %.2f) [old: x 1.7]" % (env.tonemap_exposure / base))
 	TestLib.check(env.fog_density < fog_clear * 1.1, "the room's air is clear, not the storm's haze (x %.2f of the clear state) [old: x 2]" % (env.fog_density / fog_clear))
 	r = await L.step(front, 9.0)
 	await L.face(deep)                                 # the lens behind him is out on the street now (walking out, it was still in the doorway)
 	await L.secs(1.0)
 	cam = L.host.get_viewport().get_camera_3d()
 	TestLib.check(not TowerFloors.inside(cam.global_position), "out on the sidewalk, the lens too")
-	w.strike()
-	await L.f(1)
-	base = env.get_meta(&"base_exposure", 1.0)
-	TestLib.check(r["reached"] and env.tonemap_exposure > base * 1.3 and env.fog_density > fog_clear * 1.5, "back on the street the storm is there again (exposure x %.2f, haze x %.1f)" % [env.tonemap_exposure / base, env.fog_density / fog_clear])
+	ex = _strike(w, env)
+	TestLib.check(r["reached"] and ex > 1.3 and env.fog_density > fog_clear * 1.5, "back on the street the storm is there again (exposure x %.2f, haze x %.1f)" % [ex, env.fog_density / fog_clear])
 	Weather.cycle_enabled = true
 	w.set_state(&"clear", true)
 	Weather.flash = 0.0

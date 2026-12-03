@@ -136,20 +136,25 @@ func _memory() -> void:
 		var t := 0.0
 		var firing := false
 		while t < 14.0 and not killed:
-			var live := _on_floor(lv[1])
-			if live.size() < n0:
-				killed = true
+			for d: Drone in foes:
+				if not is_instance_valid(d) or d.dead:
+					killed = true                      # one of the men of this floor is DEAD (a man who only walked off the floor is no kill)
+			if killed:
 				break
-			if not live.has(target) and not live.is_empty():
-				target = live[0]
+			var live := _on_floor(lv[1])
+			var here: Vector3 = L.p.global_position
+			for d: Drone in live:                      # the nearest of them (the first of the list could stand behind a room wall for the whole fight)
+				if not live.has(target) or Lib.flat(d.global_position, here) < Lib.flat(target.global_position, here) - 1.0:
+					target = d
+			var err := wrapf(Lib.yaw_to(here, target.global_position) - L.p.camera_rig.yaw, -PI, PI)
+			if not firing or absf(err) > 0.12:
+				await L.face(target.global_position)   # the right thumb, while FIRE stays held
 			if not firing:
-				await L.face(target.global_position)
 				firing = L.fg.press(6, &"fire")
 			await L.secs(0.25)
 			t += 0.25
-			var err := wrapf(Lib.yaw_to(L.p.global_position, target.global_position) - L.p.camera_rig.yaw, -PI, PI)
-			if absf(err) > 0.3:
-				L.fg.look(-err * 160.0, 0.0, 3)
+		if not killed:
+			print("  no kill in %.0f s: FIRE on screen %s, hero hp %.0f state %s ammo %s, target hp %.0f at %.1f m (dy %.1f), yaw error %.2f" % [t, firing, L.p.hp, Game.state, str(L.p.get(&"ammo")), target.hp, Lib.flat(target.global_position, L.p.global_position), target.global_position.y - L.p.global_position.y, wrapf(Lib.yaw_to(L.p.global_position, target.global_position) - L.p.camera_rig.yaw, -PI, PI)])
 		L.fg.up(6)
 	TestLib.check(killed, "FIRE held by the finger kills one of them")
 	await L.secs(0.5)

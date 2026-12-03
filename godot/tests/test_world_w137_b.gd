@@ -46,10 +46,14 @@ func _race() -> void:
 	await L.tp(SPOT, 0.0)
 	ev.events.clear()
 	ev._cool.clear()
+	for i in 40:                                       # setup: a busy city, the traffic at its cap (no rival came then: a race against nobody)
+		if vm.list.size() >= vm.cap() or vm.spawn_traffic(&"sedan", 0, i % 2, 1, -200.0 + 22.0 * i) == null:
+			break
 	var rc: Dictionary = ev.spawn_near(SPOT, &"race")
 	await L.f(4)
 	var a: Dictionary = rc["a"]
 	var cars: Array = a["ai"]
+	TestLib.check(vm.list.size() >= vm.cap() and cars.size() == 3, "with the traffic at its cap (%d cars of %d) the race still has its 3 rivals (%d) [old: none]" % [vm.list.size(), vm.cap(), cars.size()])
 	TestLib.check(cars.size() >= 1 and L.heard("STREET RACE") and L.heard("START"), "a street race with %d rival(s), announced with where to go (%s)" % [cars.size(), str(L.said)])
 	var at0: Array[Vector3] = []
 	for v: Vehicle in cars:
