@@ -60,3 +60,9 @@ Left open (not bugs of this wave's fixes, for the owner to know):
 - #2 also opens EXTRAS > CHAPTERS after two story missions (it reads the same unlock count). It starts the old scripted campaign's chapters, as it always did for a save with two chapters unlocked.
 - #9: a death far outside the city in free roam gets up at the nearest city street (the nearest street point is clamped to the city), which can still be far away. A mission death restarts at the step.
 - #13: the SKILLS tab is offered only while a point is unspent; with all points spent the tab (and the respec in it) is hidden again unless ALL EXTRAS is on.
+
+Regressions found by running the related tests, and fixed:
+- #21 (hold to buy): test_touch_audit_menus failed, "the pause menu: no control is dead": a plain tap on an upgrade card did nothing at all. The hold now answers the finger with the tap sound the moment it starts; the card still buys only after the hold. test_touch_audit_menus is the check (it fails without the sound).
+- The quiet CONTINUE passed a second argument to stand-in story nodes of tests (test_campaign_runner failed with a script error). The argument is now only passed when it is needed.
+
+Also run and passing after these fixes: test_mission_board (the long one the builder skipped), test_story, test_hud_gameplay, test_map_screen, test_mission_guide, test_story_acts, test_demo_mode, test_campaign_runner, test_campaign_review, test_integ_w131, test_progress, test_rewards_progression, test_menu_cut, test_reset_progress_live, test_open_world_freedom, test_alien_world, test_shops_w122, test_skill_tree, test_sequel_mechanics, test_touch_audit, test_touch_audit_menus, test_title_buttons. Not run: the perf tests and the rest of the suite.

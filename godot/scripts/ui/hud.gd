@@ -1039,6 +1039,7 @@ func _hold_start(pos: Vector2) -> bool:
 		return false
 	_hold_id = id
 	_hold_t = 0.0
+	Sfx.play(&"ui_tap")                                                # the finger gets an answer at once (a short tap only starts the fill; the card reads HOLD TO BUY)
 	_screen.queue_redraw()
 	return true
 

@@ -657,7 +657,10 @@ func _begin_chapter_run(chapter: int, cp := {}, explicit := false) -> void:
 	if is_instance_valid(Game.story) and Game.story.has_method(&"set_chapter"):
 		# w137-missions #2: the sector now follows the story missions, so CONTINUE past chapter 0 must not play the retired campaign's banner and intro of that number
 		var quiet := not W137M_QUIET_OFF and not W137M.old and not explicit and chapter > 0 and m != null and m.board_mode and m.board != null and m.board.story_acts
-		Game.story.call(&"set_chapter", chapter, quiet)
+		if quiet:
+			Game.story.call(&"set_chapter", chapter, true)
+		else:
+			Game.story.call(&"set_chapter", chapter)                # (a stand-in story of a test or tool takes one argument)
 	if m != null:
 		m.rounds = chapter
 		if not m.board_mode:
