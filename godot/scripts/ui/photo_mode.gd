@@ -13,6 +13,11 @@ signal share_requested(path: String)
 signal ended
 
 const DIR := "user://photos"
+## w137-stability: at most this many photos are kept (the oldest go first: full-size PNGs filled the phone without a limit). W137S_OLD=1: no limit, user://photos only.
+const MAX_PHOTOS := 40
+const GALLERY_SUB := "Quantum Teleportar"
+static var w137 := OS.get_environment("W137S_OLD") != "1"
+static var dir_override := ""            ## tests: the folder photos go to
 const FOV_MIN := 35.0
 const FOV_MAX := 110.0
 const DIST_MIN := 1.0
@@ -428,19 +433,64 @@ func save_image(img: Image) -> String:
 	if img == null or img.is_empty():
 		shot_fails += 1
 		return ""
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	var dir := photo_dir()
 	var stamp := Time.get_datetime_string_from_system().replace(":", "").replace("-", "")
-	var path := "%s/photo_%s_%03d.png" % [DIR, stamp, shots + shot_fails + 1]
+	var path := "%s/photo_%s_%03d.png" % [dir, stamp, shots + shot_fails + 1]
 	var n := 0
 	while FileAccess.file_exists(path):
 		n += 1
-		path = "%s/photo_%s_%03d_%d.png" % [DIR, stamp, shots + shot_fails + 1, n]
-	if img.save_png(path) != OK:
+		path = "%s/photo_%s_%03d_%d.png" % [dir, stamp, shots + shot_fails + 1, n]
+	var ok := img.save_png(path) == OK
+	if not ok and w137 and dir != DIR:                               # the shared Pictures folder refused the write: the app folder still keeps the photo
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+		dir = DIR
+		path = "%s/photo_%s_%03d.png" % [dir, stamp, shots + shot_fails + 1]
+		ok = img.save_png(path) == OK
+	if not ok:
 		shot_fails += 1
 		return ""
 	shots += 1
 	last_path = path
+	if w137:
+		prune(dir)
 	return path
+
+
+## w137-stability: where photos go. On Android the phone's shared Pictures/Quantum Teleportar folder (the Gallery app lists it); elsewhere, or when that folder cannot be
+## made, user://photos. The folder exists when this returns.
+static func photo_dir() -> String:
+	if dir_override != "":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_override))
+		return dir_override
+	if w137 and OS.get_name() == "Android":
+		var pics := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+		if pics != "":
+			var d := pics.path_join(GALLERY_SUB)
+			if DirAccess.make_dir_recursive_absolute(d) == OK or DirAccess.dir_exists_absolute(d):
+				return d
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	return DIR
+
+
+## Keeps the newest MAX_PHOTOS photo_*.png of `dir` (names carry the date, so the name order is the age order); the rest are deleted.
+static func prune(dir: String) -> int:
+	var files: Array[String] = []
+	for f in DirAccess.get_files_at(dir):
+		if f.begins_with("photo_") and f.ends_with(".png"):
+			files.append(f)
+	if files.size() <= MAX_PHOTOS:
+		return 0
+	files.sort()
+	var gone := 0
+	for i in files.size() - MAX_PHOTOS:
+		if DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(files[i]))) == OK:
+			gone += 1
+	return gone
+
+
+## w137-stability: SHARE is offered only when a platform share layer is set (`share_hook`); a button that only said "not available" is gone.
+static func can_share() -> bool:
+	return share_hook.is_valid() or not w137
 
 
 ## SHARE placeholder: nothing is sent anywhere. The hook (a later platform layer) gets the path of the last photo; without one the screen says sharing is not available yet.

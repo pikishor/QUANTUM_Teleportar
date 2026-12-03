@@ -212,7 +212,10 @@ func publish(engine := true) -> void:
 		AimAssist.enabled = aim_assist
 		SnakeTraversal.assist = aim_assist                           # the same switch: the snake picks the anchor for the hero (off = the crosshair ray alone)
 		AimAssist.auto_fire = auto_fire
-		Engine.max_fps = fps_cap
+		if Stability.battery_on:
+			Stability.set_user_fps(fps_cap)                          # w137-stability: the menu's battery cap keeps the lower of the two
+		else:
+			Engine.max_fps = fps_cap
 		ControlMap.apply_keys(key_binds)
 
 

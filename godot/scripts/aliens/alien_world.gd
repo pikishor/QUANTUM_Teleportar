@@ -114,19 +114,14 @@ func cap_of(cls: StringName) -> int:
 
 
 func _on_new_game() -> void:
-	if W137M.old:
-		AlienSites.reset_all()
-	else:
-		_reset_if_new.call_deferred()                    # w137-missions #5: only a NEW game forgets the cleared camps / nests / lairs (CONTINUE, chapter select and the demo keep them)
+	var prog := Game.progress as Progress
+	if not ProfileFiles.on or W137M.old:
+		AlienSites.reset_all()                              # the old switches: every new_game, a CONTINUE too, wiped the cleared camps and the bosses down
+	elif prog == null or (prog.fresh_game and not DemoMode.active):       # w137-stability / missions #5: only a NEW game forgets the sites and the parts (CONTINUE, the chapter
+		AlienSites.reset_all()                                             # select and the demo keep them; Progress.prime_new_game sets fresh_game before new_game is emitted)
+		AlienLoot.reset_all()
 	clear_all()
 	roster.reset()
-
-
-## Deferred like MapScreen._forget_if_new: Progress sets fresh_game in its own new_game handler, which may run after this node's.
-func _reset_if_new() -> void:
-	var prog := Game.progress as Progress
-	if prog == null or (prog.fresh_game and not DemoMode.active):
-		AlienSites.reset_all()
 
 
 func _physics_process(delta: float) -> void:
@@ -224,7 +219,7 @@ func _focus_hero(dt: float) -> void:
 	hero = Game.player as Node3D
 	var f := Vector3.INF
 	if is_instance_valid(hero):
-		f = hero.global_position
+		f = InteriorGameplay.stream_pos(hero.global_position)             # w137-stability: the street door while in a room
 	else:
 		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
 		if cam != null:

@@ -42,7 +42,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(SAVE) == OK:
+	if cf.load(ProfileFiles.path(SAVE)) == OK:
 		tutorial_done = bool(cf.get_value("missions", "tutorial_done", false))
 
 
@@ -50,18 +50,24 @@ static func save_flags(extra := {}) -> void:
 	if not ProfileFiles.writable():
 		return                                                   # w137-missions #14
 	var cf := ConfigFile.new()
-	cf.load(SAVE)
+	cf.load(ProfileFiles.path(SAVE))
 	cf.set_value("missions", "tutorial_done", tutorial_done)
 	for k: Variant in extra:
 		cf.set_value("hints", str(k), extra[k])
-	cf.save(SAVE)
+	cf.save(ProfileFiles.path(SAVE))
+
+
+## w137-stability: forget the memory; the next query reads the (current) file again.
+static func forget() -> void:
+	tutorial_done = false
+	_loaded = false
 
 
 static func reset_flags() -> void:
 	tutorial_done = false
 	tutorial_running = false
 	_loaded = true
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ProfileFiles.path(SAVE)))
 
 
 static func mark_tutorial_done() -> void:

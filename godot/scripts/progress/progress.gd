@@ -508,6 +508,15 @@ func new_campaign() -> void:
 	changed.emit()
 
 
+## w137-stability: called by Game.start_new_game() BEFORE new_game is emitted, so a listener that connected before Progress (AlienWorld, InteriorGameplay, the roam
+## modules) reads this run's fresh_game / continued, not the last run's. W137S_OLD=1 (ProfileFiles.on false): not primed (the old order-dependent flags).
+func prime_new_game() -> void:
+	if not ProfileFiles.on:
+		return
+	continued = _continue_pending
+	fresh_game = not _continue_pending and not _select_pending
+
+
 func _on_new_game() -> void:
 	_last_score = 0
 	_frac = 0.0
@@ -812,8 +821,9 @@ func reset_progress() -> void:
 	for f: String in [path, path + ".bak", path + ".tmp", path + ".bak.tmp", "user://map.cfg", "user://interiors.cfg", "user://activities.cfg"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
-	if not W137M.old:
-		ProfileFiles.wipe_side()                                    # w137-missions #15: every other progress file of the profile too (outskirts, alien world, snakes, street jobs, world finds)
+	if not W137M.old or ProfileFiles.on:
+		ProfileFiles.wipe_side()                                    # w137-missions #15 / stability: every other progress file of the profile and its memory too (outskirts, alien
+		                                                            # sites + parts, snakes, street jobs, world finds)
 	changed.emit()
 
 
@@ -828,7 +838,10 @@ func backup_old() -> bool:
 static func reset_demo_slot() -> void:
 	if DemoMode.active:
 		return
-	for f: String in DemoMode.FILES:
+	var files: Array[String] = DemoMode.FILES.duplicate()
+	if ProfileFiles.on:
+		files.append_array(ProfileFiles.demo_files())      # w137-stability: the demo's own module files
+	for f: String in files:
 		for g: String in [f, f + ".bak", f + ".bak.tmp"]:
 			if FileAccess.file_exists(g):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(g))

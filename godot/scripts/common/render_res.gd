@@ -1,7 +1,7 @@
 class_name RenderRes
 extends RefCounted
 ## Render resolution (Options 'RESOLUTION': BALANCED / HIGH / NATIVE). Only the 3D scene is scaled (Viewport.scaling_3d_scale); the HUD is drawn in CanvasLayers at
-## full window resolution, so it stays crisp. Mobile (and Forward+) upscale with FSR 1.0 (SCALING_3D_MODE_FSR); Compatibility has no FSR, it uses the bilinear mode.
+## full window resolution, so it stays crisp. Forward+ upscales with FSR 1.0 (SCALING_3D_MODE_FSR); Mobile and Compatibility have no FSR 1.0 in Godot 4.6, they use the bilinear mode.
 ## At scale 1.0 the mode is bilinear (no upscale pass at all). Effective mode = governor override > the player's saved choice > the tier default (LOW 0, MED 1, HIGH 2).
 ## AutoQuality lowers the effective mode one step (never saved) before it drops a tier; a tier change clears that override.
 
@@ -36,8 +36,12 @@ static func mode_name(m: int) -> String:
 	return NAMES[clampi(m, 0, 2)]
 
 
+## w137-stability: Godot 4.6 runs FSR 1.0 on Forward+ ONLY. The project renders with Mobile: asking for FSR there logged "FSR1 3D scaling is only available when using the
+## Forward+ renderer" on every quality apply (into the phone's error log) and the engine fell back to bilinear anyway. W137S_OLD=1: the old test (anything but Compatibility).
 static func fsr_supported() -> bool:
-	return RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	if OS.get_environment("W137S_OLD") == "1":
+		return RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	return RenderingServer.get_current_rendering_method() == "forward_plus"
 
 
 static func apply(vp: Viewport, tier: int = Game.quality) -> void:

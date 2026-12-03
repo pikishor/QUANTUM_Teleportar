@@ -181,6 +181,8 @@ func start_new_game() -> void:
 	score = 0
 	heat = 0.0
 	quiet = 0.0
+	if progress != null and progress.has_method(&"prime_new_game"):
+		progress.call(&"prime_new_game")         # w137-stability: fresh_game / continued are right for EVERY new_game listener, whatever order they connected in
 	new_game.emit()
 	state = &"play"
 

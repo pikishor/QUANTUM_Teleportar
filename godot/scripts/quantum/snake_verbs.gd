@@ -1215,4 +1215,4 @@ func _after(secs: float, fn: Callable) -> void:
 	var tree := p.get_tree()
 	if tree == null:
 		return
-	PlayTimer.after(tree, secs, fn)                       # w137: game time really (the scene tree never pauses: Game.state does)
+	PlayTimer.after(tree, secs, fn)                              # w137 (ui, stability): game time, not wall time under the pause menu

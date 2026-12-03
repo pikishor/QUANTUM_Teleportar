@@ -193,7 +193,7 @@ func _focus_hero(dt: float) -> void:
 	var p := Game.player as Node3D
 	var f := Vector3.INF
 	if is_instance_valid(p):
-		f = p.global_position
+		f = InteriorGameplay.stream_pos(p.global_position)                # w137-stability: the street door while in a room
 	else:
 		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
 		if cam != null:
