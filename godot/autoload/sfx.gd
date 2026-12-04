@@ -428,6 +428,13 @@ func _connect_game() -> void:
 # effects
 # ---------------------------------------------------------------------------------------------------------------------
 
+## w137 integration (CI round 1): the answer to a NEW press of the finger always plays. A family's gap (ui_ 30 ms) drops cues one event fires together; it also dropped the
+## only answer of an upgrade card (a short tap starts the hold, no screen change) whenever the press came within 30 ms of the cue before (tests/test_touch_audit_screens.gd on CI).
+func answer(sfx_name: StringName, volume_db := 0.0, pitch := 1.0) -> void:
+	_last_start.erase(String(_rule(sfx_name)[0]))
+	play(sfx_name, volume_db, pitch)
+
+
 func play(sfx_name: StringName, volume_db := 0.0, pitch := 1.0) -> void:
 	if muted:
 		return
