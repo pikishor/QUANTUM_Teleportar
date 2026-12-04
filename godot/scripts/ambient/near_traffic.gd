@@ -216,6 +216,7 @@ var _spawn_t := 0.0
 var jam_breaks := 0                      ## cars removed from a jam that never cleared (tests, the audit)
 var fades_in_view := 0                  ## w137 #13: cars the overlap net or the jam breaker took out while the camera saw them: they dissolve (DIE_FADE) instead of vanishing in one frame
 var _dying := PackedFloat32Array()       ## w137 #13: seconds left of a car that is leaving the ring in view (no hull, standing, drawn with a growing dither)
+var _dying_n := 0                        ## w137 integration: cars dissolving right now (the lane behind one waits: _dying_allow)
 var overlap_kills := 0                   ## near cars taken out of the ring because their hull stayed inside another vehicle (tests, the audit)
 
 
@@ -390,6 +391,8 @@ func reset() -> void:
 		_age[i] = -1.0
 		_tmode[i] = 0
 		_tdone[i] = -1
+		_dying[i] = 0.0
+	_dying_n = 0
 	_clock = 0.0
 	TrafficField.clear_source(TrafficField.NEAR)
 
@@ -561,6 +564,8 @@ func place(i: int, ax: int, dir: int, line: float, u: float, kind: int, cruise: 
 	_look_t[i] = float(i % 4) * 0.015
 	_twait[i] = 0.0
 	_ovl[i] = 0.0
+	if _dying[i] > 0.0:
+		_dying_n = maxi(_dying_n - 1, 0)
 	_dying[i] = 0.0
 	_pwait[i] = 0.0
 	_pass_sh[i] = 0.0
@@ -868,6 +873,7 @@ func _sim_car(i: int, dt: float, sig_clock: float, lights: bool, r2: float, cent
 		_spd[i] = 0.0
 		if _dying[i] <= 0.0:
 			_dying[i] = 0.0
+			_dying_n = maxi(_dying_n - 1, 0)
 			_alive[i] = 0
 			_age[i] = 0.0
 		return
@@ -940,6 +946,8 @@ func _overlap_check(i: int, dt: float) -> void:
 
 ## w137 #13: car `i` leaves the ring where the camera sees it: its hull is gone at once (nothing brakes for it, the overlap is over for the audit), the picture dissolves over DIE_FADE s.
 func _start_fade(i: int) -> void:
+	if _dying[i] <= 0.0:
+		_dying_n += 1
 	_dying[i] = DIE_FADE
 	_spd[i] = 0.0
 	fades_in_view += 1
@@ -1114,6 +1122,8 @@ func _look(i: int, sig_clock: float, lights: bool) -> void:
 		allow_car = TrafficBrain.safe_speed(ld.x, ld.y, BRAKE * 0.7, 0.3, STOP_GAP, HARD_BRAKE)
 	if VehicleManager.W137 and absf(_shift[i]) > 0.3 and _tmode[i] != 2:
 		allow_car = minf(allow_car, _lane_allow(i, pl, f, half, hw))
+	if _dying_n > 0:
+		allow_car = minf(allow_car, _dying_allow(i, p, f, rv, half, hw))
 	var allow_box := _box_allow(i, p, f, half, hw, ld)
 	if _tmode[i] == 1:                                                            # a car that waits too long to turn (oncoming traffic, a taken lane) gives the turn up and drives straight on: no queue stands behind one left-turner
 		if allow_box < 0.5:
@@ -1213,6 +1223,20 @@ func _pass_round(i: int, p: Vector2, pl: Vector2, f: Vector2, rv: Vector2, half:
 			_pwait[i] = 0.0
 			passes += 1
 			return
+
+
+## w137 integration: a car the overlap net or the jam breaker takes out in view dissolves on the spot with no hull (w137 #13), so the car it overlapped rolled on THROUGH it and stood
+## where it had been when the dither was through: on screen a delivery van turned into a compact (tests/test_identity_w133.gd, CI). A car with a dissolving car ahead in its corridor
+## (or inside it) waits until that car is gone. 0 = stop, 99 = nothing dissolving in the way.
+func _dying_allow(i: int, p: Vector2, f: Vector2, rv: Vector2, half: float, hw: float) -> float:
+	for j in count:
+		if j == i or _dying[j] <= 0.0 or _alive[j] == 0:
+			continue
+		var d := _pos[j] - p
+		var along := d.dot(f)
+		if along > -half and along < half + KIND_HALF[_kind[j]] + 6.0 and absf(d.dot(rv)) < hw + KIND_HW[_kind[j]]:
+			return 0.0
+	return 99.0
 
 
 ## w137 #13 / #14: a car drifted out of its lane (round a person, the camera or a standing hull) looks down its OWN lane too: it must still be able to stop behind the queue it merges
