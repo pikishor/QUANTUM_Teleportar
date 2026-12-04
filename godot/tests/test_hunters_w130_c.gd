@@ -43,8 +43,12 @@ func run(h: Node) -> void:
 	var hp0 := L.p.hp
 	var stopped := await L.until(func() -> bool: return _hunting() == 0, 15.0)
 	TestLib.check(hunting0 > 0 and stopped, "[old fails] with the heat gone every reinforcement stops hunting within 15 s (%d hunting before, %d after)" % [hunting0, _hunting()])
+	if not stopped:
+		_why_hunting()
 	await L.wait(10.0)
 	TestLib.check(L.p.hp >= hp0, "[old fails] nobody shoots the hero once the heat is gone (hp lost %.0f)" % (hp0 - L.p.hp))
+	if L.p.hp < hp0 and stopped:
+		_why_hunting()
 	var gone := await L.until(func() -> bool: return _reinforce_near(45.0) == 0 and _heli_near(150.0) == null, 40.0)
 	var hv := _heli_near(150.0)
 	TestLib.check(gone, "[old fails] the hunters walk off and the helicopter leaves (%d hunters within 45 m, helicopter %s)" % [_reinforce_near(45.0), (hv.kind + " " + str(hv.get_meta_list())) if hv != null else "gone"])
@@ -90,6 +94,19 @@ func _heli_near(r: float) -> Vehicle:
 
 static func Hunters_ground(p: Vector3) -> float:
 	return (Game.world as City).ground_height(p.x, p.z) if Game.world is City else 0.0
+
+
+## (CI diagnosis, w137 integration) who is still hunting or near after the heat ran out: the run said "8 hunting before, 8 after" on CI and never here.
+func _why_hunting() -> void:
+
+	print("hunters after calm: heat %.2f playing %s state %s Hunters.on %s" % [Game.heat, Game.is_playing(), Game.state, Hunters.on])
+	for e in L.em.list:
+		if e.active and not e.dead and (e.aware or e.reinforce) and L.flat(e.global_position, L.p.global_position) < 90.0:
+			print("  %s aware %s reinforce %s friendly %s tagged %s at %.0f m metas %s" % [e.type, e.aware, e.reinforce, e.friendly, e.has_meta(&"w130_hunter"), L.flat(e.global_position, L.p.global_position), str(e.get_meta_list())])
+	var ce: Node = load("res://scripts/world/city_events.gd").get(&"current")
+	if ce != null:
+		print("  city events: ", (ce.get(&"events") as Array).map(func(ev: Dictionary) -> String: return "%s %.0f m" % [ev["kind"], L.flat(ev["pos"], L.p.global_position)]))
+
 
 
 func _hunting() -> int:

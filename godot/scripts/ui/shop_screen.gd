@@ -160,7 +160,15 @@ static func _draw_card(hud: Hud, c: Control, s: float, font: Font, id: StringNam
 		var hf := hud.hold_fraction(StringName("buy_%s" % id))
 		if hf > 0.0:
 			c.draw_rect(Rect2(strip.position, Vector2(strip.size.x * hf, strip.size.y)), Color(scol.r, scol.g, scol.b, 0.7))
-	hud._text(c, font, Vector2(strip.position.x, strip.position.y + strip.size.y * 0.5 + 8.0 * s), txt, HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, int(UiKit.T_TITLE * s), Color(scol.lerp(Color.WHITE, 0.35), 1.0), 1.0 * s)
+	# w137 integration (CI round 1): the line fits its strip like every other card text. At the fixed title size HOLD TO BUY <price> was wider than the card (272 of 239 px at
+	# 1280x720) and on the runner's wider device font Hud._text grew it off the screen. A strip too narrow for it even at the menu floor size says BUY <price> (holding still buys).
+	var avail := strip.size.x - 16.0 * s
+	var floor_sz := int(Hud.BODY_MIN * UiUtil.menu_scale(c.size))
+	var tsz := UiUtil.fit_size(font, Tr.t(txt), avail, int(UiKit.T_TITLE * s))
+	if tsz < floor_sz and ok and not W137M.old:
+		txt = "BUY  %d" % price
+		tsz = UiUtil.fit_size(font, Tr.t(txt), avail, int(UiKit.T_TITLE * s))
+	hud._text(c, font, Vector2(strip.position.x, strip.position.y + strip.size.y * 0.5 + 8.0 * s), txt, HORIZONTAL_ALIGNMENT_CENTER, strip.size.x, tsz, Color(scol.lerp(Color.WHITE, 0.35), 1.0), 1.0 * s)
 	if tall and ok:
 		UiKit.glyph(c, &"coin", Vector2(strip.position.x + 26.0 * s, strip.position.y + strip.size.y * 0.5), 10.0 * s, Color(UiUtil.AMBER, 0.95), s)
 

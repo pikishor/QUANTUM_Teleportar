@@ -55,17 +55,24 @@ func run(h: Node) -> void:
 	if RoadTraffic.instance != null:
 		RoadTraffic.instance.enabled = false
 	var home := p.global_position
+	var view := Vector3(p.yaw, p.camera_rig.yaw, p.camera_rig.pitch)    # the view of the first kind: every kind is parked straight ahead of it (a clear street)
 	for kind in KINDS:
-		await _one(kind, p, vm, home)
+		await _one(kind, p, vm, home, view)
 	fg.up_all()
 
 
-func _one(kind: StringName, p: Player, vm: VehicleManager, home: Vector3) -> void:
+func _one(kind: StringName, p: Player, vm: VehicleManager, home: Vector3, view: Vector3) -> void:
 	# set-up: no other real car in reach (ENTER takes the nearest), the hero back at the start, the car 7 m straight ahead of the camera
 	for c in vm.list.duplicate():
 		if is_instance_valid(c) and c.active and c != p.get(&"vehicle"):
 			vm._release(c)                                                # set-up only: frees the slot (the cap is full of parked cars at the start)
 	p.teleport_to(home + Vector3(0.0, 0.5, 0.0))
+	# set-up: the same view for every kind. The camera kept the heading of the last drive, so the next car was parked wherever that drive left it facing: the skiff once sat 7 m
+	# in front of a kerb pickup and GAS drove it 0.9 m into that pickup (CI, wave 137); on the wave 136 code the same drift sent the hero walking off past the skiff.
+	p.yaw = view.x
+	p.camera_rig.yaw = view.y
+	p.camera_rig.pitch = view.z
+	p.camera_rig.snap()
 	await _secs(0.6)
 	var cam := Game.camera
 	var fwd := -cam.global_transform.basis.z
