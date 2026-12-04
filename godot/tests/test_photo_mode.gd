@@ -55,6 +55,13 @@ func run(h: Node) -> void:
 	TestLib.check(hud.photo_open() and not hud._hud.visible and hud.layers_consistent(), "the gameplay HUD is hidden and the layers stay consistent")
 	TestLib.check(not hud.press_button(&"photo_open"), "photo mode does not start twice")
 
+	# w137-stability: without a platform share layer there is no SHARE button (it only said "not available"); with one it is there like every other control
+	PhotoMode.share_hook = Callable()
+	hud._layout_key = ""
+	hud._ensure_layout()
+	TestLib.check(_button(&"photo_share").is_empty() and not hud.press_button(&"photo_share"), "no share layer: SHARE is not offered and does nothing")
+	PhotoMode.share_hook = func(_pp: String) -> void: pass
+	hud._layout_key = ""
 	# buttons: all photo controls at least 64 px
 	hud._ensure_layout()
 	var ids: Array[StringName] = [&"photo_exit", &"photo_shot", &"photo_share", &"photo_ui", &"photo_hero", &"photo_filter", &"photo_pose", &"photo_mode", &"photo_fov", &"photo_dof", &"photo_time", &"photo_zoom"]
@@ -250,12 +257,12 @@ func run(h: Node) -> void:
 	if got[0] != "":
 		made.append(got[0])
 
-	# SHARE: placeholder, no network
+	# SHARE: only through a platform hook, no network (w137-stability: without one the button is gone, checked above)
 	var shared := [0]
 	ph.share_requested.connect(func(_pp: String) -> void: shared[0] += 1)
 	var s0 := ph.shares
-	hud.press_button(&"photo_share")
-	TestLib.check(ph.shares == s0 + 1 and shared[0] == 1 and ph.status.contains("NOT AVAILABLE"), "SHARE without a hook says it is not available yet")
+	PhotoMode.share_hook = Callable()
+	TestLib.check(not hud.press_button(&"photo_share") and ph.shares == s0 and shared[0] == 0, "SHARE without a hook is not pressable")
 	var hooked := [""]
 	PhotoMode.share_hook = func(pp: String) -> void: hooked[0] = pp
 	hud.press_button(&"photo_share")

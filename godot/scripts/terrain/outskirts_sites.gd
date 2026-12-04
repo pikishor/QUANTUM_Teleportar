@@ -238,7 +238,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) == OK:
+	if cf.load(ProfileFiles.path(SAVE_PATH)) == OK:
 		for k in cf.get_section_keys("found"):
 			_found[StringName(k)] = bool(cf.get_value("found", k, false))
 
@@ -253,17 +253,31 @@ static func mark_found(id: StringName) -> void:
 	if bool(_found.get(id, false)):
 		return
 	_found[id] = true
+	if not ProfileFiles.writable():
+		return                                                   # w137-missions #14: the DEMO's finds never reach the real profile
 	var cf := ConfigFile.new()
-	cf.load(SAVE_PATH)
+	cf.load(ProfileFiles.path(SAVE_PATH))
 	cf.set_value("found", String(id), true)
-	cf.save(SAVE_PATH)
+	cf.save(ProfileFiles.path(SAVE_PATH))
+
+
+## w137-stability: forget the memory; the next query reads the (current) file again.
+static func forget() -> void:
+	_found.clear()
+	_loaded = false
+
+
+## w137-missions #14: forget the in-memory finds and read the file again on the next query (the demo ended).
+static func reload() -> void:
+	_found.clear()
+	_loaded = false
 
 
 ## Forget what was found (tests, new game).
 static func reset_found() -> void:
 	_found.clear()
 	_loaded = true
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ProfileFiles.path(SAVE_PATH)))
 
 
 ## Parked rides at the sites (appended to VehicleSpawns.all_points; the manager puts a vehicle on the point when the hero comes within SPAWN_AT metres): local (x, z) in the site frame, kind, heading

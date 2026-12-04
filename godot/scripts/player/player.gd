@@ -157,7 +157,7 @@ var _aim_cache := {}
 func _ready() -> void:
 	add_to_group(&"player")
 	collision_layer = Game.L_PLAYER
-	collision_mask = Game.L_WORLD | Game.L_VEHICLE
+	collision_mask = Game.L_WORLD | Game.L_VEHICLE | (FreedomData.RAMP_LAYER if FreedomData.solid_ramps else 0)
 	floor_snap_length = 0.35
 	floor_max_angle = deg_to_rad(50.0)
 	floor_stop_on_slope = true
@@ -165,7 +165,7 @@ func _ready() -> void:
 	_ensure_children()
 	Game.player = self
 	Game.new_game.connect(reset)
-	Game.respawn.connect(reset)
+	Game.respawn.connect(_on_respawn)
 	Game.next_sector.connect(_on_next_sector)
 	Game.quality_changed.connect(_on_quality_changed)
 	body.set_quality(Game.quality)
@@ -312,6 +312,73 @@ func reset() -> void:
 	_apply_vehicle_state()
 
 
+## w137-combat: dying far out in the world sent the hero back to the one city spawn (a death at the mountains was a 4 km walk). A death more than RESPAWN_NEAR from the spawn point
+## now comes back near where it happened: on the nearest street in the city, on dry ground outside it (inside a building's interior, as before, the spawn and the interior's own exit).
+## A held campaign step still moves him to its checkpoint afterwards (CampaignRunner._on_respawn). Only a real death counts: a respawn signal on a living hero is the plain reset.
+const RESPAWN_NEAR := 200.0
+var death_pos := Vector3.INF                  ## where the hero last died (INF: not since the run started)
+
+
+func _on_respawn() -> void:
+	var was_dead := _dead
+	var at := death_pos
+	reset()
+	death_pos = Vector3.INF
+	if W137M.old or not was_dead or not at.is_finite():
+		return
+	var spot := respawn_spot(at)
+	if spot.distance_to(Game.SPAWN) < 0.5:
+		return
+	global_position = spot
+	velocity = Vector3.ZERO
+	_ground_known = false
+	_snap_interpolation()
+	camera_rig.reset_view(SPAWN_YAW, SPAWN_PITCH)
+	camera_rig.snap()
+	_refresh_world(spot)
+
+
+## Where a hero who died at `at` comes back (see _on_respawn). w137-missions #9: in the city the nearest of the street beside the death and the owned safehouses' doors.
+func respawn_spot(at: Vector3) -> Vector3:
+	if not at.is_finite() or InteriorSpace.contains(at) or Vector2(at.x - Game.SPAWN.x, at.z - Game.SPAWN.z).length() <= RESPAWN_NEAR:
+		return Game.SPAWN
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	var world: Node = Game.world if is_instance_valid(Game.world) else null
+	if absf(at.x) <= CityLayout.WALK and absf(at.z) <= CityLayout.WALK:
+		return PlayerUtil.safe_spot(respawn_point(at, Game.progress as Progress) + Vector3(0.0, 0.1, 0.0), world, space)
+	for ring in 11:                                                    # outside the city: the death spot, or the nearest dry ground in rings of 20 m (never the sea floor)
+		var r := 20.0 * float(ring)
+		for k in (1 if ring == 0 else 8):
+			var a := TAU * float(k) / 8.0
+			var q := Vector3(at.x + cos(a) * r, 0.0, at.z + sin(a) * r)
+			var lim := CityLayout.PLAY_HALF - 60.0
+			q.x = clampf(q.x, -lim, lim)
+			q.z = clampf(q.z, -lim, lim)
+			if TerrainHeight.height_at(q.x, q.z) > TerrainHeight.SEA_LEVEL + 0.5 and TerrainHeight.water_level_for(q.x, q.z, TerrainHeight.height_at(q.x, q.z)) == TerrainHeight.NO_WATER:
+				return PlayerUtil.safe_spot(Vector3(q.x, TerrainHeight.height_at(q.x, q.z) + 0.1, q.z), world, space)
+	return Game.SPAWN
+
+
+## In the city: the nearest of the street beside a death at `d` (clamped to the city's streets), the owned safehouses' doors and the city start (w137-missions #9).
+## A death inside a building's interior space restarts at the city start (its coordinates are not the street's).
+static func respawn_point(d: Vector3, prog: Progress) -> Vector3:
+	if not d.is_finite() or InteriorSpace.contains(d):
+		return Game.SPAWN
+	var best := Game.SPAWN
+	var bd := Vector2(d.x - best.x, d.z - best.z).length()
+	var cands: Array[Vector3] = [PlayerUtil.nearest_street(d)]
+	if prog != null:
+		for id: StringName in prog.safehouses_owned:
+			if Safehouses.DEFS.has(id):
+				cands.append(Safehouses.door_pos(id))
+	for c: Vector3 in cands:
+		var cd := Vector2(d.x - c.x, d.z - c.z).length()
+		if cd < bd:
+			bd = cd
+			best = Vector3(c.x, 0.0, c.z)
+	return best
+
+
 ## Instantly move to a world position (blink, scripted moves): velocity is cleared and neither the body nor the camera streaks there.
 func teleport_to(pos: Vector3) -> void:
 	pos = PlayerUtil.safe_spot(pos, Game.world if is_instance_valid(Game.world) else null, get_world_3d().direct_space_state if is_inside_tree() else null)   # never outside the city walls, below the floor or inside a building
@@ -347,6 +414,21 @@ func rescue_if_lost() -> bool:
 	var p := global_position
 	if not (is_finite(p.x) and is_finite(p.y) and is_finite(p.z)):
 		p = Game.SPAWN
+	if WorldW137.fix("fall") and maxf(absf(p.x), absf(p.z)) > CityLayout.WALK:
+		# w137-world: lost out in the land (under the terrain, past the world's edge): back onto the ground at his OWN spot, not onto a city street up to 3 km away
+		var lim := CityLayout.PLAY_HALF - PlayerUtil.SAFE_MARGIN
+		var q := Vector3(clampf(p.x, -lim, lim), 0.0, clampf(p.z, -lim, lim))
+		q.y = TerrainHeight.height_at(q.x, q.z)
+		var wy := WaterWorld.surface_y(q.x, q.z)
+		if wy != WaterWorld.NO_WATER:
+			q.y = maxf(q.y, wy - 1.2)                        # over water: at the surface (the swim takes him), not on the sea bed
+		teleport_to(q + Vector3(0.0, 0.1, 0.0))
+		if global_position.y < q.y:
+			global_position.y = q.y + 0.1
+		velocity = Vector3.ZERO
+		invuln = maxf(invuln, 1.0)
+		Game.say("LOST SIGNAL · BACK ON THE GROUND", 1.6)
+		return true
 	var street := PlayerUtil.nearest_street(Vector3(clampf(p.x, -CityLayout.WALK, CityLayout.WALK), 0.0, clampf(p.z, -CityLayout.WALK, CityLayout.WALK)))
 	teleport_to(street + Vector3(0.0, 0.1, 0.0))
 	invuln = maxf(invuln, 1.0)
@@ -412,6 +494,10 @@ func is_dead() -> bool:
 	return _dead
 
 
+const VEHICLE_HURT_GAP := 0.12          ## seconds between two hull-hit reactions (sound, shake, haptic) while driving
+var _vehicle_hurt_t := -10.0
+
+
 ## damage(amount, from_pos): hp loss with 1.5 s spawn invulnerability, a 5 s regeneration pause and a camera / audio reaction.
 ## While driving the hit goes to the vehicle at 60 %. Reaching zero calls Game.die() exactly once.
 func damage(amount: float, from_pos := Vector3.ZERO) -> void:
@@ -421,6 +507,13 @@ func damage(amount: float, from_pos := Vector3.ZERO) -> void:
 		var share := amount * VEHICLE_DAMAGE_SHARE
 		if _vehicle.has_method(&"damage"):
 			_vehicle.call(&"damage", share)
+		if PlayerUtil.now() - _vehicle_hurt_t >= VEHICLE_HURT_GAP:        # the hull takes it: heard, seen and felt (throttled, automatic fire would drown everything)
+			_vehicle_hurt_t = PlayerUtil.now()
+			var heavy := amount >= 25.0
+			Sfx.play_at(&"impact_metal", (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0), -1.0 if heavy else -4.0)
+			if heavy:
+				Sfx.play_at(&"impact_armor", (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0), -3.0)
+			GameFeel.fire(&"vehicle_heavy_hurt" if heavy else &"vehicle_hurt")
 		last_hurt_time = PlayerUtil.now()                # the HUD vignette and attacker arc also show hits taken while driving
 		last_hurt_from = from_pos
 		hurt.emit(share)
@@ -467,6 +560,7 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	death_pos = global_position
 	hp = 0.0
 	aiming = false
 	sprinting = false
@@ -518,7 +612,7 @@ func _apply_vehicle_state() -> void:
 		camera_rig.snap()
 	else:
 		collision_layer = Game.L_PLAYER
-		collision_mask = Game.L_WORLD | Game.L_VEHICLE
+		collision_mask = Game.L_WORLD | Game.L_VEHICLE | (FreedomData.RAMP_LAYER if FreedomData.solid_ramps else 0)
 		body.visible = true
 		camera_rig.mode = &"foot"
 		camera_rig.follow_target = self
@@ -570,7 +664,10 @@ func _tick(dt: float) -> void:
 		else:
 			_set_vehicle(null)                              # the vehicle was freed under us (destroyed, despawned): on foot again, where it was
 		return
+	var y0 := global_position.y
 	_foot_tick(dt)
+	if WorldW137.fix("fall"):
+		_fall_guard(y0)                                     # w137-world: the swim, the snakes (swing, zip, flight, free fall) and every other move of the tick, not only the walk
 	if rescue_if_lost():
 		return
 	if global_position.y < VOID_Y:                      # fell out of the world: back to the spawn
@@ -599,7 +696,10 @@ func _settle_tick(dt: float) -> void:
 		velocity.y = maxf(-MAX_FALL_SPEED, velocity.y - GRAVITY * _event_gravity() * dt * 0.5)
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
+	var y0 := global_position.y
 	move_and_slide()
+	if WorldW137.fix("fall"):
+		_fall_guard(y0)                                     # w137-world: a body nobody drives (dead, the title) sank through an unbuilt terrain chunk too
 	_ground_known = true
 	var landed := is_on_floor()
 	air_time = 0.0 if landed else air_time + dt
@@ -774,17 +874,29 @@ func _reach_after_slide() -> void:
 		if n.y > 0.12 and n.y < cos(floor_max_angle) + 0.02 and o != null and o.name.begins_with("Collider_"):
 			_scramble_dir = -Vector3(n.x, 0.0, n.z).normalized()
 			_scramble_t = 0.2
+	_fall_guard(_prev_feet_y)
+
+
+## The fall-through guard (see _reach_after_slide), for any move of the body: `prev_y` = the feet height before the move. w137-world: one helper, called after the
+## walk, after the whole foot tick (swim, snakes) and after the settle tick. Returns true when it put the hero back on the surface.
+var fall_saves := 0
+
+
+func _fall_guard(prev_y: float) -> bool:
 	var gp := global_position
 	if maxf(absf(gp.x), absf(gp.z)) <= CityLayout.WALK or InteriorSpace.contains(gp):
-		return
+		return false
 	var tw: Variant = Game.world.get(&"terrain") if is_instance_valid(Game.world) else null
 	if tw is TerrainWorld and (tw as TerrainWorld).is_ground_ready(gp.x, gp.z):
-		return                                           # the collider is there: it holds him (its triangles sit a little under height_at on a ridge: no snapping to the curve)
+		return false                                     # the collider is there: it holds him (its triangles sit a little under height_at on a ridge: no snapping to the curve)
 	var g := TerrainHeight.height_at(gp.x, gp.z)
-	if _prev_feet_y >= g - 0.35 and gp.y < g - 0.05 and velocity.y <= 0.0:
+	if prev_y >= g - 0.35 and gp.y < g - 0.05 and velocity.y <= 0.0:
 		global_position.y = g + 0.05
 		velocity.y = 0.0
 		_snap_interpolation()
+		fall_saves += 1
+		return true
+	return false
 
 
 ## Walk up a curb or a stair: if the way ahead is blocked by something lower than STEP_HEIGHT, lift the body onto it.

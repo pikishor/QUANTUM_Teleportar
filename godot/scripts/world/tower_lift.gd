@@ -676,7 +676,7 @@ func _physics_process(delta: float) -> void:
 				state = &"opening"
 				if _carry:
 					_release()
-	if Game.is_playing() and Input.is_action_just_pressed(&"interact") and use_prompt() != "" and not panel_open():
+	if Game.is_playing() and Input.is_action_just_pressed(&"interact") and use_prompt() != "" and not panel_open() and UseRouter.owns(&"lift"):
 		use_do()
 	if panel_open():
 		var p2 := _hero()

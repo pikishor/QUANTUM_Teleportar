@@ -30,7 +30,7 @@ const TOGGLES := {
 const TOGGLE_NAMES := {
 	&"opt_aim": "AIM ASSIST", &"opt_auto": "AUTO FIRE", &"opt_left": "LEFT HAND",
 	&"opt_vib": "VIBRATION", &"opt_subs": "SUBTITLES", &"opt_cb": "COLOUR SAFE",
-	&"opt_flash": "REDUCE FLASH", &"opt_motion": "REDUCE MOTION", &"opt_post": "POST FX", &"opt_cine": "CUTSCENES", &"opt_civ": "CIVILIANS", &"opt_dmg": "DAMAGE NUMBERS", &"opt_extras": "ALL EXTRAS",
+	&"opt_flash": "REDUCE FLASH", &"opt_motion": "REDUCE MOTION", &"opt_post": "POST FX", &"opt_cine": "CUTSCENES", &"opt_civ": "CIVILIAN HARM", &"opt_dmg": "DAMAGE NUMBERS", &"opt_extras": "ALL EXTRAS",
 }
 ## Page 1 (accessibility) ids; opt_page flips between the pages and sits in the last cell of both.
 const PAGE2: Array[StringName] = [&"opt_lang", &"opt_text", &"opt_flash", &"opt_motion", &"opt_subsize", &"opt_subbg", &"opt_hints", &"opt_diff", &"opt_res", &"opt_haptic", &"opt_controls", &"opt_reset", &"opt_reset_demo", &"opt_chatter", &"opt_fpsbox", &"opt_civ"]
@@ -51,12 +51,19 @@ const COLS1 := [
 const HINTS := {
 	&"opt_aim": "Pull to targets and snake anchors", &"opt_auto": "Fires on the crosshair target", &"opt_left": "Mirror the touch buttons", &"opt_vib": "Rumble on hits and blasts",
 	&"opt_subs": "Words for every voice line", &"opt_cb": "Colour-blind marker colours", &"opt_flash": "Softer blasts and flashes", &"opt_motion": "Less camera shake and sway",
-	&"opt_post": "Glow, bloom and colour grade", &"opt_cine": "Story scenes between missions", &"opt_civ": "People and traffic in the streets", &"opt_dmg": "Numbers when you hit",
+	&"opt_post": "Glow, bloom and colour grade", &"opt_cine": "Story scenes between missions", &"opt_civ": "Bystanders can be hurt", &"opt_dmg": "Numbers when you hit",
 	&"opt_extras": "Show every hidden screen", &"opt_mute": "All game sound", &"opt_fps": "Lower saves battery", &"opt_fpsbox": "A frame counter on screen",
 	&"opt_res": "How sharp the picture is", &"opt_haptic": "Strength of the rumble", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
-	&"opt_controls": "Move, resize and remap buttons", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
+	&"opt_controls": "Remap keys and controller buttons", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
 }
+## w137: the hints of rows whose meaning depends on the device or the screen.
+const HINT_TOUCH_LAYOUT := "Move and resize the touch buttons"
+const HINT_TITLE_ONLY := "Only from the title screen"
+const HINT_RESET := "Erases the whole campaign"
+const HINT_RESET_DEMO := "Erases the demo profile"
 static var reset_armed := false
+## RESET PAGE (`opt_reset_tab`) asks too: the first press arms it, the second resets the tab (w137: one stray tap beside BACK wiped a page of settings).
+static var tab_reset_armed := false
 ## The demo slot has its own confirm (`opt_reset_demo`): press, then press again.
 static var reset_demo_armed := false
 const SUB_BG_NAMES: Array[String] = ["SOFT", "", "SOLID"]
@@ -76,7 +83,7 @@ static func is_slider(id: StringName) -> bool:
 
 ## The extra controls of the page bands: the four graphics chips, the sound test and the page reset.
 static func is_extra(id: StringName) -> bool:
-	return String(id).begins_with("opt_tierset_") or id == &"opt_sndtest" or id == &"opt_reset_tab"
+	return String(id).begins_with("opt_tierset_") or id == &"opt_tierauto" or id == &"opt_sndtest" or id == &"opt_reset_tab"
 
 
 static func is_option(id: StringName) -> bool:
@@ -126,6 +133,8 @@ static func label(st: UiSettings, id: StringName) -> String:
 	if id == &"opt_bench":
 		return Tr.t("RUN BENCHMARK")
 	if id == &"opt_tier":
+		if st.quality < 0:                                   # w137: AUTO says so, and which tier it runs on now
+			return Tr.t("GRAPHICS") + "  " + Tr.t("AUTO") + " (" + Tr.t(Game.tier_label()) + ")"
 		return Tr.t("GRAPHICS") + "  " + Tr.t(Game.tier_label())
 	if id == &"opt_res":
 		return Tr.t("RESOLUTION") + "  " + Tr.t(RenderRes.mode_name(RenderRes.mode()))
@@ -180,6 +189,8 @@ static func is_on(st: UiSettings, id: StringName) -> bool:
 
 ## Flips a toggle or cycles FPS cap / graphics tier. Returns true when it changed something.
 static func press(st: UiSettings, id: StringName) -> bool:
+	if id != &"opt_reset_tab":
+		tab_reset_armed = false
 	if is_tab(id):
 		reset_armed = false
 		reset_demo_armed = false
@@ -212,8 +223,15 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		return true
 	reset_armed = false
 	reset_demo_armed = false
+	if id == &"opt_tierauto":                               # w137: AUTO: the tier the device starts on; the governor may lower it and raise it back
+		st.quality = -1
+		st.low_plus = false
+		UiSettings.s_quality = -1
+		Game.set_tier_index(AutoQuality.auto_tier_index())
+		return true
 	if String(id).begins_with("opt_tierset_"):                  # a graphics chip: that tier, now
 		var chip := clampi(String(id).substr(12).to_int(), 0, 3)
+		UiSettings.s_quality = maxi(chip - 1, 0)
 		st.quality = maxi(chip - 1, 0)
 		st.low_plus = chip == 0
 		Game.set_tier_index(chip)
@@ -222,6 +240,10 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		Sfx.play(&"shot")
 		return true
 	if id == &"opt_reset_tab":
+		if not tab_reset_armed:
+			tab_reset_armed = true
+			return true
+		tab_reset_armed = false
 		reset_tab(st, UiSettings.s_opt_tab)
 		Game.message.emit("PAGE RESET", 1.5)
 		return true
@@ -283,7 +305,7 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		return true
 	if id == &"opt_controls":                                # page 2: the remap screen (scripts/ui/controls_screen.gd)
 		UiSettings.s_opt_page = 2
-		ControlsScreen.reset_state()
+		ControlsScreen.reset_ui()
 		return true
 	if id == &"opt_subbg":
 		st.sub_bg = (st.sub_bg + 1) % 3
@@ -296,6 +318,7 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		var tc := _touch()
 		if tc != null:
 			tc.show_perf(not tc.perf_shown)
+			st.fps_box = tc.perf_shown
 		return true
 	if id == &"opt_fps":
 		st.fps_cap = st.next_fps_cap()
@@ -304,10 +327,13 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		st.res_mode = RenderRes.next_mode()
 		RenderRes.set_user(st.res_mode)
 		return true
-	if id == &"opt_tier":
-		var ti := (Game.tier_index() + 1) % 4                  # LOW+ -> LOW -> MED -> HIGH -> LOW+
+	if id == &"opt_tier":                                    # AUTO -> LOW+ -> LOW -> MED -> HIGH -> AUTO (w137: AUTO is a choice; a tier picked here is fixed, the governor leaves it alone)
+		if st.quality >= 0 and Game.tier_index() >= 3:
+			return press(st, &"opt_tierauto")
+		var ti := 0 if st.quality < 0 else Game.tier_index() + 1
 		st.quality = maxi(ti - 1, 0)
 		st.low_plus = ti == 0
+		UiSettings.s_quality = st.quality
 		Game.set_tier_index(ti)
 		return true
 	return false
@@ -329,22 +355,28 @@ static func col_rect(col: int, row: int, cx: float, s: float) -> Rect2:
 const TABS := [
 	[&"CONTROLS", &"controls", [&"opt_look_x", &"opt_look_y", &"opt_ads", &"opt_aim", &"opt_auto", &"opt_left", &"opt_vib", &"opt_controls"]],
 	[&"GRAPHICS", &"display", [&"opt_tier", &"opt_res", &"opt_fps", &"opt_post", &"opt_hud", &"opt_btn", &"opt_fpsbox", &"opt_bench"]],
-	[&"SOUND", &"sound", [&"opt_vol_music", &"opt_vol_sfx", &"opt_mute", &"opt_haptic", &"opt_cine"]],
+	[&"SOUND", &"sound", [&"opt_vol_music", &"opt_vol_sfx", &"opt_mute", &"opt_haptic", &"opt_chatter"]],
 	[&"ACCESS", &"gameplay", [&"opt_lang", &"opt_text", &"opt_subs", &"opt_subsize", &"opt_subbg", &"opt_cb", &"opt_flash", &"opt_motion"]],
-	[&"GAME", &"data", [&"opt_diff", &"opt_hints", &"opt_chatter", &"opt_civ", &"opt_dmg", &"opt_extras", &"opt_reset", &"opt_reset_demo"]],
+	[&"GAME", &"data", [&"opt_diff", &"opt_hints", &"opt_cine", &"opt_civ", &"opt_dmg", &"opt_extras", &"opt_reset", &"opt_reset_demo"]],       # w137: CUTSCENES is a game choice, STORY CHATTER a sound one
 ]
 const TAB_Y := 100.0
 const TAB_H := 64.0
 const ROW_TOP := 190.0              ## rows of a tab without a band: four per column
 const ROW_BOX := 84.0
 const ROW_PITCH := 104.0
-const BAND_TOP := 176.0
-const BAND_H := 136.0
-const BAND_ROW_TOP := 326.0         ## rows under a band
+## Wave 137 (controls audit 11): the rows under a band stood 72 px apart, the four graphics chips 72 px apart in two rows, the band 12 px under the tabs: none of them answered
+## on 44 px at 844x390 (82 base px, UiUtil.TOUCH_TARGET). Every row has its 82 px now. ACCESS: a flatter band (98) over its eight rows. GRAPHICS: the tier card keeps its
+## height (CARD_H, the left column, three rows under it), the four chips are one row at the top of the right column with four rows under them.
+const BAND_TOP := 182.0
+const BAND_H := 98.0
+const BAND_ROW_TOP := 298.0         ## rows under a band
 const BAND_ROW_BOX := 64.0
-const BAND_ROW_PITCH := 72.0
+const BAND_ROW_PITCH := 82.0
+const CARD_H := 122.0               ## the tier card (GRAPHICS, left column)
+const CARD_ROWS := 3                ## rows under the card; the rest of the tab's rows stand under the chips
 const OPT_BACK_Y := 626.0
 const BAND_TABS := [1, 3]
+const RESET_W := 250.0              ## RESET PAGE: wide enough for its question (TAP AGAIN: RESET)
 ## Per graphics tier (LOW+, LOW, MED, HIGH): what it costs and what it shows (three [name, value] lines and a battery note).
 const TIER_FACTS := [
 	[["SHADOWS", "OFF"], ["SURFACES", "FLAT"], ["CROWD", "LIGHT"], "BEST BATTERY"],
@@ -397,17 +429,34 @@ static func band_rect(cx: float, s: float) -> Rect2:
 	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, (2.0 * w + 16.0) * s, BAND_H * s)
 
 
-## The tier card (left of the graphics band) and the four chips (right, two by two).
+## GRAPHICS: the tier card (the top of the left column) and the four chips (one row at the top of the right column).
 static func card_rect(cx: float, s: float) -> Rect2:
-	var b := band_rect(cx, s)
-	return Rect2(b.position, Vector2(b.size.x * 0.58, b.size.y))
+	var w := _col_w(s)
+	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, w * s, CARD_H * s)
 
 
+## Tier chip `i` (LOW+, LOW, MED, HIGH): slots 1..4 of the chip row (slot 0 is AUTO).
 static func chip_rect(i: int, cx: float, s: float) -> Rect2:
-	var b := band_rect(cx, s)
-	var x0 := b.position.x + b.size.x * 0.58 + 12.0 * s
-	var cw := (b.end.x - x0 - 8.0 * s) * 0.5
-	return Rect2(x0 + float(i % 2) * (cw + 8.0 * s), b.position.y + float(i / 2) * (64.0 + 8.0) * s, cw, 64.0 * s)
+	return _chip_slot(i + 1, cx, s)
+
+
+static func _chip_slot(k: int, cx: float, s: float) -> Rect2:
+	var w := _col_w(s)
+	var cw := (w - 4.0 * 8.0) * 0.2
+	return Rect2(cx + (8.0 + float(k) * (cw + 8.0)) * s, BAND_TOP * s, cw * s, 64.0 * s)
+
+
+## GRAPHICS: row slot `row` (0 .. 6): CARD_ROWS under the card, the rest under the chips, 82 px apart and 18 px under what stands above them.
+static func graphics_row_rect(row: int, cx: float, s: float) -> Rect2:
+	var w := _col_w(s)
+	if row < CARD_ROWS:
+		return Rect2(cx - (w + 8.0) * s, (BAND_TOP + CARD_H + 18.0 + float(row) * BAND_ROW_PITCH) * s, w * s, BAND_ROW_BOX * s)
+	return Rect2(cx + 8.0 * s, (BAND_TOP + 64.0 + 18.0 + float(row - CARD_ROWS) * BAND_ROW_PITCH) * s, w * s, BAND_ROW_BOX * s)
+
+
+## w137: the AUTO chip is the first of the chip row, left of the four tiers.
+static func auto_chip_rect(cx: float, s: float) -> Rect2:
+	return _chip_slot(0, cx, s)
 
 
 ## Name and value halves of an option for the row look ("AIM ASSIST", "ON").
@@ -423,16 +472,41 @@ static func parts(st: UiSettings, id: StringName) -> Array:
 	if id == &"opt_hints":
 		return [Tr.t("REPLAY HINTS"), Tr.t("PLAY")]
 	if id == &"opt_controls":
-		return [Tr.t("BUTTON LAYOUT"), Tr.t("OPEN")]
+		return [Tr.t("BUTTON LAYOUT" if ControlsScreen.touch_capable() else "KEYS AND CONTROLLER"), Tr.t("OPEN")]
 	if id == &"opt_reset":
-		return [Tr.t("RESET PROGRESS"), Tr.t("TAP AGAIN" if reset_armed else "ERASE")]
+		return [Tr.t("RESET PROGRESS"), Tr.t("TITLE ONLY" if title_only(id) else ("TAP AGAIN" if reset_armed else "ERASE"))]
 	if id == &"opt_reset_demo":
-		return [Tr.t("RESET DEMO SLOT"), Tr.t("TAP AGAIN" if reset_demo_armed else "ERASE")]
+		return [Tr.t("RESET DEMO SLOT"), Tr.t("TITLE ONLY" if title_only(id) else ("TAP AGAIN" if reset_demo_armed else "ERASE"))]
 	var lab := label(st, id)
 	var k := lab.rfind("  ")
 	if k > 0:
 		return [lab.substr(0, k), lab.substr(k + 2)]
 	return [lab, ""]
+
+
+## w137: RESET PROGRESS and RESET DEMO SLOT work on the title screen only; in the pause options (and in the DEMO) the row is shown off and says why, instead of a live
+## "ERASE" that silently did nothing.
+static func title_only(id: StringName) -> bool:
+	if id == &"opt_reset":
+		return Game.state != &"menu"
+	if id == &"opt_reset_demo":
+		return Game.state != &"menu" or DemoMode.active
+	return false
+
+
+## The line under the name of row `id`. BUTTON LAYOUT says what this device can do there (it promised a phone "move, resize and remap" and offered a keyboard page).
+static func hint_of(id: StringName) -> String:
+	if title_only(id):
+		return HINT_TITLE_ONLY
+	if id == &"opt_reset":
+		return HINT_RESET
+	if id == &"opt_reset_demo":
+		return HINT_RESET_DEMO
+	if id == &"opt_controls":
+		if ControlsScreen.touch_only():
+			return HINT_TOUCH_LAYOUT
+		return "Move touch buttons, remap keys and pads" if ControlsScreen.has_touch() else "Remap the keys and a controller"
+	return String(HINTS.get(id, ""))
 
 
 ## RESET PAGE: the settings of tab `tab` back to their defaults (never progress, key binds, the language or the graphics tier the device chose).
@@ -453,6 +527,7 @@ static func reset_tab(st: UiSettings, tab: int) -> void:
 			st.post = true
 			st.hud_scale = 1.0
 			st.button_size = 1.0
+			st.fps_box = false
 			var tc := _touch()
 			if tc != null:
 				tc.show_perf(false)
@@ -460,7 +535,8 @@ static func reset_tab(st: UiSettings, tab: int) -> void:
 			st.volumes = {"Music": 1.0, "SFX": 1.0, "Ambient": 1.0, "Voice": 1.0}       # explicit: Sfx.apply_volumes keeps a bus that is missing from the dictionary
 			st.muted = false
 			st.haptic_level = 1
-			st.cutscenes = true
+			st.chatter = 1
+			UiSettings.s_chatter = 1
 		3:
 			st.text_scale = 1.0
 			st.sub_size = 1.0
@@ -472,7 +548,7 @@ static func reset_tab(st: UiSettings, tab: int) -> void:
 			st.reduce_motion = false
 		4:
 			st.difficulty = Difficulty.default_mode()
-			st.chatter = 1
+			st.cutscenes = true
 			st.civilians = true
 			st.dmg_numbers = true
 			Difficulty.set_mode(Difficulty.default_mode())
@@ -498,15 +574,17 @@ static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
 		if id == &"opt_tier":                                  # the tier card of the graphics band: a sample and what the tier costs; a tap cycles the tier
 			hud.buttons.append({"id": id, "rect": card_rect(cx, s), "label": label(st, id), "on": true, "opt": true, "prev": true, "name": pr[0], "value": pr[1], "frac": -1.0})
 			continue
-		hud.buttons.append({"id": id, "rect": row_rect(slot, cx, s, band), "label": label(st, id), "on": is_slider(id) or is_on(st, id), "opt": true, "name": pr[0], "value": pr[1], "frac": fraction(st, id) if is_slider(id) else -1.0, "hint": String(HINTS.get(id, "")), "toggle": TOGGLES.has(id) or id == &"opt_mute" or id == &"opt_fpsbox" or id == &"opt_post"})
+		hud.buttons.append({"id": id, "rect": graphics_row_rect(slot, cx, s) if tab == 1 else row_rect(slot, cx, s, band), "label": label(st, id), "on": is_slider(id) or is_on(st, id), "opt": true, "name": pr[0], "value": pr[1], "frac": fraction(st, id) if is_slider(id) else -1.0, "hint": hint_of(id), "disabled": title_only(id), "toggle": TOGGLES.has(id) or id == &"opt_mute" or id == &"opt_fpsbox" or id == &"opt_post"})
 		slot += 1
 	if tab == 1:
+		hud.buttons.append({"id": &"opt_tierauto", "rect": auto_chip_rect(cx, s), "label": "AUTO", "on": st.quality < 0})
 		for i in 4:
 			hud.buttons.append({"id": StringName("opt_tierset_%d" % i), "rect": chip_rect(i, cx, s), "label": Game.TIER_LABELS[i], "on": Game.tier_index() == i})
 	elif tab == 2:                                             # the sound test: a shot at the SFX volume, so the sliders can be judged by ear
 		hud.buttons.append({"id": &"opt_sndtest", "rect": row_rect(slot, cx, s, band), "label": "TEST SOUND", "on": false})
-	hud._add_card(&"opt_reset_tab", Rect2(cx + 14.0 * s, OPT_BACK_Y * s, 220.0 * s, UiUtil.TOUCH_MIN * s), "RESET PAGE", &"abort", "", false, UiUtil.MAGENTA)
-	hud._add_card(&"options_back", Rect2(cx - 234.0 * s, OPT_BACK_Y * s, 220.0 * s, UiUtil.TOUCH_MIN * s), "BACK", &"back", "", false, UiUtil.AMBER)
+	# w137: BACK in the middle, RESET PAGE far from it at the right end of the row (they stood side by side, the same size), and RESET PAGE asks before it resets
+	hud._add_card(&"opt_reset_tab", Rect2(cx + (w + 8.0 - RESET_W) * s, OPT_BACK_Y * s, RESET_W * s, UiUtil.TOUCH_MIN * s), "TAP AGAIN: RESET" if tab_reset_armed else "RESET PAGE", &"abort", "", false, UiUtil.RED if tab_reset_armed else UiUtil.MAGENTA)
+	hud._add_card(&"options_back", Rect2(cx - 110.0 * s, OPT_BACK_Y * s, 220.0 * s, UiUtil.TOUCH_MIN * s), "BACK", &"back", "", false, UiUtil.AMBER)
 
 
 static func _tier_texture(tier: int) -> Texture2D:
@@ -540,9 +618,11 @@ static func draw_card(hud: Hud, c: Control, r: Rect2, hot: bool, s: float, font:
 	var facts: Array = TIER_FACTS[tier]
 	var x := pic.end.x + 14.0 * s
 	var wd := r.end.x - x - 8.0 * s
+	var lh := (r.size.y - 10.0 * s) / 4.0                    # four lines in the card, whatever its height
+	var fsz := int(minf(17.0 * s, lh * 0.76))
 	for i in 3:
-		hud._text(c, font, Vector2(x, r.position.y + (31.0 + 31.0 * float(i)) * s), "%s  %s" % [Tr.t(String((facts[i] as Array)[0])), Tr.t(String((facts[i] as Array)[1]))], HORIZONTAL_ALIGNMENT_LEFT, wd, int(17.0 * s), Color(1, 1, 1, 0.95))
-	hud._text(c, font, Vector2(x, r.position.y + (31.0 + 31.0 * 3.0) * s), String(facts[3]), HORIZONTAL_ALIGNMENT_LEFT, wd, int(17.0 * s), Color(UiUtil.AMBER, 0.95))
+		hud._text(c, font, Vector2(x, r.position.y + lh * float(i + 1) - 1.0 * s), "%s  %s" % [Tr.t(String((facts[i] as Array)[0])), Tr.t(String((facts[i] as Array)[1]))], HORIZONTAL_ALIGNMENT_LEFT, wd, fsz, Color(1, 1, 1, 0.95))
+	hud._text(c, font, Vector2(x, r.position.y + lh * 4.0 - 1.0 * s), String(facts[3]), HORIZONTAL_ALIGNMENT_LEFT, wd, fsz, Color(UiUtil.AMBER, 0.95))
 
 
 static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font, cx: float) -> void:
@@ -555,17 +635,20 @@ static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font, cx: fl
 		var b2 := band_rect(cx, s)
 		UiKit.panel(c, b2, s, UiUtil.CYAN, false, 12.0)
 		var st2: UiSettings = hud.settings
-		var plate := Rect2(b2.position + Vector2(14.0, 14.0) * s, Vector2(b2.size.x * 0.62, b2.size.y - 28.0 * s))
+		var plate := Rect2(b2.position + Vector2(10.0, 10.0) * s, Vector2(b2.size.x * 0.62, b2.size.y - 20.0 * s))
 		var pa: float = [0.45, 0.72, 0.95][clampi(st2.sub_bg, 0, 2)]
 		c.draw_rect(plate, Color(0.02, 0.03, 0.05, pa))
 		var fsz := int(20.0 * s * st2.sub_size * st2.text_scale)
-		hud._text(c, font, Vector2(plate.position.x + 14.0 * s, plate.position.y + 30.0 * s), "ORACLE" if st2.subtitles else "SUBTITLES OFF", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, int(17.0 * s), Color(UiUtil.CYAN, 0.9))
+		var named := not st2.subtitles or float(fsz) <= 30.0 * s        # the speaker's name has its line while the sample leaves it room (the band is 98 px tall)
+		if named:
+			hud._text(c, font, Vector2(plate.position.x + 14.0 * s, plate.position.y + 24.0 * s), "ORACLE" if st2.subtitles else "SUBTITLES OFF", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, int(17.0 * s), Color(UiUtil.CYAN, 0.9))
 		if st2.subtitles:
-			hud._text(c, font, Vector2(plate.position.x + 14.0 * s, plate.position.y + 30.0 * s + fsz * 1.35), "Cross the floor to the beacon.", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, fsz, Color(1, 1, 1, 0.97))
+			var base := plate.position.y + (24.0 * s + float(fsz) * 1.3 if named else plate.size.y * 0.5 + float(fsz) * 0.36)
+			hud._text(c, font, Vector2(plate.position.x + 14.0 * s, base), "Cross the floor to the beacon.", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x - 28.0 * s, fsz, Color(1, 1, 1, 0.97))
 		var sx := plate.end.x + 18.0 * s
 		var names := ["HOSTILE", "FRIEND", "GOAL"]
 		var cols: Array[Color] = [UiUtil.hostile_col(), UiUtil.friend_col(), UiUtil.objective_col()]
 		for k in 3:
-			var sy := b2.position.y + (20.0 + 36.0 * float(k)) * s
-			c.draw_circle(Vector2(sx + 14.0 * s, sy + 12.0 * s), 12.0 * s, cols[k])
-			hud._text(c, font, Vector2(sx + 38.0 * s, sy + 22.0 * s), names[k], HORIZONTAL_ALIGNMENT_LEFT, b2.end.x - sx - 46.0 * s, int(18.0 * s), Color(1, 1, 1, 0.85))
+			var sy := b2.position.y + (11.0 + 27.0 * float(k)) * s
+			c.draw_circle(Vector2(sx + 14.0 * s, sy + 11.0 * s), 10.0 * s, cols[k])
+			hud._text(c, font, Vector2(sx + 38.0 * s, sy + 18.0 * s), names[k], HORIZONTAL_ALIGNMENT_LEFT, b2.end.x - sx - 46.0 * s, int(18.0 * s), Color(1, 1, 1, 0.85))

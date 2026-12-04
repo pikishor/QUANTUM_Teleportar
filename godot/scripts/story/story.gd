@@ -245,6 +245,8 @@ func _queue_group(id: String, lines: Variant, prio: int) -> bool:
 
 ## A line of the current chapter: key is "intro", "heat1", "heat3" or "core<N>".
 func trigger_chapter(key: String) -> bool:
+	if chapter > 0 and not key.begins_with("core") and _live_story():
+		return false                                  # w137-missions #2: past chapter 0 the index is THE LONG TOMORROW's progression; the retired campaign's radio lines of that number ("Glass District, shelter in place") stay silent
 	var data := chapter_data()
 	var id := "c%d.%s" % [chapter + 1, key]
 	if key.begins_with("core"):
@@ -252,6 +254,14 @@ func trigger_chapter(key: String) -> bool:
 		var n := key.substr(4).to_int()
 		return cores.has(n) and _queue_group(id, cores[n], 1)
 	return data.has(key) and _queue_group(id, data[key], 1)
+
+
+## w137-missions #2: the live game (the Mission Board with THE LONG TOMORROW's story missions): `chapter` follows the story missions there, not the retired campaign.
+func _live_story() -> bool:
+	if W137M.old or Progress.W137M_QUIET_OFF:
+		return false
+	var m := Game.missions as Missions
+	return m != null and m.board_mode and m.board != null and m.board.story_acts
 
 
 ## Next line of a pool in shuffled order, never the same twice in a row and none repeated before the pool has been used up.
@@ -472,14 +482,19 @@ func _begin_chapter() -> void:
 
 
 ## Jumps to a chapter without the prologue (CONTINUE from a save): the banner and the chapter intro play, nothing else.
-func set_chapter(index: int) -> void:
+## `quiet` (w137-missions #2): the chapter only moves, no banner and no intro (CONTINUE in the live game past chapter 0: the index is THE LONG TOMORROW's progression there, and
+## the banner and the ORACLE intro it used to pick belong to the retired campaign's chapter of that number).
+func set_chapter(index: int, quiet := false) -> void:
 	_clear_transient()
 	cards.clear()
 	card_kind = &""
 	chapter = maxi(index, 0)
 	_resync = true
 	tutorial.stop()
-	if enabled:
+	if enabled and quiet:
+		banner_t = -1.0
+		chapter_started.emit(chapter)
+	elif enabled:
 		_begin_chapter()
 
 

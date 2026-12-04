@@ -38,8 +38,8 @@ static func build(kind: String, spec: Dictionary) -> Node3D:
 			m._scooter()
 			root.add_child(_mesh_instance(m))
 			_wheel_pair(root, spec, -0.62, 0.55, 0.0)
-			_lamp(root, "Headlights", Vector3(0.26, 0.12, 0.05), Vector3(0.0, 0.98, -0.74), Color(1.0, 0.94, 0.8), 7.0)
-			_lamp(root, "Taillights", Vector3(0.24, 0.07, 0.05), Vector3(0.0, 0.62, 0.89), Color(1.0, 0.06, 0.12), 5.0)
+			_lamp_into(root, "Headlights", Vector3(0.26, 0.12, 0.05), Vector3(0.0, 0.98, -0.74), Color(1.0, 0.94, 0.8), 7.0)
+			_lamp_into(root, "Taillights", Vector3(0.24, 0.07, 0.05), Vector3(0.0, 0.62, 0.89), Color(1.0, 0.06, 0.12), 5.0)
 		"gunship", "hauler":
 			root.free()                                                          # (the aircraft build makes its own root: this one would stay behind as a stray node)
 			return AircraftModels.build_air(kind, spec)
@@ -58,9 +58,12 @@ static func build(kind: String, spec: Dictionary) -> Node3D:
 			m._quad()
 			root.add_child(_mesh_instance(m))
 			_wheel_four(root, spec, 0.56, 0.74, 0.64)
-			_lamp(root, "Headlights", Vector3(0.34, 0.14, 0.05), Vector3(0.0, 0.95, -1.0), Color(1.0, 0.94, 0.8), 7.0)
-			_lamp(root, "Taillights", Vector3(0.3, 0.08, 0.05), Vector3(0.0, 0.8, 1.04), Color(1.0, 0.06, 0.12), 5.0)
-	_lamp(root, "Underglow", Vector3(float(spec["wid"]) * 0.8, 0.04, float(spec["len"]) * 0.7), Vector3(0.0, 0.1, 0.0), Color(1.0, 0.18, 0.84), 4.0)
+			_lamp_into(root, "Headlights", Vector3(0.34, 0.14, 0.05), Vector3(0.0, 0.95, -1.0), Color(1.0, 0.94, 0.8), 7.0)
+			_lamp_into(root, "Taillights", Vector3(0.3, 0.08, 0.05), Vector3(0.0, 0.8, 1.04), Color(1.0, 0.06, 0.12), 5.0)
+	_lamp_into(root, "Underglow", Vector3(float(spec["wid"]) * 0.8, 0.04, float(spec["len"]) * 0.7), Vector3(0.0, 0.1, 0.0), Color(1.0, 0.18, 0.84), 4.0)
+	var body := root.get_node_or_null(^"Body") as MeshInstance3D
+	if body != null and body.mesh != null:
+		body.mesh.set_meta(&"merge_key", "proc:%s" % kind)       # w137 integration: VehicleVisual._merge_lamps folds the three lamp surfaces into one, shared by every car of the kind
 	return root
 
 
@@ -404,6 +407,16 @@ static func _tyre(r: float, width: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m._finish()
 	return mi
+
+
+## w137 integration (perf, LOW total draws): a lamp strip as a surface of the model's Body mesh, so VehicleVisual._merge_lamps folds Headlights / Taillights / Underglow into one
+## "Lamps" surface as on the art models (3 draws -> 1 per scooter or quad on screen). Falls back to its own node when there is no Body mesh.
+static func _lamp_into(root: Node3D, nm: String, size: Vector3, pos: Vector3, color: Color, energy: float) -> void:
+	var body := root.get_node_or_null(^"Body") as MeshInstance3D
+	if body == null or not (body.mesh is ArrayMesh):
+		_lamp(root, nm, size, pos, color, energy)
+		return
+	VehicleVisual.lamp_surface(body.mesh as ArrayMesh, nm, size, pos - body.position, color, energy)
 
 
 static func _lamp(parent: Node3D, nm: String, size: Vector3, pos: Vector3, color: Color, energy: float) -> void:

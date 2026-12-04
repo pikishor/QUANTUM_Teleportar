@@ -246,6 +246,8 @@ func build(kind: StringName, glow: Color) -> Node3D:
 		_bind_craft(spec)
 	if CraftLookW135.on and v2 == null:                 # w135-vehicles: panel normal map, neutral fill glow, matte military paint, rubber and steel on the craft and older art
 		CraftLookW135.apply(self)
+	if body_lod1 == null and body != null and _proc_lod_ok():
+		_make_proc_lod()                                # w137 integration: a far quad / scooter is two draws (paint + lamps), not four
 	if body_lod1 != null and body != null:
 		_link_lod1()
 	if body != null:
@@ -509,6 +511,84 @@ func _write_beam(f: float) -> void:
 		_glass_mat.emission_energy_multiplier = clampf(f - 0.3, 0.0, 1.0) * INTERIOR_BASE * g
 
 
+## w137 integration: the procedural bodies (VehicleCraftModels quad / scooter: Body, Trim, Chrome surfaces + the merged Lamps) get a Body_LOD1 beyond LOD1_DIST like the
+## art models: ONE surface for the paint, trim and chrome (their colours ride as vertex colours under the paint material, white on the paint itself) plus the same Lamps surface.
+## The near Body has no vertex colours (white), so turning vertex colours on for the paint material changes nothing up close. Built once per kind (shared mesh).
+static var _proc_lods := {}
+
+func _proc_lod_ok() -> bool:
+	if _body_mat == null or _lamp_idx < 0 or body.mesh == null or not body.mesh.has_meta(&"merge_key"):
+		return false
+	if not String(body.mesh.get_meta(&"merge_key")).begins_with("proc:"):
+		return false
+	for sidx in body.mesh.get_surface_count():
+		if sidx != _lamp_idx and (body.mesh.surface_get_arrays(sidx)[Mesh.ARRAY_COLOR] != null):
+			return false                                 # vertex colours of its own: not a plain procedural body
+	return true
+
+
+func _make_proc_lod() -> void:
+	var src := body.mesh
+	var key := String(src.get_meta(&"merge_key"))
+	var lod: ArrayMesh = _proc_lods.get(key)
+	if lod == null:
+		var verts := PackedVector3Array()
+		var nrms := PackedVector3Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
+		var body_src: Material = null
+		for sidx in src.get_surface_count():
+			if sidx == _lamp_idx:
+				continue
+			var m := src.surface_get_material(sidx) as BaseMaterial3D
+			var col := Color.WHITE
+			if m != null and m.resource_name == "Body":
+				body_src = m
+			elif m != null:
+				col = m.albedo_color
+			var arr := src.surface_get_arrays(sidx)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] is PackedVector3Array else PackedVector3Array()
+			var base := verts.size()
+			verts.append_array(v)
+			for i in v.size():
+				nrms.append(n[i] if i < n.size() else Vector3.UP)
+				cols.append(col)
+			var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+			if ii.is_empty():
+				for i in v.size():
+					idx.append(base + i)
+			else:
+				for i in ii.size():
+					idx.append(base + ii[i])
+		if body_src == null:
+			return
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = nrms
+		arrays[Mesh.ARRAY_COLOR] = cols
+		arrays[Mesh.ARRAY_INDEX] = idx
+		lod = ArrayMesh.new()
+		lod.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		lod.surface_set_material(0, body_src)
+		lod.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(_lamp_idx))
+		lod.surface_set_material(1, src.surface_get_material(_lamp_idx))
+		_proc_lods[key] = lod
+	var mi := MeshInstance3D.new()
+	mi.name = String(LOD1_NAME)
+	mi.mesh = lod
+	mi.transform = body.transform
+	mi.layers = body.layers
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	body.get_parent().add_child(mi)
+	body_lod1 = mi
+	meshes.append(mi)
+	_lamp_idx1 = 1
+	_body_mat.vertex_color_use_as_albedo = true
+
+
 ## Body_LOD1 shares the per-instance materials of Body (matched by the source material's name; its merged lamp surface gets the lamp shader material) and takes over beyond LOD1_DIST.
 func _link_lod1() -> void:
 	var m0 := body.mesh
@@ -549,6 +629,8 @@ func _merge_lamps(mi: MeshInstance3D) -> Array:
 	if lamp_of.size() < 2:
 		return []
 	var key: Variant = src.resource_path if src.resource_path != "" else src.get_instance_id()     # the path, not the instance id: a reloaded model has new mesh objects (see ShadowProxy._shadow_mesh)
+	if src.has_meta(&"merge_key"):
+		key = src.get_meta(&"merge_key")                 # w137 integration: a procedural body (built anew for each car) names its kind, so one merged mesh serves every car of it
 	var out: ArrayMesh = _merged.get(key)
 	if out == null:
 		if _lamp_shader == null:
@@ -589,6 +671,8 @@ func _merge_lamps(mi: MeshInstance3D) -> Array:
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, lamp_arrays, [], {}, lm, "Lamps")
 		im.generate_lods(25.0, 60.0, [])
 		out = im.get_mesh()
+		if src.has_meta(&"merge_key"):
+			out.set_meta(&"merge_key", src.get_meta(&"merge_key"))
 		_merged[key] = out
 	mi.mesh = out
 	_lamp_idx = out.get_surface_count() - 1
@@ -607,7 +691,7 @@ func _make_mirror_source(src: MeshInstance3D) -> MeshInstance3D:
 	twin.layers = 0
 	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	twin.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	for k in keep.size():
+	for k in mini(keep.size(), twin.mesh.get_surface_count()):        # a merged body's caster is one surface (ShadowProxy._one_surface)
 		twin.set_surface_override_material(k, src.get_surface_override_material(keep[k]))
 	src.add_child(twin)
 	return twin
@@ -1284,9 +1368,17 @@ func _fallback_shaped(spec: Dictionary) -> Node3D:
 	var hull := VehicleSilhouettes.build_body(kind, spec)
 	root.add_child(hull)
 	var bike := StringName(spec.get("cls", &"car")) == &"bike"
-	_strip(root, "Headlights", Vector3(wid * (0.3 if bike else 0.8), 0.12, 0.06), Vector3(0.0, hgt * (0.9 if bike else 0.36), -ln * 0.5 + (0.3 if bike else 0.0)), Color(1.0, 0.94, 0.8), 7.0)
-	_strip(root, "Taillights", Vector3(wid * (0.3 if bike else 0.8), 0.1, 0.06), Vector3(0.0, hgt * (0.72 if bike else 0.5), ln * 0.5 - (0.2 if bike else 0.0)), Color(1.0, 0.06, 0.12), 5.0)
-	_strip(root, "Underglow", Vector3(wid * 0.9, 0.04, ln * 0.8), Vector3(0.0, 0.12, 0.0), Color(1.0, 0.18, 0.84), 4.0)
+	# w137 integration (perf, LOW total draws): the three lamp strips are surfaces of the Body mesh, as on the art models, so _merge_lamps folds them into ONE "Lamps" surface
+	# (3 draws -> 1 per shaped car or bike on screen; a scooter in view had put the LOW gate 6 draws over). Same boxes, same colours and energies, same per-car lamp shader.
+	if hull.mesh is ArrayMesh:
+		lamp_surface(hull.mesh as ArrayMesh, "Headlights", Vector3(wid * (0.3 if bike else 0.8), 0.12, 0.06), Vector3(0.0, hgt * (0.9 if bike else 0.36), -ln * 0.5 + (0.3 if bike else 0.0)), Color(1.0, 0.94, 0.8), 7.0)
+		lamp_surface(hull.mesh as ArrayMesh, "Taillights", Vector3(wid * (0.3 if bike else 0.8), 0.1, 0.06), Vector3(0.0, hgt * (0.72 if bike else 0.5), ln * 0.5 - (0.2 if bike else 0.0)), Color(1.0, 0.06, 0.12), 5.0)
+		lamp_surface(hull.mesh as ArrayMesh, "Underglow", Vector3(wid * 0.9, 0.04, ln * 0.8), Vector3(0.0, 0.12, 0.0), Color(1.0, 0.18, 0.84), 4.0)
+		hull.mesh.set_meta(&"merge_key", "shaped:%s" % kind)
+	else:
+		_strip(root, "Headlights", Vector3(wid * (0.3 if bike else 0.8), 0.12, 0.06), Vector3(0.0, hgt * (0.9 if bike else 0.36), -ln * 0.5 + (0.3 if bike else 0.0)), Color(1.0, 0.94, 0.8), 7.0)
+		_strip(root, "Taillights", Vector3(wid * (0.3 if bike else 0.8), 0.1, 0.06), Vector3(0.0, hgt * (0.72 if bike else 0.5), ln * 0.5 - (0.2 if bike else 0.0)), Color(1.0, 0.06, 0.12), 5.0)
+		_strip(root, "Underglow", Vector3(wid * 0.9, 0.04, ln * 0.8), Vector3(0.0, 0.12, 0.0), Color(1.0, 0.18, 0.84), 4.0)
 	for row: Array in VehicleSilhouettes.lights_of(kind, spec):
 		_strip(root, String(row[0]), row[1], row[2], row[3], row[4])
 	if bike:
@@ -1325,6 +1417,23 @@ func _fallback_shaped(spec: Dictionary) -> Node3D:
 		w.position = Vector3(-(wid * 0.5 - 0.12) if i % 2 == 0 else (wid * 0.5 - 0.12), r, -axle if i < 2 else axle)
 		root.add_child(w)
 	return root
+
+
+## w137 integration: one lamp box as a surface of `mesh` (material named `nm`: Headlights / Taillights / Underglow), at `pos` in the model frame (the Body node sits at the origin).
+static func lamp_surface(mesh: ArrayMesh, nm: String, size: Vector3, pos: Vector3, color: Color, energy: float) -> void:
+	var bm := BoxMesh.new()
+	bm.size = size
+	var arr := bm.get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		v[i] += pos
+	arr[Mesh.ARRAY_VERTEX] = v
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var m := _mat(nm, Color.BLACK, 0.0, 0.5)
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 
 
 func _strip(parent: Node3D, nm: String, size: Vector3, pos: Vector3, color: Color, energy: float) -> void:

@@ -13,7 +13,7 @@ extends RefCounted
 
 const STEP := 12.0
 const CELL := 64.0
-const RIVERS := [
+const RIVERS_BASE := [
 	{"name": "HIGHLINE RIVER", "w": [6.0, 34.0], "depth": [2.0, 5.5],
 		"pts": [Vector2(800, -2650), Vector2(520, -2150), Vector2(80, -1850), Vector2(-420, -1700), Vector2(-900, -1500), Vector2(-1250, -1250),
 			Vector2(-1550, -950), Vector2(-1800, -700)]},
@@ -22,13 +22,29 @@ const RIVERS := [
 	{"name": "NORTH CREEK", "w": [4.0, 11.0], "depth": [1.4, 2.6], "joins": 0,
 		"pts": [Vector2(1700, -1500), Vector2(1250, -1450), Vector2(700, -1560), Vector2(80, -1850)]},
 ]
-const LAKES := [
+## w137: NORTH CREEK no longer "joins" the HIGHLINE RIVER. The land between them is a basin 35-55 m below the river at the old junction (80, -1850), so the creek ran at 2.8 m into
+## a 45-60 m slot canyon and crossed UNDER the river like an aqueduct (the river's strip hung over the canyon). It now ends where its water really stands: in CREEK POND, a pond in
+## the hollow at the west end of the basin. "into" = the index of the lake a river ends in (the path is cut at the lake, the lake takes the river's level when that is lower).
+const CREEK_W137 := {"name": "NORTH CREEK", "w": [4.0, 11.0], "depth": [1.4, 2.6], "into": 4,
+	"pts": [Vector2(1700, -1500), Vector2(1250, -1450), Vector2(700, -1560), Vector2(80, -1850)]}        # the same course (the rail viaduct, the track bridge and the footbridge stand on it): it is cut where it enters the pond
+const POND_W137 := {"name": "CREEK POND", "c": Vector2(340, -1622), "r": 38.0, "depth": 3.2}
+const LAKES_BASE := [
 	{"name": "MIRROR LAKE", "c": Vector2(-250, -2150), "r": 150.0, "depth": 9.0},
 	{"name": "QUARRY LAKE", "c": Vector2(2000, -700), "r": 95.0, "depth": 7.0},
 	{"name": "HIGH TARN", "c": Vector2(900, -2500), "r": 70.0, "depth": 5.0},
 	{"name": "SILVER MERE", "c": Vector2(-2450, -90), "r": 150.0, "depth": 8.0},                 # wave 112: where the HIGHLINE RIVER ends in the new western land (it used to stop in the forest)
 ]
 static var EMPTY := PackedFloat32Array()
+static var w137 := OS.get_environment("W137L_OLD") != "1"                 ## w137-w136left: false = the wave 136 water (the creek aqueduct, sites and falls digging under river water)
+static var RIVERS: Array = _rivers()
+## w137: a river narrower than the terrain mesh can hold (near cells 7.8 m, edges up to 11 m) showed as STEPPED SLABS of water with bars of ground across it (EASTWATER at
+## (1991, 57), 8.6 m wide on a 33 % chute: the mesh edges ran from bank to bank over the channel). A narrow river now has a wet SHELF: the water is at least 2 x SHELF_HW
+## wide, the deep channel keeps its width in the middle ("core"), beside it the bed lies SHELF_DEPTH under the surface out to the waterline. Every mesh edge that crosses
+## the river then has an end under the water.
+const SHELF_HW := 7.0
+const SHELF_DEPTH := 0.5
+static var _s_core := PackedVector2Array()      ## half width of the deep channel at start / end (= the half width where there is no shelf)
+static var LAKES: Array = _lakes()
 
 static var built := false
 static var paths: Array = []                    ## per river: {name, pos PackedVector2Array, surface, hw, depth, speed (PackedFloat32Array), dir PackedVector2Array}
@@ -45,6 +61,20 @@ static var _grid := {}
 static var river_bed_kept := OS.get_environment("W136CR_OLD") != "1"     ## w136-critic: false = the wave 135 carve (a lake bowl could dig under a river and leave its water in the air)
 
 
+static func _rivers() -> Array:
+	var a: Array = RIVERS_BASE.duplicate()
+	if OS.get_environment("W137L_OLD") != "1":
+		a[2] = CREEK_W137
+	return a
+
+
+static func _lakes() -> Array:
+	var a: Array = LAKES_BASE.duplicate()
+	if OS.get_environment("W137L_OLD") != "1":
+		a.append(POND_W137)
+	return a
+
+
 static func _key(cx: int, cz: int) -> int:
 	return (cx + 200) * 1000 + (cz + 200)
 
@@ -54,9 +84,9 @@ static func ensure() -> void:
 		return
 	built = true
 	paths.clear()
+	_build_lakes()                                    # the lake levels come from the land alone; a river that ends in a lake ("into") needs them
 	for ri in RIVERS.size():
 		_build_river(ri)
-	_build_lakes()
 
 
 static func _catmull(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
@@ -80,7 +110,7 @@ static func _build_river(ri: int) -> void:
 	pts.append(ctl[ctl.size() - 1])
 	# a river must reach the sea even when the land was reshaped under it: carry on along the last heading (up to 900 m) until the ground is at the waterline
 	var wl := TerrainHeight.SEA_LEVEL + TerrainHeight.BEACH_TOP + 0.05
-	if not def.has("joins") and TerrainHeight.base_height(pts[pts.size() - 1].x, pts[pts.size() - 1].y) > wl:
+	if not def.has("joins") and not def.has("into") and TerrainHeight.base_height(pts[pts.size() - 1].x, pts[pts.size() - 1].y) > wl:
 		var heading := (pts[pts.size() - 1] - pts[pts.size() - 4]).normalized()
 		for _k in 75:
 			var q := pts[pts.size() - 1] + heading * STEP
@@ -109,6 +139,13 @@ static func _build_river(ri: int) -> void:
 			last = mini(i + 3, pts.size() - 1)
 			break
 	pts = pts.slice(0, last + 1)
+	if def.has("into"):                                  # w137: a river that ends in a lake stops just inside its shore
+		var lc: Vector2 = LAKES[int(def["into"])]["c"]
+		var lr: float = float(LAKES[int(def["into"])]["r"]) * 0.9
+		for i in pts.size():
+			if pts[i].distance_to(lc) < lr:
+				pts = pts.slice(0, i + 1)
+				break
 	var n := pts.size()
 	var raw := PackedFloat32Array()
 	raw.resize(n)
@@ -141,6 +178,8 @@ static func _build_river(ri: int) -> void:
 			total += pts[i].distance_to(pts[i - 1])
 		run[i] = total
 	var hw := PackedFloat32Array()
+	var core := PackedFloat32Array()
+	core.resize(n)
 	var dep := PackedFloat32Array()
 	var spd := PackedFloat32Array()
 	var dir := PackedVector2Array()
@@ -154,7 +193,8 @@ static func _build_river(ri: int) -> void:
 	var d: Array = def["depth"]
 	for i in n:
 		var k := smoothstep(0.0, 1.0, run[i] / maxf(total, 1.0))
-		hw[i] = lerpf(float(w[0]), float(w[1]), k) * 0.5
+		core[i] = lerpf(float(w[0]), float(w[1]), k) * 0.5
+		hw[i] = maxf(core[i], SHELF_HW + 0.15 * core[i]) if w137 else core[i]      # the shelf grows a little with the channel: the water still widens towards the mouth
 		dep[i] = lerpf(float(d[0]), float(d[1]), k)
 		var a := pts[maxi(i - 1, 0)]
 		var b := pts[mini(i + 1, n - 1)]
@@ -162,7 +202,34 @@ static func _build_river(ri: int) -> void:
 		var fall := (surf[maxi(i - 3, 0)] - surf[mini(i + 3, n - 1)]) / maxf(a.distance_to(b) * (float(mini(i + 3, n - 1) - maxi(i - 3, 0)) / 2.0), 1.0)
 		spd[i] = clampf(0.8 + fall * 40.0, 0.8, 4.5)
 		cut[i] = maxf(0.0, TerrainHeight.base_height(pts[i].x, pts[i].y) - surf[i])
-	paths.append({"name": def["name"], "pos": pts, "surface": surf, "hw": hw, "depth": dep, "speed": spd, "dir": dir, "length": total})
+	if w137:
+		# the shelf is taken back where the wider water would hang over another reach of the same river (a hairpin of the steep head: the next loop lies 11 m lower, 7 m away)
+		for i in n:
+			var nrm := Vector2(-dir[i].y, dir[i].x)
+			var wv := hw[i]
+			while wv > core[i] + 0.01:
+				var ok := true
+				for sg: float in [-1.0, 1.0]:
+					var q := pts[i] + nrm * (sg * wv)
+					var bj := i
+					var bd := 1.0e18
+					for j in range(maxi(0, i - 16), mini(n, i + 17)):
+						var dd := q.distance_squared_to(pts[j])
+						if dd < bd:
+							bd = dd
+							bj = j
+					if absf(surf[bj] - surf[i]) > 1.5:
+						ok = false
+				if ok:
+					break
+				wv = maxf(core[i], wv - 1.0)
+			hw[i] = wv
+		var raw_hw := hw.duplicate()
+		for i in n:                                          # no step in the width: never more than 1.5 m wider than a neighbour
+			for j in range(maxi(0, i - 3), mini(n, i + 4)):
+				hw[i] = minf(hw[i], raw_hw[j] + 1.5 * float(absi(j - i)))
+			hw[i] = maxf(hw[i], core[i])
+	paths.append({"name": def["name"], "pos": pts, "surface": surf, "hw": hw, "depth": dep, "speed": spd, "dir": dir, "length": total, "core": core})
 	# segments and their grid cells
 	for i in n - 1:
 		var si := _sa.size()
@@ -170,6 +237,7 @@ static func _build_river(ri: int) -> void:
 		_sb.append(pts[i + 1])
 		_s_surf.append(Vector2(surf[i], surf[i + 1]))
 		_s_hw.append(Vector2(hw[i], hw[i + 1]))
+		_s_core.append(Vector2(core[i], core[i + 1]))
 		_s_depth.append(Vector2(dep[i], dep[i + 1]))
 		var ra := hw[i] + _bank(hw[i], cut[i])
 		var rb := hw[i + 1] + _bank(hw[i + 1], cut[i + 1])
@@ -202,6 +270,11 @@ static func _land_the_end(def: Dictionary, pts: PackedVector2Array, surf: Packed
 			if d < bd:
 				bd = d
 				target = os[k]
+	if def.has("into"):                                  # w137: the lake stands at the level its river arrives at when that is lower than its rim; the strip ends 5 cm under the lake's own surface
+		var li := int(def["into"])
+		if surf[n - 1] < lake_level[li] - 0.06:
+			lake_level[li] = surf[n - 1]
+		target = lake_level[li] - 0.05
 	target = minf(target, surf[n - 1])                   # a tributary never runs uphill to its river: if the river is higher it just ends at its own level
 	var span := mini(25, n - 1)
 	for k in span + 1:
@@ -230,7 +303,7 @@ static func _build_lakes() -> void:
 		lake_reach[i] = r + 30.0 + minf(hi - lo, 80.0) * 1.2
 
 
-## Nearest river segment to (x, z) that reaches it: [distance, half width, surface, depth, reach, dir x, dir z, speed], EMPTY when none does.
+## Nearest river segment to (x, z) that reaches it: [distance, half width, surface, depth, reach, dir x, dir z, speed, half width of the deep channel], EMPTY when none does.
 static func _query(x: float, z: float) -> PackedFloat32Array:
 	var key := _key(int(floor(x / CELL)), int(floor(z / CELL)))
 	if not _grid.has(key):
@@ -258,7 +331,7 @@ static func _query(x: float, z: float) -> PackedFloat32Array:
 		return EMPTY
 	var dir := (_sb[bi] - _sa[bi]).normalized()
 	var out := PackedFloat32Array()
-	out.resize(8)
+	out.resize(9)
 	out[0] = d
 	out[1] = lerpf(_s_hw[bi].x, _s_hw[bi].y, bt)
 	out[2] = lerpf(_s_surf[bi].x, _s_surf[bi].y, bt)
@@ -267,6 +340,7 @@ static func _query(x: float, z: float) -> PackedFloat32Array:
 	out[5] = dir.x
 	out[6] = dir.y
 	out[7] = _s_speed[bi]
+	out[8] = lerpf(_s_core[bi].x, _s_core[bi].y, bt)
 	return out
 
 
@@ -285,6 +359,10 @@ static func carve(x: float, z: float, h: float) -> float:
 		if d < hw:
 			var k := d / hw
 			target = s - q[3] * (1.0 - k * k)
+			if q[8] < hw - 0.01:                              # w137: a narrow river: the deep channel in the middle, a wet shelf beside it that comes up to the waterline over the last 2 m
+				var sd := SHELF_DEPTH * (1.0 - smoothstep(hw - 2.0, hw, d))
+				var kc := minf(d / q[8], 1.0)
+				target = s - sd - maxf(q[3] - SHELF_DEPTH, 0.0) * (1.0 - kc * kc)
 		else:
 			target = s + (d - hw) * 0.22
 		h = lerpf(h, target, beta)
@@ -313,6 +391,26 @@ static func carve(x: float, z: float, h: float) -> float:
 			lake_h = maxf(lake_h, lerpf(lake_h, river_t, river_b))     # w136-critic: the bowl round a lake never digs under a river's own bed and banks (HIGH TARN dug 24 m under the HIGHLINE RIVER's head: the water hung in the air)
 		h = minf(h, lake_h)                               # a lake only digs: no berm round it where the land falls away
 	return h
+
+
+## w137: nothing that is carved AFTER the rivers (road benches, site pads, waterfall pools) may dig under a river's water or through its banks: `h` is the ground after such a
+## carve, `ref` the ground before it. Inside the water and 2 m of bank the river's own ground stands, fading out 8 m from the waterline. `both` also undoes a RAISE there (a
+## waterfall's pool rim and face dammed EASTWATER). Old: the pad of a mountain site cut 3-4 m under the HIGHLINE's water line, the EASTWATER FALLS pool 5.8 m under EASTWATER.
+static func keep(x: float, z: float, ref: float, h: float, both := false) -> float:
+	if not w137 or h == ref or (h > ref and not both):
+		return h
+	var q := _query(x, z)
+	if q.size() == 0:
+		return h
+	var k := 1.0 - smoothstep(q[1] + 2.0, q[1] + 8.0, q[0])
+	return lerpf(h, ref, k) if k > 0.0 else h
+
+
+## Metres from (x, z) to the nearest river's waterline (negative inside the water), INF when no river reaches the point.
+static func river_gap(x: float, z: float) -> float:
+	ensure()
+	var q := _query(x, z)
+	return q[0] - q[1] if q.size() > 0 else INF
 
 
 ## Surface y of the river or lake water over (x, z), NO_WATER outside every water footprint (the ocean is TerrainHeight's: it follows from the ground height).

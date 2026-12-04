@@ -141,6 +141,10 @@ var _arm_t := 0.0
 var _origin := Vector3.ZERO            ## where the current step's goal was generated from (the checkpoint position)
 var _goals := {}                       ## step index -> goal pre-resolved at the checkpoint (kept through retries and saved)
 var _pending_tp := Vector3.INF
+var unpaid_next := false              ## w137-missions #11: the next completed step pays no step reward (SKIP STEP, a recovered step)
+var _tp_if_far := false               ## w137-missions #9: the pending teleport only happens when the hero stands farther than DEATH_TP_DIST from it
+var _death_ride: StringName = &""      ## w137-missions #9: the vehicle kind a step restarted after a death leaves beside the hero (an air / world step needs its ride back)
+const DEATH_TP_DIST := 60.0           ## w137-missions #9: after a death the step restarts at its start when the respawn put the hero farther than this from it
 var _begin_tries := 0
 var _last_started := -1
 var _contracts_were := true
@@ -289,7 +293,7 @@ func start_chapter(index: int, from_step := 0, immediate := false) -> bool:
 		return false
 	_cleanup(true)
 	chapter_index = index
-	steps = SetPieces.splice(list, index)
+	steps = list if (index == _demo_idx and not W137M.old) else SetPieces.splice(list, index)     # w137-missions #2: the story chapter now advances, so a borrowed slot > 0 must not splice the old campaign's set piece into a board / story mission
 	step_index = 0
 	step_index = clampi(from_step, 0, steps.size() - 1)
 	_sp_t = 0.0
@@ -299,6 +303,9 @@ func start_chapter(index: int, from_step := 0, immediate := false) -> bool:
 	_goals.clear()
 	_kept.clear()
 	_pending_tp = Vector3.INF
+	unpaid_next = false
+	_tp_if_far = false
+	_death_ride = &""
 	_win_pending = false
 	_begin_tries = 0
 	_origin = _ref_pos_or_spawn()
@@ -408,6 +415,8 @@ func recover_step() -> bool:
 				_route = CampaignSteps.street_route(p, pos)
 				visuals.set_route(_route)
 			return true
+	if not W137M.old:
+		unpaid_next = true                                        # w137-missions #11: a step the game completed by itself pays nothing
 	_complete_step(_ref_pos_or_spawn())
 	return true
 
@@ -714,6 +723,36 @@ func _on_died() -> void:
 func _on_respawn() -> void:
 	if state == &"held":
 		_restart_step(true)
+		if not W137M.old:
+			_death_restart()
+
+
+## w137-missions #9: the hero died during a step and got up at the street beside his death (Player.respawn_point), often kilometres from the step (an air step at the airport,
+## a world step in the mountains). A retry without a fight spot or a teleport checkpoint (a first step) moved nobody: he was left on foot far away. Now the step restarts at its own
+## start: where its vehicle is provided (provide_at), else its checkpoint; a step that needs a vehicle and provides none gets the ride of the mission's earlier step beside him.
+func _death_restart() -> void:
+	if _pending_tp.is_finite() or step_index >= steps.size() or InteriorGameplay.active:
+		return
+	var st: Dictionary = steps[step_index]
+	var at := Vector3.INF
+	var pa: Variant = st.get("provide_at", null)
+	if pa is Vector3 and (pa as Vector3).is_finite():
+		at = (pa as Vector3) + Vector3(14.0, 0.0, 8.0)
+	else:
+		var cp_pos: Variant = checkpoint.get("pos", null)
+		if cp_pos is Vector3 and (cp_pos as Vector3).is_finite():
+			at = cp_pos
+	if not at.is_finite():
+		return
+	_pending_tp = at
+	_tp_if_far = true                                     # decided when the step begins: the hero's own respawn may run after this handler
+	_death_ride = &""
+	if str(st.get("veh", "")) != "" and str(st.get("provide", "")) == "":
+		for i in range(step_index - 1, -1, -1):
+			var pv := str((steps[i] as Dictionary).get("provide", ""))
+			if pv != "":
+				_death_ride = StringName(pv)
+				break
 
 
 ## Idle: arm the story chapter when it has steps and nothing covers the screen.
@@ -761,9 +800,14 @@ func _begin_step() -> void:
 	_reanchored = false
 	var ch_id := str(chapter_data(chapter_index).get("id", chapter_index))
 	rng.seed = hash("%s|%d|%d" % [ch_id, step_index, _begin_tries])
+	var ride_at := Vector3.INF
 	if _pending_tp.is_finite():
-		_teleport(_pending_tp)
+		var rp := _ref_pos()
+		if not (_tp_if_far and rp.is_finite() and _hdist(rp, _pending_tp) <= DEATH_TP_DIST):
+			_teleport(_pending_tp)
+		ride_at = _pending_tp
 		_pending_tp = Vector3.INF
+	_tp_if_far = false
 	pos = _goals[step_index] if _goals.has(step_index) else _resolve_goal(step, _origin, step_index)
 	_goals[step_index] = pos
 	_ensure_visuals()
@@ -798,6 +842,9 @@ func _begin_step() -> void:
 			_arm_t = 1.0
 		return
 	_begin_tries = 0
+	if _death_ride != &"" and ride_at.is_finite() and ws != null:
+		ws.provide(_death_ride, ride_at + Vector3(10.0, 0.0, 0.0), 0.0)        # w137-missions #9: the ride the step needs waits beside him after a death
+	_death_ride = &""
 	time_total = float(step["time"])
 	if time_total > 0.0 and fails > 0 and (kind == &"chase" or kind == &"convoy_intercept"):
 		time_total *= 1.0 + 0.25 * float(mini(fails, 3))               # every failed run gives the next one more time
@@ -825,6 +872,9 @@ func _complete_step(cp_pos: Vector3) -> void:
 	steps_done += 1
 	var rew: Variant = st.get("reward", {})
 	var prog := Game.progress as Progress
+	if unpaid_next:
+		unpaid_next = false
+		rew = {}                                                  # w137-missions #11: a step the player skipped (or the game completed by itself) pays nothing
 	if rew is Dictionary and prog != null:
 		if int((rew as Dictionary).get("credits", 0)) != 0:
 			prog.add_credits(int((rew as Dictionary)["credits"]))
@@ -947,6 +997,8 @@ func _teleport(at: Vector3) -> void:
 
 func _set_checkpoint(next_index: int, at: Vector3, tp: bool) -> void:
 	var cp := {"chapter": chapter_index, "step": next_index, "pos": at, "tp": tp}
+	if _demo_idx >= 0 and not W137M.old:
+		cp["custom"] = true                                # w137-missions #1: a board / story / heist run borrows the chapter slot; its entry is gone after a restart, so CONTINUE must not resume it
 	_origin = at
 	if next_index < steps.size():
 		var g := _resolve_goal(steps[next_index], at, next_index)

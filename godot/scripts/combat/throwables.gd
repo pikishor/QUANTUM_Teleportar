@@ -45,13 +45,21 @@ var _tick := 0.0
 func _ready() -> void:
 	_p = get_parent() as Player
 	refill()
-	Game.new_game.connect(refill)
-	Game.respawn.connect(refill)
+	Game.new_game.connect(_on_run)
+	Game.respawn.connect(_on_run)
 
 
 func refill() -> void:
 	for id: StringName in Gear.THROW_IDS:
 		stock[id] = int(Gear.THROWABLES[id]["max"])
+
+
+## w137-combat: a new run / respawn refills AND drops what is still flying or lying (a stuck slot never outlives a death).
+func _on_run() -> void:
+	refill()
+	clear()
+	_rech = 0.0
+	_cool = 0.0
 
 
 func count(id: StringName = &"") -> int:
@@ -107,7 +115,17 @@ func throw(id: StringName = &"") -> bool:
 		return false
 	if id == &"":
 		id = Gear.throwable
-	if not Gear.THROWABLES.has(id) or int(stock.get(id, 0)) <= 0 or _cool > 0.0 or _live.size() >= MAX_LIVE:
+	if not Gear.THROWABLES.has(id):
+		CombatCue.deny("NO THROWABLE")
+		return false
+	if int(stock.get(id, 0)) <= 0:                                              # w137-combat: a refused THROW says why (it failed silently: no count on the button, no click)
+		CombatCue.deny("NO %s  +1 IN %d s" % [Gear.title(id), ceili(RECHARGE - _rech)])
+		return false
+	if _cool > 0.0:
+		CombatCue.deny("", true)
+		return false
+	if _live.size() >= MAX_LIVE:
+		CombatCue.deny("TOO MANY OUT")
 		return false
 	var aim: Dictionary = _p.get_aim()
 	var from := _p.global_position + Vector3(0.0, 1.5, 0.0) + _flat_forward() * 0.5
@@ -182,11 +200,13 @@ func _step(e: Dictionary, dt: float) -> bool:
 				e["pos"] = pos
 				_place(e)
 			if t >= float(d["fuse"]):
-				if host != null and is_instance_valid(host) and host.has_method(&"damage"):          # what it is stuck to takes the charge on top of the blast
-					BlastTable._loud(host as Node)
-				host.call(&"damage", float(d["car"]) if (host as Node).is_in_group(&"vehicle") else float(d["damage"]) * 0.5 * HeroPower.f("dmg"))
-				if (host as Node).is_in_group(&"enemy"):
-					BlastCredit.dealt(host, float(d["damage"]) * 0.5 * HeroPower.f("dmg"))          # a charge stuck to a person: hit marker, kill credit
+				if host != null and is_instance_valid(host) and host.has_method(&"damage") and not PlayerWeapon._is_dead(host):      # what it is stuck to takes the charge on top of the blast
+					var hn := host as Node                                                          # w137-combat: only a live host; a nova on a wall or the ground (host null) used to
+					BlastTable._loud(hn)                                                            # error here every frame, never blow and keep its live slot (6 of them = no more throws)
+					var on_car := hn.is_in_group(&"vehicle")
+					hn.call(&"damage", float(d["car"]) if on_car else float(d["damage"]) * 0.5 * HeroPower.f("dmg"))
+					if hn.is_in_group(&"enemy"):
+						BlastCredit.dealt(hn, float(d["damage"]) * 0.5 * HeroPower.f("dmg"))         # a charge stuck to a person: hit marker, kill credit
 				_blast(id, pos, float(d["radius"]), float(d["damage"]), Color(0.3, 0.9, 1.0))
 				return true
 		&"spike":
@@ -301,7 +321,7 @@ func _pull(pos: Vector3, radius: float, amount: float, hold: float) -> void:
 		if d < radius and d > 0.8:
 			if en.has_method(&"disable"):
 				en.call(&"disable", hold)
-			en.global_position += to / d * minf(amount, d - 0.7)
+			PlayerWeapon.slide_enemy(en, to / d * minf(amount, d - 0.7))          # w137-combat: a wall stops the pull
 			pulled += 1
 
 
@@ -312,6 +332,11 @@ func _blind(pos: Vector3, radius: float) -> void:
 		var ep := en.global_position
 		var inside := ep.distance_to(pos) < radius
 		var through := player_in and _seg_dist(ep, pp, pos) < radius
+		if (inside or through) and en.has_method(&"lose_target"):          # w137-combat: aliens and roster foes lose the hero in the cloud too
+			if not bool(en.call(&"blinded")):
+				blinded += 1
+			en.call(&"lose_target", 0.6)
+			continue
 		if (inside or through) and en.get(&"aware") == true:
 			en.set(&"aware", false)
 			if en.get(&"suspicion") != null:
@@ -360,6 +385,9 @@ func _flash(pos: Vector3, radius: float, secs: float) -> void:
 				blinded += 1
 			if en.get(&"suspicion") != null:
 				en.set(&"suspicion", 0.0)
+			if en.has_method(&"lose_target"):                                    # w137-combat: an alien / roster foe forgets the hero too (it only froze)
+				en.call(&"lose_target", secs + 2.0)
+				blinded += 1
 
 
 # --- pooled visuals -------------------------------------------------------------------------------------------------------

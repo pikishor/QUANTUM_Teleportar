@@ -95,6 +95,7 @@ func step(dt: float) -> void:
 	_beam.global_position = gate + Vector3(0.0, 4.0, 0.0)
 	if Vector2(boat.global_position.x - gate.x, boat.global_position.z - gate.z).length() < GATE_RADIUS:
 		checkpoint.emit(index)
+		Sfx.play(&"objective_ping", -5.0)
 		index += 1
 		if index >= Harbour.COURSE.size():
 			_finish(true)
@@ -108,6 +109,7 @@ func begin() -> void:
 	index = 1
 	elapsed = 0.0
 	started.emit()
+	Sfx.play(&"mission_start", -6.0)
 	Game.say("BOAT RUN  FOLLOW THE GOLD BEAMS", 3.0)
 
 
@@ -118,6 +120,7 @@ func cancel(why: String) -> void:
 	_beam.visible = false
 	_cool = 4.0
 	cancelled.emit(why)
+	Sfx.play(&"ui_contract_fail", -6.0)
 	Game.say("BOAT RUN ENDED  " + why, 2.5)
 
 
@@ -137,6 +140,7 @@ func _finish(ok: bool) -> void:
 	var prog := Game.progress as Progress
 	if ok and prog != null:
 		prog.add_credits(reward)
+	Sfx.play(&"ui_contract_complete" if ok else &"ui_contract_fail", -4.0)
 	Game.say(("BOAT RUN  %.1f S  +%d" % [elapsed, reward]) if ok else "BOAT RUN  TIME UP", 3.5)
 	finished.emit(elapsed, ok, reward)
 

@@ -1,24 +1,68 @@
 class_name ControlsScreen
 extends RefCounted
-## The CONTROLS screen (options page 2, opened by the CONTROLS button of the accessibility page): remap the keyboard (KEYBOARD tab) or the controller (CONTROLLER tab).
-## Press a row, then the key or the pad button (LB held first for the second layer): the action that used it swaps places. Every cell is >= 64 px. The left-handed touch
-## layout stays in OPTIONS (LEFT HAND). Pure layout and settings math; the live capture comes from ControllerInput (keys, pad buttons).
+## The CONTROLS screen (options page 2, opened by the BUTTON LAYOUT row of OPTIONS): one tab per way to play.
+##   TOUCH (wave 137, a phone or tablet): MOVE BUTTONS opens the editor (scripts/ui/touch_layout.gd: every touch button of a mode at its real place: drag one where the
+##     thumb wants it, tap it and press SMALLER / BIGGER; a place or a size that would put it on another button, on PAUSE, on the minimap or off the screen is refused),
+##     RESET PLACES, KEEP TOUCH BUTTONS (a controller, or a device that looks like one, never hides them), AIM BUTTON, TELEPORT BUTTON. LEFT HAND and BUTTONS stay in OPTIONS.
+##   KEYBOARD (not on a touch-only device: there is no key to press there) and CONTROLLER: press a row, then the key or the pad button (LB held first for the second layer):
+##     the action that used it swaps places.
+## Every row is 64 base px tall on an 82 px pitch: 44 px for the finger on an 844x390 phone. Pure layout and settings math; the live capture comes from ControllerInput.
 
 const PER_PAGE := 12
+const PITCH := 82.0                   ## base px from row to row (UiUtil.TOUCH_TARGET: no row answers on less than 44 px at 844x390; it was 68)
+const TAB_KEY := 0
+const TAB_PAD := 1
+const TAB_TOUCH := 2
 
-static var tab := 0                       ## 0 keyboard, 1 controller
+static var tab := 0                       ## TAB_KEY, TAB_PAD, TAB_TOUCH
 static var page := 0
 static var listening: StringName = &""    ## the action waiting for its key / button
+static var editing := false               ## the MOVE BUTTONS editor (TouchLayout) is up
 
 
-static func reset_state() -> void:
-	tab = 1 if ControllerInput.pad_ui else 0
+## The device is played by touch (the TOUCH tab exists).
+static func has_touch() -> bool:
+	if Game.force_touch or DisplayServer.is_touchscreen_available():
+		return true
+	var tc := OptionsScreen._touch()
+	return tc != null and tc.touch_capable
+
+
+## A phone or tablet with no keyboard to remap: the KEYBOARD tab is not offered (a row there asked a phone to PRESS A KEY).
+static func touch_only() -> bool:
+	return Game.force_touch or (DisplayServer.is_touchscreen_available() and OS.has_feature("mobile"))
+
+
+## The tabs on this device, left to right: [id, label, tab].
+static func tabs() -> Array:
+	var out: Array = []
+	if has_touch():
+		out.append([&"ctl_tab_touch", "TOUCH", TAB_TOUCH])
+	if not touch_only():
+		out.append([&"ctl_tab_key", "KEYBOARD", TAB_KEY])
+	out.append([&"ctl_tab_pad", "CONTROLLER", TAB_PAD])
+	return out
+
+
+## (not `reset_state`: on a script that name is Resource.reset_state of the engine, and the call never reached this function)
+static func reset_ui() -> void:
+	tab = TAB_PAD if ControllerInput.pad_ui else (TAB_TOUCH if has_touch() else TAB_KEY)
 	page = 0
 	listening = &""
+	editing = false
+	TouchLayout.reset_ui()
+
+
+## True on a device with the touch controls (a phone, or --touch): BUTTON LAYOUT opens the TOUCH tab there.
+static func touch_capable() -> bool:
+	var tc := OptionsScreen._touch()
+	return has_touch() or (tc != null and tc.touch_capable)
 
 
 static func actions() -> Array[StringName]:
-	return ControlMap.KEY_ACTIONS if tab == 0 else ControlMap.PAD_ACTIONS
+	if tab == TAB_TOUCH:
+		return []
+	return ControlMap.KEY_ACTIONS if tab == TAB_KEY else ControlMap.PAD_ACTIONS
 
 
 static func pages() -> int:
@@ -34,7 +78,7 @@ static func page_actions() -> Array[StringName]:
 
 
 static func binding_text(a: StringName) -> String:
-	if tab == 0:
+	if tab == TAB_KEY:
 		return ControlMap.key_label(ControlMap.key_of(a))
 	var slot := ControlMap.slot_of(ControlMap.pad_binds, a)
 	return "-" if slot == "" else ControlMap.slot_label(slot)
@@ -42,7 +86,7 @@ static func binding_text(a: StringName) -> String:
 
 static func row_label(a: StringName) -> String:
 	if listening == a:
-		return Tr.t("PRESS A KEY") if tab == 0 else Tr.t("PRESS A BUTTON")
+		return Tr.t("PRESS A KEY") if tab == TAB_KEY else Tr.t("PRESS A BUTTON")
 	return "%s  %s" % [Tr.t(ControlMap.action_name(a)), binding_text(a)]
 
 
@@ -50,25 +94,57 @@ static func is_id(id: StringName) -> bool:
 	return String(id).begins_with("ctl_")
 
 
-static func layout(hud: Hud, _st: UiSettings, cx: float, s: float) -> void:
-	hud._add(&"ctl_tab_key", OptionsScreen.cell_rect(0, cx, s), "KEYBOARD", tab == 0)
-	hud._add(&"ctl_tab_pad", OptionsScreen.cell_rect(1, cx, s), "CONTROLLER", tab == 1)
-	var acts := page_actions()
-	for j in acts.size():
-		hud._add(StringName("ctl_row_" + String(acts[j])), OptionsScreen.cell_rect(2 + j, cx, s), row_label(acts[j]), listening == acts[j])
+## Cell `i` of the screen's grid: three columns, rows PITCH apart.
+static func cell_rect(i: int, cx: float, s: float) -> Rect2:
+	var col := i % 3
+	var row := i / 3
+	return Rect2(cx - (OptionsScreen.COL_W * 1.5 + OptionsScreen.GAP) * s + col * (OptionsScreen.COL_W + OptionsScreen.GAP) * s, (OptionsScreen.TOP + row * PITCH) * s, OptionsScreen.COL_W * s, OptionsScreen.ROW_H * s)
+
+
+static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
+	if editing:
+		TouchLayout.layout(hud, hud.get_viewport().get_visible_rect().size, s, false)
+		return
+	var tl := tabs()
+	var known := false
+	for t: Array in tl:
+		known = known or int(t[2]) == tab
+	if not known:
+		tab = int(tl[0][2])                                   # the tab of another device (a keyboard tab on a phone): the first one this device has
+	for i in tl.size():
+		hud._add(tl[i][0], cell_rect(i, cx, s), tl[i][1], tab == int(tl[i][2]))
 	var w := (OptionsScreen.COL_W * 2.0 + OptionsScreen.GAP - 2.0 * OptionsScreen.GAP) / 3.0
 	var x0 := cx - (OptionsScreen.COL_W + OptionsScreen.GAP * 0.5) * s
 	var y := OptionsScreen.BACK_Y * s
-	hud._add(&"ctl_page", Rect2(x0, y, w * s, OptionsScreen.ROW_H * s), "PAGE %d/%d" % [page + 1, pages()], false)
-	hud._add(&"ctl_reset", Rect2(x0 + (w + OptionsScreen.GAP) * s, y, w * s, OptionsScreen.ROW_H * s), "RESET", false)
+	if tab == TAB_TOUCH:
+		var n := st.touch_layout.size()
+		hud._add(&"ctl_touch_move", cell_rect(3, cx, s), "MOVE BUTTONS", false)
+		hud._add(&"ctl_touch_reset", cell_rect(4, cx, s), "RESET PLACES" if n == 0 else "RESET PLACES  %d" % n, false)
+		hud._add(&"ctl_touch_keep", cell_rect(5, cx, s), "KEEP TOUCH BUTTONS  %s" % Tr.t("ON" if st.touch_always else "OFF"), st.touch_always)
+		hud._add(&"ctl_touch_aim", cell_rect(6, cx, s), "%s  %s" % [Tr.t("AIM BUTTON"), Tr.t("ALWAYS" if st.touch_aim else "SCOPED")], st.touch_aim)                  # the two buttons a default play frame leaves out
+		hud._add(&"ctl_touch_tp", cell_rect(7, cx, s), "%s  %s" % [Tr.t("TELEPORT BUTTON"), Tr.t("ON" if st.touch_teleport else "OFF")], st.touch_teleport)       # (16 controls: tests/test_hud_declutter.gd)
+	else:
+		var acts := page_actions()
+		for j in acts.size():
+			hud._add(StringName("ctl_row_" + String(acts[j])), cell_rect(3 + j, cx, s), row_label(acts[j]), listening == acts[j])
+		hud._add(&"ctl_page", Rect2(x0, y, w * s, OptionsScreen.ROW_H * s), "PAGE %d/%d" % [page + 1, pages()], false)
+		hud._add(&"ctl_reset", Rect2(x0 + (w + OptionsScreen.GAP) * s, y, w * s, OptionsScreen.ROW_H * s), "RESET", false)
 	hud._add(&"ctl_back", Rect2(x0 + (w + OptionsScreen.GAP) * 2.0 * s, y, w * s, OptionsScreen.ROW_H * s), "BACK", false)
 
 
 static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font) -> void:
+	if editing:
+		TouchLayout.draw(c, vp, font)
+		return
 	if listening == &"":
 		hud.header(c, vp, s, font, "CONTROLS")                       # the one screen title of every kit screen
+		if tab == TAB_TOUCH:
+			var y := (OptionsScreen.TOP + 2.0 * PITCH + 34.0) * s
+			for line: String in ["MOVE BUTTONS: DRAG EACH BUTTON WHERE YOUR THUMB WANTS IT", "KEEP TOUCH BUTTONS: A CONTROLLER NEVER HIDES THEM", "LEFT HAND AND THE BUTTON SIZE ARE IN OPTIONS"]:
+				hud._text(c, font, Vector2(0.0, y), line, HORIZONTAL_ALIGNMENT_CENTER, vp.x, int(22.0 * s), Color(1, 1, 1, 0.82))
+				y += 34.0 * s
 		return
-	var title := "PRESS A KEY  (ESC CANCELS)" if tab == 0 else "PRESS A BUTTON  (LB FIRST FOR LB+)"
+	var title := "PRESS A KEY  (ESC CANCELS)" if tab == TAB_KEY else "PRESS A BUTTON  (LB FIRST FOR LB+)"
 	var tw := hud._text_width(font, Tr.t(title), int(32.0 * s)) + 60.0 * s
 	var r := Rect2(vp.x * 0.5 - tw * 0.5, 38.0 * s, tw, 58.0 * s)
 	UiKit.panel(c, r, s, UiUtil.AMBER, true, 12.0, true)             # the prompt waits in a lit plate until a key arrives
@@ -78,10 +154,46 @@ static func draw(hud: Hud, c: Control, vp: Vector2, s: float, font: Font) -> voi
 ## Presses one of the screen's buttons. Returns true when it changed something.
 static func press(st: UiSettings, id: StringName) -> bool:
 	var sid := String(id)
-	if sid == "ctl_tab_key" or sid == "ctl_tab_pad":
-		tab = 0 if sid == "ctl_tab_key" else 1
+	if sid == "ctl_tab_key" or sid == "ctl_tab_pad" or sid == "ctl_tab_touch":
+		tab = TAB_KEY if sid == "ctl_tab_key" else (TAB_PAD if sid == "ctl_tab_pad" else TAB_TOUCH)
 		page = 0
 		listening = &""
+		return true
+	if sid == "ctl_touch_move":
+		if tab != TAB_TOUCH:
+			return false
+		editing = true
+		listening = &""
+		TouchLayout.reset_ui()
+		return true
+	if sid == "ctl_touch_reset":
+		var had := not st.touch_layout.is_empty()
+		TouchLayout.reset(st)
+		return had
+	if sid.begins_with("ctl_tl_"):                         # the editor's own buttons
+		if not editing:
+			return false
+		var vp: Vector2 = Game.get_viewport().get_visible_rect().size
+		match sid:
+			"ctl_tl_mode":
+				TouchLayout.next_mode()
+				return true
+			"ctl_tl_minus":
+				return TouchLayout.resize(st, -1, vp)
+			"ctl_tl_plus":
+				return TouchLayout.resize(st, 1, vp)
+			"ctl_tl_reset":
+				TouchLayout.reset(st)
+				return true
+		return false
+	if sid == "ctl_touch_keep":
+		st.touch_always = not st.touch_always
+		return true
+	if sid == "ctl_touch_aim":
+		st.touch_aim = not st.touch_aim
+		return true
+	if sid == "ctl_touch_tp":
+		st.touch_teleport = not st.touch_teleport
 		return true
 	if sid == "ctl_page":
 		page = (page + 1) % pages()
@@ -89,14 +201,20 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		return true
 	if sid == "ctl_back":
 		listening = &""
+		if editing:                                        # the editor's BACK: back to the TOUCH tab
+			editing = false
+			TouchLayout.reset_ui()
+			return true
 		UiSettings.s_opt_page = 0
 		return true
 	if sid == "ctl_reset":
+		if tab == TAB_TOUCH:
+			return false
 		listening = &""
-		if tab == 0:
+		if tab == TAB_KEY:
 			ControlMap.reset_keys()
 			st.key_binds = {}
-		else:
+		elif tab == TAB_PAD:
 			st.pad_binds = ControlMap.default_pad()
 			ControlMap.pad_binds = st.pad_binds.duplicate()
 		return true
@@ -111,7 +229,7 @@ static func press(st: UiSettings, id: StringName) -> bool:
 
 ## A key arrived while a keyboard row waits. Returns true when it was used (ESC cancels).
 static func capture_key(st: UiSettings, code: int) -> bool:
-	if listening == &"" or tab != 0:
+	if listening == &"" or tab != TAB_KEY:
 		return false
 	if code == KEY_ESCAPE:
 		listening = &""
@@ -125,7 +243,7 @@ static func capture_key(st: UiSettings, code: int) -> bool:
 
 ## A pad button arrived while a controller row waits: `slot` is "0:a" / "1:rt" style. Returns true when it was used.
 static func capture_pad(st: UiSettings, slot: String) -> bool:
-	if listening == &"" or tab != 1 or not ControlMap.slot_valid(slot):
+	if listening == &"" or tab != TAB_PAD or not ControlMap.slot_valid(slot):
 		return false
 	ControlMap.rebind_pad(st.pad_binds, listening, slot)
 	ControlMap.pad_binds = st.pad_binds.duplicate()

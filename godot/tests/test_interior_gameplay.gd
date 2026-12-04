@@ -57,6 +57,7 @@ func run(h: Node) -> void:
 	await _hud_and_minimap()
 	await _save_and_respawn()
 	await _stub_room()
+	await _stream_anchor()
 	await _teardown()
 	_end()
 
@@ -310,6 +311,8 @@ func _actors_per_type() -> void:
 func _followers_and_street() -> void:
 	# street enemies are stored while inside and put back after; an aware hunter at the door follows in
 	Game.heat = 0.0
+	var groups: Array = em.patrol_groups().duplicate()          # w137 integration: no dormant patrol may wake by the door while the street is counted (the teleport put the hero within
+	em.patrol_groups().clear()                                  # PATROL_STREAM_DIST of two outer groups: 6 more alive in about 1 run of 2, so "before == 2" failed at random); put back after
 	em.clear()
 	var d := ig.doors_of(&"weapons", p.global_position)[0]
 	var front: Vector3 = d["pos"]
@@ -342,7 +345,8 @@ func _followers_and_street() -> void:
 		if e.active and not e.dead and e.global_position.distance_to(far_at) < 3.0:
 			restored += 1
 	TestLib.check(restored == 1, "the far street enemy is put back where it stood")
-	TestLib.check(em.alive_count() >= 1 and before == 2, "the street is repopulated after the exit (%d alive: the stored one, survivors that followed out, new reinforcements)" % em.alive_count())
+	TestLib.check(em.alive_count() >= 1 and before == 2, "the street is repopulated after the exit (%d alive: the stored one, survivors that followed out, new reinforcements; %d alive before the entry)" % [em.alive_count(), before])
+	em.patrol_groups().append_array(groups)
 	Game.heat = 0.0
 	em.clear()
 
@@ -473,6 +477,38 @@ func _stub_room() -> void:
 ## The terrain draws its map picture on a worker thread and its 96 far tiles arrive one a frame after that (the same streamer test_ambient waits for): on a loaded machine they were still
 ## coming during the count below (+15 and +19 nodes on both attempts of the wave 115 full suite, all `Terrain/FarTiles/Far_x_y`; a quiet run counts +3). The count waits until every far
 ## tile stands (progress based and in real time, like test_ambient._settle_terrain); the check itself, that the doors leak nothing, is unchanged.
+## w137-stability row 8: in a room (about 1 km from the street) the streamers keep working around the street door, not around the room.
+## Fail-first: W137S_OLD=1 (they follow the hero: the street is unloaded and wildlife, alien sites and cars are placed around the room).
+func _stream_anchor() -> void:
+	if InteriorGameplay.active:
+		ig.leave(true)
+		await frames(4)
+	var street := p.global_position
+	var d := ig.doors_of(&"bar", street)[0]
+	ig.enter(d, true)
+	await frames(8)
+	TestLib.check(InteriorGameplay.active and ig.door.has("pos"), "set-up: the hero is in a room")
+	if not InteriorGameplay.active or not ig.door.has("pos"):
+		return
+	var door := ig.door["pos"] as Vector3
+	var away := Vector2(p.global_position.x - door.x, p.global_position.z - door.z).length()
+	TestLib.check(away > 300.0, "the room is far from its street door (%.0f m)" % away)
+	var vm := Game.vehicles as VehicleManager
+	var vpos: Vector3 = vm.call(&"_player_pos")
+	TestLib.check(Vector2(vpos.x - door.x, vpos.z - door.z).length() < 2.0, "in a room the car streamer works around the street door (%.0f m from it)" % Vector2(vpos.x - door.x, vpos.z - door.z).length())
+	var al := city.get_node_or_null(^"Aliens") as AlienWorld
+	if al != null:
+		TestLib.check(Vector2(al.hero_pos.x - door.x, al.hero_pos.z - door.z).length() < 2.0, "in a room the alien sites stream around the street door (%.0f m from it)" % Vector2(al.hero_pos.x - door.x, al.hero_pos.z - door.z).length())
+	var wl := city.get_node_or_null(^"Wildlife")
+	if wl != null and wl.get(&"_hero2") != null:
+		var w2: Vector2 = wl.get(&"_hero2")
+		TestLib.check((w2 - Vector2(door.x, door.z)).length() < 2.0, "in a room the wildlife streams around the street door (%.0f m from it)" % (w2 - Vector2(door.x, door.z)).length())
+	ig.leave(true)
+	await frames(6)
+	var back: Vector3 = vm.call(&"_player_pos")
+	TestLib.check(back.distance_to(p.global_position) < 0.5, "back on the street the streamers follow the hero again")
+
+
 func _settle_terrain() -> void:
 	var terrain := city.terrain
 	if terrain == null:
@@ -510,6 +546,9 @@ func _teardown() -> void:
 	vm._stream_t = 1.0e9
 	if city.sites != null:
 		city.sites.set_process(false)
+	var events := main.get_tree().get_first_node_in_group(&"city_events")    # w137 integration: the city event scheduler too (every 25 s; a crate drop = 2 strikers + a marker, +17 nodes, landed
+	if is_instance_valid(events):                                   # in the count 1 run of 4 in the w137 reruns)
+		events.set_process(false)
 	await frames(6)
 	var nodes_before := _counted()
 	var g0 := _node_groups()
@@ -533,6 +572,8 @@ func _teardown() -> void:
 	vm._stream_t = 0.0
 	if city.sites != null:
 		city.sites.set_process(true)
+	if is_instance_valid(events):
+		events.set_process(true)
 	TestLib.check(after - nodes_before <= 12, "repeated enter / exit does not leak nodes (%d -> %d)" % [nodes_before, after])
 	main.queue_free()
 	await frames(5)
@@ -550,17 +591,10 @@ class CityDoorsProbe extends RefCounted:
 ## within AlienWorld.MESH_R of the room built its mesh and body, freed only beyond 1700 m), and +33 = two wildlife animals (World/Wildlife, 8 nodes each) and a street patrol's
 ## two STRIKER drones (EnemyManager) spawned for the first time. Runner: CI 45847631664 FAIL on both attempts (4214 -> 4227), 45832989677 FLAKY +17, 45672210947 FLAKY +13.
 ## The live vehicles (paused anyway), the enemy drones (pooled), the wildlife and the alien sites are left out; everything the doors and rooms make is counted.
+## w137-stability: EVERY node is counted now. The streamers follow the street door while the hero is in a room (InteriorGameplay.stream_pos), so the trips no longer unload
+## the street and spawn wildlife, alien sites and patrols around the room; the old subtraction of those subtrees hid exactly that churn (W137S_OLD=1 fails here).
 func _counted() -> int:
-	var n := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-	for m: Node in [Game.vehicles as Node, city.get_node_or_null(^"Wildlife"), city.get_node_or_null(^"Aliens")]:
-		if is_instance_valid(m):
-			n -= _subtree(m)
-	var em := Game.enemies as Node
-	if is_instance_valid(em):
-		for d in em.get_children():
-			if d is Drone:
-				n -= _subtree(d)
-	return n
+	return int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 
 
 func _subtree(n: Node) -> int:

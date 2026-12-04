@@ -33,6 +33,8 @@ static func enter() -> bool:
 		return false
 	var prog := Game.progress as Progress
 	_stash_real(prog)
+	if ProfileFiles.on:
+		ProfileFiles.save_live()                            # w137-stability: the real module state on disk before the paths turn to the demo_ files
 	active = true
 	TestMode.reset_toggles()
 	if god_on_enter:
@@ -40,6 +42,9 @@ static func enter() -> bool:
 		TestMode.infinite_ammo = true
 	for f in FILES:
 		_remove(f)
+	if ProfileFiles.on:
+		ProfileFiles.remove(ProfileFiles.demo_files())      # a fresh demo profile: alien sites, parts, finds, jobs, outskirts and snake flags start empty
+		ProfileFiles.reload_all()
 	_point_files(true, prog)
 	_grant_all(prog)
 	var m := Game.missions as Missions
@@ -73,9 +78,13 @@ static func _on_state(s: StringName) -> void:
 static func _finish() -> void:
 	var prog := Game.progress as Progress
 	active = false
+	if ProfileFiles.on:
+		ProfileFiles.reload_all()                           # w137-stability: the real module files again (nothing of the demo is kept)
 	Upgrades.show_all = false
 	TestMode.reset_toggles()
 	Difficulty.set_mode(int(_stash.get("difficulty", Difficulty.NORMAL)))
+	if not W137M.old:
+		ProfileFiles.reload_side()                    # w137-missions #14: the side systems forget the demo's finds and read the real profile again
 	if prog != null:
 		_point_files(false, prog)
 		prog.autosave_enabled = bool(_stash.get("autosave", false))

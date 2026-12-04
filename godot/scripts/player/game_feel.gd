@@ -12,10 +12,11 @@ const PROFILES := {
 	&"teleport": {"shake": 0.35, "fov": 9.0, "stop": 0.0, "buzz": 35, "blur": 1.0},
 	&"slam": {"shake": 0.9, "fov": 5.0, "stop": 0.05, "buzz": 90, "blur": 0.0},
 	&"explosion": {"shake": 0.6, "fov": 3.0, "stop": 0.0, "buzz": 70, "blur": 0.0},
+	&"vehicle_hurt": {"shake": 0.18, "fov": 0.0, "stop": 0.0, "buzz": 30, "blur": 0.0},          ## the hull of the driven vehicle takes a hit
+	&"vehicle_heavy_hurt": {"shake": 0.4, "fov": 1.0, "stop": 0.0, "buzz": 65, "blur": 0.0},
 	&"kill": {"shake": 0.0, "fov": 0.0, "stop": 0.0, "buzz": 15, "blur": 0.0},
 	&"heavy_kill": {"shake": 0.2, "fov": 1.5, "stop": 0.06, "buzz": 45, "blur": 0.0},
 	&"ability": {"shake": 0.0, "fov": 0.0, "stop": 0.0, "buzz": 30, "blur": 0.0},
-	&"sprint": {"shake": 0.0, "fov": 0.0, "stop": 0.0, "buzz": 0, "blur": 0.0},
 }
 const HEAVY_WEAPONS: Array[StringName] = [&"lance", &"scatter", &"grenade", &"revolver", &"blade", &"marksman", &"breacher", &"rocket"]
 const STOP_MAX := 0.12

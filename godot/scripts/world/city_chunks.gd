@@ -32,6 +32,11 @@ var assigned := 0                   ## block assignments so far (tests)
 var released := 0                   ## blocks sent back to the pool so far (tests)
 var created_shapes := 0             ## shape nodes ever created (pooling keeps this bounded)
 var enabled := true                 ## false: nothing is assigned (tests that want the bare world)
+## w137-world: a walk-in building of the outer districts (TowerFloors builds its inside in place) needs its solid box out of the doorway. The boxes here are pooled per
+## block, so the lot's own boxes are found by their place in the block's list: lot index -> [block key, first box, box count]. `_open` = the lots whose boxes are off
+## right now (lot index -> base_only); a block that streams in while its lot is open comes without them.
+var _span := {}
+var _open := {}
 
 
 func build(parent: Node3D, layout: CityLayout, building_data: Array) -> void:
@@ -39,6 +44,8 @@ func build(parent: Node3D, layout: CityLayout, building_data: Array) -> void:
 	root.name = "OuterChunks"
 	parent.add_child(root)
 	_boxes.clear()
+	_span.clear()
+	_open.clear()
 	_centres.clear()
 	_keys.clear()
 	for b in building_data:
@@ -51,8 +58,41 @@ func build(parent: Node3D, layout: CityLayout, building_data: Array) -> void:
 			_centres[key] = Vector2(-CityLayout.HALF + (lot.block_i + 0.5) * CityLayout.PITCH, -CityLayout.HALF + (lot.block_j + 0.5) * CityLayout.PITCH)
 			_keys.append(key)
 		var arr: Array = _boxes[key]
-		arr.append_array(BM.collision_boxes(b.cls, lot.cx, lot.cz, lot.w, lot.d, lot.h))
+		var lot_boxes := BM.collision_boxes(b.cls, lot.cx, lot.cz, lot.w, lot.d, lot.h)
+		_span[lot.index] = [key, arr.size(), lot_boxes.size()]
+		arr.append_array(lot_boxes)
 	_keys.sort()
+
+
+## w137-world: how many collider boxes the outer lot `lot_i` has (0: not an outer lot).
+func lot_boxes(lot_i: int) -> int:
+	return int((_span[lot_i] as Array)[2]) if _span.has(lot_i) else 0
+
+
+## w137-world: switch the collider boxes of the outer lot `lot_i` off (`solid` false: a walk-in building is open there) or back on. `base_only`: only its first box
+## (a setback building is entered through its base, the parts above stay solid). Returns false for a lot this module does not own (the core's boxes are City's).
+func set_lot_solid(lot_i: int, solid: bool, base_only := false) -> bool:
+	if not _span.has(lot_i):
+		return false
+	if solid:
+		_open.erase(lot_i)
+	else:
+		_open[lot_i] = base_only
+	_apply_lot(lot_i, solid, base_only)
+	return true
+
+
+func _apply_lot(lot_i: int, solid: bool, base_only: bool) -> void:
+	var sp: Array = _span[lot_i]
+	var key := int(sp[0])
+	if not active.has(key):
+		return
+	var shapes: Array = _shapes[active[key]]
+	var boxes: Array = _boxes[key]
+	for k in range(int(sp[1]), int(sp[1]) + (1 if base_only else int(sp[2]))):
+		var cs: CollisionShape3D = shapes[k]
+		cs.disabled = not solid
+		cs.position = boxes[k][0] if solid else PARK
 
 
 ## Blocks with a collider body right now.
@@ -163,6 +203,9 @@ func _assign(key: int) -> void:
 	body.set_meta(&"block", key)
 	active[key] = body
 	assigned += 1
+	for lot_i: int in _open:                                   # w137-world: an open walk-in building stays open when its block streams in again
+		if int((_span[lot_i] as Array)[0]) == key:
+			_apply_lot(lot_i, false, bool(_open[lot_i]))
 
 
 func _release(key: int) -> void:

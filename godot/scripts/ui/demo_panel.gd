@@ -107,7 +107,7 @@ func _vp() -> Vector2:
 
 
 func _s() -> float:
-	return UiUtil.ui_scale(_vp())
+	return UiUtil.menu_scale(_vp())
 
 
 func _top() -> float:
@@ -477,7 +477,7 @@ func labels() -> PackedStringArray:
 # --- drawing --------------------------------------------------------------------------------------------------------------------------
 
 func _text(font: Font, pos: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	_canvas.draw_string(font, pos, text, align, width, size, col)
+	_canvas.draw_string(font, pos, Tr.t(text), align, width, size, col)
 
 
 func _draw_all() -> void:

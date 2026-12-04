@@ -227,6 +227,7 @@ func _wedge() -> void:
 	var n0 := v.wedge_count
 	var t := 0.0
 	while t < 3.0 and v.wedge_count == n0:
+		v._world_touch = 0.0                                          # w137 integration: its nose is on the wall (since w137 #16 only a car touching the world backs out, never one held up by another car)
 		v.vel = v.forward() * 1.0
 		v.speed = 1.0
 		v.step_drive(dt, 1.0, 0.0, false)

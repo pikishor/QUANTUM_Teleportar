@@ -64,6 +64,13 @@ static func vehicle_prompt() -> String:
 		return ""
 	if InteriorGameplay.active:
 		return ""                                          # inside a building there is no street car to hijack (director review 4, #2: HIJACK SEDAN in the job room)
+	if VehicleManager.W137 and Game.vehicles is VehicleManager:      # w137 #1 / #5: the car a USE press would take, named, without promoting a street car from this poll
+		if UseRouter.target() != &"car":
+			return ""
+		var q := (Game.vehicles as VehicleManager).reach_query(Game.player.global_position)
+		if q.is_empty():
+			return ""
+		return ("HIJACK " if bool(q["ai"]) else "ENTER ") + Hijack.vehicle_name(q["kind"])
 	if is_instance_valid(Game.vehicles) and Game.vehicles.has_method(&"reach_car"):
 		var car := Game.vehicles.call(&"reach_car", Game.player.global_position) as Vehicle
 		if car != null:

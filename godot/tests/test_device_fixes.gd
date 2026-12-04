@@ -94,7 +94,11 @@ func _blink_aimed_off_map() -> void:
 func _rescue() -> void:
 	p.global_position = Vector3(CityLayout.PLAY_HALF + 80.0, 0.0, 10.0)
 	await frames(4)
-	TestLib.check(_in_bounds(p.global_position) and absf(p.global_position.x) <= CityLayout.WALK, "a hero outside the world walls is rescued to the street")
+	if WorldW137.fix("fall"):                                         # w137 integration: the world area brings a hero lost past the world's edge back onto the ground at his own spot, not onto a street 3 km away
+		var lim := CityLayout.PLAY_HALF - PlayerUtil.SAFE_MARGIN
+		TestLib.check(_in_bounds(p.global_position) and absf(p.global_position.x - lim) < 1.0 and absf(p.global_position.z - 10.0) < 1.0 and p.global_position.y >= TerrainHeight.height_at(lim, 10.0) - 1.3, "a hero outside the world walls is rescued onto the ground inside them, at his own spot (%s)" % str(p.global_position))
+	else:
+		TestLib.check(_in_bounds(p.global_position) and absf(p.global_position.x) <= CityLayout.WALK, "a hero outside the world walls is rescued to the street")
 	p.global_position = Vector3(20.0, -30.0, 20.0)
 	await frames(4)
 	TestLib.check(p.global_position.y > -1.0, "a hero below the floor is rescued")

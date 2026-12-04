@@ -10,19 +10,28 @@ static var enabled := true                ## false = the old behaviour: nothing 
 static var handled := 0                   ## requests answered (tests)
 static var last := &""                    ## what the last request did (tests): &"map", &"screen", &"resume", &"pause", &"quit" ...
 static var quits := 0                     ## times BACK asked to leave the app from the title (the tests run with Game.autostart and never quit)
+## w137-stability: BACK answers the death, win and cutscene screens and closes the lift panel and the CALL IN list before it pauses. W137S_OLD=1: the old match.
+static var fixes := OS.get_environment("W137S_OLD") != "1"
 
 
 static func ensure(tree: SceneTree) -> void:
-	if tree.root.get_node_or_null("BackKey") == null:
+	if tree.root.get_node_or_null("BackKey") == null and not tree.root.has_meta(&"back_key"):
+		tree.root.set_meta(&"back_key", true)             # the node joins a frame later: a second ensure() in that frame (main.gd, then the HUD) must not make a second one
 		var n := BackKey.new()
 		n.name = "BackKey"
 		n.process_mode = Node.PROCESS_MODE_ALWAYS
+		tree.quit_on_go_back = not enabled                # at once (w137): the node itself joins the tree a frame later, and BACK in that gap closed the app
 		tree.root.add_child.call_deferred(n)
 		tree.root.move_child.call_deferred(n, 0)
 
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = not enabled
+
+
+func _exit_tree() -> void:
+	if get_tree() != null and get_tree().root.has_meta(&"back_key"):
+		get_tree().root.remove_meta(&"back_key")
 
 
 func _notification(what: int) -> void:
@@ -63,7 +72,7 @@ func go_back() -> StringName:
 		return &"test"
 	var hud := _first(&"hud") as Hud
 	if hud == null:
-		return &""
+		return &"loading"                                  # w137: the modules are still being built (the LOADING cover): BACK is swallowed, the app stays
 	var ms := (hud.touch.get_node_or_null("MapScreen") as MapScreen) if hud.touch != null else null
 	if ms != null and ms.is_open():
 		ms.close_screen()
@@ -104,7 +113,29 @@ func go_back() -> StringName:
 			hud._screen.queue_redraw()
 			Sfx.play(&"ui_back")
 			return &"screen"
+		&"dead", &"win":                                     # w137 (ui #15, stability): BACK on DECOHERED / SECTOR STABILIZED presses the screen's own main button (RESPAWN / NEXT),
+			if not fixes:                                    # as a tap does, after the same short lock (Hud.LOCK); it used to do nothing
+				return &""
+			if hud.press_button(&"respawn" if Game.state == &"dead" else &"next"):
+				return &"continue"
+			return &"locked"                                 # inside the lock: the key is answered, it does not fall through to the engine
+		&"cutscene":                                         # w137: BACK skips a cutscene (as a tap does)
+			if not fixes:
+				return &""
+			var cine := Cinematics.instance
+			if cine != null and cine.active:
+				cine.skip()
+				return &"skip" if not cine.active else &"locked"
+			return &"cutscene"
 		&"play":
+			if fixes and TowerLift.instance != null and TowerLift.instance.panel_open():
+				TowerLift.instance.close_panel()             # w137-stability: the lift's floor list closes first (it stayed open under the pause menu)
+				Sfx.play(&"ui_back")
+				return &"lift"
+			if fixes and CallIn.is_open():
+				CallIn.close()                               # w137-stability: the CALL IN list closes first
+				Sfx.play(&"ui_back")
+				return &"callin"
 			if hud.touch != null and hud.touch.wheel.is_open:
 				hud.touch.release_all()
 				return &"wheel"
@@ -113,4 +144,7 @@ func go_back() -> StringName:
 				return &"more"
 			hud.pause_game()
 			return &"pause"
+	if is_instance_valid(Game.story) and Game.story.has_method(&"cards_active") and bool(Game.story.call(&"cards_active")):
+		Game.story.call(&"advance_card")                    # a story card over the game: BACK is a tap on it
+		return &"card"
 	return &""

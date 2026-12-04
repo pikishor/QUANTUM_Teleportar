@@ -13,7 +13,7 @@ const Audit := preload("res://tests/touch_audit_lib.gd")
 ## Pressed by scripted checks (here or in part 3): they leave the menus or change the save in a way the walk cannot undo.
 const SCRIPTED := ["deploy", "continue", "demo", "menu", "resume", "opt_reset", "opt_reset_demo", "opt_bench", "photo_open", "pause_map", "board_story"]
 ## Targets still under 44 px at 844x390 after the finger margins (rows packed tighter than 82 base px; wave 137 owns the small-screen layout). Never raise these.
-const KNOWN_SMALL := {"title": 38, "pause": 82}
+const KNOWN_SMALL := {"title": 0, "pause": 0}        ## wave 137 (controls audit 11): OPTIONS, CONTROLS, the Arsenal chips, the loadout slots and the accent swatches were re-laid on 82 px
 var a: Audit
 
 

@@ -20,7 +20,7 @@ func run(host: Node) -> void:
 	fu.set_physics_process(false)
 	story.tutorial.stop()
 	fu.force = true
-	TestLib.check(FirstUse.HINTS.size() == 10, "ten hints")
+	TestLib.check(FirstUse.HINTS.size() == 15, "fifteen hints (w137: SWING, ZIP, WEAPON and MORE joined the ten, and SCOPE for the street AIM chip of a scoped weapon)")
 	for h in FirstUse.HINTS:
 		TestLib.check(str(h["kb"]).length() <= 32 and str(h["touch"]).length() <= 32, "short label " + str(h["id"]))
 	fu.touch_override = 0

@@ -37,13 +37,28 @@ static func build(parent: Node, e: Dictionary) -> void:
 				pts.append(Vector3(along, 0.0, CityLayout.road_center(road)) if axis == 0 else Vector3(CityLayout.road_center(road), 0.0, along))
 			a["pts"] = pts
 			if is_instance_valid(Game.vehicles):
+				var vm := Game.vehicles as VehicleManager
 				for k in 3:
+					if WorldW137.fix("events") and vm != null and vm.list.size() >= vm.cap():
+						vm._free_slot()                   # w137-world: with the traffic at its cap (the usual state of a busy street) no rival came at all: a race against nobody. The farthest ordinary car makes room, as for a patrol
 					var v: Vehicle = Game.vehicles.call(&"spawn_traffic", &"sport", axis, road, dir, base - dir * k * 6.0 + dir * 4.0)
 					if v != null:
 						v.ai_cruise = 20.0 + 2.0 * k
 						a["ai"].append(v)
+						if WorldW137.fix("events"):
+							v.set_meta(&"hold", true)     # at once: the room made for the next rival must not be this one
 			_marker(parent, a, Color(1.0, 0.85, 0.3), 3.0, 14.0)
 			a["node"].global_position = pts[0]
+			if WorldW137.fix("events"):                  # w137-world: the rivals wait on the grid until the hero drives into the start ring (they left at once, 45-140 m from him, and the 75 s ran from the spawn)
+				a["phase"] = &"wait"
+				a["count"] = RACE_COUNT
+				a["start"] = Vector3(clampf(base - dir * 16.0, -Game.HALF + 10.0, Game.HALF - 10.0), 0.0, CityLayout.road_center(road)) if axis == 0 else Vector3(CityLayout.road_center(road), 0.0, clampf(base - dir * 16.0, -Game.HALF + 10.0, Game.HALF - 10.0))
+				a["node"].global_position = a["start"]
+				for v: Vehicle in a["ai"]:
+					v.set_meta(&"race_cruise", v.ai_cruise)
+					v.set_meta(&"hold", true)             # never recycled while it waits (VehicleManager)
+					v.ai_cruise = 0.0
+					v.ai_speed = 0.0
 		&"rescue":
 			var c := Civilian.new()
 			parent.add_child(c)
@@ -53,7 +68,7 @@ static func build(parent: Node, e: Dictionary) -> void:
 		&"drop":
 			_marker(parent, a, Color(1.0, 0.7, 0.2), 0.9, 1.0, true)
 			a["node"].global_position = pos + Vector3(0, 0.5, 0)
-			_enemies(a, [&"striker", &"striker"], pos, 7.0, true)
+			_enemies(a, [&"striker", &"striker"], pos, 7.0, true, int(e.get("axis", 0)) if WorldW137.fix("events") else -1)
 		&"rift":
 			_marker(parent, a, Color(0.6, 0.35, 1.0), float(e.get("radius", 22.0)), 0.05, false, true)
 			a["node"].global_position = pos + Vector3(0, 0.15, 0)
@@ -77,7 +92,34 @@ static func step(e: Dictionary, dt: float, player_pos: Vector3) -> int:
 		&"race":
 			var pts: Array = a["pts"]
 			var i: int = a["cp"]
-			if i < pts.size() and player_pos != Vector3.INF and Vector2(player_pos.x - pts[i].x, player_pos.z - pts[i].z).length() <= CP_R:
+			var w137 := a.has("phase")
+			var riding := Game.player_in_vehicle()
+			if w137 and a["phase"] != &"run":
+				var st: Vector3 = a["start"]
+				for v in a["ai"]:
+					if is_instance_valid(v):
+						v.set("ai_cruise", 0.0)
+				if a["phase"] == &"wait":
+					if riding and player_pos != Vector3.INF and Vector2(player_pos.x - st.x, player_pos.z - st.z).length() <= CP_R:
+						a["phase"] = &"count"
+						Game.say("GET READY · 3", 1.0)
+				else:
+					var c0 := float(a["count"])
+					a["count"] = c0 - dt
+					e["ttl"] = maxf(float(e["ttl"]), 1.0)            # the join window never runs out during the countdown
+					if ceili(c0) != ceili(float(a["count"])) and float(a["count"]) > 0.0:
+						Game.say(str(ceili(float(a["count"]))), 0.8)
+					if float(a["count"]) <= 0.0:
+						a["phase"] = &"run"
+						e["ttl"] = RACE_TIME
+						if node != null:
+							node.global_position = pts[0]
+						for v in a["ai"]:
+							if is_instance_valid(v):
+								v.set("ai_cruise", float(v.get_meta(&"race_cruise", 20.0)))
+						Game.say("GO!  3 RINGS", 1.4)
+				return -1
+			if i < pts.size() and player_pos != Vector3.INF and (riding or not w137) and Vector2(player_pos.x - pts[i].x, player_pos.z - pts[i].z).length() <= CP_R:
 				a["cp"] = i + 1
 				i += 1
 				if i < pts.size() and node != null:
@@ -90,7 +132,8 @@ static func step(e: Dictionary, dt: float, player_pos: Vector3) -> int:
 					return 0
 		&"rescue":
 			var civ: Variant = a["civ"]
-			if is_instance_valid(civ) and player_pos != Vector3.INF and Vector2(player_pos.x - civ.global_position.x, player_pos.z - civ.global_position.z).length() <= 4.0:
+			if is_instance_valid(civ) and player_pos != Vector3.INF and Vector2(player_pos.x - civ.global_position.x, player_pos.z - civ.global_position.z).length() <= 4.0 \
+					and (not WorldW137.fix("events") or absf(player_pos.y - civ.global_position.y) <= 2.5):
 				return 1
 			if is_instance_valid(civ):
 				civ.tick(dt)
@@ -98,6 +141,27 @@ static func step(e: Dictionary, dt: float, player_pos: Vector3) -> int:
 			if node != null:
 				node.rotation.y += dt * 1.2
 	return -1
+
+
+const RACE_COUNT := 3.0              ## seconds of countdown once the hero is on the grid
+const RACE_TIME := 75.0              ## seconds for the three rings after GO
+
+
+## w137-world: has the race of event e left the grid (the hero joined and the countdown ended)? Records without actors (unit tests) never start.
+static func race_started(e: Dictionary) -> bool:
+	var a: Dictionary = e.get("a", {})
+	return not a.is_empty() and (not a.has("phase") or a["phase"] == &"run")
+
+
+## w137-world: where a freed hostage runs to: 24 m along the sidewalk he stands on (the road's own axis), away from the nearer city edge. He ran 24 m EAST whatever
+## the street: on a north-south street that is straight through the facade.
+static func flee_point(e: Dictionary, from: Vector3) -> Vector3:
+	if not WorldW137.fix("events"):
+		return from + Vector3(24.0, 0.0, 0.0)
+	var lim := float(Game.HALF) - 12.0
+	if int(e.get("axis", 0)) == 0:
+		return Vector3(clampf(from.x + (24.0 if from.x < 0.0 else -24.0), -lim, lim), from.y, from.z)
+	return Vector3(from.x, from.y, clampf(from.z + (24.0 if from.z < 0.0 else -24.0), -lim, lim))
 
 
 ## Tidy up when the event ends: success frees the escortee, visuals go, pooled actors stay (they are ordinary enemies / cars now).
@@ -110,23 +174,29 @@ static func finish(e: Dictionary, success: bool) -> void:
 	var civ: Variant = a["civ"]
 	if is_instance_valid(civ):
 		if success:
-			civ.call(&"free_up", civ.global_position + Vector3(24.0, 0.0, 0.0))
+			civ.call(&"free_up", flee_point(e, civ.global_position))
 			civ.get_tree().create_timer(6.0).timeout.connect(func() -> void:
 				if is_instance_valid(civ):
 					(civ as Node).queue_free())
 		else:
 			(civ as Node).queue_free()
 	for v in a["ai"]:
+		if is_instance_valid(v) and v.has_meta(&"race_cruise"):
+			v.remove_meta(&"hold")
+			v.remove_meta(&"race_cruise")
+			if float(v.get("ai_cruise")) < 1.0:
+				v.set("ai_cruise", 12.0)      # never started: ordinary traffic from here
 		if is_instance_valid(v) and not success:
 			v.set("ai_cruise", 12.0)          # the race is over: they go back to ordinary traffic speed
 	e.erase("a")
 
 
-static func _enemies(a: Dictionary, types: Array, pos: Vector3, r: float, aware: bool) -> void:
+## `axis` 0 / 1: the men stand in a line along that road axis (a crate on the sidewalk: both guards on the sidewalk, not one in the facade and one in the lane); -1 a ring.
+static func _enemies(a: Dictionary, types: Array, pos: Vector3, r: float, aware: bool, axis := -1) -> void:
 	if not is_instance_valid(Game.enemies):
 		return
 	for k in types.size():
-		var ang := TAU * float(k) / types.size()
+		var ang := TAU * float(k) / types.size() + (PI * 0.5 if axis == 1 else 0.0)
 		var d: Object = Game.enemies.call(&"spawn", types[k], pos + Vector3(cos(ang), 0.0, sin(ang)) * r, aware)
 		if d != null:
 			a["enemies"].append(d)

@@ -142,7 +142,7 @@ func _shoot() -> void:
 		flak_bursts += 1
 		Game.explode(end, float(def["blast"]), {"enemy_dmg": float(def["dmg"]) * 0.5, "car_dmg": float(def["dmg"]) * 0.8, "player_dmg": 0.0, "color": def["color"], "quiet": true})
 	FX.tracer(origin, end, def["color"])
-	Sfx.play_at(&"shot", origin, -8.0)
+	WeaponAudio.vehicle_fire(WeaponAudio.vehicle_gun_kind(def), origin, car.driver_is_player)
 	MachAnim.gun_fired(car, origin, dir)                         # w129-machanim: recoil, muzzle flash, blast smoke and ground dust (tanks)
 
 
@@ -162,18 +162,21 @@ func _shell() -> void:
 	FX.burst(origin, def["color"], 10, 5.0, 0.5, 0.0, 1.6)
 	FX.tracer(origin, origin + car.aim_dir() * 40.0, def["color"])
 	MachAnim.gun_fired(car, origin, car.aim_dir())               # w129-machanim: the howitzer recoils and smokes like the tank guns
-	Sfx.play_at(&"boom", origin, -2.0, 1.2)
+	WeaponAudio.vehicle_fire(&"cannon", origin, car.driver_is_player)
 	var blast := float(def["blast"])
 	var dmg := float(def["dmg"])
 	var col: Color = def["color"]
 	var c := car
 	var tree := car.get_tree()
-	var timer := tree.create_timer(float(def.get("delay", 1.2)))
-	timer.timeout.connect(func() -> void:
+	var land_fn := func() -> void:
 		indirect_shells += 1
 		Game.explode(land, blast, {"enemy_dmg": dmg, "car_dmg": dmg, "player_dmg": 0.0, "color": col})
 		if is_instance_valid(c):
-			hits += 1)
+			hits += 1
+	if PlayTimer.on:
+		PlayTimer.after(tree, float(def.get("delay", 1.2)), land_fn)       # w137-stability: game time (the old SceneTree timer landed the shell under the pause menu)
+	else:
+		tree.create_timer(float(def.get("delay", 1.2))).timeout.connect(land_fn)
 
 
 # --- the secondary weapon: rockets (gunship) and homing missiles (jet) ---------------------------------------------------------------------
@@ -291,7 +294,7 @@ func _coax() -> void:
 			alt_hits += 1
 		FX.burst(end, alt_def["color"], 3, 3.0, 0.2, 5.0, 0.35)
 	FX.tracer(origin, end, alt_def["color"])
-	Sfx.play_at(&"shot_flux", origin, -10.0, 1.1)
+	WeaponAudio.vehicle_fire(&"mg", origin, car.driver_is_player, 1.1)
 
 
 ## The nearest enemy or vehicle in a narrow cone in front of the nose (within the weapon's range): the missile steers to it.

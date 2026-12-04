@@ -22,6 +22,11 @@ const SYSTEMS: Array[String] = ["companion", "wanted", "safehouse", "crafting", 
 ## Allowed growth of one system over its extra rounds (probe_system), per monitor: far above pools still filling (a drone or car built for the first time), far below a leak of a node or
 ## a mesh per round. Calibrated on headless runs: the worst system grew nodes +32 / objects +80 / static +8 MB over two rounds; since the wave 95 bigger map the companion round streams more district chunks (World colliders, orphans stay 0): nodes +75..93, objects +191.
 const SYSTEM_LIMIT := {"nodes": 420.0, "orphans": 14.0, "objects": 850.0, "resources": 120.0, "static_mb": 24.0}   # nodes 140 -> 420 and objects 400 -> 850 (wave 108): chunk streaming of the bigger world adds World nodes per round, see HANDOFF; orphans 6 -> 14 (wave 106): mission visuals (beam, halo, pole nodes) keep a few detached nodes per round, 6 per round already at wave 104 and the limit sat on it; see HANDOFF
+## w137-stability: the wide SYSTEM_LIMIT above lets a leak of a node per round pass for many waves (the 6 orphan meshes per new game stayed open from w106 to w131).
+## probe_slope() runs ROUNDS_MIN or more rounds and fails a least-squares growth of SLOPE_LIMIT[k] or more per round; it prints the per-subtree diff every time.
+const SLOPE_ROUNDS_MIN := 10
+const SLOPE_LIMIT := {"nodes": 1.0, "orphans": 1.0}
+const SLOPE_RISE_SHARE := 0.7
 const STALL_REAL_SECONDS := 90.0           ## no game time passing for this long in real seconds = the game hung
 const NONPLAY_LIMIT := 25.0                ## game seconds in a non-play state nobody asked for = soft lock
 
@@ -78,6 +83,8 @@ var _old_save_path := ""
 var _old_autosave := false
 var _photos0: PackedStringArray = PackedStringArray()
 var _note := ""                              ## the last notable thing the running activity did (printed with an error)
+var inject_leak := 0                         ## tests only: nodes left behind on purpose by every system round (proves the slope check catches a 1-node-per-round leak)
+var _leaked: Array[Node] = []
 
 
 func _init() -> void:
@@ -828,8 +835,116 @@ func _run_system(sys: String) -> void:
 		"pad": await _sys_pad()
 		"cycles": await _sys_cycles()
 		"saveload": await _sys_saveload()
+	if inject_leak > 0:
+		var box := _host.get_node_or_null(^"InjectedLeaks")
+		if box == null:
+			box = Node.new()
+			box.name = "InjectedLeaks"
+			_host.add_child(box)
+			_leaked.append(box)
+		for i in inject_leak:
+			var n := Node.new()
+			box.add_child(n, true)
 	await _release_all()
 	await _ensure_play()
+
+
+## w137-stability: `rounds` (at least SLOPE_ROUNDS_MIN) rounds of ONE system after a warm round, the normalised state after each. A LEAK is a subtree (scene path, 4 levels) or
+## the orphan count that grows in at least SLOPE_RISE_SHARE of the rounds, never shrinks, and gains SLOPE_LIMIT or more per round (least squares). Pools that fill in a few
+## steps (a 23-node car, a drone) and streaming that comes and goes are not a leak; a node a round is. Returns {slope: {nodes, orphans}, fails, census, growers} (printed).
+func probe_slope(sys: String, rounds := SLOPE_ROUNDS_MIN) -> Dictionary:
+	rounds = maxi(rounds, SLOPE_ROUNDS_MIN)
+	await _run_system(sys)
+	var first := await _settle()
+	var ca := Lib.census(_tree, 4)
+	var sa := _subtree_sizes(4)
+	var series := {}                                   # subtree path -> [count per sample]
+	var tot := {"nodes": [float(first["nodes"])], "orphans": [float(first["orphans"])]}
+	var paths: Array = [sa]
+	for i in rounds:
+		await _run_system(sys)
+		var m := await _settle()
+		for k: String in tot:
+			(tot[k] as Array).append(float(m[k]))
+		paths.append(_subtree_sizes(4))
+	for j in paths.size():
+		for key: String in (paths[j] as Dictionary):
+			if not series.has(key):
+				var arr: Array = []
+				arr.resize(paths.size())
+				arr.fill(0.0)
+				series[key] = arr
+	for key: String in series:
+		for j in paths.size():
+			(series[key] as Array)[j] = float((paths[j] as Dictionary).get(key, 0))
+	var cb: Dictionary = {"path": Lib.census(_tree, 4)["path"], "class": {}}
+	var diff := Lib.census_diff({"path": ca["path"], "class": {}}, cb, 6)
+	var fails := PackedStringArray()
+	var growers := PackedStringArray()
+	for key: String in series:
+		var why := _leak_series(series[key])
+		if why != "":
+			growers.append("%s %s" % [key, why])
+			fails.append("%s: subtree %s leaks: %s" % [sys, key, why])
+	var orph := _leak_series(tot["orphans"])
+	if orph != "":
+		fails.append("%s: orphan nodes leak: %s" % [sys, orph])
+	print("soak slope %s over %d rounds: %s | leaking: %s" % [sys, rounds, ", ".join(diff) if not diff.is_empty() else "no subtree changed", ", ".join(growers) if not growers.is_empty() else "none"])
+	for n in _leaked:
+		if is_instance_valid(n):
+			n.queue_free()
+	_leaked.clear()
+	return {"slope": {"nodes": round_slope(tot["nodes"]), "orphans": round_slope(tot["orphans"])}, "fails": fails, "census": diff, "growers": growers}
+
+
+## Size of every subtree whose root lies at most `depth` names below the root (a node counts in each of its ancestors' subtrees). A per-path bucket alone misses a leak of many
+## shallow siblings: each leaked node is then a bucket of its own with a count of one, and only the parent's SUBTREE grows.
+func _subtree_sizes(depth: int) -> Dictionary:
+	var out := {}
+	var stack: Array[Node] = [_tree.root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var parts := String(_tree.root.get_path_to(n)).split("/", false)
+		for k in range(1, mini(depth, parts.size()) + 1):
+			var key := "/".join(parts.slice(0, k))
+			out[key] = int(out.get(key, 0)) + 1
+		for c in n.get_children():
+			stack.append(c)
+	return out
+
+
+## "" when the series is no leak, else why (rises / rounds, slope per round).
+func _leak_series(y: Array) -> String:
+	var rises := 0
+	for j in range(1, y.size()):
+		var d := float(y[j]) - float(y[j - 1])
+		if d < 0.0:
+			return ""
+		if d > 0.0:
+			rises += 1
+	var sl := round_slope(y)
+	if float(rises) >= SLOPE_RISE_SHARE * float(y.size() - 1) and sl >= float(SLOPE_LIMIT["nodes"]):
+		return "rose in %d of %d rounds, %+.2f per round" % [rises, y.size() - 1, sl]
+	return ""
+
+
+## Least-squares slope of y over its index (one sample per round).
+static func round_slope(y: Array) -> float:
+	var n := y.size()
+	if n < 2:
+		return 0.0
+	var sx := 0.0
+	var sy := 0.0
+	var sxx := 0.0
+	var sxy := 0.0
+	for i in n:
+		var v := float(y[i])
+		sx += i
+		sy += v
+		sxx += i * i
+		sxy += i * v
+	var den := n * sxx - sx * sx
+	return (n * sxy - sx * sy) / den if den != 0.0 else 0.0
 
 
 ## Open a pause-menu panel through its real button (the pause screen first).

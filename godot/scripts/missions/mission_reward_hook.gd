@@ -24,7 +24,13 @@ func _ready() -> void:
 				_done(&"side", String(SideMissions.def(id).get("title", _pretty(id)))))
 	if m.campaign != null:
 		_link(m.campaign.chapter_started, _on_start)
-		_link(m.campaign.chapter_completed, func(ch: int) -> void: _done(&"chapter", CampaignRunner.chapter_title(ch)))
+		_link(m.campaign.chapter_completed, func(ch: int) -> void:
+			var title := CampaignRunner.chapter_title(ch)
+			if not W137M.old and m.board != null:
+				if m.board.state == &"running" and str(m.board.active.get("title", "")) != "":
+					title = str(m.board.active["title"])            # the card names the board mission, not the story chapter whose slot it borrowed
+				m.board.settle_now()                        # w137-missions #6: the board pays its mission first, so the result card counts the board's pay too
+			_done(&"chapter", title))
 	if m.chases != null:
 		_link(m.chases.started, _on_start)
 		_link(m.chases.finished, func(id: StringName, ok: bool) -> void:

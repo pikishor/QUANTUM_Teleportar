@@ -298,7 +298,7 @@ func fire_flares() -> bool:
 		var side := car.right() * (float(i) - 1.0) * 2.2
 		var at := car.global_position + back * (float(car.spec["len"]) * 0.5 + 1.0) + side + Vector3(0.0, -1.0, 0.0)
 		FX.burst(at, Color(1.0, 0.95, 0.75), 6, 6.0, 0.9, 6.0, 0.9)
-	Sfx.play_at(&"shot_flux", car.global_position, -6.0, 1.6)
+	WeaponAudio.vehicle_fire(&"flare", car.global_position, car.driver_is_player)
 	return true
 
 

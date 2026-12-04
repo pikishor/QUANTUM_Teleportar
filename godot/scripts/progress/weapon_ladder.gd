@@ -168,7 +168,7 @@ static func entry(id: StringName) -> Dictionary:
 ## The first weapon of the ladder the hero does not own yet (&"" when he owns them all).
 static func next_target() -> StringName:
 	for e: Dictionary in LADDER:
-		if not WeaponDefs.is_unlocked(e["id"]):
+		if not WeaponDefs.is_owned(e["id"]):
 			return e["id"]
 	return &""
 
@@ -181,7 +181,7 @@ static func owned_count() -> int:
 static func route_text(id: StringName) -> String:
 	var e := entry(id)
 	if e.is_empty():
-		return "OWNED" if WeaponDefs.is_unlocked(id) else "BUY  %d" % WeaponDefs.price(id)
+		return "OWNED" if WeaponDefs.is_owned(id) else "BUY  %d" % WeaponDefs.price(id)
 	match StringName(e["route"]):
 		CRATE:
 			var cr: Dictionary = CRATES[int(e["arg"])]
@@ -189,8 +189,12 @@ static func route_text(id: StringName) -> String:
 				return "CACHE AT  %s" % _site_name(StringName(cr["site"]))
 			return "CRATE  %s" % String(cr["name"])
 		MISSION:
+			if not W137M.old:
+				return "FINISH STORY MISSION %d" % (int(e["arg"]) + 1)          # w137-missions #12: the live game's chapters are THE LONG TOMORROW's twelve missions
 			return "FINISH CHAPTER %d" % (int(e["arg"]) + 1)
 		BOSS:
+			if not W137M.old:
+				return "DEFEAT %s" % ("A BOSS" if boss_need(int(e["arg"])) <= 1 else "%d BOSSES" % boss_need(int(e["arg"])))
 			return "BOSS  SECTOR %d" % int(e["arg"])
 		DROP:
 			return "ENEMY DROP  %s" % String(e["arg"]).to_upper()
@@ -246,10 +250,41 @@ static func enemy_drop(type: StringName, r1: float, r2: float, cur: StringName, 
 	return pool[mini(int(r2 * float(pool.size())), pool.size() - 1)]
 
 
-## A campaign chapter (0 based) was finished: grant its ladder weapon. Returns the id granted or &"".
-static func on_chapter_done(chapter: int) -> StringName:
+## w137-missions #12: how many bosses (alien lair / crash bosses, AlienSites.bosses_down) a BOSS route of arg `arg` needs: 1 for arg 3 (LANCE), 2 for arg 6 (GRENADE).
+static func boss_need(arg: int) -> int:
+	return maxi(1, arg / 3)
+
+
+## w137-missions #12: a boss went down: every BOSS route whose count is met is granted (the route used to read "BOSS SECTOR n" and nothing ever granted it). Returns the ids granted.
+static func on_boss_down() -> Array[StringName]:
+	var out: Array[StringName] = []
+	var n := AlienSites.bosses_down.size()
+	var prog := Game.progress as Progress
 	for e: Dictionary in LADDER:
-		if StringName(e["route"]) == MISSION and int(e["arg"]) == chapter and not WeaponDefs.is_unlocked(e["id"]):
+		if StringName(e["route"]) == BOSS and n >= boss_need(int(e["arg"])) and not WeaponDefs.is_owned(e["id"]) and prog != null and prog.grant_weapon(e["id"]):
+			Game.say("NEW WEAPON  %s" % WeaponDefs.title(e["id"]), 3.0)
+			out.append(e["id"])
+	return out
+
+
+## w137-missions #12: story mission `index` (0 based, StoryActs order) was finished: grant its MISSION route weapon. Returns the id granted or &"".
+static func on_story_done(index: int) -> StringName:
+	return _grant_mission(index)
+
+
+## The campaign's chapter_completed (Missions connects it). Before wave 137 every board / story / heist mission completed as chapter 0 (start_custom borrows that slot), so the
+## "chapter 1" weapon dropped after any first mission; now only a real registry chapter counts (a custom run reports through on_story_done).
+static func on_chapter_done(chapter: int) -> StringName:
+	if not W137M.old:
+		var m := Game.missions as Missions
+		if m != null and m.campaign != null and m.campaign._demo_idx >= 0:
+			return &""
+	return _grant_mission(chapter)
+
+
+static func _grant_mission(chapter: int) -> StringName:
+	for e: Dictionary in LADDER:
+		if StringName(e["route"]) == MISSION and int(e["arg"]) == chapter and not WeaponDefs.is_owned(e["id"]):
 			var prog := Game.progress as Progress
 			if prog != null and prog.grant_weapon(e["id"]):
 				Game.say("NEW WEAPON  %s" % WeaponDefs.title(e["id"]), 3.0)

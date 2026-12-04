@@ -338,7 +338,7 @@ func _make_gate(r: Dictionary, c: Dictionary) -> void:
 		pivot.add_child(sb)
 		bodies.append(sb)
 	add_child(root)
-	gates.append({"c": c, "route": r["id"], "root": root, "arms": arms, "lamps": lamps, "bodies": bodies, "gate": 1.0, "closed": false, "bell": null})
+	gates.append({"c": c, "route": r["id"], "root": root, "arms": arms, "lamps": lamps, "bodies": bodies, "gate": 1.0, "closed": false, "bell": null, "pub": [false, false]})
 
 
 func _flat(col: Color) -> StandardMaterial3D:
@@ -437,13 +437,52 @@ func _physics_process(delta: float) -> void:
 	for t in trains:
 		t.step(delta, clock, _hero)
 	_hold_seated()
-	if Game.is_playing() and Input.is_action_just_pressed(&"interact"):
+	if Game.is_playing() and Input.is_action_just_pressed(&"interact") and UseRouter.owns(&"rail"):
 		use_do()
+
+
+## w137 #15 (docs/sprint/audit_w137/vehicles.md): road traffic drove through closed level crossings (no gate in road_traffic, near_traffic or path_driver). While the lamps flash, each
+## half of the road gets a barrier hull in TrafficField (source BARRIER) at its arm: every lane car's `lead` stops before it like before a standing car (never driven round: F_BARRIER is not
+## F_STATIC). A car that is already under the arm when the lamps start keeps its way out: the barrier of that half is published once the spot is free.
+const BARRIER_HL := 0.3
+
+
+func _publish_barriers(gi: int, g: Dictionary, on: bool) -> void:
+	var pub: Array = g["pub"]
+	for side in 2:
+		var slot := gi * 2 + side
+		if slot < 0 or slot >= TrafficField.SRC_CAP[TrafficField.BARRIER]:
+			return
+		if not on:
+			if bool(pub[side]):
+				TrafficField.remove(TrafficField.BARRIER, slot)
+				pub[side] = false
+			continue
+		var bx := barrier_box(g, side)
+		var at: Vector3 = bx[0]
+		var f: Vector3 = bx[1]
+		var hw: float = bx[2]
+		if not bool(pub[side]) and not TrafficField.clear(at.x, at.z, f.x, f.z, BARRIER_HL, hw, 0.2, TrafficField.BARRIER, slot):
+			continue                                                       # a car stands under the arm: it drives out first
+		TrafficField.put(TrafficField.BARRIER, slot, at.x, at.z, f.x, f.z, BARRIER_HL, hw, 0.0, TrafficField.F_BARRIER)
+		pub[side] = true
+
+
+## The barrier of one half of the road at a crossing: [centre, travel direction of the lane it closes, half width].
+func barrier_box(g: Dictionary, side: int) -> Array:
+	var c: Dictionary = g["c"]
+	var p: Vector3 = c["pos"]
+	var rd := Vector3((c["road_dir"] as Vector2).x, 0.0, (c["road_dir"] as Vector2).y)
+	var rw: float = float(c["road_w"])
+	var travel := rd * (-1.0 if side == 0 else 1.0)
+	var right := RailNet.right_of(travel)
+	return [p - travel * (RailNet.HALF_SEP + 4.4) + right * (rw * 0.25), travel, rw * 0.25 + 0.3]
 
 
 func _tick_gates(delta: float) -> void:
 	var hero := _hero
-	for g in gates:
+	for gi in gates.size():
+		var g: Dictionary = gates[gi]
 		var c: Dictionary = g["c"]
 		var u: float = float(c["u"])
 		var want_closed := false
@@ -461,6 +500,8 @@ func _tick_gates(delta: float) -> void:
 		gv = move_toward(gv, target, GATE_DOWN_SPEED * delta * (1.0 if target < gv else 0.8))
 		g["gate"] = gv
 		g["closed"] = gv < 0.05
+		if VehicleManager.W137:
+			_publish_barriers(gi, g, want_closed or gv < 0.99)
 		for k in (g["arms"] as Array).size():
 			((g["arms"] as Array)[k] as Node3D).rotation.x = deg_to_rad(80.0) * gv * (1.0 if true else -1.0)
 		var flashing := gv < 0.99
@@ -480,6 +521,7 @@ func _tick_gates(delta: float) -> void:
 					if st[0] is AudioStreamOggVorbis:
 						(st[0] as AudioStreamOggVorbis).loop = true
 					bell.stream = st[0]
+					bell.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"       # w137: the SFX slider reaches the crossing bell
 					bell.unit_size = 14.0
 					bell.max_distance = 220.0
 					(g["root"] as Node3D).add_child(bell)
@@ -573,17 +615,27 @@ func stand_up() -> void:
 
 
 ## The contextual USE: "CLIMB TO ROOF" at a car end, "SIT" at a seat inside a car, "STAND UP" when seated. "" otherwise.
+var prompt_dist := INF                ## w137 (UseRouter): how far the hero stands from the seat / ladder of the last use_prompt (0 while seated)
+
+
+## w137: where the thing of the last use_prompt is (the seat, the roof spot), INF when none.
+func prompt_at() -> Vector3:
+	return _prompt_data.get("world", Vector3.INF) as Vector3
+
+
 func use_prompt() -> String:
 	var p := Game.player as Node3D
 	_prompt = ""
 	_prompt_kind = &""
 	_prompt_data = {}
+	prompt_dist = INF
 	if not is_instance_valid(p) or not Game.is_playing():
 		return ""
 	var pos := p.global_position
 	if seated:
 		_prompt = "STAND UP"
 		_prompt_kind = &"stand"
+		prompt_dist = 0.0
 		return _prompt
 	if p.get("vehicle") != null:
 		return ""
@@ -617,6 +669,8 @@ func use_prompt() -> String:
 						_prompt_kind = &"climb"
 						var inward := -signf(ld.z) if absf(ld.z) > 0.01 else 1.0
 						_prompt_data = {"world": xf * Vector3(0.0, float(spec["roof_y"]) + 0.6, signf(ld.z) * (half - 1.8))}
+	if _prompt != "":
+		prompt_dist = best_d
 	return _prompt
 
 

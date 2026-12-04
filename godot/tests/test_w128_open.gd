@@ -148,6 +148,7 @@ func _leave() -> void:
 
 func _clear(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(a, b, Game.L_WORLD | Game.L_VEHICLE)
+	q.hit_from_inside = true                 # w137 integration: a run-up line that starts INSIDE a building box is not clear (the tank was put half into a wall and could not move)
 	return space.intersect_ray(q).is_empty()
 
 

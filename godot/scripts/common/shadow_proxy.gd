@@ -26,6 +26,11 @@ static func static_proxy(mi: MeshInstance3D) -> MeshInstance3D:
 	var p := MeshInstance3D.new()
 	p.name = PROXY_NAME
 	p.mesh = sm
+	var keep := kept_surfaces(mi.mesh)
+	for j in mini(keep.size(), sm.get_surface_count()):       # w137 integration: the caster wears the body's own (dressed) materials, not the raw ones of the source mesh
+		var ov := mi.get_surface_override_material(int(keep[j]))
+		if ov != null:
+			p.set_surface_override_material(j, ov)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	p.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	p.layers = mi.layers
@@ -75,15 +80,56 @@ static func _shadow_mesh(src: Mesh) -> ArrayMesh:
 	# Key by the resource path ("res://assets/models/car_sedan.glb::ArrayMesh_x"): a model that is instantiated again after its PackedScene was dropped comes back with NEW mesh
 	# objects (new instance ids), so an instance-id key never hit and the cache grew by one mesh per car that was built (found by tests/bot_soak.gd). Code-made meshes have no path.
 	var key: Variant = src.resource_path if src.resource_path != "" else src.get_instance_id()
+	if src.has_meta(&"merge_key"):                          # w137 integration: built-per-spawn bodies (lamp surfaces merged in) share one caster per model
+		key = "merge:%s" % src.get_meta(&"merge_key")
 	if _meshes.has(key):
 		return _meshes[key]
 	var keep := kept_surfaces(src)
 	var out: ArrayMesh = null
-	if keep.size() > 0 and keep.size() < src.get_surface_count():
+	if keep.size() > 1 and keep.size() < src.get_surface_count() and src.has_meta(&"merge_key"):
+		out = _one_surface(src, keep)                       # w137 integration: a shadow / mirror pass needs no per-surface material: one draw instead of one per surface
+	elif keep.size() > 0 and keep.size() < src.get_surface_count():
 		out = ArrayMesh.new()
 		for s in keep:
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(s))
 			var mat := src.surface_get_material(s)
 			out.surface_set_material(out.get_surface_count() - 1, mat)
 	_meshes[key] = out
+	return out
+
+
+## The kept surfaces of `src` as ONE surface (the arrays every kept surface has, indices offset), wearing the first kept surface's material.
+static func _one_surface(src: Mesh, keep: Array[int]) -> ArrayMesh:
+	var parts := []
+	for k in keep:
+		parts.append(src.surface_get_arrays(k))
+	var merged := []
+	merged.resize(Mesh.ARRAY_MAX)
+	for a in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+		var all_have := true
+		for p in parts:
+			if p[a] == null or (p[a] as Variant).size() == 0:
+				all_have = false
+		if not all_have and a != Mesh.ARRAY_VERTEX:
+			continue
+		var acc: Variant = (parts[0][a] as Variant).duplicate()
+		for i in range(1, parts.size()):
+			acc.append_array(parts[i][a])
+		merged[a] = acc
+	var idx := PackedInt32Array()
+	var base := 0
+	for p in parts:
+		var v: PackedVector3Array = p[Mesh.ARRAY_VERTEX]
+		var ii: PackedInt32Array = p[Mesh.ARRAY_INDEX] if p[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+		if ii.is_empty():
+			for i in v.size():
+				idx.append(base + i)
+		else:
+			for i in ii.size():
+				idx.append(base + ii[i])
+		base += v.size()
+	merged[Mesh.ARRAY_INDEX] = idx
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, merged)
+	out.surface_set_material(0, src.surface_get_material(keep[0]))
 	return out
