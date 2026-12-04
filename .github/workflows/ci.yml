@@ -16,13 +16,13 @@ concurrency:
 
 jobs:
   godot-tests:
-    name: Godot tests (shard ${{ matrix.shard }} of 7)
+    name: Godot tests (shard ${{ matrix.shard }} of 8)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45                       # 7 shards since wave 134 (with 6, the heaviest shard needed 36 minutes of tests and hit this limit on a slower runner: CI 46598818385); 6 since wave 124 (with 4, shards ran 33-45+ minutes)
+    timeout-minutes: 45                       # 8 shards since wave 137 (with 7 and the new wave 137 tests (437 in all) a shard of 62 tests ran 45 minutes and was cancelled: CI 47291256430); 7 shards since wave 134 (with 6, the heaviest shard needed 36 minutes of tests and hit this limit on a slower runner: CI 46598818385); 6 since wave 124 (with 4, shards ran 33-45+ minutes)
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - name: System packages (virtual display, software Vulkan/GL, audio stubs)
@@ -44,7 +44,7 @@ jobs:
       - name: Bootstrap (download Godot, verify checksum, import project)
         run: godot/tools/bootstrap.sh
       - name: Run this shard of the headless tests
-        run: godot/tools/ci_shard.sh ${{ matrix.shard }} 7
+        run: godot/tools/ci_shard.sh ${{ matrix.shard }} 8
 
   godot-visual:
     name: Screenshot and visual checks

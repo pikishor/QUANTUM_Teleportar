@@ -1250,6 +1250,24 @@ func _lane_allow(i: int, pl: Vector2, f: Vector2, half: float, hw: float) -> flo
 			extra = aq + half + 3.5
 			o = pl + f * extra
 	var ld2 := TrafficField.lead(o.x, o.y, f.x, f.y, half, hw, TrafficBrain.look_for(_spd[i]) + 4.0, TrafficField.NEAR, i, CAR_PAD)
+	# w137 integration (CI round 3): a hull of the lane already LEVEL with the drifted car (its gap < 0: two cars drifted round the hero on either side, the kerb one stopped behind a parked
+	# car) is beside it, not ahead: the lane look read it as "no room at all" and stopped the drifted car for good, and the kerb car could not pass the parked car with it beside it (a
+	# deadlock until the jam breaker, 40-70 s: the street at the spawn stood, tests/test_slice_life.gd "a near car is driving by" failed on CI). The car keeps its drift while that hull is
+	# beside it (it never slides back into it) and looks on from beyond it.
+	var hops := 0
+	while ld2.x < 0.0 and hops < 3:
+		var h := TrafficField.describe_id(ld2.z)
+		if h.is_empty():
+			break
+		hops += 1
+		if absf(_shift_t[i]) < absf(_shift[i]):
+			_shift_t[i] = _shift[i]
+		var bf := Vector2(float(h["fx"]), float(h["fz"]))
+		var e_f := float(h["hl"]) * absf(bf.dot(f)) + float(h["hw"]) * absf(Vector2(-bf.y, bf.x).dot(f))
+		var step := maxf((Vector2(float(h["x"]), float(h["z"])) - o).dot(f) + e_f + half + 0.1, 0.1)
+		o += f * step
+		extra += step
+		ld2 = TrafficField.lead(o.x, o.y, f.x, f.y, half, hw, TrafficBrain.look_for(_spd[i]) + 4.0, TrafficField.NEAR, i, CAR_PAD)
 	if ld2.x == INF:
 		return 99.0
 	return TrafficBrain.safe_speed(ld2.x + extra, ld2.y, BRAKE * 0.7, 0.3, STOP_GAP, HARD_BRAKE)
