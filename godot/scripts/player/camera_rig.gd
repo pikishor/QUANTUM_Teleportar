@@ -758,6 +758,8 @@ static var SHORT_TILT_W135 := OS.get_environment("W135CR_OLD") != "1"
 ## only tests the line from the pivot (5.6 m over a tank) to the lens, so a block, an awning or a low building behind the vehicle that this high line clears could still stand
 ## between the lens and the vehicle. The line from the vehicle's body to the lens is tested too: a building facade on it brings the lens in front of the facade, and the lens tips
 ## down (`_los_tilt`) so the vehicle stays in the lower part of the picture, never under its bottom edge. W138CAM_OLD=1: the wave 137 chase lens.
+## Wave 138 CI round 1: the tilt cancels the thumb's pitch (lens pitch = room + short tilt - below), so it acts only while a facade has pulled the lens in. On an open street
+## it tipped every standing tank's lens ~0.06 rad down and ate the gun sight the thumb laid (test_tankmis_w129 GUN SIGHT drifted 0.033 rad as it settled).
 static var LOS_W138 := OS.get_environment("W138CAM_OLD") != "1"
 var _los_tilt := 0.0
 var los_pulls := 0                      ## frames the sight line pulled the chase lens in (tests)
@@ -773,14 +775,15 @@ func _chase_sightline(cam: Vector3, drv: bool, dt: float, short_tilt: float) -> 
 		_probe.from = tgt
 		_probe.to = cam
 		var hit := get_world_3d().direct_space_state.intersect_ray(_probe)
-		if not hit.is_empty() and _is_facade(hit):
+		var pulled := not hit.is_empty() and _is_facade(hit)
+		if pulled:
 			var d := (hit["position"] as Vector3) - tgt
 			var keep := maxf(d.length() - 0.5, 1.2)
 			cam = tgt + d.normalized() * keep + Vector3(0.0, 0.6, 0.0)
 			los_pulls += 1
 		var to := tgt - cam
 		var flat := Vector2(to.x, to.z).length()
-		if flat > 0.1:
+		if pulled and flat > 0.1:              # CI round 1: only a lens the facade pulled in tips down; on an open street the full chase arm frames the vehicle and the thumb's sight is left alone
 			var below := -atan2(to.y, flat)                           # how far under the horizon the vehicle lies, seen from the lens
 			var half_v := deg_to_rad(camera.fov) * 0.5
 			if camera.keep_aspect == Camera3D.KEEP_WIDTH:              # the phone lens keeps its width: the vertical half angle is the narrower one
