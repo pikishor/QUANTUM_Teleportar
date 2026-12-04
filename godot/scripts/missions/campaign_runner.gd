@@ -1434,7 +1434,7 @@ func _free_a_car(vm: Node) -> void:
 	var far: Vehicle = null
 	var far_d := -1.0
 	for v: Vehicle in list:
-		if v == vm.get("starter") or v.driver_is_player or v.has_meta(&"hold"):
+		if v == vm.get("starter") or v.driver_is_player or v.has_meta(&"hold") or (vm.has_method(&"keeps") and vm.call(&"keeps", v)):     # w138: never his ride or the car he walks to
 			continue
 		var d := v.global_position.distance_to(p)
 		if d > far_d:

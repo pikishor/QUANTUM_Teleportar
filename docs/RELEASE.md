@@ -3,7 +3,7 @@
 For the owner. Everything here is done by you in a store console or a terminal; the repository only holds workflows. **Never paste keystores, passwords, API keys or certificates into chat, issues, commits or files. They go only into GitHub encrypted secrets.** Nothing below is triggered automatically except by a `v*` tag or a manual workflow run.
 
 Quick self-check any time: `godot/tools/release/check_release_ready.sh` (add `--built godot/build/android` after a build).
-Related: `docs/DEPLOY.md` (secret reference), `docs/PRIVACY_POLICY_DRAFT.md`.
+Related: `docs/DEPLOY.md` (secret reference), `docs/PRIVACY_POLICY.md`, `docs/store/` (listing text, data safety and rating answers, store art).
 
 Identity used everywhere: package/bundle id `com.quantumteleportar.app` (cannot change after first publish; edit `godot/export_presets.cfg` before the first upload if you want another), name "Quantum Teleportar".
 
@@ -32,9 +32,12 @@ gh secret set ANDROID_KEY_PASSWORD          # same value as the keystore passwor
 Optional, for automatic upload to the Play internal track: create a service account in Google Cloud, grant it access in Play Console (*Users and permissions*), and store its JSON as `PLAY_SERVICE_ACCOUNT_JSON`.
 
 ## 3. Versioning
-- `versionName` (what users see) comes from the tag: tag `v1.0.0` gives `1.0.0`. Manual runs use `0.1.0-rc.<run>`.
-- `versionCode` (integer, must rise on every Play upload) is the workflow's `github.run_number`; nothing to edit.
-- Keep `godot/export_presets.cfg` `version/name` roughly in step for local builds. iOS: `short_version` = versionName, build number = run number.
+One scheme, in `godot/tools/release/version.sh` (w138):
+- The source of truth is `config/version` in `godot/project.godot` (now `1.0.0`). ABOUT in the game shows it, and all three export presets carry the same number; `version.sh check` and `tests/test_w138_store.gd` fail when they differ.
+- `versionName` (what users see): a tag `v1.0.1` gives `1.0.1`. A build that is not a tag takes the committed version plus a suffix: `1.0.0-dev.<run>` (debug APK), `1.0.0-rc.<run>` (signed manual run). iOS takes the three numbers without a suffix.
+- `versionCode` (integer, must rise on every Play upload) is `10000 + github.run_number`; nothing to edit. The committed presets carry `10000`, so a build made on a desk is older than every CI build. The iOS build number is the same integer.
+- The export scripts write the CI's name and code into the workspace copy of the presets and of `project.godot`, so ABOUT shows what the store shows.
+- To start a new version: `godot/tools/release/version.sh apply 1.1.0`, commit, tag `v1.1.0`.
 - Release: `git tag v1.0.0 && git push origin v1.0.0` (or Actions, Android, Run workflow, tick *release*).
 
 ## 4. Building
@@ -51,7 +54,8 @@ Optional, for automatic upload to the Play internal track: create a service acco
 ## 6. Store listing checklist
 - [ ] App name (30 chars max on Play), short description (80), full description (4000), keywords (Apple, 100)
 - [ ] Category: Games, Action
-- [ ] Privacy policy URL (from `docs/PRIVACY_POLICY_DRAFT.md` after legal review)
+- [ ] Privacy policy URL (host `docs/PRIVACY_POLICY.md`; fill in the publisher details first)
+- [ ] Text: `docs/store/LISTING.md`. Forms: `docs/store/DATA_SAFETY.md`, `docs/store/CONTENT_RATING.md`. Art: `docs/store/art/`
 - [ ] Support email, optional website
 - [ ] Contact details, target audience (adults, not children), "does not contain ads" = yes
 - [ ] Screenshots, icon, feature graphic, optional trailer (sizes below)

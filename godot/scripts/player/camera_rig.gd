@@ -754,6 +754,44 @@ func _exclude_props() -> void:
 static var SHORT_TILT_W135 := OS.get_environment("W135CR_OLD") != "1"
 
 
+## w138-vehicles (score_w137: "the tank and bike chase cameras are blocked in streets", the tank view looked at a building with the tank barely in frame): the spring arm
+## only tests the line from the pivot (5.6 m over a tank) to the lens, so a block, an awning or a low building behind the vehicle that this high line clears could still stand
+## between the lens and the vehicle. The line from the vehicle's body to the lens is tested too: a building facade on it brings the lens in front of the facade, and the lens tips
+## down (`_los_tilt`) so the vehicle stays in the lower part of the picture, never under its bottom edge. W138CAM_OLD=1: the wave 137 chase lens.
+static var LOS_W138 := OS.get_environment("W138CAM_OLD") != "1"
+var _los_tilt := 0.0
+var los_pulls := 0                      ## frames the sight line pulled the chase lens in (tests)
+
+
+func _chase_sightline(cam: Vector3, drv: bool, dt: float, short_tilt: float) -> Vector3:
+	var want_tilt := 0.0
+	if LOS_W138 and drv and veh_view != 2 and is_instance_valid(_follow) and _follow.is_inside_tree() and _follow.get(&"cls") != &"heli" and _follow.get(&"cls") != &"plane":
+		var spec: Variant = _follow.get(&"spec")
+		var hg := float((spec as Dictionary).get("hgt", 1.4)) if spec is Dictionary else 1.4
+		var tgt := _follow.global_position + Vector3(0.0, hg * 0.6, 0.0)
+		_probe.collision_mask = Game.L_WORLD
+		_probe.from = tgt
+		_probe.to = cam
+		var hit := get_world_3d().direct_space_state.intersect_ray(_probe)
+		if not hit.is_empty() and _is_facade(hit):
+			var d := (hit["position"] as Vector3) - tgt
+			var keep := maxf(d.length() - 0.5, 1.2)
+			cam = tgt + d.normalized() * keep + Vector3(0.0, 0.6, 0.0)
+			los_pulls += 1
+		var to := tgt - cam
+		var flat := Vector2(to.x, to.z).length()
+		if flat > 0.1:
+			var below := -atan2(to.y, flat)                           # how far under the horizon the vehicle lies, seen from the lens
+			var half_v := deg_to_rad(camera.fov) * 0.5
+			if camera.keep_aspect == Camera3D.KEEP_WIDTH:              # the phone lens keeps its width: the vertical half angle is the narrower one
+				var vs := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16.0, 9.0)
+				half_v = atan(tan(half_v) * vs.y / maxf(vs.x, 1.0))
+			var room := half_v * 0.55                                 # keep it inside the lower part of the frame (a little under the middle)
+			want_tilt = clampf(below + pitch - short_tilt - room, 0.0, 0.9)
+	_los_tilt = want_tilt if dt <= 0.0 else PlayerUtil.damp(_los_tilt, want_tilt, 6.0, dt)
+	return cam
+
+
 func _short_arm_tilt(drv: bool, height: float) -> float:
 	if not drv or not SHORT_TILT_W135 or _ratio >= 0.999 or veh_view == 2 or height <= 0.05:
 		return 0.0
@@ -1062,6 +1100,7 @@ func _update_view(dt: float) -> void:
 	var cam_pos := _pivot_pos + (aim_basis * Vector3(sin(a), 0.0, cos(a))) * (arm.spring_length * _ratio)
 	cam_pos = _stair_crane(cam_pos, aim_basis * Vector3(sin(a), 0.0, cos(a)), arm.spring_length, drv, dt)     # w136-leftovers: a short arm in a walk-in tower lifts the lens over the head
 	cam_pos = FreedomData.ramp_clear(cam_pos)                    # w137-w136left: the lens never sits inside a stunt ramp (on foot or in the chase view): it rides over the deck
+	cam_pos = _chase_sightline(cam_pos, drv, dt, _short_arm_tilt(drv, height))       # w138: no building between the chase lens and the vehicle
 
 	if not _props_excluded:
 		_exclude_props()
@@ -1109,7 +1148,7 @@ func _update_view(dt: float) -> void:
 	else:
 		_bob_gain = PlayerUtil.damp(_bob_gain, 1.0, 10.0, dt)
 	bob_y *= _bob_gain
-	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x - _short_arm_tilt(drv, height) - _crane_tilt, yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
+	var cam_basis := Basis.from_euler(Vector3(pitch_t + s_rot.x - _short_arm_tilt(drv, height) - _crane_tilt - _los_tilt, yaw_t + s_rot.y, _roll + s_rot.z), EULER_ORDER_YXZ)
 	cam_pos += cam_basis * Vector3(s_off.x, s_off.y + bob_y + _bump, s_off.z + _punch)
 	if _indoor():
 		cam_pos = _keep_out_of_walls(cam_pos)           # a squeeze slide or a shake must never put the camera in a wall or a door frame of a tight room

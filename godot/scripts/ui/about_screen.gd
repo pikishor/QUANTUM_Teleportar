@@ -3,7 +3,7 @@ extends RefCounted
 ## w137: ABOUT (EXTRAS on the title and the pause menu; Hud draws it when `_about_open`): who made the game, what it is built with, the licence notices a shipped build
 ## must carry (the Godot Engine's MIT licence and the notices of the components inside it, read from the engine itself; the CC0 art and sound sources) and the privacy
 ## summary. Pages of wrapped text with PREV / NEXT / BACK (`about_prev`, `about_next`, `about_back`), every button at least TOUCH_MIN high. A PRIVACY POLICY button opens
-## PRIVACY_URL in the browser once the owner has hosted the policy (docs/PRIVACY_POLICY_DRAFT.md); until then the page carries the summary itself.
+## PRIVACY_URL in the browser once the owner has hosted the policy (docs/PRIVACY_POLICY.md); the PRIVACY POLICY page carries the whole text either way (w138).
 
 const PRIVACY_URL := ""               ## the hosted privacy policy (empty until the owner publishes it: the button is not shown then)
 const TOP := 150.0                    ## base px: first text line
@@ -43,6 +43,23 @@ const PAGES := [
 		"MUSIC",
 		"Written for the game. Instruments: FluidR3 GM SoundFont by Frank Wen, MIT licence.",
 	]],
+	["PRIVACY POLICY", [                                                 # w138: the whole policy, every section and the key sentences of docs/PRIVACY_POLICY.md, shortened to fit the phone (tests/test_w138_store.gd holds the two together)
+		"WHAT WE COLLECT",
+		"Nothing. The game does not collect, send, share or sell any personal information. It has no accounts, no adverts, no analytics, no crash reporting and no online features.",
+		"WHAT STAYS ON YOUR DEVICE",
+		"Your progress, settings and graphics options are saved in files on this device. The game never sends them anywhere, and uninstalling the game removes them.",
+		"On Android the game's files are left out of cloud backup. On iPhone and iPad they can be part of your own device backup, which only you control.",
+		"PERMISSIONS",
+		"Vibration only, for the haptic feedback. It shows no prompt and gives access to no data. You can turn it off: OPTIONS, CONTROLS, VIBRATION.",
+		"THIRD PARTIES",
+		"The game contains no third-party advertising, analytics or tracking software. The app store you got the game from has its own privacy policy.",
+		"CHILDREN",
+		"The game is not directed at children under 13. It holds no data from anyone of any age.",
+		"YOUR RIGHTS",
+		"We hold no personal data about you, so there is nothing to access, correct or delete. The contact address for privacy questions is on the game's store page.",
+		"CHANGES",
+		"If a future version collects any data, this policy and this page are updated before that version is released.",
+	]],
 ]
 
 static var page := 0
@@ -54,8 +71,11 @@ static func reset_ui() -> void:
 	page = 0
 
 
+## The version the stores show: `config/version` of project.godot (tools/release/version.sh keeps the export presets on the same number).
+## w138: the setting was never written, and an unset `application/config/version` reads as "" (the engine knows the key), so the page said "VERSION" and no number.
 static func version() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", "1.0"))
+	var v := str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+	return v if v != "" else "1.0.0"
 
 
 ## The raw text of the licence pages: the engine's own licence, then every component built into it (name, copyright holders, licence name).
