@@ -146,6 +146,18 @@ func _bus() -> void:
 	var watch := Vector3(best.x + 6.0, 0.2, best.z + signf(best.z - c) * 1.5)
 	await L.tp(watch, Lib.yaw_to(watch, best - Vector3(dir * 30.0, 0.0, 0.0)))
 	await L.secs(0.5)
+	# the street is the bus's alone: a city event is put to rest and the AI cars standing in the bus's lane go back to the pool. A street race lines its three rivals up
+	# standing on this lane (CityEventActors, held on the grid since w137), and the bus placed below sat inside one of them: the overlap net took the bus out of the ring
+	# before it reached the stop (0.0 s within inf m: CI 47425147596 and 47431352739, also seen on the wave 137 code)
+	var ce: Node = load("res://scripts/world/city_events.gd").get(&"current")
+	if is_instance_valid(ce):
+		ce.set_process(false)
+		ce.call(&"reset")
+	var vm := Game.vehicles as VehicleManager
+	if vm != null:
+		for v: Vehicle in vm.list.duplicate():
+			if v.active and v.ai and not v.driver_is_player and absf(v.global_position.z - line) < 4.0 and absf(v.global_position.x - best.x) < 90.0:
+				vm._release(v)
 	nt.reset()
 	nt.place(0, 0, dir, line, best.x - dir * 45.0, NearTraffic.BUS_KIND, 11.0, 1)
 	await L.secs(1.0)
