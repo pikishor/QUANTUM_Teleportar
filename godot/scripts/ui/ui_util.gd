@@ -141,6 +141,42 @@ static func sprite(kind: StringName) -> Texture2D:
 	return tex
 
 
+## w137 integration (perf, LOW total draws): the small marker sprites side by side in ONE texture. A canvas draw call ends wherever the texture changes, so a minimap or a HUD
+## frame that drew discs, diamonds and rings from three textures paid three draw calls; from the atlas they are one batch. `atlas_region(kind)` is the cell of a kind (an empty
+## Rect2 for a kind that is not in it, &"button"); each cell is the sprite's own pixels with ATLAS_PAD transparent pixels around it, so filtering never bleeds into a neighbour.
+const ATLAS_KINDS: Array[StringName] = [&"disc", &"ring", &"diamond", &"star"]
+const ATLAS_CELL := 64
+const ATLAS_PAD := 2
+static var _atlas: ImageTexture
+
+static func atlas() -> Texture2D:
+	if _atlas == null:
+		var step := ATLAS_CELL + ATLAS_PAD * 2
+		var img := Image.create(step * ATLAS_KINDS.size(), step, false, Image.FORMAT_RGBA8)
+		img.fill(Color(1, 1, 1, 0.0))
+		for i in ATLAS_KINDS.size():
+			var src := sprite(ATLAS_KINDS[i]).get_image()
+			img.blit_rect(src, Rect2i(0, 0, ATLAS_CELL, ATLAS_CELL), Vector2i(i * step + ATLAS_PAD, ATLAS_PAD))
+		_atlas = ImageTexture.create_from_image(img)
+	return _atlas
+
+
+static func atlas_region(kind: StringName) -> Rect2:
+	var i := ATLAS_KINDS.find(kind)
+	if i < 0:
+		return Rect2()
+	return Rect2(i * (ATLAS_CELL + ATLAS_PAD * 2) + ATLAS_PAD, ATLAS_PAD, ATLAS_CELL, ATLAS_CELL)
+
+
+## Draws sprite `kind` into `r` on `ci`: from the atlas when the kind is in it (one batch with the other atlas sprites), else from its own texture.
+static func draw_sprite(ci: CanvasItem, kind: StringName, r: Rect2, col: Color) -> void:
+	var reg := atlas_region(kind)
+	if reg.has_area():
+		ci.draw_texture_rect_region(atlas(), r, reg, col)
+	else:
+		ci.draw_texture_rect(sprite(kind), r, false, col)
+
+
 ## Notch / home-indicator insets (top, bottom) in canvas px, 0 on desktop.
 static func insets_v(vp: Vector2) -> Vector2:
 	_refresh_display()
@@ -160,8 +196,23 @@ static func devanagari_font() -> Font:
 	d.font_names = PackedStringArray(["Noto Sans Devanagari", "Noto Sans Devanagari UI", "Nirmala UI", "Mangal", "Lohit Devanagari", "Kohinoor Devanagari", "Noto Serif Devanagari"])
 	d.font_weight = 600
 	d.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	d.multichannel_signed_distance_field = MSDF
+	d.msdf_size = MSDF_SIZE
+	d.msdf_pixel_range = MSDF_RANGE
 	return d
 
+
+## w137 integration (perf, LOW total draws): the UI faces are multichannel signed distance field fonts. A rasterised font keeps a glyph texture PER SIZE, and a canvas draw
+## call ends wherever the texture changes, so every text size of a HUD frame was a draw call of its own (the staged LOW view: about 6 of its 21 canvas draws). An MSDF font
+## renders each glyph once into one atlas and scales it on the GPU: every size of the frame's text is one batch, and the text stays sharp at every HUD SIZE.
+## The cell matters as much: a glyph on a second atlas page is a texture switch again. With the engine's default cell (48 px glyph + 16 px range) the ASCII set took 3 pages of
+## 512 px and the LOW airfield run went from 22 to 54 canvas draws; 72 px + 8 px puts every ASCII and Spanish glyph on one 1024 px page. The range stays at least twice the
+## widest outline drawn with this face (the 4 px quality notice of AutoQuality). An MSDF glyph costs a few ms to build (about 0.5 s for that set), so font() builds them
+## all when it makes the face (under the boot / loading cover): a word that shows for the first time in play (a weapon list scrolled) never stalls a frame.
+const PREWARM := " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÁÉÍÓÚÑÜáéíóúñü¿¡·×°"
+const MSDF := true
+const MSDF_SIZE := 72
+const MSDF_RANGE := 8
 
 ## Condensed, slightly tracked sans (system condensed faces first, then the engine fallback).
 static func font() -> Font:
@@ -170,12 +221,26 @@ static func font() -> Font:
 		sys.font_names = PackedStringArray(["Roboto Condensed", "sans-serif-condensed", "Bahnschrift", "Arial Narrow", "DIN Condensed", "Oswald", "Inter", "Sans-Serif"])
 		sys.font_weight = 600
 		sys.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		sys.multichannel_signed_distance_field = MSDF                  # w137 integration (perf): see MSDF
+		sys.msdf_size = MSDF_SIZE
+		sys.msdf_pixel_range = MSDF_RANGE
 		sys.fallbacks = [devanagari_font()]
 		var fv := FontVariation.new()
 		fv.base_font = sys
 		fv.spacing_glyph = 1
 		_font = fv
+		if MSDF:
+			_prewarm(sys)
 	return _font
+
+
+## Builds the MSDF glyphs of PREWARM for every face `f` resolved to (see MSDF).
+static func _prewarm(f: SystemFont) -> void:
+	var ts := TextServerManager.get_primary_interface()
+	for rid: RID in f.get_rids():
+		for i in PREWARM.length():
+			var cp := PREWARM.unicode_at(i)
+			ts.font_render_range(rid, Vector2i(MSDF_SIZE, 0), cp, cp + 1)
 
 
 ## Numeric property of an object, or `fallback` when it is missing or not a number (stand-in players, modules still loading).

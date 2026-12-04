@@ -311,6 +311,8 @@ func _actors_per_type() -> void:
 func _followers_and_street() -> void:
 	# street enemies are stored while inside and put back after; an aware hunter at the door follows in
 	Game.heat = 0.0
+	var groups: Array = em.patrol_groups().duplicate()          # w137 integration: no dormant patrol may wake by the door while the street is counted (the teleport put the hero within
+	em.patrol_groups().clear()                                  # PATROL_STREAM_DIST of two outer groups: 6 more alive in about 1 run of 2, so "before == 2" failed at random); put back after
 	em.clear()
 	var d := ig.doors_of(&"weapons", p.global_position)[0]
 	var front: Vector3 = d["pos"]
@@ -343,7 +345,8 @@ func _followers_and_street() -> void:
 		if e.active and not e.dead and e.global_position.distance_to(far_at) < 3.0:
 			restored += 1
 	TestLib.check(restored == 1, "the far street enemy is put back where it stood")
-	TestLib.check(em.alive_count() >= 1 and before == 2, "the street is repopulated after the exit (%d alive: the stored one, survivors that followed out, new reinforcements)" % em.alive_count())
+	TestLib.check(em.alive_count() >= 1 and before == 2, "the street is repopulated after the exit (%d alive: the stored one, survivors that followed out, new reinforcements; %d alive before the entry)" % [em.alive_count(), before])
+	em.patrol_groups().append_array(groups)
 	Game.heat = 0.0
 	em.clear()
 

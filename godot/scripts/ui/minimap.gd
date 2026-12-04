@@ -28,6 +28,7 @@ var route_drawn := false            ## a courier route line was drawn in the las
 var campaign_markers := 0           ## scripted campaign step markers drawn (waypoint, zone, target, escort, destination; also counted in contract_markers) in the last redraw
 
 var city_event_markers := 0         ## city event markers drawn in the last redraw (tests)
+var sprite_textures := 0            ## w137 integration: textures the marker sprites of the last redraw came from (each one is a canvas draw call; the atlas makes it one)
 var gps_drawn := 0                  ## road-following objective line segments drawn in the last redraw (tests)
 var _gps := PackedVector3Array()    ## the cached road route to the objective (MapRoute), rebuilt when the goal or the player moved REFRESH_M
 var _gps_goal := Vector3.INF
@@ -351,10 +352,13 @@ func _draw_body() -> void:
 	for r: Rect2 in cars:
 		draw_rect(r, Color(0.7, 0.75, 0.8, 0.6))
 	_draw_armour(c, inner, s)                                   # plain rectangles, right after the cars' rectangles: one batch with them, no draw call more
+	var sprite_tex := {}
 	for kind: Array in [[&"disc", discs], [&"diamond", diamonds], [&"ring", rings]]:
 		for d: Array in kind[1]:
 			var hs := float(d[1])
-			draw_texture_rect(UiUtil.sprite(kind[0]), Rect2((d[0] as Vector2) - Vector2(hs, hs), Vector2(hs, hs) * 2.0), false, d[2])
+			UiUtil.draw_sprite(self, kind[0], Rect2((d[0] as Vector2) - Vector2(hs, hs), Vector2(hs, hs) * 2.0), d[2])     # w137 integration: all three kinds from ONE atlas texture: one canvas draw, not three
+			sprite_tex[UiUtil.atlas().get_rid() if UiUtil.atlas_region(kind[0]).has_area() else UiUtil.sprite(kind[0]).get_rid()] = true
+	sprite_textures = sprite_tex.size()
 	_draw_pins(c, inner, s)
 	# the player: fixed arrow in the middle
 	var nl := Vector2(Vector2(0, -1).dot(_right), -Vector2(0, -1).dot(_fwd))

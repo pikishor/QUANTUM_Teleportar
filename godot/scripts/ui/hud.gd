@@ -1589,7 +1589,7 @@ func _flush_text() -> void:
 		for k: StringName in kinds.keys():
 			for sp: Array in _sprites:
 				if sp[1] == k:
-					(sp[0] as Control).draw_texture_rect(UiUtil.sprite(k), sp[2], false, sp[3])
+					UiUtil.draw_sprite(sp[0] as Control, k, sp[2], sp[3])        # w137 integration: disc / ring / diamond / star from one atlas texture (one batch)
 		_sprites.clear()
 	for tq: Array in _tex_q:
 		ItemIcons.draw_tex(tq[0] as Control, tq[1], tq[2], tq[3])
