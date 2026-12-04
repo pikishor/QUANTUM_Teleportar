@@ -201,6 +201,10 @@ func _build(level: int) -> void:
 	_buf.fill(0.0)
 	while bodies.size() > _cap:
 		_retire_one(0)
+	# w137 integration: the live bodies take the new tier's point count NOW. _upload writes _npts points of every body each frame, but only _step reshapes them and it does
+	# not run while paused: quality changed in the pause menu with snakes out = "Out of bounds get index 14" every frame (test_soak_quick) and half-written snakes.
+	for b in bodies:
+		_shape(b)
 	_sync_visible()
 
 

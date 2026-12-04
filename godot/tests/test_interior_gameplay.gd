@@ -546,6 +546,9 @@ func _teardown() -> void:
 	vm._stream_t = 1.0e9
 	if city.sites != null:
 		city.sites.set_process(false)
+	var events := main.get_tree().get_first_node_in_group(&"city_events")    # w137 integration: the city event scheduler too (every 25 s; a crate drop = 2 strikers + a marker, +17 nodes, landed
+	if is_instance_valid(events):                                   # in the count 1 run of 4 in the w137 reruns)
+		events.set_process(false)
 	await frames(6)
 	var nodes_before := _counted()
 	var g0 := _node_groups()
@@ -569,6 +572,8 @@ func _teardown() -> void:
 	vm._stream_t = 0.0
 	if city.sites != null:
 		city.sites.set_process(true)
+	if is_instance_valid(events):
+		events.set_process(true)
 	TestLib.check(after - nodes_before <= 12, "repeated enter / exit does not leak nodes (%d -> %d)" % [nodes_before, after])
 	main.queue_free()
 	await frames(5)

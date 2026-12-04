@@ -34,11 +34,20 @@ func _ready() -> void:
 	name = "SnakeDirector"
 	add_to_group(&"snake_director")
 	reload_profile()
+	Game.new_game.connect(_restart_hint_clock)
+
+
+## w137 integration: HINT_DELAY counts play from the start of THIS game. The clock ran on over a whole session, so after RESET PROGRESS + NEW GAME the first hint came (and
+## wrote user://snake_traversal.cfg again) in the first quarter second of the fresh game, before the hero had moved.
+func _restart_hint_clock() -> void:
+	_play_t = 0.0
+	_hint_t = 0.0
 
 
 ## w137-stability: the hints seen of the (current) profile file (RESET PROGRESS shows them again; the demo has its own).
 func reload_profile() -> void:
 	_seen.clear()
+	_restart_hint_clock()
 	var cf := ConfigFile.new()
 	if cf.load(ProfileFiles.path(SnakeMissions.SAVE)) == OK and cf.has_section("hints"):
 		for k in cf.get_section_keys("hints"):
