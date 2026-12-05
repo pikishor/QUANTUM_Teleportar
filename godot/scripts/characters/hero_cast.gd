@@ -10,13 +10,25 @@ extends RefCounted
 ##   push    PHASE SHIELD                                        the open palm pushed out
 ## Sources (no edit of the verb code): Quantum.verb_used and QuantumVerbs.used (signals), and the TELEPORT marker / jump read from Quantum.has_beacon / bits_left every frame.
 ## W128_OLD=1: off (the old still pose).
+## w139-snakes (audit_w137 snakes_spec row 5 / 3.5): THE SNAKE POWERS have gestures too (before, a snake left a body that did not move). The rifle stays in the right hand:
+##   sling   a BLAST species throw, a snake bomb          the left hand swings from the hip, up and out: the snake leaves it
+##   palm    SHIELD, GUARD, DECOY, LASH, NET               the left palm pushed out low: the snake runs down the forearm
+##   summon  TRAP, SWARM, SEEKER, BURROWER, COIL, MEGA     the palm turns down, then sweeps up: the snakes rise from the ground
+##   pull    PULL, GRAB, YANK, DISARM, SLAM                the left hand closes and draws back to the hip (the ENTANGLE pull)
+## Sources: SnakeWar.used (a verb or a bomb committed) and SnakeBlasts.threw (a species left the hand). W139_OLD=1: off.
 
 const TIME := 0.78                    ## the whole gesture (s)
 const WIND := 0.16                    ## wind-up ends
 const HIT := 0.32                     ## release reaches its peak
 const HOLD := 0.48                    ## held until
 const KINDS := {&"blink": &"point", &"teleport": &"point", &"link": &"point", &"arc": &"point", &"superposition": &"spread", &"slip": &"spread",
-	&"entangle": &"pull", &"collapse": &"slam", &"shield": &"push"}
+	&"entangle": &"pull", &"collapse": &"slam", &"shield": &"push",
+	&"snake_throw": &"sling", &"snake_hand": &"palm", &"snake_summon": &"summon", &"snake_grab": &"pull"}
+## w139-snakes: a snake power -> its gesture kind (anything else of the kit: snake_throw)
+const SNAKE_KIND := {&"sv_pull": &"snake_grab", &"sv_grab": &"snake_grab", &"sv_yank": &"snake_grab", &"sv_disarm": &"snake_grab", &"sv_slam": &"snake_grab",
+	&"sv_shield": &"snake_hand", &"sv_guard": &"snake_hand", &"sv_decoy": &"snake_hand", &"sv_lash": &"snake_hand", &"sv_lash_finish": &"snake_hand", &"sv_net": &"snake_hand",
+	&"sv_trap": &"snake_summon", &"sb_swarm": &"snake_summon", &"sb_seeker": &"snake_summon", &"sb_burrow": &"snake_summon", &"sb_coil": &"snake_summon", &"sb_mega": &"snake_summon"}
+static var snake_on := OS.get_environment("W139_OLD") != "1"
 ## per gesture: [left wind, left release, right wind, right release (INF: the right hand keeps the weapon, which never floats free)] shoulder-relative targets (torso frame: x right, y up, z back), [twist wind, twist release, pitch wind, pitch release]
 const POSES := {
 	&"point": [Vector3(0.16, -0.22, -0.16), Vector3(0.06, 0.04, -0.5), Vector3.INF, Vector3.INF, Vector2(0.28, -0.18), Vector2(0.0, -0.04)],
@@ -24,6 +36,9 @@ const POSES := {
 	&"pull": [Vector3(0.04, 0.0, -0.48), Vector3(-0.08, -0.4, 0.06), Vector3.INF, Vector3.INF, Vector2(-0.12, 0.26), Vector2(-0.05, 0.08)],
 	&"slam": [Vector3(0.1, 0.44, -0.12), Vector3(0.14, -0.4, -0.34), Vector3.INF, Vector3.INF, Vector2(0.1, -0.1), Vector2(0.12, -0.3)],
 	&"push": [Vector3(0.12, -0.14, -0.1), Vector3(0.16, 0.06, -0.5), Vector3.INF, Vector3.INF, Vector2(0.18, -0.24), Vector2(-0.04, -0.08)],
+	&"sling": [Vector3(0.22, -0.4, 0.14), Vector3(0.02, 0.16, -0.56), Vector3.INF, Vector3.INF, Vector2(0.34, -0.26), Vector2(0.08, -0.12)],
+	&"palm": [Vector3(0.06, -0.2, -0.12), Vector3(0.28, -0.1, -0.5), Vector3.INF, Vector3.INF, Vector2(0.12, -0.16), Vector2(-0.02, 0.04)],
+	&"summon": [Vector3(0.2, -0.42, -0.32), Vector3(0.18, 0.22, -0.36), Vector3.INF, Vector3.INF, Vector2(0.06, -0.08), Vector2(0.16, -0.06)],
 }
 
 static var on := OS.get_environment("W128_OLD") != "1"
@@ -35,6 +50,8 @@ var weight := 0.0                      ## 0..1 how far the gesture holds the arm
 var phase: StringName = &""            ## &"wind" / &"release" / &"hold" / &"return" / &"" (tests)
 var _q: Node
 var _qv: Node
+var _sw: Node
+var _sb: Node
 var _had_beacon := false
 var _bits := 0.0
 
@@ -51,6 +68,21 @@ func bind(p: Node) -> void:
 	if qv != _qv and qv is Node and (qv as Node).has_signal(&"used"):
 		_qv = qv
 		(qv as Node).connect(&"used", start)
+	if not snake_on:
+		return
+	var sw: Node = SnakeWar.instance if is_instance_valid(SnakeWar.instance) and SnakeWar.instance.get(&"p") == p else null
+	if sw != _sw and sw != null:
+		_sw = sw
+		sw.connect(&"used", start_snake)
+	var sb: Node = SnakeBlasts.instance if is_instance_valid(SnakeBlasts.instance) and SnakeBlasts.instance.get(&"p") == p else null
+	if sb != _sb and sb != null:
+		_sb = sb
+		sb.connect(&"threw", func(_id: StringName) -> void: start(&"snake_throw"))
+
+
+## w139-snakes: the gesture of snake power `id` (SnakeWar.used).
+func start_snake(id: StringName) -> void:
+	start(SNAKE_KIND.get(id, &"snake_throw"))
 
 
 ## Start the gesture of verb `id`.

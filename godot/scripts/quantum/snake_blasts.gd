@@ -33,7 +33,7 @@ const ROWS := {
 	&"sp_frost": {"name": "FROST SNAKE", "short": "FROST", "color": Color(0.55, 0.9, 1.0), "pattern": 2, "thick": 0.085, "len": 3.2, "head": 1.0,
 		"note": "EVERYONE AND EVERY CAR IN THE RING FREEZES FOR FIVE SECONDS",
 		"entry": {"name": "FROST SNAKE", "tag": "FRS", "radius": 6.5, "core": 6.5, "enemy": 25.0, "vehicle": 20.0, "element": &"plasma", "knock": 0.0, "lift": 0.0, "curve": &"flat",
-			"status": {"k": &"freeze", "t": 5.0, "p": 1.0}, "hold": 5.0, "fx": &"bubble", "wave": &"dome", "debris": &"none", "crater": 0.0, "scorch": 0.0, "shake": 0.4, "level": 0, "snd": &"shield_up",
+			"status": {"k": &"freeze", "t": 5.0, "p": 1.0}, "hold": 5.0, "fx": &"bubble", "wave": &"dome", "debris": &"none", "crater": 0.0, "scorch": 0.0, "shake": 0.4, "level": 0, "snd": &"sn_frost_burst",
 			"snake": {"fangs": 5}}},
 	&"sp_shock": {"name": "SHOCK SNAKE", "short": "SHOCK", "color": Color(1.0, 0.86, 0.2), "pattern": 3, "thick": 0.08, "len": 2.4, "head": 1.5,
 		"note": "A STUN BURST  THEN LIGHTNING CHAINS TO THREE FOES",
@@ -55,6 +55,13 @@ const ROWS := {
 		"entry": {"name": "GRAVITY SNAKE", "tag": "GRS", "radius": 8.0, "core": 0.0, "enemy": 110.0, "vehicle": 140.0, "element": &"quantum", "knock": 3.0, "lift": 7.0, "curve": &"quad", "edge": 0.35,
 			"status": {"k": &"pull", "t": 1.4, "p": 9.0}, "hold": 1.4, "fx": &"well", "wave": &"implode", "snd": &"collapse", "shake": 1.0, "level": 1, "snake": {"knots": 5}}},
 }
+
+## w139-snakes (spec 3.8): every species has its own voice (tools/audio/make_snake_voice.py): sn_<voice>_throw as it leaves the hand, sn_<voice>_burst layered on its bang.
+const VOICE := {&"sp_fire": "blaze", &"sp_frost": "frost", &"sp_shock": "shock", &"sp_acid": "acid", &"sp_swarm": "swarm", &"sp_gravity": "gravity"}
+## w139-snakes (spec 3.4 / row 6): the species changes with ONE gesture: a swipe up (next) or down (back) on the BLAST button (TouchControls). The new name pops above the thumb.
+const POP_TIME := 1.1
+
+signal threw(id: StringName)                           ## w139: a snake left the hand (HeroCast plays the sling)
 
 static var instance: SnakeBlasts
 static var _done := false
@@ -81,6 +88,9 @@ var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 var _rq := PhysicsRayQueryParameters3D.new()
 var _puff_t := 0.0
+var swiped := 0                                      ## w139: species changed by a swipe on BLAST (tests)
+var pop_t := 0.0                                      ## w139: > 0 while the new species' name pops above the thumb
+var _swipe_hold := false                              ## w139: the finger that swiped is still down: its release does not throw
 var since_throw := 99.0                               ## seconds since the last throw (TouchControls keeps the context slot SNAKE BLAST for a while after it)
 
 
@@ -151,6 +161,22 @@ func select(id: StringName) -> bool:
 	return true
 
 
+## w139-snakes: the next (dir 1) or the previous (dir -1) species, from a swipe on the BLAST button. The press that swiped never throws; the ring goes away.
+func cycle(dir: int) -> StringName:
+	var i := SPECIES.find(species)
+	var id: StringName = SPECIES[(i + (1 if dir >= 0 else -1) + SPECIES.size()) % SPECIES.size()]
+	species = id
+	swiped += 1
+	pop_t = POP_TIME
+	_swipe_hold = true
+	aiming = false
+	_show_ring(false)
+	Sfx.play(&"ui_tap", -2.0, 1.1 if dir >= 0 else 0.9)
+	Sfx.play(StringName("sn_%s_throw" % VOICE[id]), -10.0)
+	UiSettings.buzz(12)
+	return id
+
+
 func radius_of(id: StringName) -> float:
 	ensure()
 	return float(BlastTable.entry(id).get("radius", 5.0)) * (war.radius_mult() if war != null else 1.0)
@@ -173,12 +199,20 @@ func _physics_process(dt: float) -> void:
 			charges += 1
 			recharge_t = RECHARGE if charges < CHARGES else 0.0
 	since_throw += dt
+	pop_t = maxf(pop_t - dt, 0.0)
 	_step_flying(dt)
 	_step_corrode(dt)
 	var can := not p.is_dead() and p.vehicle == null
 	var has := InputMap.has_action(ACTION)
 	var down := can and has and Input.is_action_pressed(ACTION)
 	var tapped := can and has and not down and Input.is_action_just_pressed(ACTION)      # pressed and let go inside one frame
+	if _swipe_hold:                                                                     # w139: the finger that swiped the species: no ring, no throw on its release
+		if not down:
+			_swipe_hold = false
+		_was = false
+		aiming = false
+		_show_ring(false)
+		return
 	if down:
 		aiming = true
 		aim_pt = target_point()
@@ -244,6 +278,7 @@ func throw(id: StringName = &"", at := Vector3.INF) -> bool:
 	flying.append(f)
 	thrown += 1
 	since_throw = 0.0
+	Sfx.play(StringName("sn_%s_throw" % VOICE[id]), -4.0)                              # w139: the species' own voice (before the snake's hiss: one family, one gap)
 	var sw := war.swarm if war != null else null
 	if sw != null:
 		var r: Dictionary = ROWS[id]
@@ -258,6 +293,7 @@ func throw(id: StringName = &"", at := Vector3.INF) -> bool:
 				b.pos = np
 				return k < 1.0})
 	Sfx.play(&"snw_bomb_throw", -3.0)
+	threw.emit(id)
 	UiSettings.buzz(20)
 	p.camera_rig.kick(0.02)
 	FX.burst(from, color_of(id), 6, 4.0, 0.3, 1.0, 1.0)
@@ -291,6 +327,9 @@ func burst(id: StringName, pos: Vector3) -> Dictionary:
 	by_id[id] = int(by_id.get(id, 0)) + 1
 	var col := color_of(id)
 	var bombs := war.bombs
+	var vb := StringName("sn_%s_burst" % VOICE[id])                                    # w139: the species' voice on its bang (FROST's bang IS its voice now: no shield sound)
+	if StringName(BlastTable.entry(id).get("snd", &"")) != vb:
+		Sfx.play_at(vb, pos, -3.0)
 	war.react.on_blast(id, pos, radius)
 	match id:
 		&"sp_fire":

@@ -64,6 +64,7 @@ var _pounce_t := 0.0
 var _pounce_dir := Vector2.ZERO
 var _pounce_hit := false
 var _pounces := 0
+var _pounce_back := 0.0                       ## w139: seconds left of the hop back after a leap
 var healed := 0.0                            ## mender: total health given to allies (tests)
 
 
@@ -107,6 +108,7 @@ func _on_activate() -> void:
 	_pounce_wind = 0.0
 	_pounce_t = 0.0
 	_pounce_hit = false
+	_pounce_back = 0.0
 	healed = 0.0
 	if shield_node != null:
 		shield_node.visible = shield_hp > 0.0
@@ -379,9 +381,24 @@ func _move_walker(delta: float, ux: float, uz: float, d: float, speed: float) ->
 		_speed = 0.0
 
 
+## w139-damage (score_w138: the pouncer "leapt 17 to 18 m away and survived 12 s at 35 to 52 hp" in 2 of 4 runs): after a leap that hit, it stood ON the hero (0.0-0.05 m,
+## inside his capsule) for good: it walked at him under 5 m and leapt only from over 4 m, so it never left, and no shot reaches a body inside the hero's own. Now every leap
+## ends with a hop back to POUNCE_RING metres, and while the leap cools down it keeps that ring (backs off inside it): always in front of the gun, and far enough for the next leap.
+## W139P_OLD=1: the wave 138 pouncer.
+const POUNCE_BACK := 0.7                      ## seconds of the hop back after a leap
+const POUNCE_RING := 6.0                      ## metres it keeps from the target between leaps (the leap needs over 4)
+static var pounce_fix := OS.get_environment("W139P_OLD") != "1"
+
+
 ## Leap: a 0.5 s crouch (the lock is the direction at its end, a sidestep dodges it), then a fast straight lunge that hurts the player once on contact.
 func _move_pouncer(delta: float, ux: float, uz: float, d: float, speed: float) -> void:
 	_pounce_cd = maxf(0.0, _pounce_cd - delta)
+	if pounce_fix and _pounce_back > 0.0:
+		_pounce_back -= delta
+		_mx = -ux
+		_mz = -uz
+		_speed = speed * 1.8 if d < POUNCE_RING else 0.0
+		return
 	if _pounce_wind > 0.0:
 		_speed = 0.0
 		_pounce_wind -= delta
@@ -405,6 +422,8 @@ func _move_pouncer(delta: float, ux: float, uz: float, d: float, speed: float) -
 		if _pounce_t <= 0.0 or _pounce_hit:
 			_pounce_t = 0.0
 			_pounce_cd = randf_range(2.0, 3.5)
+			if pounce_fix:
+				_pounce_back = POUNCE_BACK
 		return
 	if _pounce_cd <= 0.0 and d > 4.0 and d < 16.0 and los:
 		_pounce_wind = POUNCE_WIND
@@ -412,6 +431,13 @@ func _move_pouncer(delta: float, ux: float, uz: float, d: float, speed: float) -
 	_mx = ux
 	_mz = uz
 	_speed = speed * (0.6 if d < 5.0 else 1.0)
+	if pounce_fix and d < POUNCE_RING:
+		if d < POUNCE_RING - 1.0:
+			_mx = -ux                                            # too close for the next leap: back off to the ring, face still on the hero
+			_mz = -uz
+			_speed = speed * 0.8
+		else:
+			_speed = 0.0
 
 
 ## Support: stays 12-20 m from the target and mends allies within heal_radius (cfg heal_rate hp/s each, not itself). Kill it first.

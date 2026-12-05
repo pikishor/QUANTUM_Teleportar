@@ -17,9 +17,18 @@ const SHADER := preload("res://assets/shaders/snake_tendril.gdshader")
 const TEX_W := 32
 const ROWS := 48
 ## per tier: [max bodies, control points, body rings, sides, head rings]
-const TIERS: Array = [[16, 14, 12, 6, 6], [28, 20, 20, 8, 10], [44, 26, 30, 8, 12]]
+## w139-snakes (spec 3.7): fewer body rings (the track-following spine gives a smoother curve), the head keeps its own dense rings (the jaw and the fins need them):
+## a body is LOW 18 x 6 x 2 = 216 (unchanged), MED 24 x 8 x 2 = 384 (was 480), HIGH 30 x 8 x 2 = 480 (was 672) triangles.
+const TIERS: Array = [[16, 14, 12, 6, 6], [28, 20, 14, 8, 10], [44, 26, 18, 8, 12]]
+## w139-snakes (spec row 1): INSTANCE_CUSTOM.x = row + STRAND_STRIDE * strand (the shader divides by the same number). 16 made free snake 17+ a rope strand on body 1's path.
+const STRAND_STRIDE := 64
+const TRACK_N := 64                               ## w139: samples of the head's path kept per body (follow-the-leader spine)
+const GAITS := {3: &"sidewind", 4: &"concertina", 6: &"rectilinear"}     ## w139: the gait of a species skin (SnakeBlasts pattern); every other snake is serpentine
+const SIDEWIND_ANGLE := 1.13                       ## w139: a SHOCK snake's body lies 65 degrees off its heading
+static var w139 := OS.get_environment("W139_OLD") != "1"                 ## false = the old stick body (the fail-first run of tests/test_snakes_w139_slither.gd)
 const FAR_AABB := AABB(Vector3(-6000.0, -600.0, -6000.0), Vector3(12000.0, 3000.0, 12000.0))
 const FADE := 0.35
+const DRAW_OUT := 0.25                             ## w139: seconds a new snake takes to be drawn out of its portal
 const NEAR_FROM := 1.3                             ## a snake closer than this to the camera is drawn as a thread (thickness x NEAR_MIN) ...
 const NEAR_TO := 4.4                               ## ... and at full thickness from this far: a shield or a guard that passes between the shoulder camera and the hero never becomes a wall
 const NEAR_MIN := 0.1
@@ -75,6 +84,24 @@ class Body extends RefCounted:
 	var dead := false
 	var _gy := 0.0
 	var _gy_t := 0.0
+	var _gy_d := 0.0                            ## w139 checker: metres crawled since the last ground ray
+	# w139-snakes: the spine
+	var gait: StringName = &"serpentine"        ## serpentine / sidewind (SHOCK) / concertina (ACID) / rectilinear (GRAVITY)
+	var mouth := 0.0                            ## 0..1 the jaw (strike, hiss, bite): the shader reads it (texel 5 alpha)
+	var tongue := 0.0                           ## 0..1 the forked tongue flick (texel 6 alpha)
+	var hiss_t := 0.0                           ## > 0: the mouth stays open (an owner sets it: a guard that sees a gun)
+	var odo := 0.0                              ## metres the head has crawled
+	var spd := 0.0                              ## ground speed of the head (m/s, smoothed)
+	var wphase := 0.0                           ## the phase of the body wave (fixed in space while it crawls, a slow sway while it stands)
+	var track := PackedVector3Array()           ## the head's path: a ring of TRACK_N samples
+	var track_i := -1                           ## the newest sample
+	var track_n := 0
+	var tseg := PackedFloat32Array()            ## the length from each sample to the one before it
+	var _tongue_t := 1.5
+	var _tongue_k := -1.0
+	var _last := Vector3.INF
+	var _struck := false
+	var _hiss_at := -1.0
 
 	func kill() -> void:
 		dead = true
@@ -97,6 +124,8 @@ var _buf := PackedFloat32Array()
 var _cap := 16
 var _npts := 14
 var _rq := PhysicsRayQueryParameters3D.new()
+var _env := PackedFloat32Array()                ## w139: the body-wave envelope per point (0 at the head, full at 60 %, half at the tail)
+var last_custom: Array[Color] = []             ## w139: the INSTANCE_CUSTOM written per instance last frame (tests: a headless run cannot read the MultiMesh back)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -192,6 +221,11 @@ func _build(level: int) -> void:
 	_mm.use_custom_data = true
 	_mm.instance_count = _cap
 	_mm.mesh = SnakeTendrilPool._tube_mesh(int(row[2]) + int(row[4]), int(row[3]))
+	_env.resize(_npts)
+	last_custom.resize(_cap)
+	for i in _npts:
+		var v := 1.0 - float(i) / float(_npts - 1)
+		_env[i] = sin(clampf(v / 0.6, 0.0, 1.0) * PI * 0.5) * (1.0 - 0.5 * smoothstep(0.6, 1.0, v))
 	_mat.set_shader_parameter("body_split", float(row[2]) / float(int(row[2]) + int(row[4])))
 	for i in _cap:
 		_mm.set_instance_transform(i, Transform3D.IDENTITY)
@@ -253,12 +287,16 @@ func spawn(shape: StringName, pos: Vector3, opts: Dictionary = {}) -> Body:
 	b.seed = _rng.randf() * 100.0
 	b.phase = float(opts.get("phase", _rng.randf() * TAU))
 	b._gy = pos.y
+	b.gait = opts.get("gait", GAITS.get(b.pattern, &"serpentine"))
+	b._tongue_t = 0.6 + _rng.randf() * 2.0
 	b.pts.resize(_npts)
 	if bodies.size() >= _cap:
 		if not _retire_one(b.prio):
 			return null
 	bodies.append(b)
 	spawned += 1
+	if w139 and shape in [&"crawl", &"rise", &"coil", &"orbit"]:
+		b._hiss_at = 0.05 + _rng.randf() * 0.08          # w139: a snake is drawn out of the suit with a hiss (a beat later: the power's own voice of the same frame keeps its slot)
 	peak = maxi(peak, bodies.size())
 	_shape(b)
 	set_process(true)
@@ -330,8 +368,12 @@ func _update(b: Body, dt: float) -> void:
 	b.age += dt
 	if b.life >= 0.0 and b.age >= b.life:
 		b.dead = true
+		if w139 and b.prio >= 3 and b.life > 0.6:
+			Sfx.play_at(&"sn_unthread", b.pos, -12.0)                              # w139: it unthreads into motes (tail to head: fade_k shortened it from the tail)
 		return
 	b.fade_k = 1.0 if b.life < 0.0 else clampf((b.life - b.age) / FADE, 0.0, 1.0)
+	if w139 and b.shape != &"free":
+		b.fade_k = minf(b.fade_k, clampf(b.age / DRAW_OUT, 0.0, 1.0))          # w139 (spec 3.1): drawn out of the portal (head first, the body follows), never popped in
 	if b.tick.is_valid():
 		var keep: Variant = b.tick.call(b, dt)
 		if keep is bool and not keep:
@@ -339,6 +381,40 @@ func _update(b: Body, dt: float) -> void:
 			return
 	if b.mode == &"hunt":
 		_hunt(b, dt)
+	if w139:
+		_face(b, dt)
+
+
+## w139-snakes: the jaw and the tongue. The mouth follows the strike (set from the lift), a hiss (hiss_t) or the bite of an arrival; the forked tongue flicks every 1 to 3 s
+## while the mouth is shut. The strike plays its snap once.
+func _face(b: Body, dt: float) -> void:
+	if b._last != Vector3.INF:
+		var mv := Vector3(b.pos.x - b._last.x, 0.0, b.pos.z - b._last.z).length()
+		b.spd = lerpf(b.spd, mv / maxf(dt, 0.001), clampf(dt * 8.0, 0.0, 1.0))
+	b._last = b.pos
+	if b._hiss_at >= 0.0 and b.age >= b._hiss_at:
+		b._hiss_at = -1.0
+		Sfx.play_at(&"sn_hiss", b.pos, -9.0, 0.9 + _rng.randf() * 0.25)
+	b.hiss_t -= dt
+	var want := 0.85 if b.hiss_t > 0.0 else 0.0
+	if b.shape == &"crawl" and strike_on:
+		var sk := clampf(b.lift / 0.4, 0.0, 1.0)
+		want = maxf(want, smoothf(0.45, 0.75, sk))
+		if sk > 0.6 and not b._struck:
+			b._struck = true
+			Sfx.play_at(&"sn_strike", b.pos, -8.0)
+	b.mouth = move_toward(b.mouth, want, dt * (9.0 if want > b.mouth else 4.0))
+	if b._tongue_k >= 0.0:
+		b._tongue_k += dt / 0.28
+		b.tongue = sin(minf(b._tongue_k, 1.0) * PI) if b.mouth < 0.2 else 0.0
+		if b._tongue_k >= 1.0:
+			b._tongue_k = -1.0
+			b.tongue = 0.0
+	else:
+		b._tongue_t -= dt
+		if b._tongue_t <= 0.0:
+			b._tongue_t = 1.0 + _rng.randf() * 2.0
+			b._tongue_k = 0.0
 
 
 ## Home on the target at `speed`, hugging the ground; the arrival goes to on_arrive (true = coil round the target for the rest of its life).
@@ -390,10 +466,19 @@ func crawl_to(b: Body, goal: Vector3, dt: float, speed: float) -> float:
 	var step := minf(speed * dt, d)
 	b.pos += Vector3(b.heading.x, 0.0, b.heading.z).normalized() * step
 	b._gy_t -= dt
-	if b._gy_t <= 0.0:
-		b._gy_t = 0.1 + _rng.randf() * 0.05
-		b._gy = ground_y(b.pos, goal.y)
-	b.pos.y = lerpf(b.pos.y, b._gy + b.thick * 1.3, clampf(dt * 14.0, 0.0, 1.0))
+	b._gy_d += step
+	# w139: a ray at most every 0.4 m of crawl, so the track holds the ground. w139 checker: the 0.4 m is counted in METRES, not only in time (on a slow frame the timer let the head
+	# run 0.6 m past a kerb at the old height), and the ray looks up to 0.2 m ahead, so the height the head has is never the ground of more than 0.2 m away.
+	if b._gy_t <= 0.0 or (w139 and b._gy_d >= 0.4 - step):
+		b._gy_t = (clampf(0.4 / maxf(speed, 0.1), 0.033, 0.1) if w139 else 0.1) + _rng.randf() * 0.02
+		b._gy_d = 0.0
+		var ahead := clampf(0.2 - step, 0.0, 0.2) if w139 else 0.0
+		b._gy = ground_y(b.pos + Vector3(b.heading.x, 0.0, b.heading.z) * ahead, goal.y)
+	var gy := b._gy + b.thick * 1.3
+	if w139 and absf(gy - b.pos.y) < 0.35:
+		b.pos.y = gy                                    # w139: a kerb or a step: the head goes over it and the body drapes after it (the track carries the height)
+	else:
+		b.pos.y = lerpf(b.pos.y, gy, clampf(dt * 14.0, 0.0, 1.0))
 	b.lift = lerpf(b.lift, clampf(1.0 - d / 4.0, 0.0, 1.0) * 0.55, clampf(dt * 8.0, 0.0, 1.0))
 	return maxf(d - step, 0.0)
 
@@ -423,6 +508,8 @@ func _shape(b: Body) -> void:
 	if b.pts.size() != n:
 		b.pts.resize(n)
 	match b.shape:
+		&"crawl" when w139:
+			_crawl_spine(b, n, last)
 		&"crawl":
 			var h := b.heading
 			var side := h.cross(Vector3.UP)
@@ -499,6 +586,125 @@ func _shape(b: Body) -> void:
 		pass
 
 
+## w139-snakes (spec 3.3): THE SPINE. Every point of a crawling body sits ON THE HEAD'S OWN PATH (follow-the-leader: a turn travels down the body as an S, a kerb is draped),
+## with a lateral wave in the frame of that path whose phase is fixed in space while the snake crawls (the body slides through its own curves, as a real snake does) and sways slowly
+## when it stands. Envelope: 0 at the head, full at 60 %, half at the tail. No vertical bob. Gaits: SIDEWIND lays the body 65 degrees off the heading and lifts alternate loops;
+## CONCERTINA bunches and stretches; RECTILINEAR has no lateral wave (the shader ripples the radius). The w128 strike (rear, lunge) rides on top.
+func _crawl_spine(b: Body, n: int, last: float) -> void:
+	var l := b.len * b.fade_k
+	var dt := get_process_delta_time() if is_inside_tree() else 0.016
+	var k := TAU / clampf(b.len * 0.55, 0.5, 1.6)
+	_track_push(b, l)
+	var newest: Vector3 = b.track[b.track_i]
+	var od := b.odo + Vector3(b.pos.x - newest.x, 0.0, b.pos.z - newest.z).length()
+	if b.gait == &"concertina":
+		l *= 0.74 + 0.26 * (0.5 + 0.5 * sin(od * 3.0))
+	b.wphase += 2.2 * (1.0 - clampf(b.spd / 0.6, 0.0, 1.0)) * dt * b.rate
+	var amp := b.amp * clampf(l / 1.2, 0.5, 1.2)
+	if b.gait == &"rectilinear":
+		amp = 0.0
+	elif b.gait == &"concertina":
+		amp *= 1.0 + 0.8 * (0.5 - 0.5 * sin(od * 3.0))
+	elif b.spd < 0.6:
+		amp *= 0.35 + 0.65 * clampf(b.spd / 0.6, 0.0, 1.0)
+	var h := b.heading
+	var sk := clampf(b.lift / 0.4, 0.0, 1.0) if strike_on else 0.0
+	var coil := sin(minf(sk / 0.6, 1.0) * PI * 0.5) * (1.0 - smoothf(0.6, 0.85, sk))
+	var lunge := smoothf(0.6, 0.85, sk)
+	var side0 := h.cross(Vector3.UP)
+	side0 = side0.normalized() if side0.length() > 0.1 else Vector3.RIGHT
+	if b.gait == &"sidewind":
+		var axis := Vector3(-h.x, 0.0, -h.z).normalized().rotated(Vector3.UP, SIDEWIND_ANGLE)
+		var sd := axis.cross(Vector3.UP).normalized()
+		for i in n:
+			var u := float(i) / last
+			var s := (1.0 - u) * l
+			var ph := (od - s) * k * 0.8 + b.wphase
+			var lift := maxf(0.0, sin(ph)) * b.thick * 1.6 * smoothf(0.05, 0.3, 1.0 - u)
+			b.pts[i] = b.pos + axis * s + sd * cos(ph) * amp * 0.8 * (1.0 - u) + Vector3(0.0, lift, 0.0)
+		return
+	# walk the head's path back from the head: arc length s -> a point on it, the path's direction and its side there (both change per segment, not per point)
+	var tr := b.track
+	var ts := b.tseg
+	var tn := b.track_n
+	var idx := b.track_i
+	var prev := b.pos
+	var nxt: Vector3 = tr[idx]
+	var seg := prev.distance_to(nxt)
+	var acc := 0.0
+	var used := 1
+	var tang := (nxt - prev) / seg if seg > 0.0001 else -h
+	var sd := Vector3(-tang.z, 0.0, tang.x)
+	var sl := sd.length()
+	sd = sd / sl if sl > 0.05 else side0
+	var ph0 := b.wphase + k * od
+	var inv := 1.0 / last
+	for i in range(n - 1, -1, -1):
+		var s := (1.0 - float(i) * inv) * l
+		while acc + seg < s and used < tn:
+			acc += seg
+			prev = nxt
+			seg = ts[idx]
+			idx = (idx - 1) & (TRACK_N - 1)
+			nxt = tr[idx]
+			used += 1
+			if seg > 0.0001:
+				tang = (nxt - prev) / seg
+				sd = Vector3(-tang.z, 0.0, tang.x)
+				sl = sd.length()
+				sd = sd / sl if sl > 0.05 else side0
+		var pt := prev + tang * (s - acc) + sd * (sin(ph0 - k * s) * amp * _env[i])     # on the segment, or straight on past the oldest sample
+		if b.lift > 0.0:
+			var u := float(i) * inv
+			pt.y += b.lift * smoothstep(0.5, 1.0, u) * l * 0.5
+			if sk > 0.0:
+				var nw := smoothstep(0.5, 1.0, u)
+				pt += -h * (0.42 * coil - 0.22 * lunge) * l * 0.5 * nw + side0 * sin((u - 0.5) * 12.0) * 0.16 * coil * nw * l * 0.6
+		b.pts[i] = pt
+
+
+## w139: a new sample of the head's path when it has moved far enough (no allocation: a ring of TRACK_N).
+func _track_push(b: Body, l: float) -> void:
+	if b.track.size() != TRACK_N:
+		b.track.resize(TRACK_N)
+		b.tseg.resize(TRACK_N)
+	if b.track_n == 0:
+		b.track_i = 0
+		b.track[0] = b.pos
+		b.track_n = 1
+		return
+	var lastp: Vector3 = b.track[b.track_i]
+	if lastp.distance_to(b.pos) >= maxf(0.05, l / float(TRACK_N - 6)):
+		b.odo += Vector3(b.pos.x - lastp.x, 0.0, b.pos.z - lastp.z).length()
+		b.track_i = (b.track_i + 1) % TRACK_N
+		b.track[b.track_i] = b.pos
+		b.tseg[b.track_i] = lastp.distance_to(b.pos)
+		b.track_n = mini(b.track_n + 1, TRACK_N)
+
+
+## w139-snakes: the decode of the shader (row, strand) from INSTANCE_CUSTOM.x. A GDScript mirror for tests; the shader divides by STRAND_STRIDE too.
+static func decode(custom_x: float) -> Vector2i:
+	var rx := int(custom_x + 0.5)
+	var strand := rx / STRAND_STRIDE
+	return Vector2i(rx - strand * STRAND_STRIDE, strand)
+
+
+## w139-snakes: the CPU mirror of the shader's jaw for a vertex of the head at `dt` (0 snout .. 1 back of the head) and ring height `up` (-1 belly .. 1 spine): the vertical move
+## per metre of head radius (negative = down). jaw_gap() is the opening between the upper and the lower jaw at the snout end, in metres.
+static func head_offset(dt: float, up: float, mouth: float) -> float:
+	var inhead := 1.0 - smoothstep(0.85, 1.05, dt)
+	var jaw := clampf((0.9 - dt) / 0.9, 0.0, 1.0) * inhead
+	if up < -0.2:
+		return -mouth * jaw * 1.7
+	if up > 0.2:
+		return mouth * jaw * 0.35
+	return 0.0
+
+
+static func jaw_gap(mouth: float, radius: float, dt := 0.2) -> float:
+	return (head_offset(dt, 0.7, mouth) - head_offset(dt, -0.7, mouth)) * radius * 1.25
+
+
 ## smoothstep helper (GDScript's own `smoothstep` takes (from, to, x)).
 static func smoothf(a: float, b: float, x: float) -> float:
 	return smoothstep(a, b, x)
@@ -522,7 +728,9 @@ func _upload() -> void:
 				dmin = minf(dmin, cp.distance_squared_to(b.pts[i]))
 			near_k = clampf((sqrt(dmin) - NEAR_FROM) / (NEAR_TO - NEAR_FROM), NEAR_MIN, 1.0)
 		_mm.set_instance_color(r, Color(c.r, c.g, c.b, b.head * b.fade_k * lerpf(0.4, 1.0, near_k)))
-		_mm.set_instance_custom_data(r, Color(float(r), b.thick * (0.35 + 0.65 * b.fade_k) * near_k, clampf(b.tension, 0.0, 1.0) + 2.0 * float(b.pattern), maxf(length * (0.4 + 0.6 * b.fade_k), 0.05)))
+		var cu := Color(float(r), b.thick * (0.35 + 0.65 * b.fade_k) * near_k, clampf(b.tension, 0.0, 1.0) + 2.0 * float(b.pattern), maxf(length * (0.4 + 0.6 * b.fade_k), 0.05))
+		_mm.set_instance_custom_data(r, cu)
+		last_custom[r] = cu
 	_img.set_data(TEX_W, ROWS, false, Image.FORMAT_RGBAF, _buf.to_byte_array())
 	_tex.update(_img)
 
@@ -541,5 +749,8 @@ func _write_row(b: Body, row: int) -> float:
 		_buf[k] = p.x
 		_buf[k + 1] = p.y
 		_buf[k + 2] = p.z
-		_buf[k + 3] = 1.0
+		_buf[k + 3] = 0.0
+	_buf[base + 23] = b.mouth                     # w139: texel 5 alpha = MOUTH, 6 = TONGUE, 7 = RIPPLE (see the shader)
+	_buf[base + 27] = b.tongue
+	_buf[base + 31] = 1.0 if b.gait == &"rectilinear" and b.shape == &"crawl" else 0.0
 	return total

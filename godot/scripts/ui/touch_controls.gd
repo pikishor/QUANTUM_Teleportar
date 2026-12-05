@@ -208,6 +208,8 @@ var _was_driving := false
 static var hold_fast_taps := true
 static var _chip_tex: Texture2D
 static var door_air_fix := true               ## w118 critic: false = the old door label (EXIT while flying, where it cannot work)
+var _blast_from := {}               ## w139-snakes: finger index -> where it went down on BLAST (a swipe up / down changes the species)
+const BLAST_SWIPE := 34.0           ## w139-snakes: px (at scale 1) of vertical travel that is a species swipe, not a held aim
 var _press_at := {}                 ## finger index -> [physics frame, process frame] of the press
 var _late := {}                     ## action -> [physics frame, process frame]: releases that wait for the game to see the press
 
@@ -418,6 +420,7 @@ func _forget(id: int) -> void:
 		_stick_id = -1
 	if id == _look_id:
 		_look_id = -1
+	_blast_from.erase(id)
 	if _held.has(id):
 		var act: StringName = (_held[id] as Dictionary)["action"]
 		_held.erase(id)
@@ -597,6 +600,8 @@ func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
 	if b["need"] in AIM_TOGGLE:
 		_aim_tap[id] = [Time.get_ticks_msec(), pos, aim_latched, false]
 	_held[id] = b
+	if b["action"] == &"snake_blast":
+		_blast_from[id] = pos
 	_press_at[id] = [Engine.get_physics_frames(), Engine.get_process_frames()]
 	_late.erase(b["action"])
 	Input.action_press(b["action"])
@@ -621,6 +626,14 @@ func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
 		wheel.sel = wheel.wedge(wheel.centre + (pos - _wheel_from_pos))       # the drag is read from where the thumb went down (the ring may sit beside it: see _open_wheel)
 		if pos.distance_to(_wheel_from_pos) > 24.0 * _scale():
 			_wheel_moved = true
+		return
+	if _blast_from.has(id) and _held.has(id) and is_instance_valid(SnakeBlasts.instance):      # w139-snakes: a swipe on BLAST: up = the next species, down = the one before
+		var from: Vector2 = _blast_from[id]
+		var dv: Vector2 = pos - from
+		if from != Vector2.INF and absf(dv.y) > BLAST_SWIPE * _scale() and absf(dv.y) > absf(dv.x) * 1.2:
+			SnakeBlasts.instance.cycle(1 if dv.y < 0.0 else -1)
+			_blast_from[id] = Vector2.INF                       # one swipe, one species: the next change needs a new swipe
+			_canvas.queue_redraw()
 		return
 	if _aim_tap.has(id) and pos.distance_to((_aim_tap[id] as Array)[1]) > DRAG_TAP * _scale():
 		(_aim_tap[id] as Array)[3] = true               # a look drag from AIM is a hold, not a tap
@@ -671,6 +684,7 @@ func touch_up(id: int, keep_fast := false) -> void:
 		var tapped := not bool(at0[3]) and float(Time.get_ticks_msec() - int(at0[0])) < AIM_TAP * 1000.0
 		aim_latched = tapped and not bool(at0[2]) and Game.is_playing()
 		_canvas.queue_redraw()
+	_blast_from.erase(id)
 	if _held.has(id):
 		var act: StringName = (_held[id] as Dictionary)["action"]
 		var at: Array = _press_at.get(id, [-1, -1])
@@ -1611,6 +1625,9 @@ func _draw_ui_body() -> void:
 				arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * gfr, Color(tint, 0.9)])       # w137-combat: the GADGET cooldown sweep
 		if b["action"] == &"snake_blast":
 			SnakeBlasts.button_arcs(arcs, centre, r, s)               # wave 119 (w119-blasts): the species colour and the recharge arc
+			var sbx := SnakeBlasts.instance
+			if is_instance_valid(sbx) and sbx.pop_t > 0.0:           # w139-snakes: the species a swipe picked pops above the thumb (a row of the one label list: no draw call more)
+				labels.append([centre + Vector2(-r * 1.8, -r - 10.0 * s), String((SnakeBlasts.row(sbx.species) as Dictionary)["name"]), r * 3.6, clampf(sbx.pop_t / 0.3, 0.0, 1.0), int(b["fs"])])
 		if b.get("need", &"") == &"nitro":
 			var nv := Game.player.get("vehicle") as Vehicle if is_instance_valid(Game.player) else null
 			if nv != null:

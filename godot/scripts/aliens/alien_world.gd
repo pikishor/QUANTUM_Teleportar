@@ -739,10 +739,30 @@ var _hurt_log: Array[Vector2] = []            ## (clock s, amount) of the creatu
 var hurt_clipped := 0.0                       ## creature damage the limit took off so far (tests)
 
 
+## w139-damage: the hero's limit lives in Player.damage and covers every source (the strikers, drones and blasts of the city came on top of this one). A creature asks BOTH:
+## the player's limit (in raw damage: an attack with nothing left does not land at all) and this world's own log of creature hits, as in wave 138. The own log is what limits
+## the hits that never reach the hero's hp (he drives: the hull takes 60 %; a shield dome or the snakes absorb it), which the player's limit does not see.
+## W139D_OLD=1: this world's log only, the wave 138 code. W139V_OLD=1: the player's limit only (the first wave 139 code: a leviathan on a driven car was not limited).
+static var own_log_on := OS.get_environment("W139V_OLD") != "1"
+
+
+static func _player_limit() -> bool:
+	return Player.hurt_cap_on
+
+
 ## What creature damage may still land now (HURT_CAP of the hero's health per HURT_WINDOW), INF without the limit.
 func hurt_room() -> float:
 	if not hurt_cap_on:
 		return INF
+	var theirs := INF
+	if _player_limit():
+		var pl := Game.player as Player
+		if pl != null:
+			var k := pl.taken_mult()
+			if k > 0.0:
+				theirs = pl.hurt_room() / k
+		if not own_log_on:
+			return theirs
 	var now := _time                              # the world's own clock (step): every attack happens inside a step
 	var used := 0.0
 	var i := _hurt_log.size() - 1
@@ -752,7 +772,7 @@ func hurt_room() -> float:
 		else:
 			used += _hurt_log[i].y
 		i -= 1
-	return maxf(Upgrades.max_hp() * HURT_CAP - used, 0.0)
+	return minf(maxf(Upgrades.max_hp() * HURT_CAP - used, 0.0), theirs)
 
 
 func hurt_hero(amount: float, from: Vector3, _by: AlienCreature = null) -> bool:
@@ -765,7 +785,7 @@ func hurt_hero(amount: float, from: Vector3, _by: AlienCreature = null) -> bool:
 		amount = room
 		if amount < 0.5:
 			return false
-	if hurt_cap_on:
+	if hurt_cap_on and (own_log_on or not _player_limit()):
 		_hurt_log.append(Vector2(_time, amount))
 	var before: Variant = p.get(&"hp")
 	p.call(&"damage", amount, from)

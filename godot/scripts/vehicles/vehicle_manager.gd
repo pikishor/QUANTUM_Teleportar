@@ -123,7 +123,95 @@ var _approach: Vehicle
 var _approach_frame := -1
 
 
-## The standing car (no driver, not a wreck, under 1.5 m/s) nearest the hero on foot within APPROACH_KEEP, or null (he drives, or none is near). Cached per physics frame.
+## w139-vehicles (score_w138 vehicles: after a helicopter flight raised the heat "the 7th (van) was pooled before the hero reached it. On the 8th (quad), ENTER took a passing
+## vael_patrol while the quad stood 17 m away"). The wave 138 rule kept the NEAREST STANDING car, so the car he walked to lost its keep (a) the moment a police car shoved it
+## (over 1.5 m/s it was no longer "standing"), and (b) whenever another standing car (his starter, his last ride, a kerb car, a stood-down patrol) was nearer to him than it.
+## Now the kept car is the one he AIMS FOR: nearest along his walk / view direction (AIM_BONUS), it stays his target while he keeps coming (APPROACH_STICK, a shoved target is
+## still his target out to APPROACH_LOSE), and a car that is protected anyway (the starter, his ride, a held car) never shadows it. ENTER (reach_query) never offers a moving
+## police car while he aims for a standing car ahead of him, and a moving police car in reach loses to any other car in reach. W139V_OLD=1: the wave 138 rules.
+static var W139 := OS.get_environment("W139V_OLD") != "1"
+const AIM_BONUS := 12.0              ## m taken off the distance of the car straight along the hero's walk / view direction
+const APPROACH_STICK := 6.0          ## m taken off the car that is his target already (no flip-flop between two cars)
+const APPROACH_LOSE := 40.0          ## m: the target is given up beyond this (a shoved car is followed out to here)
+const POLICE_LAST := 100.0           ## m added to a moving police car in reach: it is taken only when no other car is
+var police_refused := 0              ## times reach_query passed over a moving police car because the hero aims for a standing car (tests)
+var _aim: Vehicle
+var _aim_frame := -1
+
+
+## The hero's walk direction (his view direction while he stands), flat.
+func _hero_aim() -> Vector2:
+	var p := Game.player
+	if not is_instance_valid(p):
+		return Vector2.ZERO
+	var vel: Variant = p.get(&"velocity")
+	if vel is Vector3 and Vector2(vel.x, vel.z).length() > 1.0:
+		return Vector2(vel.x, vel.z).normalized()
+	var yaw := float(p.get(&"yaw")) if p.get(&"yaw") != null else 0.0
+	return Vector2(-sin(yaw), -cos(yaw))
+
+
+func _is_police(v: Vehicle) -> bool:
+	return v.patrol or v.cop or VehicleSpecs.is_siren(v.kind)
+
+
+## w139: the driverless car the hero on foot aims for, or null. `was`: the target of the last frame (it sticks, and it may have been shoved). `skip_kept`: pass over the cars
+## no slot hunt takes anyway (the hunts' keep must fall on a car that needs it).
+func _pick_target(was: Vehicle, skip_kept: bool) -> Vehicle:
+	var p := Game.player
+	if not is_instance_valid(p) or is_instance_valid(driven) or p.get(&"vehicle") != null:
+		return null
+	var ppos := _player_pos()
+	if not ppos.is_finite():
+		return null
+	var aim := _hero_aim()
+	var best: Vehicle = null
+	var bs := INF
+	for v in list:
+		if not v.active or v.dead or v.wreck or v.sunk or v.driver_is_player or v.ai or v.chasing or v.path_road >= 0:
+			continue
+		var stick := v == was
+		if not stick and absf(v.speed) > 1.5:
+			continue
+		if skip_kept and (v == starter or v.has_meta(&"hold") or is_ride(v) or outside_cap(v)):
+			continue
+		var d := _dist(v, ppos)
+		if d >= (APPROACH_LOSE if stick else APPROACH_KEEP):
+			continue
+		var to := Vector2(v.global_position.x - ppos.x, v.global_position.z - ppos.z)
+		var s := d - (APPROACH_STICK if stick else 0.0)
+		if d > 0.5:
+			s -= AIM_BONUS * clampf(to.normalized().dot(aim), 0.0, 1.0)
+		if s < bs:
+			bs = s
+			best = v
+	return best
+
+
+## The car the hero on foot aims for, protected or not (ENTER's police rule), or null. Cached per physics frame.
+func aim_car() -> Vehicle:
+	if not W139:
+		return null
+	var fr := Engine.get_physics_frames()
+	if fr != _aim_frame:
+		_aim_frame = fr
+		_aim = _pick_target(_aim if is_instance_valid(_aim) and list.has(_aim) else null, false)
+	return _aim if is_instance_valid(_aim) else null
+
+
+## w139 (checker): true when the car he aims for lies AHEAD of him (within 60 degrees of his walk / view direction). A car that merely stands behind or beside him (his starter
+## at the kerb) does not switch the hijack of a moving police car off.
+func _aims_ahead() -> bool:
+	var a := aim_car()
+	if a == null:
+		return false
+	var ppos := _player_pos()
+	var to := Vector2(a.global_position.x - ppos.x, a.global_position.z - ppos.z)
+	return to.length() < 0.5 or to.normalized().dot(_hero_aim()) >= 0.5
+
+
+## The car the hero on foot is walking up to (w139: the one he aims for, see above; w138: the standing car nearest him within APPROACH_KEEP), or null (he drives, or none is
+## near). Cached per physics frame.
 func approach_car() -> Vehicle:
 	if not W138:
 		return null
@@ -131,6 +219,9 @@ func approach_car() -> Vehicle:
 	if fr == _approach_frame:
 		return _approach if is_instance_valid(_approach) else null
 	_approach_frame = fr
+	if W139:
+		_approach = _pick_target(_approach if is_instance_valid(_approach) and list.has(_approach) else null, true)
+		return _approach
 	_approach = null
 	var p := Game.player
 	if not is_instance_valid(p) or is_instance_valid(driven) or p.get(&"vehicle") != null:
@@ -291,7 +382,11 @@ func reach_query(pos: Vector3) -> Dictionary:
 		if dy >= 2.0 and c.craft == null:
 			reach_blocked = true
 			continue
-		var score := minf(edge, flat - 2.0)
+		var police_run := W139 and _is_police(c) and (c.chasing or c.ai or c.path_road >= 0) and absf(c.speed) > 1.5
+		if police_run and _aims_ahead():
+			police_refused += 1                      # w139: he aims for a standing car: the police car that drives through his reach is not his ENTER
+			continue
+		var score := minf(edge, flat - 2.0) + (POLICE_LAST if police_run else 0.0)
 		var own := c == ride or c == starter or c.garage_car
 		if own or (ArmourSites.pick_on and (c.has_meta(&"called") or c.has_meta(&"fixed") or c.has_meta(&"spawned") or c.has_meta(&"mission_ride"))):
 			score -= OWN_BONUS
@@ -1023,6 +1118,8 @@ func _physics_process_body(delta: float) -> void:
 	if is_instance_valid(Game.camera):
 		_key_yaw = lerp_angle(_key_yaw, Game.camera.global_rotation.y, 1.0 - exp(-3.0 * delta))
 		VehicleVisual.aim_key(_key_yaw)
+	if W139:
+		approach_car()                           # w139: the hero's target is followed every tick (it sticks: a car a police ram shoved is still the one he walks to)
 	var i := 0
 	while i < list.size():
 		var v := list[i]

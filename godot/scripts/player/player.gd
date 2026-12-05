@@ -53,6 +53,8 @@ var max_energy := 100.0
 var hp := 100.0:
 	set(v):
 		hp = clampf(v, 0.0, max_hp)
+		if hp >= max_hp:
+			_hurt_log.clear()                   # w139-damage: a hero back at full health (a rest, a refill, a checkpoint) has his whole damage limit again
 var energy := 100.0:
 	set(v):
 		energy = clampf(v, 0.0, max_energy)
@@ -283,6 +285,7 @@ func reset() -> void:
 	snake.reset()
 	_set_vehicle(null)
 	_dead = false
+	_hurt_log.clear()                                           # a fresh life starts with the whole damage limit
 	max_hp = Upgrades.max_hp()                                  # the HEALTH upgrade (scripts/progress/upgrades.gd)
 	hp = max_hp
 	energy = max_energy
@@ -498,6 +501,55 @@ const VEHICLE_HURT_GAP := 0.12          ## seconds between two hull-hit reaction
 var _vehicle_hurt_t := -10.0
 
 
+## w139-damage: ONE limit on every hit the hero takes (docs/sprint/score_w138.md: "monster damage is fair" NOT FIXED). Whatever deals it (a creature, a roster boss or its minions, a
+## city striker's bolt or grenade, a kamikaze drone, a blast, a hazard, traffic, a train, a set piece, a crash), the hero loses at most HURT_CAP of his normal health
+## (Upgrades.max_hp, never an inflated test value) per HURT_WINDOW seconds of GAME time, after every multiplier (difficulty, armour, cover). A hit over what is left is cut; a hit
+## with nothing left does not land (no hp, no flinch). A hit of HURT_EXECUTE times the normal health or more is a deliberate death (a script, a test's killing blow) and is not
+## limited: no attack in the game comes near it (the biggest blast deals 150 hp to the hero). The wave 138 limit sat in AlienWorld.hurt_hero only, so the city's strikers,
+## kamikaze drones and blasts landed on top of a creature's capped 40 hp. W139D_OLD=1: the wave 138 code.
+const HURT_WINDOW := 2.0
+const HURT_CAP := 0.4
+const HURT_EXECUTE := 3.0
+static var hurt_cap_on := OS.get_environment("W139D_OLD") != "1"
+var hurt_clock := 0.0                         ## game seconds the hero has been in play (the limit's clock: it stops with a pause, a menu, a death)
+var hurt_clipped := 0.0                       ## hp the limit took off so far (tests)
+var _hurt_log: Array[Vector2] = []            ## (hurt_clock, hp lost) of the hits in the last HURT_WINDOW seconds
+
+
+## Every factor between a raw hit and the hp it costs (difficulty and chapter, the ARMOUR upgrade, the hero power, cover).
+func taken_mult() -> float:
+	return Difficulty.damage_taken(Difficulty.story_chapter()) * Upgrades.damage_taken() * HeroPower.f("taken") * (cover.damage_mult() if cover != null else 1.0)
+
+
+## The hp a hit may still take now (HURT_CAP of the normal health per HURT_WINDOW), INF without the limit.
+func hurt_room() -> float:
+	if not hurt_cap_on:
+		return INF
+	var used := 0.0
+	var i := _hurt_log.size() - 1
+	while i >= 0:
+		if hurt_clock - _hurt_log[i].x > HURT_WINDOW:
+			_hurt_log.remove_at(i)
+		else:
+			used += _hurt_log[i].y
+		i -= 1
+	return maxf(Upgrades.max_hp() * HURT_CAP - used, 0.0)
+
+
+## The hp a raw hit (`amount`, costing `loss` hp after the multipliers) takes under the limit, and logs it; -1 when nothing lands.
+func _limit(amount: float, loss: float) -> float:
+	if not hurt_cap_on or amount >= Upgrades.max_hp() * HURT_EXECUTE:
+		return loss
+	var room := hurt_room()
+	if loss > room:
+		hurt_clipped += loss - room
+		loss = room
+		if loss < 0.5:
+			return -1.0
+	_hurt_log.append(Vector2(hurt_clock, loss))
+	return loss
+
+
 ## damage(amount, from_pos): hp loss with 1.5 s spawn invulnerability, a 5 s regeneration pause and a camera / audio reaction.
 ## While driving the hit goes to the vehicle at 60 %. Reaching zero calls Game.die() exactly once.
 func damage(amount: float, from_pos := Vector3.ZERO) -> void:
@@ -524,7 +576,13 @@ func damage(amount: float, from_pos := Vector3.ZERO) -> void:
 	if SnakeWar.absorb(amount, from_pos):                                  # the snakes of SNAKE SHIELD took it
 		last_hurt_from = from_pos
 		return
-	hp -= amount * Difficulty.damage_taken(Difficulty.story_chapter()) * Upgrades.damage_taken() * HeroPower.f("taken") * (cover.damage_mult() if cover != null else 1.0)
+	var mult := taken_mult()
+	var loss := _limit(amount, amount * mult)
+	if loss < 0.0:
+		return
+	if mult > 0.0:
+		amount = minf(amount, loss / mult)                 # the reactions (flinch, shake, the hurt signal) follow what landed
+	hp -= loss
 	since_hurt = 0.0
 	last_hurt_time = PlayerUtil.now()
 	last_hurt_from = from_pos
@@ -543,7 +601,13 @@ func damage(amount: float, from_pos := Vector3.ZERO) -> void:
 func hurt_driver(amount: float, from_pos := Vector3.ZERO) -> void:
 	if amount <= 0.0 or invuln > 0.0 or _dead or not Game.is_playing() or TestMode.god:
 		return
-	hp -= amount * Difficulty.damage_taken(Difficulty.story_chapter()) * HeroPower.f("taken")
+	var mult := Difficulty.damage_taken(Difficulty.story_chapter()) * HeroPower.f("taken")
+	var loss := _limit(amount, amount * mult)
+	if loss < 0.0:
+		return
+	if mult > 0.0:
+		amount = minf(amount, loss / mult)
+	hp -= loss
 	since_hurt = 0.0
 	last_hurt_time = PlayerUtil.now()
 	last_hurt_from = from_pos
@@ -650,6 +714,7 @@ func _physics_process_body(delta: float) -> void:
 
 
 func _tick(dt: float) -> void:
+	hurt_clock += dt
 	invuln = maxf(0.0, invuln - dt)
 	since_hurt += dt
 	if hp < max_hp and since_hurt > REGEN_DELAY / HeroPower.f("regen") and not _dead:
@@ -672,8 +737,10 @@ func _tick(dt: float) -> void:
 		return
 	if global_position.y < VOID_Y:                      # fell out of the world: back to the spawn
 		var keep := hp
+		var kept_log := _hurt_log.duplicate()
 		reset()
 		hp = keep
+		_hurt_log = kept_log                                # falling out of the world does not refill the damage limit
 		invuln = SPAWN_INVULNERABILITY
 
 

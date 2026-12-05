@@ -52,6 +52,18 @@ var touchdown := ""
 var _was_air := false
 var done_t := -1.0                       ## w131-critic: the time the last ring / gate was passed (-1: not yet); the strip shows it and the clock stops
 var best_course := {}                    ## w131-critic: run kind -> best course time this session
+## w139-snakes (audit_w137 snakes_spec row 7 / 3.6): THE SNAKE GATES. Each gate of the snake course is a coiled QUANTUM SNAKE biting its own tail (a body of the one SnakeSwarm draw: no
+## draw call more), turning slowly; the NEXT gate opens its jaw and glows, a passed gate closes and dims. When the next gate is off the screen an edge arrow points at it. A finished run
+## shows its medal against the par.
+const SNAKE_PAR := 30.0
+const SNAKE_MEDALS: Array = [[22.0, "GOLD"], [30.0, "SILVER"], [45.0, "BRONZE"]]
+const GATE_COL := Color(0.72, 0.38, 1.0)
+static var gates_on := OS.get_environment("W139_OLD") != "1"
+var gate_snakes: Array = []              ## w139: SnakeSwarm.Body per gate while the snake course runs
+var arrow_shown := false                 ## w139: the edge arrow to the next gate is up (tests)
+var arrow_pos := Vector2.ZERO
+var _arrow: Control
+var _gate_spin := 0.0
 var _lap_started := false
 # range
 var range_shots0 := 0
@@ -705,7 +717,8 @@ func start_run(kind: StringName, what: StringName) -> String:
 			_put_hero(D.SNAKE_START, -PI * 0.5)
 			_quiet = &"snake"
 			run = &"snake"
-			return "SNAKE COURSE  GO THROUGH THE GATES"
+			_gate_snakes_spawn()
+			return "SNAKE COURSE  GO THROUGH THE GATES  PAR %.0f S" % SNAKE_PAR if gates_on else "SNAKE COURSE  GO THROUGH THE GATES"
 	if v == null:
 		return "COULD NOT START"
 	run_vehicle = v
@@ -732,6 +745,7 @@ func _end_run(back: bool, keep := false) -> void:
 	var was := run
 	run = &""
 	_marker_hide()
+	_gate_snakes_clear()
 	if _air_car != null:
 		_set_lift(_air_car, 0.0)
 	_air_car = null
@@ -764,6 +778,7 @@ func _tick_run(delta: float, hp: Vector3) -> void:
 			return
 		&"snake":
 			_tick_gates(D.snake_gates(), hp, 2.0)
+			_gate_snakes_tick(delta, hp)
 			if _flat(hp, D.world(D.SNAKE_START)) > 420.0:
 				_end_run(false)
 			return
@@ -818,6 +833,145 @@ func _tick_gates(list: Array[Vector4], at: Vector3, slack: float) -> void:
 			best_course[run] = minf(float(best_course.get(run, INF)), done_t)
 		Sfx.play(&"pickup", -4.0, 1.3)
 		Game.say("%s %d / %d%s" % ["GATE" if run == &"snake" else "RING", next_i, list.size(), ("  %.1f S" % run_t) if next_i == list.size() else ""], 1.2)
+
+
+## w139-snakes: the medal of a course time against the par.
+static func medal_for(t: float) -> String:
+	for m: Array in SNAKE_MEDALS:
+		if t <= float(m[0]):
+			return String(m[1])
+	return "NO MEDAL"
+
+
+func _gate_centre(g: Vector4) -> Vector3:
+	return Vector3(D.CENTRE.x + g.x, D.DECK_Y + g.z, D.CENTRE.y + g.y)
+
+
+## w139: one coiled snake per gate (a free body of the hero's SnakeSwarm: the gate's ring of points is written here every frame).
+func _gate_snakes_spawn() -> void:
+	_gate_snakes_clear()
+	if not gates_on:
+		return
+	var sw := SnakeSwarm.get_swarm()
+	if sw == null:
+		return
+	var list: Array[Vector4] = D.snake_gates()
+	for i in list.size():
+		var g := list[i]
+		var b := sw.spawn(&"free", _gate_centre(g), {"color": GATE_COL, "thick": 0.42, "len": TAU * g.w * 0.93, "head": 1.0, "life": -1.0, "prio": 4, "stick": true,
+			"pattern": 0, "user": {"gate": i}})
+		if b == null:
+			continue
+		gate_snakes.append(b)
+		_gate_ring(b, i, 0.0)
+
+
+func _gate_snakes_clear() -> void:
+	for b: SnakeSwarm.Body in gate_snakes:
+		b.kill()
+	gate_snakes.clear()
+	arrow_shown = false
+	if _arrow != null and is_instance_valid(_arrow):
+		_arrow.visible = false
+
+
+## The ring of gate i: a circle across the course (it faces the way to the next gate) biting its own tail; it turns slowly and its head leans toward the hero as he nears.
+func _gate_ring(b: SnakeSwarm.Body, i: int, _dt: float) -> void:
+	var list: Array[Vector4] = D.snake_gates()
+	var g := list[i]
+	var c := _gate_centre(g)
+	var nx := list[mini(i + 1, list.size() - 1)]
+	var pv := list[maxi(i - 1, 0)]
+	var f := Vector3(nx.x - pv.x, 0.0, nx.y - pv.y)
+	f = f.normalized() if f.length() > 0.1 else Vector3.RIGHT
+	var right := f.cross(Vector3.UP).normalized()
+	var sw := SnakeSwarm.current
+	var n := sw.points_per_body() if sw != null else 14
+	if b.pts.size() != n:
+		b.pts.resize(n)
+	var last := float(n - 1)
+	var spin := _gate_spin * (1.0 if i % 2 == 0 else -1.0) + float(i) * 1.1
+	var hp := Game.player.global_position if is_instance_valid(Game.player) else Vector3.INF
+	var lean := Vector3.ZERO
+	if hp != Vector3.INF and hp.distance_to(c) < 40.0:
+		lean = (hp - c).normalized() * 0.9 * (1.0 - hp.distance_to(c) / 40.0)
+	for k in n:
+		var u := float(k) / last
+		var a := spin + u * TAU * 0.93
+		var pt := c + (right * cos(a) + Vector3.UP * sin(a)) * g.w
+		pt += lean * smoothstep(0.8, 1.0, u)
+		b.pts[k] = pt
+	b.pos = b.pts[n - 1]
+	b.heading = (b.pts[n - 1] - b.pts[n - 2]).normalized()
+
+
+func _gate_snakes_tick(dt: float, hp: Vector3) -> void:
+	if gate_snakes.is_empty():
+		return
+	_gate_spin += dt * 0.22
+	for b: SnakeSwarm.Body in gate_snakes:
+		var i := int(b.user.get("gate", 0))
+		_gate_ring(b, i, dt)
+		if i == next_i:
+			b.color = GATE_COL.lerp(Color.WHITE, 0.25 + 0.15 * sin(run_t * 6.0))       # the NEXT gate: open jaw, bright, pulsing
+			b.hiss_t = 0.3
+			b.head = 1.25
+		elif i < next_i:
+			b.color = GATE_COL * 0.22                                                     # passed: shut and dim
+			b.hiss_t = 0.0
+			b.head = 1.0
+		else:
+			b.color = GATE_COL * 0.6
+			b.hiss_t = 0.0
+			b.head = 1.0
+	_gate_arrow_tick(hp)
+
+
+## The edge arrow: when the next gate is behind the camera or off the frame, a chip at the screen edge points at it (one small Control, only while the snake course runs).
+func _gate_arrow_tick(_hp: Vector3) -> void:
+	var list: Array[Vector4] = D.snake_gates()
+	var cam := get_viewport().get_camera_3d()
+	if next_i >= list.size() or cam == null:
+		arrow_shown = false
+	else:
+		var c := _gate_centre(list[next_i])
+		var vr := get_viewport().get_visible_rect()
+		var behind := cam.is_position_behind(c)
+		var sp := cam.unproject_position(c)
+		var inside := not behind and vr.grow(-vr.size.y * 0.06).has_point(sp)
+		arrow_shown = not inside
+		if arrow_shown:
+			var mid := vr.size * 0.5
+			var d := (sp - mid)
+			if behind:
+				d = -d
+			if d.length() < 1.0:
+				d = Vector2(0.0, 1.0)
+			var half := mid - Vector2(52.0, 52.0)
+			var k := minf(absf(half.x / d.x) if absf(d.x) > 0.001 else INF, absf(half.y / d.y) if absf(d.y) > 0.001 else INF)
+			arrow_pos = mid + d * k
+	if arrow_shown and (_arrow == null or not is_instance_valid(_arrow)) and _layer != null:
+		_arrow = Control.new()
+		_arrow.name = "GateArrow"
+		_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_arrow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_arrow.draw.connect(_draw_arrow)
+		_layer.add_child(_arrow)
+	if _arrow != null and is_instance_valid(_arrow):
+		_arrow.visible = arrow_shown
+		if arrow_shown:
+			_arrow.queue_redraw()
+
+
+func _draw_arrow() -> void:
+	var mid := _arrow.get_viewport_rect().size * 0.5
+	var d := (arrow_pos - mid).normalized()
+	var s := _s()
+	var tip := arrow_pos + d * 22.0 * s
+	var side := Vector2(-d.y, d.x) * 16.0 * s
+	var back := arrow_pos - d * 8.0 * s
+	_arrow.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color(GATE_COL.lerp(Color.WHITE, 0.3), 0.95))
+	_arrow.draw_string(ThemeDB.fallback_font, arrow_pos - d * 34.0 * s - Vector2(40.0 * s, -6.0 * s), "GATE %d" % (next_i + 1), HORIZONTAL_ALIGNMENT_CENTER, 80.0 * s, int(15.0 * s), Color(1, 1, 1, 0.95))
 
 
 func _tick_track(v: Vehicle, delta: float) -> void:
@@ -1349,7 +1503,11 @@ func run_text() -> String:
 			return "AIR COURSE   RINGS %d / %d   %.1f S\n%s" % [next_i, 10, run_t, touchdown if landed else "THEN LAND ON THE STRIP OR THE PAD"]
 		&"snake":
 			if done_t >= 0.0:
+				if gates_on:
+					return "SNAKE COURSE  DONE %.1f S  %s  PAR %.0f S\nBEST %.1f S  ALL %d GATES  TAP END" % [done_t, medal_for(done_t), SNAKE_PAR, float(best_course.get(run, done_t)), D.snake_gates().size()]
 				return "SNAKE COURSE  DONE %.1f S  BEST %.1f S\nALL %d GATES  TAP END" % [done_t, float(best_course.get(run, done_t)), D.snake_gates().size()]
+			if gates_on:
+				return "SNAKE COURSE   %.1f S   PAR %.0f S\nGATES %d / %d" % [run_t, SNAKE_PAR, next_i, D.snake_gates().size()]
 			return "SNAKE COURSE   %.1f S\nGATES %d / %d" % [run_t, next_i, D.snake_gates().size()]
 	return ""
 
