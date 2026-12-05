@@ -177,6 +177,16 @@ func _foes() -> void:
 		var high := 0.0
 		var t := 0.0
 		var shot_taken := false
+		# w139-damage: the hero's loss in any 2 s of GAME time (Player.hurt_clock), read every physics frame. The pass counter `t` below is not a clock: a pass is an aim
+		# (up to 4 x 2 frames) and 0.15 s, and with slow frames (lavapipe) up to 8 physics steps run per frame, so one of its "2 s" was about 10 game seconds in wave 138.
+		var drops: Array[Vector2] = []
+		var st := {"last": L.p.hp}
+		var watch := func() -> void:
+			if L.p.hp < float(st["last"]) - 0.001:
+				drops.append(Vector2(L.p.hurt_clock, float(st["last"]) - L.p.hp))
+			st["last"] = L.p.hp
+		L.host.get_tree().physics_frame.connect(watch)
+		var g0 := L.p.hurt_clock
 		L.fg.press(6, &"fire")
 		while t < fsec and _alive(foe):
 			await aim(_center(foe))
@@ -197,11 +207,20 @@ func _foes() -> void:
 				await shot("foe_" + sid.replace(":", "_"))
 				L.fg.press(6, &"fire")
 		L.fg.up(6)
+		L.host.get_tree().physics_frame.disconnect(watch)
+		var worst := 0.0
+		for i in drops.size():
+			var sum := 0.0
+			for j in range(i, drops.size()):
+				if drops[j].x - drops[i].x > Player.HURT_WINDOW:
+					break
+				sum += drops[j].y
+			worst = maxf(worst, sum)
 		var dead := not _alive(foe)
 		stats["dropped" if dead else "alive"] += 1
 		var hpn := float(foe.get(&"hp")) if is_instance_valid(foe) else 0.0
 		note("mem %.0f MB static, %d nodes" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
-		note("foe %-22s %s in %4.1f s (hp %.0f -> %.0f), hero lost %5.0f hp, foe moved %4.1f m, under ground %.2f, above %.1f" % [sid, "DROPPED" if dead else "ALIVE  ", t, hp0, hpn, 100000.0 - L.p.hp, moved, under, high])
+		note("foe %-22s %s in %4.1f s (hp %.0f -> %.0f), hero lost %5.0f hp (worst %3.0f in 2 game s, %.1f game s), foe moved %4.1f m, under ground %.2f, above %.1f" % [sid, "DROPPED" if dead else "ALIVE  ", t, hp0, hpn, 100000.0 - L.p.hp, worst, L.p.hurt_clock - g0, moved, under, high])
 		TestMode.god = true
 		L.p.hp = L.p.max_hp
 	note("foes: %s" % str(stats))

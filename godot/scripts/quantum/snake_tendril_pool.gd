@@ -274,7 +274,7 @@ func _upload() -> void:
 			_buf[base + 19] = t._ref.z
 			for s in strands:
 				_mm.set_instance_color(k, Color(c.r, c.g, c.b, t.head_scale))
-				_mm.set_instance_custom_data(k, Color(float(r + 16 * (s + 1)), t.thickness * SnakeTendril.BRAID_STRAND, ten, vis))
+				_mm.set_instance_custom_data(k, Color(float(r + SnakeSwarm.STRAND_STRIDE * (s + 1)), t.thickness * SnakeTendril.BRAID_STRAND, ten, vis))
 				k += 1
 		else:
 			_mm.set_instance_color(k, Color(c.r, c.g, c.b, t.head_scale))
@@ -324,4 +324,13 @@ func _write_row(t: SnakeTendril, row: int) -> void:
 		_buf[k] = p.x
 		_buf[k + 1] = p.y
 		_buf[k + 2] = p.z
-		_buf[k + 3] = 1.0
+		_buf[k + 3] = 0.0
+	# w139-snakes: the bite: the jaw is open while the head flies at the anchor and snaps shut on it (texel 5 alpha = MOUTH, 6 = TONGUE, 7 = RIPPLE; see the shader)
+	var mouth := 0.0
+	if t.state == SnakeTendril.State.TRAVEL:
+		mouth = 0.85
+	elif t.state == SnakeTendril.State.ATTACHED:
+		mouth = maxf(0.0, 0.85 - t.attached_age * 5.0)
+	_buf[base + 23] = mouth
+	_buf[base + 27] = 0.0
+	_buf[base + 31] = 0.0

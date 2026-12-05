@@ -4,7 +4,12 @@ shader_type spatial;
 // world metres). Nothing here is lit by scene lights: the body is a dark scaled hide whose scale seams glow, with an energy pulse running to the head, a rim glow and a
 // viper head with two lit eyes. The brightest channel stays under about 1.1 so the screen bloom gives a halo, not a white bar.
 //   COLOR (the MultiMesh instance colour)  rgb = core colour, a = head scale (0 = plain rope, 1 = full head)
-//   INSTANCE_CUSTOM x = row + 16 * strand, y = body radius (m), z = tension 0..1 (slack .. taut), w = visible length (m)
+//   INSTANCE_CUSTOM x = row + 64 * strand, y = body radius (m), z = tension 0..1 (slack .. taut), w = visible length (m)
+// w139-snakes (audit_w137 snakes_spec row 1): the stride was 16, so free snake 17 and up (MED 28, HIGH 44 bodies) decoded as a rope strand on another body's path. 64 > every cap.
+//   the alpha of texels 5, 6 and 7 of a row (any row: the plait only uses 0..4): 5 = MOUTH 0..1 (the jaw opens: strike, hiss, the rope's bite), 6 = TONGUE 0..1 (the forked flick),
+//   7 = RIPPLE 0/1 (the rectilinear gait of the GRAVITY python: a slow radius wave instead of a lateral one). SnakeSwarm.head_offset() is the CPU mirror of the head profile (tests).
+// w139: THE WEAVER. A flat wedge head (1.6 x wide, 0.7 x high) on a narrow neck (0.7 x), two swept light fins on the crown, a jaw that parts, two fangs, a forked tongue; the light runs
+// along the spine as one ribbon (the scale seams are dim), a pale belly band, and a cheap two-tone light from `sun_dir` so the body has a top and a bottom in the city.
 // Wave 117, THE ROPE OF SNAKES: strand 1..4 = one body of a braided rope (0 = a plain snake). All strands of a rope read the same row; the plait rides in the alpha of the row's first
 // texels (0: radius in metres, 1: radians a metre, 2..4: a vector across the rope carried from frame to frame). A strand is moved off the rope's axis on a three-strand plait
 // (sideways sin a, in depth sin 2a, a third of a turn apart), spreads before the anchor and closes on it, so every head bites the same spot from its own side.
@@ -16,6 +21,7 @@ uniform float glow = 1.0;
 uniform float pulse_speed = 9.0;
 uniform float scale_cells = 0.16;
 uniform float body_split = 0.78;   // share of the mesh rings that make the body; the rest are packed into the head so a long snake keeps a round head
+uniform vec3 sun_dir = vec3(0.36, 0.84, 0.4);   // w139: the two-tone light (no scene light is read: still unshaded, no extra pass)
 
 varying vec4 v_col;
 varying vec4 v_info;      // x = u along the body (0 hand .. 1 head), y = angle 0..1, z = metres from the tip, w = tension
@@ -24,7 +30,9 @@ varying float v_thick;
 varying float v_hk;       // 0.42 / head length: the head's markings are laid out for a 0.42 m head
 varying float v_strand;   // 1 on a strand of a braided rope
 varying vec3 v_out;       // braid: from the rope's axis out to this strand (world)
-varying vec3 v_nrm;       // braid: the surface normal (world)
+varying vec3 v_nrm;       // the surface normal (world)
+varying float v_up;       // w139: -1 belly .. 1 spine
+varying float v_hd;       // w139: 0 at the snout .. 1 at the back of the head (2 = body)
 
 vec3 pt(int i, int row) {
 	return texelFetch(path_tex, ivec2(clamp(i, 0, n_pts - 1), row), 0).xyz;
@@ -57,8 +65,11 @@ vec3 spline(float f, int row) {
 
 void vertex() {
 	int rowx = int(INSTANCE_CUSTOM.x + 0.5);
-	int strand = rowx / 16;
-	int row = rowx - strand * 16;
+	int strand = rowx / 64;
+	int row = rowx - strand * 64;
+	float mouth = clamp(texelFetch(path_tex, ivec2(5, row), 0).a, 0.0, 1.0);
+	float tongue = clamp(texelFetch(path_tex, ivec2(6, row), 0).a, 0.0, 1.0);
+	float ripple = texelFetch(path_tex, ivec2(7, row), 0).a;
 	float thick = INSTANCE_CUSTOM.y;
 	float len = max(INSTANCE_CUSTOM.w, 0.05);
 	float sv = clamp(UV.y, 0.0, 1.0);
@@ -122,28 +133,52 @@ void vertex() {
 	float r = thick;
 	// hand end: thin, then fills out over the first metre
 	r *= mix(0.5, 1.0, smoothstep(0.0, 1.1, u * len));
-	// muscle waves travelling toward the head
-	r *= 1.0 + 0.12 * sin(u * len * 7.0 - TIME * pulse_speed);
+	// w139: no muscle bulge (the only motion is lateral, from the spine); the GRAVITY python's rectilinear crawl is a slow radius wave
+	r *= 1.0 + 0.1 * ripple * sin(u * len * 5.0 - TIME * 3.0);
 	float sx = 1.0;
 	float sy = 1.0;
+	float a2 = ang + 1.5707963;                  // w139: a vertex on the spine, the ring is symmetric about it (jaw, fins and eyes sit on the same vertices on every snake)
+	float up = sin(a2);
+	float side = cos(a2);
+	vec3 hoff = vec3(0.0);
+	v_hd = 2.0;
 	if (head_len > 0.0) {
 		float dt = d / head_len;
-		float rounded = sqrt(clamp(1.0 - pow(1.0 - clamp(dt / 0.3, 0.0, 1.0), 2.0), 0.0, 1.0));
-		float swell = mix(strand > 0 ? 2.5 : 2.1, 1.0, smoothstep(0.5, 1.3, dt));
-		r *= mix(1.0, swell, step(dt, 1.5)) * rounded;
-		sx = mix(1.4, 1.0, smoothstep(0.3, 1.3, dt));
-		sy = mix(0.74, 1.0, smoothstep(0.3, 1.3, dt));
+		v_hd = min(dt, 2.0);
+		float tipr = sqrt(clamp(1.0 - pow(1.0 - clamp(dt / 0.22, 0.0, 1.0), 2.0), 0.0, 1.0));
+		float inhead = 1.0 - smoothstep(0.85, 1.05, dt);
+		float wedge = mix(0.55, 1.0, smoothstep(0.0, 0.75, dt));                           // the snout is narrower than the jaw hinge
+		float neck = 1.0 - 0.3 * smoothstep(0.95, 1.2, dt) * (1.0 - smoothstep(1.5, 2.3, dt));
+		float hs = strand > 0 ? 1.55 : 1.25;                                               // a rope's heads are read from the street below
+		r *= mix(neck, wedge * hs, inhead) * tipr;
+		sx = mix(1.0, 1.3, inhead);                                                          // 1.25 x 1.3 = 1.6 x wide, 1.25 x 0.56 = 0.7 x high
+		sy = mix(1.0, 0.56, inhead);
+		float hr = thick * hs;
+		float jaw = clamp((0.9 - dt) / 0.9, 0.0, 1.0) * inhead;                             // hinged at the back of the head: the snout end opens most
+		if (up < -0.2) {
+			hoff -= nn * mouth * jaw * hr * 1.7;                                               // the lower jaw drops
+		} else if (up > 0.2) {
+			hoff += nn * mouth * jaw * hr * 0.35;                                              // the upper jaw lifts a little
+			float fang = smoothstep(0.1, 0.18, dt) * (1.0 - smoothstep(0.26, 0.36, dt)) * step(abs(side), 0.92) * step(0.2, abs(side));
+			hoff -= nn * mouth * fang * hr * 1.5;                                              // two fangs hang from the upper jaw
+			float fin = smoothstep(0.35, 0.6, dt) * (1.0 - smoothstep(0.95, 1.25, dt)) * step(0.2, abs(side));
+			hoff += (nn * 1.1 + bn * sign(side) * 0.45 - tng * 0.5 * smoothstep(0.6, 1.1, dt)) * fin * hr;   // two swept light fins: a V in the species colour
+		}
+		if (dt < 0.06 && tongue > 0.001 && mouth < 0.3) {
+			hoff += tng * tongue * head_len * 0.75 + bn * sign(side) * tongue * hr * 0.4;     // the forked tongue: the snout tip flicks out and splits
+			r *= mix(1.0, 0.2, tongue);
+		}
 	} else {
 		r *= sqrt(clamp(d / (thick * 2.0), 0.0, 1.0));
 	}
 	// wave 115 look critic: a body close to the lens was a screen-filling band (the rope that passes the camera in every swing, the head that leaves the hand: 80 to 100 px wide in a 1200 px frame):
 	// it slims down within about 3 m of the camera, to 40 % of its radius at 0.7 m.
 	r *= near_k;
-	float a2 = ang + u * len * 0.35;
-	vec3 radial = bn * cos(a2) * sx + nn * sin(a2) * sy;
-	VERTEX = pos + radial * r;
-	NORMAL = normalize(bn * cos(a2) + nn * sin(a2));
+	vec3 radial = bn * side * sx + nn * up * sy;
+	VERTEX = pos + radial * r + hoff * near_k;
+	NORMAL = normalize(bn * side * sy + nn * up * sx);
 	v_nrm = NORMAL;
+	v_up = up;
 	v_col = vec4(tint, COLOR.a);
 	v_info = vec4(u, UV.x, d, INSTANCE_CUSTOM.z);
 	v_len = len;
@@ -170,7 +205,11 @@ void fragment() {
 	float fres = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.2);
 	vec3 hide = vec3(0.012, 0.035, 0.06) + core * 0.05 * plate;
 	vec3 emit = core * (0.16 + 0.30 * wave);
-	emit += core * seam * (0.50 + 0.38 * wave);
+	emit += core * seam * (0.16 + 0.14 * wave);                                 // w139: dim hex seams ...
+	float spine = smoothstep(0.86, 0.985, v_up);
+	emit += mix(core, vec3(1.0), 0.25) * spine * (0.75 + 0.45 * wave);           // ... and ONE ribbon of light along the spine (the quantum line)
+	float belly = smoothstep(-0.55, -0.85, v_up);
+	hide = mix(hide, mix(core, vec3(0.9), 0.55) * 0.22, belly);                // a pale belly band (it shows when the snake rears)
 	emit += hot * fres * 0.50;
 	emit += accent * pow(wave, 6.0) * 0.20 * seam;
 	emit *= 0.8 + 0.4 * ten;
@@ -203,8 +242,17 @@ void fragment() {
 	float s2 = abs(fract(v_info.y) - 0.75);
 	float ew = v_strand > 0.5 ? 0.5 : 1.0;                 // a rope's heads are bigger: the eyes keep their size
 	eye_zone = v_strand > 0.5 ? smoothstep(0.2, 0.12, abs(d - 0.2) * 1.6) * v_col.a : eye_zone;
-	float eye = eye_zone * (smoothstep(0.075 * ew, 0.02 * ew, s1) + smoothstep(0.075 * ew, 0.02 * ew, s2));
+	float slit = smoothstep(0.34, 0.2, abs(d - 0.2) * 3.2);                     // w139: one vertical slit of light per eye (tall round the ring, thin along the head)
+	float eye = eye_zone * slit * (smoothstep(0.11 * ew, 0.035 * ew, s1) + smoothstep(0.11 * ew, 0.035 * ew, s2));
 	emit += vec3(1.0, 0.92, 0.7) * eye * 1.5;
+	// w139: the fins on the crown glow in the species colour; the mouth is a hot slit inside
+	float crown = (v_hd < 1.3 ? smoothstep(0.35, 0.6, v_hd) * (1.0 - smoothstep(0.95, 1.25, v_hd)) : 0.0) * smoothstep(0.45, 0.75, v_up) * v_col.a;
+	emit = mix(emit, mix(core, vec3(1.0), 0.35) * 1.05, crown * 0.8);
+	// the two-tone light: a top and a bottom in the city light
+	float lam = dot(normalize(v_nrm), normalize(sun_dir));
+	float shade = mix(0.5, 1.2, lam * 0.5 + 0.5);
+	hide *= shade;
+	emit *= mix(0.78, 1.08, lam * 0.5 + 0.5);
 	float tail_fade = smoothstep(0.0, 0.45, u * v_len);
 	ALBEDO = min(hide + emit * glow * (0.35 + 0.65 * tail_fade), vec3(1.1));
 }

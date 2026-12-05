@@ -10,6 +10,7 @@ extends "res://tests/dev_w135_critic.gd"
 ##   map     the minimap tapped by a finger, ZOOM tapped by a finger three times, CLOSE by a finger (frames)
 ##   skiff   a skiff on the river, walked to, ENTER and GAS by finger
 ## Runner: xvfb-run godot --rendering-method mobile --resolution 1200x540 res://tests/runner.tscn -- --test=res://tests/dev_w136_critic.gd --timeout=3000
+##   C_FPS=7: cap the frame rate (headless, the timing of the xvfb runs)
 ##   C_Q=0|1 C_PHASES=walk,drive,fly,bank,slope,map,foes,veh,skiff,stairs C_SHOTS=<dir> C_FOES=... C_VEH=...
 
 var peak := Vector3.ZERO
@@ -38,6 +39,8 @@ func run(h: Node) -> void:
 	L = Lib.new()
 	await L.start(h)
 	Game.set_quality(q)
+	if OS.get_environment("C_FPS") != "":
+		Engine.max_fps = int(OS.get_environment("C_FPS"))      # w139: C_FPS=7 headless runs the game at about the frame rate of lavapipe under xvfb (8 physics steps a frame)
 	for n in tree.root.find_children("*", "AutoQuality", true, false):
 		(n as AutoQuality).enabled = false
 	_hour(13.0)
