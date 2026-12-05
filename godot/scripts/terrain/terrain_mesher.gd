@@ -127,6 +127,63 @@ static func build(x0: float, z0: float, size: float, cells: int, skirt: float, s
 	return out
 
 
+## w139 CI: the height of the built surface at (x, z): the triangle of `build(x0, z0, size, cells, 0, 0, _, morph_steps)` under the point, with the same split of its cell (the
+## shorter diagonal, or the parent's with a geomorph). That surface is what the hero sees and what the collider of the chunk is made of (`faces`); between the grid points it
+## lies up to about 2 m under TerrainHeight.height_at on a sharp ridge (cells of 7.8 m). Reads only the corners it needs (a few height_at calls).
+static func surface_y(x0: float, z0: float, size: float, cells: int, morph_steps: Vector2i, x: float, z: float) -> float:
+	var cell := size / float(cells)
+	var fi := clampf((x - x0) / cell, 0.0, float(cells))
+	var fj := clampf((z - z0) / cell, 0.0, float(cells))
+	var i := mini(int(floor(fi)), cells - 1)
+	var j := mini(int(floor(fj)), cells - 1)
+	var fx := fi - float(i)
+	var fz := fj - float(j)
+	var ha := _grid_h(x0, z0, cell, i, j)
+	var hb := _grid_h(x0, z0, cell, i + 1, j)
+	var hc := _grid_h(x0, z0, cell, i, j + 1)
+	var hd := _grid_h(x0, z0, cell, i + 1, j + 1)
+	var main_diag := absf(ha - hd) <= absf(hb - hc)
+	if morph_steps != Vector2i.ZERO:
+		main_diag = _orient_at(x0, z0, cell, cells, i, j, 1, _ancestors(morph_steps))
+	if main_diag:                                         # triangles (a, b, d) and (a, d, c)
+		if fx >= fz:
+			return ha + fx * (hb - ha) + fz * (hd - hb)
+		return ha + fz * (hc - ha) + fx * (hd - hc)
+	if fx + fz <= 1.0:                                    # triangles (a, b, c) and (b, d, c)
+		return ha + fx * (hb - ha) + fz * (hc - ha)
+	return hd + (1.0 - fx) * (hc - hd) + (1.0 - fz) * (hb - hd)
+
+
+## The height of grid point (i, j) of a square as `build` stores it (a 32-bit float in its PackedFloat32Array: the same diagonal ties).
+static func _grid_h(x0: float, z0: float, cell: float, i: int, j: int) -> float:
+	return PackedFloat32Array([TerrainHeight.height_at(x0 + float(i) * cell, z0 + float(j) * cell)])[0]
+
+
+## `_orient` for `surface_y`: the same rule, with the corner heights read from TerrainHeight instead of the square's height array.
+static func _orient_at(x0: float, z0: float, cell: float, cells: int, i0: int, j0: int, st: int, anc: Array[int]) -> bool:
+	var ha := _grid_h(x0, z0, cell, i0, j0)
+	var hb := _grid_h(x0, z0, cell, i0 + st, j0)
+	var hc := _grid_h(x0, z0, cell, i0, j0 + st)
+	var hd := _grid_h(x0, z0, cell, i0 + st, j0 + st)
+	var own := absf(ha - hd) <= absf(hb - hc)
+	var big := -1
+	for a in anc:
+		if a == st * 2:
+			big = a
+	if big < 0 or big > cells:
+		return own
+	var p0 := mini((i0 / big) * big, cells - big)
+	var q0 := mini((j0 / big) * big, cells - big)
+	var pm := _orient_at(x0, z0, cell, cells, p0, q0, big, anc)
+	var li := (i0 - p0) / st
+	var lj := (j0 - q0) / st
+	if pm and li == lj:
+		return true
+	if not pm and li != lj:
+		return false
+	return own
+
+
 ## w133-popin (GEOMORPH): for every vertex the height the same spot has on the grid `steps.x` times coarser (the next detail level) and `steps.y` times coarser
 ## (the far tiles), each interpolated over the coarse cell's own two triangles (the same shorter-diagonal rule as above), so a vertex shader can slide a chunk
 ## into exactly the shape of the level that replaces it before the swap (assets/shaders/terrain.gdshader). Skirt vertices follow their border vertex.

@@ -218,6 +218,16 @@ func chunk_of(x: float, z: float) -> Vector2i:
 	return Vector2i(clampi(int(floor((x + TerrainHeight.WORLD_HALF) / CHUNK)), 0, _grid - 1), clampi(int(floor((z + TerrainHeight.WORLD_HALF) / CHUNK)), 0, _grid - 1))
 
 
+## w139 CI: the height of the near (LOD0) terrain surface at (x, z): the triangles the chunk's mesh and collider are made of (TerrainMesher.surface_y), not the analytic
+## TerrainHeight.height_at they are sampled from (up to about 2 m apart on a ridge). The fall-through guard holds the hero on it until the collider is built.
+func mesh_height_at(x: float, z: float) -> float:
+	if _grid <= 0:
+		return TerrainHeight.height_at(x, z)
+	var c := chunk_of(x, z)
+	var box := _chunk_box(c.x, c.y)
+	return TerrainMesher.surface_y(box.position.x, box.position.y, CHUNK, LOD0_CELLS, morph_steps(0), x, z)
+
+
 ## True when a collider (or the city ground) holds the hero up at (x, z).
 func is_ground_ready(x: float, z: float) -> bool:
 	if absf(x) < TerrainHeight.CITY_HALF - 1.0 and absf(z) < TerrainHeight.CITY_HALF - 1.0:

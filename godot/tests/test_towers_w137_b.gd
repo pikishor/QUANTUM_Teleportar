@@ -120,6 +120,13 @@ func _memory() -> void:
 	var lot: CityLayout.Lot = tw["lot"]
 	var lv := _levels(tw)
 	print("memory: lot %d %s %s" % [lot.index, tw["b"].cls, tw["kind"]])
+	# setup: the street is this building's alone. A city event is put to rest (as test_life_w123 and test_interior_gameplay do): a street event lined its two strikers up
+	# 80 m down this street as the hero walked to the door, and they came after him to the door (CI 47546557228: "1 men ... (2 there)" on both attempts, reproduced locally
+	# under CPU load, also with the wave 138 code)
+	var ce: Node = load("res://scripts/world/city_events.gd").get(&"current")
+	if is_instance_valid(ce):
+		ce.set_process(false)
+		ce.call(&"reset")
 	mgr.clear()
 	await _front(tw)
 	var drops0 := TowerFloors.loot_drops
@@ -162,6 +169,14 @@ func _memory() -> void:
 	for d: Drone in _on_floor(lv[1]):
 		if d.aware:
 			after += 1
+	# setup: nobody but the building's own men is on the street when he walks off. The fight brought outsiders: the backup a wounded man radios for (38-75 m out, it comes
+	# at the hero) and the hunters of the wanted level the kill raised (a hound stood 11 m from the door); they go back to the pool and the heat is cleared, so the door
+	# count below sees only the men the building hands off
+	var own := tf.people()["foes"] as Array
+	for e in mgr.list.duplicate():
+		if e.active and not e.dead and not own.has(e):
+			mgr.release(e)
+	Game.heat = 0.0
 	# 60 m away along the street: the building closes
 	var n: Vector3 = tw["n"]
 	var away := TowerFloors.door_pos(tw, 6.0) + Vector3(n.z, 0.0, -n.x) * 60.0

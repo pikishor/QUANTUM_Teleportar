@@ -8,6 +8,10 @@ extends RefCounted
 ##   car     a car driven by GAS into deep water sinks and the hero is out, swimming                                                          [old fails: the car stopped at the shore]
 ##   edge    swimming out to sea toward the world edge: a swell turns him back before the old invisible wall, he stays in the sea              [old fails]
 ##   drops   200 random drops over the land: never more than 0.6 m under the ground during the fall, standing on it after                [old fails: sank 3 m before the rescue]
+##           w139 CI: "the ground" is the terrain he sees and stands on (TerrainWorld.mesh_height_at: the near mesh and its collider), not TerrainHeight.height_at between
+##           its grid points (up to 1.9 m apart on a ridge: the drop at (3072, -2420) failed in CI 47557167934 only when the collider came inside the 24 frames). While
+##           the collider is not built the guard holds him within 0.3 m of that ground [W139G_OLD=1 fails: held on height_at, then he fell 1.9 m when the collider
+##           came], and the collider is that surface (within 0.05 m)
 ## REACH_OLD=1 = the wave 119 behaviour (PlayerSwim.reach_on false). REACH_PARTS=walk,swim,... picks parts. REACH_DROPS=n changes the drop count (default 200).
 ## Run: tools/test.sh tests/test_reach_w120.gd
 const TIMEOUT_SECONDS := 140
@@ -130,6 +134,11 @@ func _drops() -> void:
 	rng.seed = 1200
 	var n := int(OS.get_environment("REACH_DROPS")) if OS.get_environment("REACH_DROPS") != "" else 200
 	var bad: Array[String] = []
+	var held_bad: Array[String] = []
+	var coll_bad: Array[String] = []
+	var held_n := 0
+	var coll_n := 0
+	var tw := Game.world.get(&"terrain") as TerrainWorld
 	var done := 0
 	var tries := 0
 	while done < n and tries < n * 4:
@@ -145,11 +154,30 @@ func _drops() -> void:
 		L.p.global_position = Vector3(x, g + 3.0, z)                # setup: in the air over a spot the hero has never been near (its collider may not exist yet)
 		L.p.velocity = Vector3(0.0, -25.0, 0.0)
 		var worst := -99.0
+		var held := -99.0
 		for k in 24:
+			var saves: int = L.p.fall_saves
 			await L.host.get_tree().physics_frame
 			var gp := L.p.global_position
-			worst = maxf(worst, Lib.ground(gp.x, gp.z) - gp.y)
+			var surf := tw.mesh_height_at(gp.x, gp.z)
+			worst = maxf(worst, surf - gp.y)
+			if L.p.fall_saves > saves:
+				held = maxf(held, absf(gp.y - surf))           # the guard put him here: how far from the ground he sees
 		var gp2 := L.p.global_position
 		if worst > 0.6 or L.under_ground(gp2):
 			bad.append("(%.0f, %.0f) %.1f m under" % [x, z, worst])
+		if held > -99.0:
+			held_n += 1
+			if held > 0.3:
+				held_bad.append("(%.0f, %.0f) %.1f m off" % [x, z, held])
+		if tw.is_ground_ready(gp2.x, gp2.z):
+			var q := PhysicsRayQueryParameters3D.create(gp2 + Vector3(0.0, 20.0, 0.0), gp2 - Vector3(0.0, 20.0, 0.0), Game.L_WORLD)
+			var hit := L.p.get_world_3d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty() and str((hit["collider"] as Node).name).begins_with("Collider_"):
+				coll_n += 1
+				var dy: float = hit["position"].y - tw.mesh_height_at(gp2.x, gp2.z)
+				if absf(dy) > 0.05:
+					coll_bad.append("(%.0f, %.0f) %.2f m" % [gp2.x, gp2.z, dy])
 	TestLib.check(done >= n and bad.is_empty(), "%d random drops over the land: never more than 0.6 m under the ground (%d bad: %s) [old fails]" % [done, bad.size(), bad.slice(0, 6)])
+	TestLib.check(held_n >= 20 and held_bad.is_empty(), "while the collider is not built yet the guard holds him within 0.3 m of the ground he sees (%d drops caught, %d off: %s) [W139G_OLD fails]" % [held_n, held_bad.size(), held_bad.slice(0, 6)])
+	TestLib.check(coll_n >= 20 and coll_bad.is_empty(), "the ground the guard uses is the collider's own surface (%d checked, %d off: %s)" % [coll_n, coll_bad.size(), coll_bad.slice(0, 6)])

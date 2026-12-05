@@ -947,6 +947,7 @@ func _reach_after_slide() -> void:
 ## The fall-through guard (see _reach_after_slide), for any move of the body: `prev_y` = the feet height before the move. w137-world: one helper, called after the
 ## walk, after the whole foot tick (swim, snakes) and after the settle tick. Returns true when it put the hero back on the surface.
 var fall_saves := 0
+static var guard_surface := OS.get_environment("W139G_OLD") != "1"     ## w139 CI: the guard holds him on TerrainWorld.mesh_height_at; W139G_OLD=1: on height_at (wave 138)
 
 
 func _fall_guard(prev_y: float) -> bool:
@@ -956,8 +957,8 @@ func _fall_guard(prev_y: float) -> bool:
 	var tw: Variant = Game.world.get(&"terrain") if is_instance_valid(Game.world) else null
 	if tw is TerrainWorld and (tw as TerrainWorld).is_ground_ready(gp.x, gp.z):
 		return false                                     # the collider is there: it holds him (its triangles sit a little under height_at on a ridge: no snapping to the curve)
-	var g := TerrainHeight.height_at(gp.x, gp.z)
-	if prev_y >= g - 0.35 and gp.y < g - 0.05 and velocity.y <= 0.0:
+	var g := (tw as TerrainWorld).mesh_height_at(gp.x, gp.z) if tw is TerrainWorld and guard_surface else TerrainHeight.height_at(gp.x, gp.z)    # w139 CI: on the surface the collider will have (the
+	if prev_y >= g - 0.35 and gp.y < g - 0.05 and velocity.y <= 0.0:                         # mesh he sees): on a ridge height_at floats him up to 2 m over it, then he dropped when it came
 		global_position.y = g + 0.05
 		velocity.y = 0.0
 		_snap_interpolation()
