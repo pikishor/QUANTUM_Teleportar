@@ -3423,6 +3423,8 @@ const FREE_ROAM_LINE := "FREE ROAM   MAP > MISSIONS"
 ## The boss bar of an alien boss fight (AlienWorld.boss_bar(): name, health, and the one thing to do right now): free roam and missions alike. Returns the new bottom of the stack.
 func _draw_alien_boss(c: Control, vp: Vector2, s: float, font: Font, y: float) -> float:
 	var boss := AlienWorld.boss_bar()
+	if boss.is_empty() and not _mission_boss_up():
+		boss = VerbBoss.roam_bar()                          # w138: a verb boss met outside a mission's boss bar shows its bar and its rule too
 	if boss.is_empty():
 		return y
 	var bp := boss_plate(vp, s, font, y, str(boss["name"]), true)
@@ -3438,6 +3440,14 @@ func _draw_alien_boss(c: Control, vp: Vector2, s: float, font: Font, y: float) -
 		var hr := _plate_text(c, font, vp.x * 0.5, end, hint, int(UiUtil.BAR_LABEL * s), Color(UiUtil.CYAN if not now else UiUtil.AMBER, 1.0).lerp(Color.WHITE, 0.35), s, Color(UiUtil.AMBER if now else UiUtil.CYAN, 0.7), 150.0 * s)
 		end = hr.end.y
 	return end + 4.0 * s
+
+
+## w138: a mission (story step, contract, arena) draws its own boss bar right now.
+func _mission_boss_up() -> bool:
+	for k: Variant in [_campaign(), _contracts()]:
+		if k != null and is_instance_valid(k) and (k as Object).has_method(&"boss") and not ((k as Object).call(&"boss") as Dictionary).is_empty():
+			return true
+	return Game.missions is Missions and (Game.missions as Missions).arena != null and not (Game.missions as Missions).arena.boss().is_empty()
 
 
 func _draw_priority(c: Control, vp: Vector2, s: float, font: Font, y: float) -> float:

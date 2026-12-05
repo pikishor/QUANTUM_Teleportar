@@ -111,6 +111,54 @@ func is_ride(v: Vehicle) -> bool:
 	return not ppos.is_finite() or _dist(v, ppos) < RIDE_KEEP
 
 
+## w138-vehicles (score_w137 vehicles: "the third or later vehicle spawned in one session is deactivated before the hero reaches it ... ENTER then took a passing police car"):
+## the slot hunts (_free_slot for a patrol, a cop, a spawn point or a promoted street car; _trim_to_cap; _release_farthest; a mission's _free_a_car) took the farthest car that was not
+## protected, and with the cap held by protected cars (the starter, a contract's or a roam event's held car, a chasing patrol) that was the very car the hero was walking up to: it went
+## back to the pool under his nose and the police car that took its slot drove past him into ENTER's reach. The standing car nearest the hero on foot (within APPROACH_KEEP) is now
+## kept like his ride: a hunt takes another car or none (a patrol or a cop waits, the cap overruns by that one car while he stands next to it). W138V_OLD=1: the wave 137 hunts.
+static var W138 := OS.get_environment("W138V_OLD") != "1"
+const APPROACH_KEEP := 25.0          ## m: the standing car the hero on foot is nearest to within this is his to take
+var approach_kept := 0               ## times a slot hunt passed over the car the hero was walking to (tests)
+var _approach: Vehicle
+var _approach_frame := -1
+
+
+## The standing car (no driver, not a wreck, under 1.5 m/s) nearest the hero on foot within APPROACH_KEEP, or null (he drives, or none is near). Cached per physics frame.
+func approach_car() -> Vehicle:
+	if not W138:
+		return null
+	var fr := Engine.get_physics_frames()
+	if fr == _approach_frame:
+		return _approach if is_instance_valid(_approach) else null
+	_approach_frame = fr
+	_approach = null
+	var p := Game.player
+	if not is_instance_valid(p) or is_instance_valid(driven) or p.get(&"vehicle") != null:
+		return null
+	var ppos := _player_pos()
+	if not ppos.is_finite():
+		return null
+	var bd := APPROACH_KEEP
+	for v in list:
+		if not v.active or v.dead or v.wreck or v.driver_is_player or v.ai or v.chasing or v.path_road >= 0 or absf(v.speed) > 1.5:
+			continue
+		var d := _dist(v, ppos)
+		if d < bd:
+			bd = d
+			_approach = v
+	return _approach
+
+
+## w138: the hero's ride (is_ride) or the car he is walking up to (approach_car): no slot hunt takes it.
+func keeps(v: Vehicle) -> bool:
+	if is_ride(v):
+		return true
+	if W138 and v == approach_car():
+		approach_kept += 1
+		return true
+	return false
+
+
 ## A fixed or called-in vehicle becomes an ordinary one (the hero took it, or it is released): inside the cap and streamed like any car from now on.
 func _unfix(v: Vehicle) -> void:
 	if v.has_meta(&"fixed") or v.has_meta(&"called"):
@@ -197,8 +245,8 @@ func _ride_gives_way() -> void:
 	for v in list:
 		if v == starter or v.driver_is_player or v.patrol or v.has_meta(&"hold"):
 			continue
-		if not is_ride(v):
-			return                                   # an ordinary car is there for _free_slot to take
+		if not (is_ride(v) or (W138 and v == approach_car())):
+			return                                   # an ordinary car is there for _free_slot to take (w138: the car he walks to is kept by _free_slot too: it may give way here)
 		var d := _dist(v, ppos) if ppos.is_finite() else 0.0
 		if d > far_d:
 			far_d = d
@@ -942,7 +990,7 @@ func _release_farthest(from: Vector3) -> void:
 	var far: Vehicle = null
 	var best := -1.0
 	for v in list:
-		if v == driven or v.driver_is_player or v.garage_car or is_ride(v) or (release_in_cap and (outside_cap(v) or v.has_meta(&"hold"))):
+		if v == driven or v.driver_is_player or v.garage_car or keeps(v) or (release_in_cap and (outside_cap(v) or v.has_meta(&"hold"))):
 			continue
 		var d := _dist(v, from)
 		if d > best:
@@ -1610,7 +1658,7 @@ func _free_slot() -> bool:
 	var far: Vehicle = null
 	var far_d := -1.0
 	for v in list:
-		if v == starter or v.driver_is_player or v.patrol or v.has_meta(&"hold") or is_ride(v):
+		if v == starter or v.driver_is_player or v.patrol or v.has_meta(&"hold") or keeps(v):
 			continue
 		var d := _dist(v, ppos) if ppos.is_finite() else 0.0
 		if d > far_d:
@@ -1628,7 +1676,7 @@ func _trim_to_cap() -> void:
 		var far: Vehicle = null
 		var far_d := -1.0
 		for v in list:
-			if v == starter or v.driver_is_player or v.has_meta(&"hold") or (v.patrol and v.chasing) or is_ride(v):       # a mission's target car (Contracts) is never recycled, nor a chasing patrol, nor the hero's own ride (w137)
+			if v == starter or v.driver_is_player or v.has_meta(&"hold") or (v.patrol and v.chasing) or keeps(v):       # a mission's target car (Contracts) is never recycled, nor a chasing patrol, nor the hero's own ride (w137)
 				continue
 			var d := _dist(v, ppos) if ppos.is_finite() else 0.0
 			if d > far_d:

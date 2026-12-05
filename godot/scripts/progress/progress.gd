@@ -6,7 +6,7 @@ extends Node
 ## Credits come from score gains (a kill or a core is worth 40 % of its score in credits) and from contract rewards (add_credits). The shop (buy) spends them on the
 ## six Upgrades; reputation (-25..100) moves the shop price and the contract payout. Autosave: when a sector is cleared, on pause, on death and when the tutorial ends
 ## (never under Game.autostart, i.e. tools / tests / bots, unless a test turns `autosave_enabled` on and points `path` at a temp file).
-## Campaign extras (scripts/missions/campaign_runner.gd): `unlocked` (how many chapters the chapter select offers: kept through NEW GAME, saved as campaign/unlocked, older saves get sector + 1) and
+## Campaign extras (scripts/missions/campaign_runner.gd): `unlocked` (how many chapters the chapter select offers: kept by new_campaign(), reset by a NEW GAME since w138, saved as campaign/unlocked, older saves get sector + 1) and
 ## `checkpoint` (the scripted chapter's last checkpoint {chapter, step, pos, tp, goal?}, saved in the [checkpoint] section and cleared when the chapter ends). Both are new optional keys of
 ## SAVE_VERSION 1+: files without them load as before, and builds that do not know them ignore them. start_chapter(i) (title / pause chapter select) replays an unlocked chapter keeping the wallet.
 ## Lifecycle: new_game starts a fresh campaign (credits, upgrades, reputation reset; the tutorial flag and the best score survive), continue_game() resumes the saved
@@ -517,6 +517,9 @@ func prime_new_game() -> void:
 	fresh_game = not _continue_pending and not _select_pending
 
 
+static var W138_NEW_GAME := OS.get_environment("W138N_OLD") != "1"     ## w138-vehicles: NEW GAME resets the unlocked chapters (W138N_OLD=1: kept, wave 137)
+
+
 func _on_new_game() -> void:
 	_last_score = 0
 	_frac = 0.0
@@ -528,6 +531,9 @@ func _on_new_game() -> void:
 		_select_pending = false
 	else:
 		new_campaign()
+		if W138_NEW_GAME and not DemoMode.active:
+			unlocked = 1                                            # w138: a NEW GAME starts over at chapter 1 (score_w137: unlocked stayed 3, and with it the DEPOT safehouse, which
+			                                                        # Safehouses.chapter_ok reads from it, stayed open in the new game). new_campaign() alone still keeps it (CHAPTERS select)
 		if not W137M.old and not DemoMode.active:
 			ProfileFiles.wipe_side()                                # w137-missions #15: a NEW game forgets the side progress files as well
 		if autosave_enabled:

@@ -62,10 +62,16 @@ echo
 echo "Version"
 VN="$(opt Android version/name)"; VC="$(opt Android version/code)"
 [[ "$VN" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] && ok "version/name $VN" || fail "version/name '$VN' is not semver"
-[[ "$VC" =~ ^[0-9]+$ ]] && [ "$VC" -ge 1 ] && ok "version/code $VC (CI overrides it with github.run_number; it must rise with every Play upload)" || fail "version/code '$VC' invalid"
+# w138: one version scheme (tools/release/version.sh). project.godot is the source (ABOUT shows it), the presets follow, a store build is 1.0.0 or later.
+PV="$(sed -n 's|^config/version="\(.*\)"$|\1|p' "$G" | head -1)"
+[ -n "$PV" ] && ok "project.godot config/version $PV (shown in ABOUT)" || fail "project.godot has no config/version: ABOUT shows 'VERSION' with no number"
+[ "$PV" = "$VN" ] && ok "project.godot and the Android presets carry the same version" || fail "project.godot config/version '$PV' differs from the preset version/name '$VN' (run tools/release/version.sh apply)"
+[ "${VN%%.*}" -ge 1 ] 2>/dev/null && ok "version is a release version (1.0.0 or later)" || fail "version/name '$VN' is a pre-release number: a store build starts at 1.0.0"
+[[ "$VC" =~ ^[0-9]+$ ]] && [ "$VC" -ge 10000 ] && ok "version/code $VC (CI builds use 10000 + the run number, so it rises with every Play upload)" || fail "version/code '$VC' invalid (the scheme starts at 10000, see tools/release/version.sh)"
+[ "$(opt iOS application/version)" = "$VC" ] && ok "iOS build number matches the version code" || fail "iOS application/version '$(opt iOS application/version)' differs from version/code '$VC'"
 [ "$VN" = "$(opt 'Android AAB' version/name)" ] && [ "$VC" = "$(opt 'Android AAB' version/code)" ] && ok "APK and AAB versions agree" || fail "APK and AAB versions differ"
 IV="$(opt iOS application/short_version)"
-[ "$IV" = "${VN%%-*}" ] && ok "iOS short version $IV matches" || warn "iOS short_version '$IV' differs from Android '$VN'"
+[ "$IV" = "${VN%%-*}" ] && ok "iOS short version $IV matches" || fail "iOS short_version '$IV' differs from Android '$VN'"
 echo
 echo "iOS"
 [ "$(opt iOS architectures/arm64)" = "true" ] && ok "arm64" || fail "iOS arm64 must be on"
@@ -82,6 +88,23 @@ echo "Icon"
 ICON="$(grep -E '^config/icon=' "$G" | sed 's/.*"res:\/\/\(.*\)"/\1/')"
 if [ -n "$ICON" ] && [ -f "$ROOT/$ICON" ]; then ok "project icon $ICON"; else fail "project icon '$ICON' not found"; fi
 case "$ICON" in *.svg) warn "icon is an SVG; Godot rasterises it for Android/iOS, but a hand-made 1024x1024 PNG (no transparency for iOS) is recommended for the stores";; esac
+echo
+for pr in "Android" "Android AAB"; do
+  for layer in main_192x192 adaptive_foreground_432x432 adaptive_background_432x432 adaptive_monochrome_432x432; do
+    L="$(opt "$pr" "launcher_icons/$layer")"; L="${L#res://}"
+    { [ -n "$L" ] && [ -f "$ROOT/$L" ]; } || fail "$pr: launcher icon layer $layer '$L' not found"
+  done
+done
+ok "launcher icon and adaptive layers (foreground, background, monochrome) present on both Android presets"
+SPL="$(sed -n 's|^boot_splash/image="res://\(.*\)"$|\1|p' "$G" | head -1)"
+if [ -n "$SPL" ] && [ -f "$ROOT/$SPL" ]; then ok "boot splash $SPL (the game's own, not the engine logo)"; else fail "no boot splash image set in project.godot: the build opens on the engine's logo"; fi
+grep -q '^boot_splash/bg_color=' "$G" && ok "boot splash background colour set" || fail "boot_splash/bg_color not set (the engine's grey shows round the splash)"
+echo
+echo "Backup"
+for pr in "Android" "Android AAB"; do
+  [ "$(opt "$pr" user_data_backup/allow)" = "false" ] || fail "$pr: user_data_backup/allow must be false (the privacy policy says Android saves are left out of cloud backup)"
+done
+ok "Android cloud backup off on both presets"
 echo
 echo "Secrets (names only; values are never read here)"
 for s in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
@@ -111,7 +134,17 @@ echo
 echo "Store documents"
 REPO="$(cd "$ROOT/.." && pwd)"
 [ -f "$REPO/docs/RELEASE.md" ] && ok "docs/RELEASE.md" || fail "docs/RELEASE.md missing"
-[ -f "$REPO/docs/PRIVACY_POLICY_DRAFT.md" ] && ok "privacy policy draft present (needs the owner's legal review and a public URL)" || fail "privacy policy draft missing"
+PP="$REPO/docs/PRIVACY_POLICY.md"
+if [ -f "$PP" ]; then
+  ok "docs/PRIVACY_POLICY.md"
+  grep -qi 'draft' "$PP" && fail "the privacy policy still says DRAFT" || ok "the privacy policy is not a draft"
+  N="$(sed '/^## Notes for the owner/,$d' "$PP" | grep -c '\[[A-Z][A-Z ]*\]')"
+  [ "$N" = 0 ] && ok "publisher details filled in" || warn "the privacy policy has $N line(s) with a [FIELD] only the owner can fill in (publisher, contact, date)"
+else fail "docs/PRIVACY_POLICY.md missing"; fi
+grep -q '^const PRIVACY_URL := ""' "$ROOT/scripts/ui/about_screen.gd" && warn "AboutScreen.PRIVACY_URL is empty: host the policy and paste the URL (the stores need one too)" || ok "privacy policy URL set in the game"
+for f in README.md LISTING.md DATA_SAFETY.md CONTENT_RATING.md art/icon_512.png art/feature_1024x500.png; do
+  [ -f "$REPO/docs/store/$f" ] && ok "docs/store/$f" || fail "docs/store/$f missing"
+done
 echo
 echo "Summary: $fails failure(s), $warns warning(s)"
 [ "$fails" -eq 0 ] && { [ "${STRICT:-0}" = 1 ] && [ "$warns" -gt 0 ] && exit 1; exit 0; }

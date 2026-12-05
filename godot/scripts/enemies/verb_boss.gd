@@ -24,6 +24,11 @@ const HZ_DPS := 110.0
 const HZ_PLAYER_DPS := 14.0
 const HZ_DIST := 14.0
 const BREAK_TIME := [6.0, 5.0, 4.0]
+## w138-vehicles (score_w137 combat #1: "the bulwark still took 0 damage on LOW and MED ... immune to a touch player who stands and shoots"): the shield is no longer a wall
+## nothing but COLLAPSE gets through. It has an integrity of SHIELD_FRAC of the boss's health: every shot on it chips it (the boss bar reads SHIELD 63%  SHOOT IT DOWN OR COLLAPSE),
+## at 0 it cracks for the same window as a COLLAPSE, then reforms whole. COLLAPSE still breaks it at once. W138C_OLD=1: the wave 137 shield (stops every shot).
+static var W138 := OS.get_environment("W138C_OLD") != "1"
+const SHIELD_FRAC := 0.3             ## 600 of the BULWARK's 2000: one 500-damage blow never cracks it (test_verb_bosses), a carbine held on it does in seconds
 const FEED_TIME := 3.0
 const FEED_RANGE := 3.6
 const BACKLASH := 0.12
@@ -51,6 +56,8 @@ var phase := 1
 var summoned: Array[Drone] = []
 var hazards: Array[Vector3] = []
 var shield_is_up := true
+var wall_hp := 0.0                    ## w138: what the BULWARK's raised shield still soaks before it cracks (shots chip it; COLLAPSE breaks it at once)
+var shield_cracks := 0                  ## w138: times the shield was shot down (tests)
 var backlashes := 0
 var hazard_burns := 0.0
 
@@ -132,6 +139,8 @@ func _on_activate() -> void:
 	if model != null:
 		model.visible = true
 	shield_is_up = mode == &"shield"
+	wall_hp = wall_max()
+	shield_cracks = 0
 	backlashes = 0
 	hazard_burns = 0.0
 	if shield_node != null:
@@ -235,7 +244,7 @@ func hint() -> String:
 		return "ARMOUR FAILING  KEEP SHOOTING"
 	match mode:
 		&"phase": return "COLLAPSE WHEN IT JUMPS"
-		&"shield": return "COLLAPSE BREAKS THE SHIELD"
+		&"shield": return ("SHIELD %d%%  SHOOT IT DOWN OR COLLAPSE" % int(ceilf(wall_frac() * 100.0))) if W138 else "COLLAPSE BREAKS THE SHIELD"
 		&"hover": return "COLLAPSE CRASHES THE SKIFF"
 		&"hunter": return "SUPERPOSITION DRAWS IT IN"
 		&"hazard": return "ENTANGLE IT INTO A VENT"
@@ -281,6 +290,11 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 		_flash = 0.1
 		_bar_t = BAR_SECONDS
 		aware = true
+		if W138:
+			wall_hp = maxf(wall_hp - amount, 0.0)
+			if wall_hp <= 0.0:
+				shield_cracks += 1
+				_break_shield()
 		return
 	if not exposed():
 		amount *= _armor()
@@ -320,14 +334,28 @@ func disable(seconds: float) -> void:
 		FX.shake(0.4)
 		_say("break")
 	if mode == &"shield" and shield_is_up and not dead and active:
-		shield_is_up = false
-		_break_t = BREAK_TIME[clampi(phase - 1, 0, 2)]
-		if shield_node != null:
-			shield_node.visible = false
-		FX.blast(center(), 6.0, COLOR, 0.4)
-		FX.shake(0.4)
-		_say("break")
+		_break_shield()
 	super.disable(minf(seconds, 1.0))
+
+
+## The shield is down for BREAK_TIME (COLLAPSE, or shot down: w138).
+func _break_shield() -> void:
+	shield_is_up = false
+	_break_t = BREAK_TIME[clampi(phase - 1, 0, 2)]
+	if shield_node != null:
+		shield_node.visible = false
+	FX.blast(center(), 6.0, COLOR, 0.4)
+	FX.shake(0.4)
+	_say("break")
+
+
+func wall_max() -> float:
+	return max_hp * SHIELD_FRAC
+
+
+## 0..1: what is left of the raised shield (0 while it is down).
+func wall_frac() -> float:
+	return clampf(wall_hp / maxf(wall_max(), 1.0), 0.0, 1.0) if shield_is_up else 0.0
 
 
 func _check_phase() -> void:
@@ -425,6 +453,7 @@ func _tick_boss(delta: float) -> void:
 				if _break_t <= 0.0:
 					_break_t = 0.0
 					shield_is_up = true
+					wall_hp = wall_max()
 					if shield_node != null:
 						shield_node.visible = true
 					_say("reform")
@@ -693,3 +722,28 @@ func _teleport() -> void:
 	if model != null:
 		model.visible = false
 	Sfx.play_at(&"blink", center(), -4.0, 1.0)
+
+
+const ROAM_BAR_RANGE := 70.0            ## m: a verb boss fighting the hero outside a mission's boss bar gets the HUD's boss bar within this range (w138)
+
+
+## w138: {name, frac, hint} of the nearest verb boss that is fighting the hero (aware, alive, within ROAM_BAR_RANGE), {} when none. The HUD shows it when no mission or alien
+## boss bar is up, so the rule of the fight (SHIELD 63%  SHOOT IT DOWN OR COLLAPSE) is on screen wherever a verb boss meets him (wave 137 critic: only a voice line said it).
+static func roam_bar() -> Dictionary:
+	if not W138:
+		return {}
+	var em := Game.enemies as EnemyManager
+	var p := Game.player as Node3D
+	if em == null or not is_instance_valid(p):
+		return {}
+	var best: VerbBoss = null
+	var bd := ROAM_BAR_RANGE
+	for d in em.list:
+		if d is VerbBoss and d.active and not d.dead and d.aware:
+			var dd := d.global_position.distance_to(p.global_position)
+			if dd < bd:
+				bd = dd
+				best = d as VerbBoss
+	if best == null:
+		return {}
+	return {"name": String(best.type).to_upper(), "frac": clampf(best.hp / maxf(best.max_hp, 1.0), 0.0, 1.0), "hint": best.hint()}

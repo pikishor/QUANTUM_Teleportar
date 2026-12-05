@@ -33,7 +33,7 @@ const SPECS := {
 	# --- creature kit (tools/creature_kit.py, Quaternius space kit, CC0): a moon rover on four wheels and a hover skiff, both rare in the traffic mix.
 	&"rover": {"parts": false, "max": 18.0, "acc": 7.0, "brake": 34.0, "grip": 6.2, "hp": 425.0, "mass": 1900.0, "seats": 2, "model": "car_rover", "len": 2.3, "wid": 1.9, "hgt": 2.03, "wheel": 0.3},
 	&"skiff": {"cls": "hover", "max": 25.0, "acc": 14.0, "brake": 32.0, "grip": 2.0, "hp": 200.0, "mass": 900.0, "seats": 2, "model": "car_skiff", "len": 5.2, "wid": 1.85, "hgt": 1.4, "wheel": 0.3,
-		"hover_h": 0.6, "bob": 0.09, "drift": 1.1, "coast": 0.12, "steer": 1.2, "far": {"tint": Color(0.7, 0.85, 1.0), "speed": 1.2}},
+		"hover_h": 0.6, "bob": 0.09, "drift": 1.1, "coast": 0.12, "steer": 1.2, "skim": true, "far": {"tint": Color(0.7, 0.85, 1.0), "speed": 1.2}},
 	# --- traffic and emergency set (primitive fallback until the art exists): a city bus, an interceptor and an ambulance (sirens: other traffic yields), a scooter-style quantum bike.
 	&"bus": {"cv2": "bus", "rv": "bus", "shape": true, "max": 15.0, "acc": 4.2, "brake": 24.0, "grip": 5.0, "hp": 800.0, "mass": 11000.0, "seats": 4, "model": "car_bus", "alt": ["bus"], "len": 9.5, "wid": 2.5, "hgt": 3.2, "wheel": 0.46, "mu": 0.9},
 	&"interceptor": {"cv2": "patrol", "livery": 4, "livery_color": Color(0.9, 0.91, 0.94), "rv": "police", "shape": true, "siren": true, "max": 28.0, "acc": 12.0, "brake": 46.0, "grip": 6.0, "hp": 350.0, "mass": 1500.0, "seats": 2, "model": "car_interceptor", "ov": "police", "alt": ["interceptor"], "len": 4.7, "wid": 1.95, "hgt": 1.52, "wheel": 0.35, "mu": 1.2},

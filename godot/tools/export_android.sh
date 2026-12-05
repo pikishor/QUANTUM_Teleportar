@@ -33,10 +33,9 @@ export/android/debug_keystore_user = "androiddebugkey"
 export/android/debug_keystore_pass = "android"
 S
 
-# Optional version overrides (edit the workspace copy of the presets only).
-if [ -n "${VERSION_NAME:-}" ]; then sed -i.bak "s|^version/name=.*|version/name=\"$VERSION_NAME\"|" export_presets.cfg; fi
-if [ -n "${VERSION_CODE:-}" ]; then sed -i.bak "s|^version/code=.*|version/code=$VERSION_CODE|" export_presets.cfg; fi
-rm -f export_presets.cfg.bak
+# Optional version overrides (edit the workspace copy of the presets and of project.godot only: ABOUT in the game shows the same number as the store).
+if [ -n "${VERSION_NAME:-}" ]; then tools/release/version.sh apply "$VERSION_NAME" "${VERSION_CODE:-}" >/dev/null
+elif [ -n "${VERSION_CODE:-}" ]; then tools/release/version.sh apply "$(tools/release/version.sh name)" "$VERSION_CODE" >/dev/null; fi
 
 mkdir -p build/android
 case "$MODE" in

@@ -500,9 +500,9 @@ const VERB_BOSS_RADIO := {
 		"down": [{"s": O, "t": "Smelter down. The foundry vents are cold. Move on."}],
 	},
 	"shield": {
-		"intro": [{"s": O, "t": "The Bulwark's shield eats every shot. Use COLLAPSE to break it, then hit it hard."}],
+		"intro": [{"s": O, "t": "Shots wear the Bulwark's shield down, COLLAPSE breaks it at once. Then hit it hard."}],
 		"break": [{"s": O, "t": "Shield is down. Shoot it now, it will reform."}],
-		"reform": [{"s": O, "t": "Shield is back. Wait for the next COLLAPSE."}],
+		"reform": [{"s": O, "t": "Shield is back. Shoot it down again, or COLLAPSE it."}],
 		"phase2": [{"s": O, "t": "The window is shorter now. Collapse, then burn it down fast."}],
 		"phase3": [{"s": O, "t": "Last third. The shield reforms quickly. Do not waste the window."}],
 		"down": [{"s": O, "t": "Bulwark down. That shield will not come back."}],

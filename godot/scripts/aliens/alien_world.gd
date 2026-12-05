@@ -729,10 +729,44 @@ func sentry_gate(c: AlienCreature) -> bool:
 
 # --- hurting the hero -----------------------------------------------------------------------------------------------------------------------------
 
+## w138 (score_w137 combat #3: sand_leviathan 575 hp in 6 s, air_gunship 346, storm_drake 338, broodmother 297 in 4 s): the creatures together hurt the hero by at most
+## HURT_CAP of the hero's normal health (Upgrades.max_hp, never an inflated test value) in any HURT_WINDOW seconds. A hit that would go over is cut to what is left, a hit with
+## nothing left does not land. A big monster still kills a hero who stands in every attack, but over seconds he can see and dodge, never in one or two hits. W138C_OLD=1: no limit.
+static var hurt_cap_on := OS.get_environment("W138C_OLD") != "1"
+const HURT_WINDOW := 2.0
+const HURT_CAP := 0.4
+var _hurt_log: Array[Vector2] = []            ## (clock s, amount) of the creature damage that landed in the last HURT_WINDOW seconds
+var hurt_clipped := 0.0                       ## creature damage the limit took off so far (tests)
+
+
+## What creature damage may still land now (HURT_CAP of the hero's health per HURT_WINDOW), INF without the limit.
+func hurt_room() -> float:
+	if not hurt_cap_on:
+		return INF
+	var now := _time                              # the world's own clock (step): every attack happens inside a step
+	var used := 0.0
+	var i := _hurt_log.size() - 1
+	while i >= 0:
+		if now - _hurt_log[i].x > HURT_WINDOW:
+			_hurt_log.remove_at(i)
+		else:
+			used += _hurt_log[i].y
+		i -= 1
+	return maxf(Upgrades.max_hp() * HURT_CAP - used, 0.0)
+
+
 func hurt_hero(amount: float, from: Vector3, _by: AlienCreature = null) -> bool:
 	var p := Game.player
 	if not is_instance_valid(p) or not hero_alive() or amount <= 0.0 or not p.has_method(&"damage"):
 		return false
+	var room := hurt_room()
+	if amount > room:
+		hurt_clipped += amount - room
+		amount = room
+		if amount < 0.5:
+			return false
+	if hurt_cap_on:
+		_hurt_log.append(Vector2(_time, amount))
 	var before: Variant = p.get(&"hp")
 	p.call(&"damage", amount, from)
 	stats_data["hero_hits"] = int(stats_data["hero_hits"]) + 1

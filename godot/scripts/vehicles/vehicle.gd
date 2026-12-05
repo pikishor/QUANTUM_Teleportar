@@ -268,7 +268,7 @@ func activate(pos: Vector3, h: float) -> void:
 	_lean_r = 0.0
 	_last_vf = 0.0
 	heading = h
-	global_position = Vector3(pos.x, base_y + _spawn_y(pos), pos.z)
+	global_position = Vector3(pos.x, base_y + (_skim_y(pos.x, pos.z, _spawn_y(pos)) if skims() else _spawn_y(pos)), pos.z)
 	rotation = Vector3(0.0, h, 0.0)
 	if craft != null and cls == &"boat":                                 # a boat is put on the water: the flood level in the city canals, the waves of the real water elsewhere
 		VehicleCraft.place_boat(self)
@@ -823,7 +823,7 @@ func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := f
 	if craft != null:                                    # helicopter, plane, boat, tank: VehicleCraft
 		VehicleCraft.step(self, dt, thr, steer, handbrake, boost)
 		return
-	if driver_is_player and cls == &"car":
+	if driver_is_player and (cls == &"car" or (W138 and (cls == &"bike" or cls == &"hover"))):      # w138-vehicles: a bike or a hover craft nosed into a wall backs out too (score_w137: the LOW bike sat on a wall at 0 km/h)
 		# wedged: the throttle is held and the car does not move (a shopfront, a lamp post, another car). It backs out by itself for a second, wheel turned away.
 		if _nudge_t > 0.0:
 			_nudge_t -= dt
@@ -1154,6 +1154,23 @@ func _knock_prop(col: KinematicCollision3D) -> bool:
 ## under the deck, never climbed back (more than 3 m under a deck counts as under the bridge) and, as hull contacts are flat, shoved the tank crossing the deck above into the parapet.
 static var deck_spawn_on := OS.get_environment("W127CI_OLD") != "1"
 
+## w138-vehicles: the HOVER SKIFF (spec "skim") rides on the water like on land: it floats at the surface of a river, lake or the sea instead of being stood on the bed
+## (wave 137 critic: put on the river it sat 1.9 m under the water line, the hero was thrown out swimming and it moved 0 m). W138V_OLD=1: the old rule (stood on the bed, sank).
+static var W138 := OS.get_environment("W138V_OLD") != "1"
+
+
+func skims() -> bool:
+	return W138 and bool(spec.get("skim", false))
+
+
+## The height a skimming hull rides at (x, z): the ground `land`, or the water surface when that is higher.
+static func _skim_y(x: float, z: float, land: float) -> float:
+	if absf(x) <= TerrainHeight.CITY_HALF and absf(z) <= TerrainHeight.CITY_HALF:
+		return land
+	var w := WaterLayout.surface_at(x, z)
+	return maxf(land, w) if w != TerrainHeight.NO_WATER else land
+
+
 static func _spawn_y(pos: Vector3) -> float:
 	if deck_spawn_on and (absf(pos.x) > TerrainHeight.CITY_HALF or absf(pos.z) > TerrainHeight.CITY_HALF):
 		var d := Bridges.deck_y(pos.x, pos.z, pos.y)
@@ -1200,7 +1217,15 @@ func _terrain_step(dt: float) -> void:
 	var hr := TerrainHeight.drive_height_at(p.x + r.x * hw, p.z + r.z * hw, p.y)
 	var hlft := TerrainHeight.drive_height_at(p.x - r.x * hw, p.z - r.z * hw, p.y)
 	var target := (hf + hb + hr + hlft) * 0.25
-	if cls != &"boat" and cls != &"heli" and cls != &"plane" and craft == null and TerrainHeight.depth_at(p.x, p.z) > 1.2 and not Bridges.on_deck(p.x, p.z, p.y):
+	if skims():
+		target = _skim_y(p.x, p.z, target)                                # w138-vehicles: the skiff skims the water (no sinking, no stop at the shore)
+		if target > TerrainHeight.height_at(p.x, p.z) + 0.05:
+			hf = target
+			hb = target
+			hr = target
+			hlft = target
+			_dry_pos = p
+	if not skims() and cls != &"boat" and cls != &"heli" and cls != &"plane" and craft == null and TerrainHeight.depth_at(p.x, p.z) > 1.2 and not Bridges.on_deck(p.x, p.z, p.y):
 		if PlayerSwim.reach_on and (driver_is_player or sunk):   # w120-reach: the player's car drives on into deep water and SINKS: engine dead, the hero is out and swims
 			_sink(p, dt)
 			return
@@ -1220,6 +1245,8 @@ func _terrain_step(dt: float) -> void:
 	if _surf_t <= 0.0:
 		_surf_t = 0.25 if driver_is_player else 1.0
 		surface = TerrainWorld.surface_at(p.x, p.z)
+	if skims() and target > TerrainHeight.height_at(p.x, p.z) + 0.05:
+		surface = &"asphalt"                                           # w138-vehicles: on the water the skiff has its full grip and speed (a hover hull, no wheels in the shallows)
 
 
 ## w137 #20: drivable raised surfaces of the city (ramps, raised plazas, decks: StaticBody3D colliders on the world layer in the group &"drivable", registered here with their box).
