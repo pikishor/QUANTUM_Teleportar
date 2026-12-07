@@ -1281,8 +1281,11 @@ func _tick_fire(z: Dictionary) -> void:
 	for en in Gear.living_enemies(get_tree()):
 		if en.global_position.distance_to(pos) < radius:
 			burn(en, dps, 2.0, credit)
+	var own_car: Variant = Game.player.get(&"vehicle") if is_instance_valid(Game.player) else null
 	for n: Node in get_tree().get_nodes_in_group(&"vehicle"):
 		var v := n as Node3D
+		if v == own_car and Difficulty.current < 2:
+			continue                      # w141 CI: the hero's own fires (now wider and spreading) no longer burn the car he drives below HARD, as his mines already spare it
 		if v != null and not PlayerWeapon._is_dead(v) and v.global_position.distance_to(pos) < radius + 1.5 and v.has_method(&"damage"):
 			v.call(&"damage", dps * 0.5 * 1.5)
 	if is_instance_valid(Game.world) and Game.world.get(&"ambient") != null:                 # people run from a fire whether or not they can be hurt (the casualties option)

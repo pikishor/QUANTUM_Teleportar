@@ -335,7 +335,7 @@ static func fire_of(e: Dictionary, radius: float) -> Dictionary:
 static func _is_hero(source: Variant, opts: Dictionary) -> bool:
 	if bool(opts.get("by_hero", false)):
 		return true
-	if not (source is Object) or not is_instance_valid(source):
+	if source == null or typeof(source) != TYPE_OBJECT or not is_instance_valid(source):       # w141 CI: a fire zone outlives its freed source, `is` on a freed instance is a script error
 		return false
 	return source == Game.player or (source is Node and (source as Node).get(&"driver_is_player") == true)       # the hero, or the car, tank or aircraft he drives
 
