@@ -25,6 +25,7 @@ var a: Audit
 var p: Player
 var sn: SnakeTraversal
 var door := Vector2.INF                              ## where the door button was first seen: it must be there in every mode
+var blast_at := Vector2.INF                          ## w140-controls: where BLAST stands on a bare street: it must be there beside a car too
 
 
 func _ck(ok: bool, text: String) -> bool:
@@ -104,7 +105,9 @@ func _layout(mode: String, hero_on_screen: bool) -> void:
 			centre.append("%s on the hero" % id)
 	_ck(small.is_empty(), "%s: a main action is at least 56 px across and a secondary one 44 px (%s)" % [mode, str(small)])
 	_ck(cluster.size() <= 7, "%s: the right cluster holds at most 7 circles: %d %s" % [mode, cluster.size(), str(cluster)])
-	if mode.begins_with("foot"):
+	if mode == "foot beside a car":          # w140-controls: ENTER comes up in the door slot beside the five (it used to take BLAST's place); it is the only sixth circle, and only with something in reach
+		_ck(cluster.size() == FOOT_CIRCLES + 1 and cluster.has("interact") and cluster.has("snake_blast"), "%s: the right cluster holds the %d round action buttons and the door button: %d %s" % [mode, FOOT_CIRCLES, cluster.size(), str(cluster)])
+	elif mode.begins_with("foot"):
 		_ck(cluster.size() == FOOT_CIRCLES, "%s: on foot the right cluster holds exactly %d round action buttons: %d %s" % [mode, FOOT_CIRCLES, cluster.size(), str(cluster)])
 	else:
 		_ck(cluster.size() <= 6, "%s: the right cluster holds at most 6 circles (wave 119): %d %s" % [mode, cluster.size(), str(cluster)])
@@ -196,7 +199,7 @@ func _foot() -> void:
 	_ck(_label("snake") != "ZIP" and _label("snake_zip") == "ZIP" and _label("fly") == "FLY" and _label("snake_blast") not in ["-", "", "USE", "ENTER"], "on the street the snake buttons read SWING / ZIP / FLY / BLAST (%s / %s / %s / %s)" % [_label("snake"), _label("snake_zip"), _label("fly"), _label("snake_blast")])
 	var bl := _btn("snake_blast")
 	if not bl.is_empty():
-		_door("foot", "snake_blast", "")                              # the label is the species and its charges (w119-blasts: SnakeBlasts.button_label)
+		blast_at = bl["centre"]                                       # w140-controls: BLAST has a place of its own (until wave 139 it stood in the door slot and ENTER took its place under the thumb); checked beside the car below
 	await _layout("foot", true)
 	# FIRE, AIM, JUMP, RELOAD, CROUCH, WEAPON
 	for k in 6:                                                      # the first-minute story cards take a tap each (by design): a thumb on open screen closes them
@@ -241,6 +244,9 @@ func _foot() -> void:
 		p.global_position = car.global_position + car.global_transform.basis.x * 2.2 + Vector3(0, 0.3, 0)
 		await a.until(func() -> bool: return not _btn("interact").is_empty(), 300)
 		_door("foot", "interact", "ENTER")
+		var bl2 := _btn("snake_blast")
+		_ck(blast_at != Vector2.INF and not bl2.is_empty() and (bl2["centre"] as Vector2).distance_to(blast_at) < 2.0, "foot beside a car: BLAST is still on screen where it stood on the bare street (%s, was %s)" % [str(bl2.get("centre", "gone")), str(blast_at)])
+		_ck(not bl2.is_empty() and (bl2["centre"] as Vector2).distance_to(door) >= float(bl2["r"]) * 2.0 + 8.0, "foot beside a car: BLAST and the door button (ENTER) are two buttons in two places (%s and %s)" % [str(bl2.get("centre", "gone")), str(door)])
 		await _layout("foot beside a car", false)
 		(Game.vehicles as VehicleManager)._release(car)
 	await a.pframes(10)

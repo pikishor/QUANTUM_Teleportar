@@ -10,6 +10,7 @@ const TIMEOUT_SECONDS := 130.0
 var city: City
 var p: Player
 var mgr: VehicleManager
+var hits := 0                                  ## hits that reached the hero (Player.hurt) while the test holds him in the city
 
 
 func run(host: Node) -> void:
@@ -32,8 +33,14 @@ func run(host: Node) -> void:
 		_restore()
 		return
 	p.set_physics_process(true)
+	# w140 CI round 1: this test checks the ground, not a fight. The hero waits at the spawn while the worker threads build the far tiles (up to 20 real s = 80 game s at K):
+	# kamikaze drones, operatives and the street traffic hit him there, and on a slow runner he died before the walk (CI 47778788461, 47440246942, 47036950555, 46231861528:
+	# "walked out to x 1060", "peak 0.0 m/s": a dead hero walks and drives nowhere). God mode as in tests/w120_reach_lib.gd; TERRAIN_GOD_OLD=1 = the unguarded hero (fail first).
+	TestMode.god = OS.get_environment("TERRAIN_GOD_OLD") != "1"
+	p.hurt.connect(func(_a: float) -> void: hits += 1)
 	await _city_is_untouched(host)
 	await _far_tiles(host)
+	TestLib.check(hits == 0 and not p.is_dead() and Game.state == &"play", "no hit reached the hero while he waited in the city for the far tiles, he is alive for the walk (%d hits, hp %.0f, state %s)" % [hits, p.hp, Game.state])
 	await _walk_out(host)
 	await _teleport_far(host)
 	await _tiers(host)
@@ -48,6 +55,7 @@ func run(host: Node) -> void:
 
 
 func _restore() -> void:
+	TestMode.god = false
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = 60
 

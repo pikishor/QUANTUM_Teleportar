@@ -1,7 +1,7 @@
 class_name SnakeBlasts
 extends Node
 ## WAVE 119 SNAKE BLASTS (owner: "different types of snakes also blasting apart from the weapons we have"; round 7: "snake bombs ... not working properly").
-## Six snake SPECIES, each with its own look (colour, skin pattern, head, size) and its own burst, thrown with ONE round button (action `snake_blast`, the on-foot context slot of
+## Six snake SPECIES, each with its own look (colour, skin pattern, head, size) and its own burst, thrown with ONE round button (action `snake_blast`, the OUT slot of the on-foot set since w140-controls, its own place; until wave 139 the context slot of
 ## w119-hud5: label "<SPECIES> <count>", the recharge is the arc round it). HOLD the button: a ring in the species colour lies on the street where the snake will burst (its radius IS the
 ## blast radius); LET GO: the snake leaps from the hand along an arc and bursts exactly at the ring. A quick tap throws at once. The species is picked on the ABILITY wheel (disc SNAKE TYPE,
 ## which opens a ring of the six). Three charges, one back every RECHARGE seconds; no snake energy is used (the rope keeps it).
@@ -91,7 +91,8 @@ var _puff_t := 0.0
 var swiped := 0                                      ## w139: species changed by a swipe on BLAST (tests)
 var pop_t := 0.0                                      ## w139: > 0 while the new species' name pops above the thumb
 var _swipe_hold := false                              ## w139: the finger that swiped is still down: its release does not throw
-var since_throw := 99.0                               ## seconds since the last throw (TouchControls keeps the context slot SNAKE BLAST for a while after it)
+const RING_RIM := 0.965                               ## where the bright rim of UiUtil.sprite(&"button") lies (fraction of its half size)
+var since_throw := 99.0                               ## seconds since the last throw (until wave 139 TouchControls kept the shared slot SNAKE BLAST for a while after it)
 
 
 static func attach(w: SnakeWar) -> SnakeBlasts:
@@ -443,13 +444,19 @@ static func button_label() -> String:
 
 
 ## The arcs of the BLAST button: the species colour as a ring; the recharge of the next charge as a growing arc. Rows in TouchControls' `arcs` list format [centre, radius, end angle, colour].
-static func button_arcs(arcs: Array, centre: Vector2, r: float, s: float) -> void:
+## w140-controls: `sprites` given = the FULL ring is a row of the button sprites (the same texture as every button: no draw call; as an arc it was one more draw call in
+## every frame on foot, and BLAST is on screen beside a car too now). Its rim lies where the arc lay; the row must be drawn before BLAST's own sprite.
+static func button_arcs(arcs: Array, centre: Vector2, r: float, s: float, sprites: Variant = null) -> void:
 	if not is_instance_valid(instance):
 		return
 	var col := color_of(instance.species)
 	var cdf := instance.cd_fraction()
 	if instance.charges >= CHARGES or cdf <= 0.0:
-		arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU, Color(col, 0.9)])
+		if sprites is Array:
+			var rr := (r + 4.0 * s) / RING_RIM
+			(sprites as Array).append([Rect2(centre - Vector2(rr, rr), Vector2(rr, rr) * 2.0), Color(col, 0.9)])
+		else:
+			arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU, Color(col, 0.9)])
 	else:
 		arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * (1.0 - cdf), Color(col, 0.9 if instance.charges > 0 else 0.5)])
 

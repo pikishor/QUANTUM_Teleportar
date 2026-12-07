@@ -98,7 +98,14 @@ func _step(q: Vector3, limit: float) -> Dictionary:
 			break
 	L.fg.stick(Vector2.ZERO)
 	var col := L.p.get_last_slide_collision()
-	return {"reached": false, "dist": Lib.flat(L.p.global_position, q), "block": [str((col.get_collider_shape() as Node).name) if col != null and col.get_collider_shape() is Node else "-"]}
+	# w140 CI round 1: a stall on the stairs (CI 47778788461 both attempts, 46286247437) did not reproduce locally; say what held him: the shape's owner, where it is and how big, the
+	# contact normal, the hero's floor state and the open floor of the tower
+	var why := "-"
+	if col != null and col.get_collider_shape() is CollisionShape3D:
+		var cs := col.get_collider_shape() as CollisionShape3D
+		var sz: Variant = (cs.shape as BoxShape3D).size if cs.shape is BoxShape3D else cs.shape
+		why = "%s/%s at %s size %s normal %s on_floor %s floor %d" % [cs.get_parent().name, cs.name, cs.global_position, sz, col.get_normal(), L.p.is_on_floor(), TowerFloors.instance._floor]
+	return {"reached": false, "dist": Lib.flat(L.p.global_position, q), "block": [why]}
 
 
 func _in() -> void:
