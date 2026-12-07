@@ -331,6 +331,8 @@ func burst(id: StringName, pos: Vector3) -> Dictionary:
 	if StringName(BlastTable.entry(id).get("snd", &"")) != vb:
 		Sfx.play_at(vb, pos, -3.0)
 	war.react.on_blast(id, pos, radius)
+	if int(res.get("enemies", 0)) > 0 or int(res.get("vehicles", 0)) > 0:
+		GameFeel.fire(&"snake_hit")                                  # w140-animation: a snake burst that hits lands with weight (hit-stop, shake, FOV kick, a thump)
 	match id:
 		&"sp_fire":
 			bombs._burst_snakes(pos, col, 6, radius, 0.55)

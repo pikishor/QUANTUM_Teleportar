@@ -17,7 +17,19 @@ const PROFILES := {
 	&"kill": {"shake": 0.0, "fov": 0.0, "stop": 0.0, "buzz": 15, "blur": 0.0},
 	&"heavy_kill": {"shake": 0.2, "fov": 1.5, "stop": 0.06, "buzz": 45, "blur": 0.0},
 	&"ability": {"shake": 0.0, "fov": 0.0, "stop": 0.0, "buzz": 30, "blur": 0.0},
+	## w140-animation (score_w139 "thin impact: no hit-stop", "snake hits have no hit-stop"): a crit or a heavy weapon's hit that does not kill, a snake burst that hits, and the driven
+	## vehicle's crashes (score_w139 "vehicles have no crash response": the camera did not move when the hero's car hit a wall)
+	&"heavy_hit": {"shake": 0.1, "fov": 0.0, "stop": 0.035, "buzz": 20, "blur": 0.0},
+	&"snake_hit": {"shake": 0.32, "fov": 1.5, "stop": 0.06, "buzz": 45, "blur": 0.0},
+	&"crash": {"shake": 0.35, "fov": 0.0, "stop": 0.0, "buzz": 45, "blur": 0.0},
+	&"heavy_crash": {"shake": 0.75, "fov": 3.0, "stop": 0.05, "buzz": 110, "blur": 0.0},
 }
+## Hit events whose hit-stop waits STOP_GAP real seconds after the last one: a heavy gun's every pellet / round does not chain the stops into slow motion.
+const GATED: Array[StringName] = [&"heavy_hit", &"snake_hit", &"crash", &"heavy_crash"]
+const STOP_GAP := 0.3
+const OLD_ENV := "W140A_OLD"
+static var hits_on := OS.get_environment(OLD_ENV) != "1"         ## W140A_OLD=1: the wave 139 feel (no hit / snake / crash events)
+static var _gate_ms := -100000
 const HEAVY_WEAPONS: Array[StringName] = [&"lance", &"scatter", &"grenade", &"revolver", &"blade", &"marksman", &"breacher", &"rocket"]
 const STOP_MAX := 0.12
 const LOW_HP := 0.3
@@ -47,6 +59,15 @@ static func effective(event: StringName) -> Dictionary:
 
 static func fire(event: StringName) -> Dictionary:
 	var p := effective(event)
+	if GATED.has(event):
+		if not hits_on:
+			return p
+		var now := Time.get_ticks_msec()
+		if float(p["stop"]) > 0.0:
+			if now - _gate_ms < int(STOP_GAP * 1000.0):
+				p["stop"] = 0.0
+			else:
+				_gate_ms = now
 	fired += 1
 	last = event
 	if float(p["shake"]) > 0.0:

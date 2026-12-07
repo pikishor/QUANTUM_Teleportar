@@ -85,7 +85,9 @@ func _test_api(city: City) -> void:
 	TestLib.check(city.sun is DirectionalLight3D and city.sun.is_inside_tree(), "sun is a DirectionalLight3D in the tree")
 	TestLib.check(city.get_children().any(func(n: Node) -> bool: return n is WorldEnvironment), "a WorldEnvironment exists")
 	var env := (city.get_children().filter(func(n: Node) -> bool: return n is WorldEnvironment)[0] as WorldEnvironment).environment
-	TestLib.check(env.fog_enabled and env.glow_enabled and env.tonemap_mode == Environment.TONE_MAPPER_ACES, "environment: fog, glow, ACES tonemap")
+	# w140-visuals: the look's one tone curve is AgX (ArtDirection.TONEMAP); the wave 139 look (W140V_OLD=1) is still held to ACES. Exactly one mode either way.
+	var want_tone := Environment.TONE_MAPPER_ACES if ArtDirection.old else ArtDirection.TONEMAP
+	TestLib.check(env.fog_enabled and env.glow_enabled and env.tonemap_mode == want_tone, "environment: fog, glow, %s tonemap (mode %d)" % ["ACES" if ArtDirection.old else "AgX", env.tonemap_mode])
 	TestLib.check(env.background_mode == Environment.BG_SKY and env.sky != null, "environment draws the procedural sky")
 
 

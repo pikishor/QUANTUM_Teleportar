@@ -1305,6 +1305,8 @@ func collide_cars(a: Vehicle, b: Vehicle) -> float:
 	if n.length_squared() < 1e-6:
 		return 0.0
 	n = n.normalized()
+	a._hull_touch = 0.0                                          # w140-animation: a bike held against a car's hull backs out after a longer hold (Vehicle.BIKE_HULL_SECS)
+	b._hull_touch = 0.0
 	var p := _contact_point(a, b)
 	var ma := VehicleSpecs.mass_of(a.kind)
 	var mb := VehicleSpecs.mass_of(b.kind)

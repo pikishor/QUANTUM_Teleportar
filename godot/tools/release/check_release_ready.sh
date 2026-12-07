@@ -119,7 +119,9 @@ if [ -n "$BUILT" ]; then
     mb=$(( ($(stat -c %s "$f" 2>/dev/null || stat -f %z "$f") + 1048575) / 1048576 ))
     case "$f" in
       *.apk) [ "$mb" -lt "$LIMIT" ] && ok "$(basename "$f"): ${mb} MB" || warn "$(basename "$f"): ${mb} MB is over the ${LIMIT} MB soft target";;
-      *) ok "$(basename "$f"): ${mb} MB (Play AAB base-module download limit is 200 MB; larger games need Play Asset Delivery, see docs/RELEASE.md)";;
+      *) # w140: the bundle may be any size; what Play limits is the base module (200 MB) and each asset pack (1.5 GB). tools/release/asset_packs.py reads them.
+         if AP="$(python3 -I "$ROOT/tools/release/asset_packs.py" check "$f" 2>&1)"; then ok "$(basename "$f"): ${mb} MB; $(printf '%s' "$AP" | tail -1 | sed 's/^ *OK: //')"
+         else fail "$(basename "$f"): $(printf '%s' "$AP" | tail -1)"; fi;;
     esac
   done
   [ "$found" = 1 ] || warn "no .apk/.aab in $BUILT"
@@ -130,6 +132,11 @@ else
     [ "$mb" -lt "$LIMIT" ] && ok "assets folder: ${mb} MB (pack is usually smaller after VRAM compression)" || warn "assets folder ${mb} MB exceeds ${LIMIT} MB"
   fi
 fi
+echo
+echo "Play Asset Delivery (base module 200 MB, each asset pack 1.5 GB)"
+if AP="$(python3 -I "$ROOT/tools/release/asset_packs.py" plan 2>&1)"; then printf '%s\n' "$AP" | sed 's/^/  /'; ok "the asset pack plan is inside Play's limits"
+elif printf '%s' "$AP" | grep -q 'not imported'; then echo "  (project not imported here: run tools/import.sh to see the pack sizes)"
+else fail "$(printf '%s' "$AP" | tail -1)"; fi
 echo
 echo "Store documents"
 REPO="$(cd "$ROOT/.." && pwd)"
@@ -142,6 +149,13 @@ if [ -f "$PP" ]; then
   [ "$N" = 0 ] && ok "publisher details filled in" || warn "the privacy policy has $N line(s) with a [FIELD] only the owner can fill in (publisher, contact, date)"
 else fail "docs/PRIVACY_POLICY.md missing"; fi
 grep -q '^const PRIVACY_URL := ""' "$ROOT/scripts/ui/about_screen.gd" && warn "AboutScreen.PRIVACY_URL is empty: host the policy and paste the URL (the stores need one too)" || ok "privacy policy URL set in the game"
+# w140: the hosted page (GitHub Pages, /docs) is built from the policy file; the game's PRIVACY POLICY button opens it.
+if [ -f "$REPO/docs/privacy/index.html" ]; then
+  python3 -I "$ROOT/tools/release/make_privacy_page.py" --check >/dev/null 2>&1 && ok "docs/privacy/index.html (the hosted page) matches the policy file" || fail "docs/privacy/index.html differs from docs/PRIVACY_POLICY.md: run tools/release/make_privacy_page.py"
+else fail "docs/privacy/index.html missing: run tools/release/make_privacy_page.py"; fi
+[ -x "$ROOT/tools/release/store_shots.sh" ] && ok "store screenshot script: tools/release/store_shots.sh ($("$ROOT/tools/release/store_shots.sh" --list | wc -l) sizes)" || fail "tools/release/store_shots.sh missing"
+N="$(ls "$REPO/docs/store/screenshots/play_phone"/*.png 2>/dev/null | wc -l)"
+[ "$N" -ge 2 ] && ok "docs/store/screenshots/play_phone: $N screenshots (Play wants 2 to 8)" || warn "no Play phone screenshots yet: run tools/release/store_shots.sh play_phone"
 for f in README.md LISTING.md DATA_SAFETY.md CONTENT_RATING.md art/icon_512.png art/feature_1024x500.png; do
   [ -f "$REPO/docs/store/$f" ] && ok "docs/store/$f" || fail "docs/store/$f missing"
 done

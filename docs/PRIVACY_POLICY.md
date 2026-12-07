@@ -39,7 +39,7 @@ If a future version collects any data, this policy and the page in the game are 
 ## Notes for the owner (not part of the policy; do not publish this section)
 The policy text above is complete and matches what the shipped build does. Three things only the owner can do:
 - Fill in the three fields under "Publisher details". They are the only brackets in the file; `godot/tools/release/check_release_ready.sh` warns while one is left.
-- Host the policy at a public HTTPS URL, paste the URL into Play Console and App Store Connect, and into `AboutScreen.PRIVACY_URL` (`godot/scripts/ui/about_screen.gd`): the ABOUT screen then shows a PRIVACY POLICY button that opens it.
+- Turn on GitHub Pages for the `/docs` folder of the `main` branch (repository Settings, Pages). The policy is then public at https://pikishor.github.io/QUANTUM_Teleportar/privacy/, built into `docs/privacy/index.html` by `godot/tools/release/make_privacy_page.py` (run it again after any change to this file; a test fails when the page and this file differ). Paste the URL into Play Console and App Store Connect. The game already opens it: ABOUT, button PRIVACY POLICY (`AboutScreen.PRIVACY_URL`).
 - A lawyer's review is advised for the regions you sell in (GDPR, UK GDPR, CCPA/CPRA, children's rules). This file is not legal advice.
 
 Every statement is held to the build by a test (`godot/tests/test_w138_store.gd`): the presets ask for VIBRATE and no other permission, INTERNET is off, Android backup is off, and the page in the game carries the same sentences. Re-check the policy before any release that adds analytics, crash reporting, ads, accounts, online play or purchases.

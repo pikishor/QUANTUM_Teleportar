@@ -23,6 +23,11 @@ uniform int livery = 0;                 // 0 none, 1 dual stripes, 2 side stripe
 uniform vec4 livery_color : source_color = vec4(1.0);
 uniform vec4 livery_color2 : source_color = vec4(0.02, 0.02, 0.03, 1.0);
 uniform sampler2D flake_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+// w140-visuals (ArtDirection): lacquer, not clay. By day the paint's own light floor drops to `day_glow` of `glow` (the sun and the key light shape the body; the
+// floor is for the night street), and the clear coat shows the two cues of real gloss paint: a crisp bright horizon line and a darker ground half in the
+// reflection. 1.0 / 0.0 = the wave 139 paint (W140V_OLD=1).
+uniform float day_glow = 1.0;
+uniform float horizon_line = 0.0;
 
 void vertex() {
 	vec3 v = VERTEX;
@@ -107,9 +112,13 @@ void fragment() {
 	float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
 	float shine = coat * (1.0 - sc * 0.8) * (1.0 - dmask * 0.8) * mix(1.0, 1.35, wet);
 	vec3 env = street_env(rw, mix(rough, 0.05, wet) * 0.8);
+	float cr = 1.0 - clamp(mix(rough, 0.05, wet) * 1.6, 0.0, 1.0);                       // crispness of the coat
+	float dayk = 1.0 - night * 0.75;
+	env = mix(env, env * 0.5, horizon_line * dayk * smoothstep(0.0, -0.05, rw.y));        // the ground half of the reflection is darker by day, with a hard edge
+	env += vec3(1.0, 0.96, 0.9) * horizon_line * dayk * cr * smoothstep(0.045, 0.0, abs(rw.y - 0.015)) * 0.9;     // the horizon line that runs along the doors
 	float lum = dot(base, vec3(0.33));
 	vec3 refl = env * (fres * 1.6 * shine + metal * 0.40 * (1.0 - rough * 0.6)) * mix(vec3(1.0), flake_tint.rgb * base * 2.0, metal) * mix(1.0, 0.62, clamp(lum * 1.3, 0.0, 1.0));      // a bright paint reflects less in relation to itself: no white wash by day
-	EMISSION = (base * glow + refl) * ao;
+	EMISSION = (base * glow * mix(day_glow, 1.0, night) + refl) * ao;
 	if (!FRONT_FACING) {                       // the inside of the shell (an opened hood, a wheel arch): a dark liner, not lit paint
 		float rib = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(v_obj.x * 26.0 + v_obj.z * 3.0));      // stamped ribs: the underside of a hood is steel with a pattern
 		vec3 steel = mix(vec3(0.09, 0.095, 0.105), vec3(0.17, 0.175, 0.19), rib);

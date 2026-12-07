@@ -944,6 +944,8 @@ func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: St
 	if kill:
 		mech.on_kill(target)
 		GameFeel.fire(&"heavy_kill" if GameFeel.is_heavy_kill(crit, current) else &"kill")
+	elif not is_vehicle and meant > 0.0 and GameFeel.is_heavy_kill(crit, current):
+		GameFeel.fire(&"heavy_hit")                                  # w140-animation: a crit or a heavy gun's hit lands with a blink of hit-stop and a tick of shake
 	if crit and not is_vehicle and def.has("sing"):
 		_singularity(hit, target)
 	var hp1 := _hp_of(target)

@@ -738,8 +738,13 @@ static func sync(v: Vehicle, dt: float) -> void:
 					gun.rotation = Vector3(c.gun_pitch, 0.0, 0.0)
 			var acc := (v.speed - v._last_vf) / maxf(dt, 0.0001)
 			c.pitch = lerpf(c.pitch, clampf(acc * 0.004, -0.05, 0.05), 1.0 - exp(-5.0 * dt))
-			vis.model.rotation = Vector3(c.pitch, 0.0, 0.0)
-			vis.model.position = Vector3.ZERO
+			if Vehicle.body_w140 and near:
+				v.body_spring(dt, clampf(acc * 0.006, -0.05, 0.05), clampf(-v.yaw_rate * v.speed * 0.012, -0.05, 0.05), false)      # w140-animation: the hull squats, dives, sways out of a turn and rocks after a crash
+				vis.model.rotation = Vector3(c.pitch * 0.4 + v._pitch, 0.0, v._roll)
+				vis.model.position = Vector3(0.0, v._heave * 0.6, 0.0)
+			else:
+				vis.model.rotation = Vector3(c.pitch, 0.0, 0.0)
+				vis.model.position = Vector3.ZERO
 			if TankModels.on:
 				TankModels.animate(v, dt)                                                     # w127-tanks: the tracks / tyres / legs move, the hover tank floats
 			if not MachAnim.old:

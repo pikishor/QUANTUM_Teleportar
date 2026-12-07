@@ -1,0 +1,16 @@
+{
+  "_about": "Play Asset Delivery plan (wave 140). Read by tools/release/asset_packs.py. Nothing here changes an asset: files are only sorted into packs. See docs/RELEASE.md section 11.",
+  "limits_mb": {
+    "base_module": 200,
+    "asset_pack": 1500,
+    "install_time_total": 4000
+  },
+  "fill_mb": 1400,
+  "godot_pack": "assetPackInstallTime",
+  "packs": [
+    { "name": "qtTextures", "delivery": "install-time", "include": ["assets/textures/*", "assets/icons/*", "assets/ui/*"] },
+    { "name": "qtModels",   "delivery": "install-time", "include": ["assets/models/*", "assets/anim/*"] },
+    { "name": "qtAudio",    "delivery": "install-time", "include": ["assets/audio/*"] },
+    { "name": "qtWorld",    "delivery": "install-time", "include": ["assets/world/*", "world_data/*"] }
+  ]
+}

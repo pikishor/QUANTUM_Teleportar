@@ -22,6 +22,10 @@ uniform float uv_scale = 0.16;              // 1 / metres of one texture repeat 
 uniform float look136 = 0.0;
 uniform vec2 snow_slope = vec2(0.3, 0.6);
 uniform float snow_patch = 0.0;
+// w140-visuals (ArtDirection.terrain): 1 = LOW ground takes the derivative bump too, near the lens only (relief_near.x .. y metres fades it out): the scanned texture's own
+// luminance gives grass, sand and rock a few centimetres of relief under the sun instead of a flat printed look. ALU only (no texture tap, no draw). 0 = the wave 139 LOW.
+uniform float relief = 0.0;
+uniform vec2 relief_near = vec2(25.0, 75.0);
 global uniform float wetness;
 global uniform float night;
 
@@ -229,5 +233,7 @@ void fragment() {
 	EMISSION = col * (0.075 + 0.085 * (1.0 - night)) * vec3(0.92, 1.0, 1.14);       // sky fill: the shaded side of a hill is lit by the sky, not black
 	if (detail > 0.5) {
 		NORMAL = bump_normal(NORMAL, VERTEX, lumg, bump_k * 0.09 * (1.0 - smoothstep(30.0, 130.0, length(VERTEX))));       // the height is in metres: a few centimetres of relief per unit of luminance
+	} else if (relief > 0.5) {
+		NORMAL = bump_normal(NORMAL, VERTEX, lumg, bump_k * 0.09 * (1.0 - smoothstep(relief_near.x, relief_near.y, length(VERTEX))));    // w140: LOW, near the lens only
 	}
 }

@@ -117,12 +117,42 @@ static func exposure_for(h: float, weather: StringName) -> float:
 	return lerpf(0.94, 1.0, n) * (1.0 + 0.05 * oc)
 
 
+## w140-visuals: eases `grade` toward the grade of the camera's biome (or `biome_override`) by the time since the last apply (0 = a jump: set_hour, setup)
+## and returns it with the night share applied. W140V_OLD=1: the city grade everywhere (no change from the wave 139 look).
+func _step_grade(n: float) -> Dictionary:
+	if ArtDirection.old:
+		return ArtDirection.grade(&"city")
+	var b := biome_override
+	if b == &"":
+		var vp := get_viewport() if is_inside_tree() else null
+		var cam := vp.get_camera_3d() if vp != null else null
+		b = ArtDirection.biome_at(cam.global_position) if cam != null else grade_biome
+	# w140 checker: the ease starts at the tick that sees the new biome (LOW ticks once a second: a whole second of easing in one frame was a visible cut),
+	# and while the grade is on its way apply() ticks every GRADE_TICK seconds (see _process_body), so no single frame moves it far.
+	var dt := minf(_grade_dt, GRADE_TICK) if b != grade_biome else _grade_dt
+	grade_biome = b
+	var target := ArtDirection.grade(b)
+	var k := 1.0 if _grade_dt <= 0.0 else 1.0 - exp(-ArtDirection.EASE * dt)
+	grade = ArtDirection.mix(grade, target, k)
+	grade_moving = ArtDirection.apart(grade, target)
+	if not grade_moving:
+		grade = target
+	return ArtDirection.at_night(grade, n)
+
+
 static func clock_text(h: float) -> String:
 	h = fposmod(h, 24.0)
 	return "%02d:%02d" % [int(h), int((h - floorf(h)) * 60.0)]
 
 
 var _exposure_base := 1.0
+## w140-visuals (ArtDirection): the biome grade in force (eased toward the biome under the camera), the biome it heads for, and a forced biome (tests, look-dev; &"" = the camera's).
+var grade: Dictionary = ArtDirection.grade(&"city")
+var grade_biome: StringName = &"city"
+var biome_override: StringName = &""
+var _grade_dt := 0.0
+const GRADE_TICK := 0.1                 ## seconds between apply() calls while the grade eases to a new biome (any tier)
+var grade_moving := false               ## the grade has not reached the camera's biome yet
 
 
 func setup(owner_env: RefCounted, level: int) -> void:
@@ -165,9 +195,11 @@ func _process_body(delta: float) -> void:
 	if not freeze and Game.is_playing():
 		hour = fposmod(hour + delta * 24.0 / CYCLE, 24.0)
 	_acc += delta
-	if _acc >= (1.0 if tier == 0 else 0.25):
+	if _acc >= (GRADE_TICK if grade_moving else (1.0 if tier == 0 else 0.25)):
+		_grade_dt = _acc
 		_acc = 0.0
 		apply()
+		_grade_dt = 0.0
 
 
 func apply() -> void:
@@ -180,6 +212,7 @@ func apply() -> void:
 	var sun := env_owner.get("sun") as DirectionalLight3D
 	night = n
 	night_now = n
+	var g := _step_grade(n)
 	RenderingServer.global_shader_parameter_set(NIGHT_PARAM, n)
 	mood = LightingPolish.window_mood(hour)
 	RenderingServer.global_shader_parameter_set(LightingPolish.MOOD_PARAM, Vector4(mood.r, mood.g, mood.b, mood.a))
@@ -188,7 +221,7 @@ func apply() -> void:
 	var d := light_dir(hour)
 	sun.transform = Transform3D(Basis.looking_at(-d, Vector3.UP), Vector3.ZERO)
 	var warm := SUN_COLOR.lerp(SKY_DUSK, tw)
-	sun.light_color = warm.lerp(Color(0.58, 0.72, 1.0), n)
+	sun.light_color = warm.lerp(Color(0.58, 0.72, 1.0), n) * (g["sun"] as Color)
 	sun.light_energy = lerpf(1.35, 0.9, n) * (1.0 - 0.35 * tw * (1.0 - n))
 	sky.set_shader_parameter(&"moon_dir", d)
 	sky.set_shader_parameter(&"moon_color", warm.lerp(_night_base["moon_color"], n))
@@ -201,15 +234,19 @@ func apply() -> void:
 	for pair in [["zenith_color", "zenith"], ["mid_color", "mid"], ["horizon_color", "horizon"]]:
 		var c: Color = (SKY_DAY[pair[1]] as Color).lerp(_night_base[pair[0]], n)
 		if pair[0] != "zenith_color":
-			c = c.lerp(SKY_DUSK, tw * 0.45 * (1.0 - absf(n - 0.5) * 0.6))
+			c = c.lerp(SKY_DUSK, tw * 0.45 * (1.0 - absf(n - 0.5) * 0.6)) * (g["sky"] as Color)
 		sky.set_shader_parameter(StringName(pair[0]), c)
-	var fogc := FOG_DAY.lerp(_fog_night, n).lerp(SKY_DUSK * 0.6, tw * 0.3)
+	var fog_day: Color = FOG_DAY if ArtDirection.old else g["fog"]
+	var fogc := fog_day.lerp(_fog_night * (g["sky"] as Color), n).lerp(SKY_DUSK * 0.6, tw * 0.3)
 	var oc: float = look["overcast"]
 	var grey := fogc.get_luminance()
 	e.fog_light_color = fogc.lerp(Color(grey, grey, grey * 1.04), oc * 0.45)
 	e.fog_sky_affect = lerpf(0.2, 0.5, oc)
 	e.ambient_light_energy = lerpf(_amb_night * 0.85, _amb_night, n)
-	e.set_meta(&"base_exposure", exposure_for(hour, Weather.current) * _exposure_base)
+	e.set_meta(&"base_exposure", exposure_for(hour, Weather.current) * _exposure_base * float(g["exposure"]))
+	if not ArtDirection.old:
+		e.adjustment_saturation = float(e.get_meta(&"sat_base", 1.0)) * float(g["sat"])
+		e.adjustment_contrast = float(e.get_meta(&"contrast_base", e.adjustment_contrast)) * float(g["contrast"])
 	density = density_for(hour)
 	if ambient != null and absf(density - _density_applied) > 0.02 and ambient.has_method(&"set_density"):
 		_density_applied = density
