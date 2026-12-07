@@ -207,13 +207,13 @@ func _lance() -> void:
 	TestLib.check(c > 0.45 and c < 0.55, "half charge (%.2f)" % c)
 	w.tick(DT, false, false, false, false)
 	var half := hp0 - d.hp
-	TestLib.check(w.ammo == 4 and half > 35.0 and half < 75.0, "a half charge hits for about half (%.0f)" % half)
+	TestLib.check(w.ammo == 4 and half > 35.0 * WeaponPowerW134.carbine_k() and half < 75.0 * WeaponPowerW134.carbine_k(), "a half charge hits for about half (%.0f)" % half)
 	w.fire_t = 0.0
 	_pull(1.4)
 	TestLib.check(is_equal_approx(w.charge, 1.0), "full charge holds at 1")
 	var hp1 := d.hp
 	w.tick(DT, false, false, false, false)
-	TestLib.check(is_equal_approx(hp1 - d.hp, 120.0), "a full charge deals 120 (%.0f)" % (hp1 - d.hp))
+	TestLib.check(is_equal_approx(hp1 - d.hp, 120.0 * WeaponPowerW134.carbine_k()), "a full charge deals 120 x the w141 amp (the lance is no longer exempt) (%.0f)" % (hp1 - d.hp))
 	em.clear()
 	# pierce: two in a line, the far one behind the near one
 	w.fire_t = 0.0
@@ -259,6 +259,8 @@ func _grenade() -> void:
 	var start_dist := 99.0
 	var well_seen := false
 	var min_dist := 99.0
+	victim.max_hp /= WeaponPowerW134.enemy_hp_k()                   # w141: the well collapse is measured on the 60 hp sentinel it was tuned on
+	victim.hp = victim.max_hp
 	var hp_v := victim.hp
 	var hp_g := guard.hp
 	for i in 300:

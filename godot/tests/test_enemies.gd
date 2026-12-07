@@ -171,7 +171,7 @@ func _types_and_contract() -> void:
 	for t: StringName in want:
 		var d := _spawn(t, Vector3(x, 0.0, 40.0))
 		x += 4.0
-		TestLib.check(is_equal_approx(d.hp, want[t][0]) and is_equal_approx(d.max_hp, want[t][0]), "%s hp %s" % [t, want[t][0]])
+		TestLib.check(is_equal_approx(d.hp, want[t][0] * Difficulty.mult("hp")) and is_equal_approx(d.max_hp, want[t][0] * Difficulty.mult("hp")), "%s hp %s" % [t, want[t][0]])
 		TestLib.check(is_equal_approx(d.radius, want[t][1]), "%s radius %s" % [t, want[t][1]])
 		TestLib.check(d.type == t and d.is_in_group(&"enemy") and d.collision_layer == Game.L_ENEMY and not d.dead, "%s: type, group enemy, layer enemy, alive" % t)
 		TestLib.check(d.center().y > 0.5 and d.has_method(&"damage") and d.has_method(&"alert"), "%s: center() and the contract methods" % t)
@@ -192,22 +192,23 @@ func _damage_contract() -> void:
 	var a := _spawn(&"sentinel", Vector3(20.0, 0.0, 4.0))
 	var b := _spawn(&"sentinel", Vector3(45.0, 0.0, 4.0))     # 25 m from a: inside the 35 m alert radius
 	var c := _spawn(&"sentinel", Vector3(70.0, 0.0, 4.0))     # 50 m from a: outside
-	a.damage(14.0)
-	TestLib.check(is_equal_approx(a.hp, 46.0) and a.aware, "damage(14) leaves 46 hp and wakes the target")
+	var K := Difficulty.mult("hp")                              # w141 quantum amp: foes have 3.2x the health, every number below scales with it
+	a.damage(14.0 * K)
+	TestLib.check(is_equal_approx(a.hp, 46.0 * K) and a.aware, "damage(14) leaves 46 hp and wakes the target")
 	TestLib.check(b.aware and not c.aware, "a hit alerts neighbours within 35 m only")
-	a.damage(30.0, true)
-	TestLib.check(is_equal_approx(a.hp, 16.0), "a crit hit is applied with its amount (the weapon scales it)")
+	a.damage(30.0 * K, true)
+	TestLib.check(is_equal_approx(a.hp, 16.0 * K), "a crit hit is applied with its amount (the weapon scales it)")
 	# mirrored damage does not alert
 	mgr.clear()
 	a = _spawn(&"sentinel", Vector3(20.0, 0.0, 4.0))
 	b = _spawn(&"sentinel", Vector3(30.0, 0.0, 4.0))
-	a.damage(5.0, false, true)
+	a.damage(5.0 * K, false, true)
 	TestLib.check(not b.aware, "mirrored damage does not alert neighbours")
 	# quantum link: damage is mirrored once, does not bounce back
 	a.linked = b
 	b.linked = a
-	a.damage(10.0)
-	TestLib.check(is_equal_approx(a.hp, 45.0) and is_equal_approx(b.hp, 50.0), "a linked drone takes the mirrored damage once (a 45, b 50)")
+	a.damage(10.0 * K)
+	TestLib.check(is_equal_approx(a.hp, 45.0 * K) and is_equal_approx(b.hp, 50.0 * K), "a linked drone takes the mirrored damage once (a 45, b 50)")
 	a.hp = 5.0
 	a.damage(10.0)
 	TestLib.check(a.dead and not b.dead, "killing one linked drone does not kill the other")
@@ -232,7 +233,7 @@ func _death() -> void:
 	# pool reuse: no new nodes for the next life
 	var kids := mgr.get_child_count()
 	var d2 := _spawn(&"sentinel", Vector3(22.0, 0.0, 4.0))
-	TestLib.check(d2 == d and mgr.get_child_count() == kids and d2.hp == 60.0 and not d2.dead, "a pooled drone is reused with full hp")
+	TestLib.check(d2 == d and mgr.get_child_count() == kids and is_equal_approx(d2.hp, 60.0 * Difficulty.mult("hp")) and not d2.dead, "a pooled drone is reused with full hp")
 	# drops: about 30 % health, 30 % energy over many kills
 	mgr.clear()
 	stub_missions.drops.clear()

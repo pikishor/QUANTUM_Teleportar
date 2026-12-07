@@ -388,6 +388,8 @@ func reach_query(pos: Vector3) -> Dictionary:
 		return {}
 	var p := Game.player
 	var yaw := float(p.get(&"yaw")) if is_instance_valid(p) and p.get(&"yaw") != null else 0.0
+	if W141E and is_instance_valid(p) and p.get(&"camera_rig") != null:
+		yaw = float((p.get(&"camera_rig") as Object).get(&"yaw"))          # w141: ENTER takes the car in front of the CAMERA (the body yaw lags it while he stands)
 	var fwd := Vector2(-sin(yaw), -cos(yaw))
 	var best := {}
 	var best_s := INF
@@ -467,10 +469,17 @@ func reach_query(pos: Vector3) -> Dictionary:
 
 
 ## The score terms every candidate shares: a car that rolls by loses to a standing one, the car in front of the hero wins a tie.
+## w141-vehicle-arms (score_w140: "ENTER beside clustered traffic took a neighbour, the sedan 2.6 m ahead skipped, 3 of 3"): a car inside the hero's forward cone (cos >= 0.7)
+## gets FRONT_BONUS off its score, so the car in front of the camera beats a neighbour that stands a little nearer at his side. W141E_OLD=1: the old 0.4 m facing bonus only.
+static var W141E := OS.get_environment("W141E_OLD") != "1"
+const FRONT_BONUS := 2.6
 static func _reach_bias(to: Vector2, speed: float, fwd: Vector2) -> float:
 	var s := MOVING_PENALTY if absf(speed) > 1.5 else 0.0
 	if to.length_squared() > 1e-4:
-		s -= FACING_BONUS * clampf(to.normalized().dot(fwd), 0.0, 1.0)
+		var d := to.normalized().dot(fwd)
+		s -= FACING_BONUS * clampf(d, 0.0, 1.0)
+		if W141E and d >= 0.7:
+			s -= FRONT_BONUS * (d - 0.7) / 0.3
 	return s
 
 

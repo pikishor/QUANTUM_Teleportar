@@ -41,7 +41,7 @@ static func entry_of(d: Dictionary, weapon_id: StringName) -> Dictionary:
 ## The outer radius of what a strike can hit: the blast radius plus half the spread of its pattern.
 static func footprint(e: Dictionary) -> float:
 	var dv: Dictionary = e["deliver"]
-	return float(e["radius"]) + float(dv.get("spread", 0.0)) + float(dv.get("length", 0.0)) * 0.5
+	return float(e["radius"]) * BlastTable.radius_amp(e) + float(dv.get("spread", 0.0)) + float(dv.get("length", 0.0)) * 0.5
 
 
 static func _build(w: PlayerWeapon) -> void:
@@ -136,7 +136,7 @@ static func update(w: PlayerWeapon, d: Dictionary, aim_pt: Vector3, launch: Laun
 		return
 	var dv: Dictionary = e["deliver"]
 	var mode := StringName(dv.get("mode", &"throw"))
-	var radius := float(e["radius"])
+	var radius := float(e["radius"]) * BlastTable.radius_amp(e)          # w141: the ring is the amped radius the blast really has
 	var el := StringName(e["element"])
 	var col: Color = BlastElements.color(el, "ring")
 	var at := aim_pt

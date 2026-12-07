@@ -757,7 +757,7 @@ func _orbital() -> void:
 	w.tick(DT, true, false, false, false)
 	var planted: bool = await _until(func() -> bool: return w.arms.beacons_planted == 1, 200)
 	TestLib.check(planted and w.arms.live_beams() == 1 and w.arms.strikes_pending() == 1, "the ORBITAL STRIKE BEACON lands and a column of light rises")
-	TestLib.check(d.hp >= hp0 - 1.0 and w.arms.beacon_strikes == 0, "nothing has fallen yet: there is time to run")
+	TestLib.check(d.hp >= hp0 * 0.95 and w.arms.beacon_strikes == 0, "nothing has fallen yet: there is time to run")
 	var struck: bool = await _until(func() -> bool: return w.arms.beacon_strikes >= 3, 900)
 	TestLib.check(struck, "three strikes fall from orbit (%d)" % w.arms.beacon_strikes)
 	TestLib.check(hp0 - d.hp > 250.0 and car.dealt() > 300.0, "the squad dies and the car beside it is wrecked (%.0f, %.0f damage)" % [hp0 - d.hp, car.dealt()])

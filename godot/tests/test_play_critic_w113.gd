@@ -465,7 +465,9 @@ func _vehicle() -> void:
 	side.hp = side.max_hp
 	BlastTable.apply(&"gr_frag", side.global_position + Vector3(2.0, 0.0, 0.0), p, {"quiet": true})
 	TestLib.check(side.hp < side.max_hp, "a friendly blast (frag) still hurts a car (%.0f of %.0f)" % [side.hp, side.max_hp])
-	# the car the hero drives is spared by his ultimate (friendly:false)
+	# the car the hero drives is spared by his ultimate (friendly:false); w141: the frag above left a burning field, put it out so only the ultimate is measured
+	ops.reset()
+	tank.global_position += Vector3(0.0, 0.0, 400.0)                   # w141: the ultimate now reaches 24 m, the tank beside the sedan would blow up and its chain would hurt the sedan
 	side.hp = side.max_hp
 	var sv: Variant = p.get(&"vehicle")
 	p.set(&"vehicle", side)
@@ -618,7 +620,8 @@ func _pierce() -> void:
 			hp_after_first = car.hp                                       # after the FIRST round: the car is still standing and has taken it
 	p.aiming = false
 	TestLib.check(car.dead and shots <= 5, "the anti-material rifle wrecks a car broadside in %d rounds (it went through it without a scratch before)" % shots)
-	TestLib.check(hp_after_first >= 0.0 and hp_after_first < car.max_hp * 0.8 and w.wall_hits - walls0 >= shots, "...the first round alone cost the car %.0f of %.0f and every round still counts as passing a wall (%d)" % [car.max_hp - hp_after_first, car.max_hp, w.wall_hits - walls0])
+	# w141 quantum amp: one round may now wreck the car outright (hp_after_first may be below 0)
+	TestLib.check(hp_after_first < car.max_hp * 0.8 and w.wall_hits - walls0 >= shots, "...the first round alone cost the car %.0f of %.0f and every round still counts as passing a wall (%d)" % [car.max_hp - hp_after_first, car.max_hp, w.wall_hits - walls0])
 	w.switch_to(&"carbine", true)
 	vm._reset_all()
 	vm.set_physics_process(true)

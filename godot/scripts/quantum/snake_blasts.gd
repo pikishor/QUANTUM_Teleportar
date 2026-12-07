@@ -180,7 +180,8 @@ func cycle(dir: int) -> StringName:
 
 func radius_of(id: StringName) -> float:
 	ensure()
-	return float(BlastTable.entry(id).get("radius", 5.0)) * (war.radius_mult() if war != null else 1.0)
+	var e := BlastTable.entry(id)
+	return float(e.get("radius", 5.0)) * (war.radius_mult() if war != null else 1.0) * BlastTable.radius_amp(e)          # w141: the ring is the amped radius the blast really has
 
 
 ## The recharge share 0..1 of the next charge (0 = nothing to wait for).

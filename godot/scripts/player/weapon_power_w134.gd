@@ -8,6 +8,11 @@ extends RefCounted
 ## Bosses keep their length: Difficulty.boss_hp gains BOSS_HP_K (bosses may get more health, never fewer phases). W134W_OLD=1 switches all of it off (the old numbers, for the failing check).
 
 const BOOST := 1.25
+## w141 quantum amp (docs/design/quantum_amped.md): every hero weapon hits AMP x harder on top, and no single round is below ROUND_FLOOR (pellet guns and melee excepted), so the weakest hero gun
+## out-damages the strongest guns of other open-world shooters. Enemy health scales by ENEMY_HP_K (Progress.enemy_hp_mult) so fights stay fights; the hero's 40 hp per 2 s cap is untouched.
+const AMP := 3.2
+const ROUND_FLOOR := 50.0
+const ENEMY_HP_K := 3.2
 const WEAK_BELOW := 0.88
 const WEAK_TO := 0.95
 const WEAK_MAX := 2.0
@@ -17,7 +22,7 @@ const BOSS_HP_K := 1.1
 ## The heavy hitters of the old roster: one big round, a slow cycle.
 const HEAVY: Array[StringName] = [&"magnum", &"revolver", &"amr", &"bolt", &"railgun", &"rail", &"scatter", &"sawn", &"xbow", &"emaul"]
 ## Weapons that already drop a trooper with one round and keep their numbers.
-const KEEP: Array[StringName] = [&"lance"]
+const KEEP: Array[StringName] = []
 ## The damage keys of the mechanics that scale with the round.
 const KEYS: Array[String] = ["damage", "crit", "blast_damage", "splash_dmg", "stick_dmg", "shock_dmg"]
 ## The hero accuracy of the base roster (BalanceModel.ACC0 is the source; read here without touching BalanceModel while WeaponDefs builds).
@@ -39,11 +44,15 @@ static func off() -> bool:
 
 
 static func carbine_k() -> float:
-	return 1.0 if off() else BOOST
+	return 1.0 if off() else BOOST * AMP
 
 
 static func blast_k() -> float:
-	return 1.0 if off() else BOOST
+	return 1.0 if off() else BOOST * AMP
+
+
+static func enemy_hp_k() -> float:
+	return 1.0 if off() else ENEMY_HP_K
 
 
 static func boss_hp_k() -> float:
@@ -62,7 +71,7 @@ static func apply(defs: Dictionary, acc: Dictionary) -> Dictionary:
 			out[id] = d
 			factors[id] = 1.0
 			continue
-		var f := BOOST
+		var f := BOOST * AMP
 		if not d.has("bid") and base > 0.0:
 			var r := _dps(d, float(acc.get(id, 0.5))) / base
 			if r > 0.0 and r < WEAK_BELOW:
@@ -73,6 +82,8 @@ static func apply(defs: Dictionary, acc: Dictionary) -> Dictionary:
 			if d.has(k):
 				var v := float(d[k]) * f
 				d[k] = snappedf(v, 0.1 if v < 5.0 else (0.5 if v < 40.0 else 1.0))
+		if d.has("damage") and not d.has("bid") and int(d.get("pellets", 1)) <= 1 and String(d.get("kind", "")) != "melee" and float(d.get("interval", 1.0)) >= 0.3 and float(d["damage"]) < ROUND_FLOOR:
+			d["damage"] = ROUND_FLOOR
 		factors[id] = f
 		out[id] = d
 	return out

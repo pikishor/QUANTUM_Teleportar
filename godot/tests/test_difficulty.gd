@@ -22,7 +22,7 @@ func run(host: Node) -> void:
 		for m in range(1, n):
 			up = up and Difficulty.mult(k, m) > Difficulty.mult(k, m - 1)
 		TestLib.check(up, "%s rises with the mode" % k)
-		TestLib.check(is_equal_approx(Difficulty.mult(k, 1), 1.0), "%s is 1.0 on NORMAL" % k)
+		TestLib.check(is_equal_approx(Difficulty.mult(k, 1), WeaponPowerW134.enemy_hp_k() if k == "hp" else 1.0), "%s is 1.0 on NORMAL (hp: the w141 foe health factor)" % k)
 	TestLib.check(Difficulty.mult("spread", 0) > Difficulty.mult("spread", 3) and Difficulty.mult("cp", 0) >= Difficulty.mult("cp", 3), "aim error and checkpoint health fall with the mode")
 	TestLib.check(Difficulty.clamp_mode(99) == 3 and Difficulty.clamp_mode(-5) == 0 and Difficulty.next_mode(3) == 0, "clamp and cycle")
 	# --- chapter curves: smooth, no jump above 12 % between neighbours, capped
@@ -80,7 +80,7 @@ func run(host: Node) -> void:
 	var live_ok := true
 	for m in range(1, n):
 		live_ok = live_ok and hps[m] > hps[m - 1] and hps[m - 1] > 0.0
-	TestLib.check(live_ok and absf(hps[1] - base * float(Progress.difficulty(Difficulty.story_chapter())["hp"])) < 0.01, "spawned enemy health scales with the mode: %s" % str(hps))
+	TestLib.check(live_ok and absf(hps[1] - base * WeaponPowerW134.enemy_hp_k() * float(Progress.difficulty(Difficulty.story_chapter())["hp"])) < 0.01, "spawned enemy health scales with the mode: %s" % str(hps))
 	mgr.clear()
 	var losses := []
 	for m in [0, 1, 3]:

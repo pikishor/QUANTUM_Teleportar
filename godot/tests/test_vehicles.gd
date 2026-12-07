@@ -288,6 +288,7 @@ func _damage_and_respawn() -> void:
 	TestLib.check(mgr.pending_respawns() == 1, "a respawn is queued")
 	car.damage(50.0)
 	TestLib.check(mgr.pending_respawns() == 1, "damaging a wreck does nothing")
+	BlastOps.shared(e.host.get_tree()).reset()                       # w141: the wreck leaves a field of fire for 8 s; the game waits 25 s to respawn, this test waits 1 s
 	await e.secs(1.6)
 	var back := false
 	for v in mgr.list:
@@ -313,6 +314,7 @@ func _damage_and_respawn() -> void:
 	var s := mgr.starter
 	s.damage(1000.0)
 	TestLib.check(mgr.starter == null and mgr.pending_respawns() >= 1, "the destroyed starter car is gone for now")
+	BlastOps.shared(e.host.get_tree()).reset()                       # w141: see above, the fire of the wreck
 	await e.secs(1.6)
 	TestLib.check(mgr.starter != null and mgr.starter.global_position.distance_to(VehicleSpecs.starter_pos()) < 0.1 and mgr.starter.hp == mgr.starter.max_hp, "the starter car respawns parked at the spawn")
 	mgr.respawn_time = VehicleSpecs.RESPAWN_TIME

@@ -312,6 +312,26 @@ static func _dmg_mult(e: Dictionary, source: Variant, opts: Dictionary) -> float
 	return 1.0
 
 
+## w141 quantum amp: blasts reach RADIUS_AMP x wider (not the zero-damage utility ones), and any fire / plasma blast with no field of its own leaves a burning one.
+const RADIUS_AMP := 1.5
+const FIRE_DEFAULT := {"radius": 0.55, "time": 8.0, "dps": 16.0}
+
+
+static func radius_amp(e: Dictionary) -> float:
+	if WeaponPowerW134.off() or float((e["dmg"] as Dictionary)["enemy"]) <= 0.0:
+		return 1.0
+	return RADIUS_AMP
+
+
+static func fire_of(e: Dictionary, radius: float) -> Dictionary:
+	var f: Dictionary = e["fire"]
+	if not f.is_empty() or WeaponPowerW134.off() or float((e["dmg"] as Dictionary)["enemy"]) < 40.0 or float(e.get("radius", 0.0)) < 3.0:
+		return f
+	if not [&"fire", &"plasma"].has(StringName(e["element"])):
+		return f
+	return {"radius": radius * float(FIRE_DEFAULT["radius"]), "time": FIRE_DEFAULT["time"], "dps": FIRE_DEFAULT["dps"]}
+
+
 static func _is_hero(source: Variant, opts: Dictionary) -> bool:
 	if bool(opts.get("by_hero", false)):
 		return true
@@ -338,7 +358,7 @@ static func hero_hurt_by(e: Dictionary, source: Variant, opts: Dictionary) -> bo
 
 static func _run(e: Dictionary, pos: Vector3, source: Variant, opts: Dictionary) -> Dictionary:
 	var tree := Game.get_tree()
-	var rm := float(opts.get("radius_mult", 1.0))
+	var rm := float(opts.get("radius_mult", 1.0)) * radius_amp(e)
 	var radius := float(e["radius"]) * rm
 	var res := {"id": e["id"], "pos": pos, "radius": radius, "enemies": 0, "vehicles": 0, "civilians": 0, "civilians_killed": 0, "animals": 0, "props": 0, "structure": 0, "hero": 0.0,
 			"enemy_total": 0.0, "vehicle_total": 0.0, "enemy_hits": {}, "vehicle_hits": {}, "launched": 0, "statuses": 0, "hold": float(e["hold"])}
@@ -372,7 +392,7 @@ static func _run(e: Dictionary, pos: Vector3, source: Variant, opts: Dictionary)
 		_targets(e, pos, radius, dm, source, opts, res, ops)
 	# what the blast leaves behind
 	if ops != null:
-		var fire: Dictionary = e["fire"]
+		var fire: Dictionary = fire_of(e, radius / maxf(rm, 0.01))
 		if not fire.is_empty():
 			ops.fire_field(pos, float(fire["radius"]) * rm, float(fire["time"]), float(fire["dps"]) * dm, source)
 		var cl: Dictionary = e["cluster"]

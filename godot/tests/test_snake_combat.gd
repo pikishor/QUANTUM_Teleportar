@@ -582,7 +582,7 @@ func _bombs() -> void:
 	var by := func(id: StringName) -> int: return int(war.bombs.by_id.get(id, 0))
 	await _trial(&"sb_coil", "the coil bomb goes off, wraps the enemies in its radius and crushes them",
 		func(base: int) -> bool: return int(by.call(&"sb_coil")) > base and war.holds.wraps >= int(_base["wraps"]) + 1 and _hp_lost() > 30.0)
-	TestLib.check(StringName(war.bombs.last_res.get("id", &"")) == &"sb_coil" and absf(float(war.bombs.last_res.get("radius", 0.0)) - SnakeRows.radius_of(&"sb_coil")) < 0.01, "and blasts exactly its table radius (%.1f m)" % float(war.bombs.last_res.get("radius", 0.0)))
+	TestLib.check(StringName(war.bombs.last_res.get("id", &"")) == &"sb_coil" and absf(float(war.bombs.last_res.get("radius", 0.0)) - SnakeRows.radius_of(&"sb_coil") * BlastTable.radius_amp(BlastTable.entry(&"sb_coil"))) < 0.01, "and blasts exactly its table radius (%.1f m)" % float(war.bombs.last_res.get("radius", 0.0)))
 	await _trial(&"sb_swarm", "the swarm bomb's snakes hunt the enemies and bite (three bites)",
 		func(base: int) -> bool: return int(by.call(&"sb_swarm")) > base and war.bombs.bites >= int(_base["bites"]) + 3 and _hp_lost() > 30.0, {"secs": 6.0})
 	TestLib.check(SnakeSwarm.current.peak >= 6, "and they are drawn as snakes (%d at most at once)" % SnakeSwarm.current.peak)
@@ -631,7 +631,7 @@ func _bombs() -> void:
 	await _trial(&"sb_mega", "the mega python rises and slams",
 		func(base: int) -> bool: return int(by.call(&"sb_mega")) > base, {"dist": 16.0, "secs": 12.0})
 	var lost := _hp_lost()
-	TestLib.check(StringName(war.bombs.last_res.get("id", &"")) == &"sb_mega" and absf(float(war.bombs.last_res.get("radius", 0.0)) - 20.0) < 0.01, "with a 20 m radius (%s %.1f)" % [str(war.bombs.last_res.get("id", "")), float(war.bombs.last_res.get("radius", 0.0))])
+	TestLib.check(StringName(war.bombs.last_res.get("id", &"")) == &"sb_mega" and absf(float(war.bombs.last_res.get("radius", 0.0)) - 20.0 * BlastTable.radius_amp(BlastTable.entry(&"sb_mega"))) < 0.01, "with a 20 m radius (x1.5 quantum amp) (%s %.1f)" % [str(war.bombs.last_res.get("id", "")), float(war.bombs.last_res.get("radius", 0.0))])
 	var all_down := true
 	for f in _foes:
 		all_down = all_down and (not is_instance_valid(f) or f.dead or f.max_hp - f.hp > 150.0)
@@ -649,7 +649,7 @@ func _preview() -> void:
 		WeaponDefs.hero_mode = true
 		war.arm(id)
 		await frames(5)
-		var want := float(BlastTable.entry(id)["radius"])
+		var want := float(BlastTable.entry(id)["radius"]) * BlastTable.radius_amp(BlastTable.entry(id))
 		var shown := war.preview_radius
 		rows_ok = rows_ok and absf(shown - want) < 0.05
 		if absf(shown - want) >= 0.05:

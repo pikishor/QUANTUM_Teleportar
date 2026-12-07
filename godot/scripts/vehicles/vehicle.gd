@@ -1909,12 +1909,28 @@ func blow_tires() -> void:
 		Game.say("TYRES SHOT")
 
 
+## w141-vehicle-arms (score_w140: "under heat 2.5 the LOW sport caught fire within the ride"): a police ram never takes the driven car below RAM_FLOOR of its hull (no smoke,
+## no fire from rams alone; the guns and crashes still can). W141R_OLD=1: the old full ram.
+static var W141R := OS.get_environment("W141R_OLD") != "1"
+const RAM_FLOOR := 0.45
+func ram_amount(pl: Node) -> float:
+	var amt := VehicleSpecs.PATROL_RAM_DAMAGE * (VehicleSpecs.COP_RAM_FACTOR if cop else 1.0)
+	if not W141R:
+		return amt
+	var car: Variant = pl.get(&"vehicle")
+	if car is Vehicle and is_instance_valid(car):
+		var v := car as Vehicle
+		var room := maxf(v.hp - v.max_hp * RAM_FLOOR, 0.0)
+		amt = minf(amt, room / 0.6)                      # Player.damage hands the car 0.6 of it
+	return amt
+
+
 ## A ram: the player (or the car he drives, through Player.damage) loses PATROL_RAM_DAMAGE, the patrol rebounds.
 func _ram(pl: Node) -> void:
 	_ram_cd = VehicleSpecs.PATROL_RAM_COOLDOWN
 	ram_hits += 1
 	if pl.has_method(&"damage"):
-		pl.call(&"damage", VehicleSpecs.PATROL_RAM_DAMAGE * (VehicleSpecs.COP_RAM_FACTOR if cop else 1.0), global_position)
+		pl.call(&"damage", ram_amount(pl), global_position)
 	vel *= -0.35
 	speed = vel.dot(forward())
 	FX.burst(global_position + Vector3(0.0, 0.9, 0.0) + forward() * 2.0, Color(0.6, 1.0, 0.4), 8, 5.0, 0.3, 8.0, 0.3)

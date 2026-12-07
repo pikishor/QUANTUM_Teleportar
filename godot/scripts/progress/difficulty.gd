@@ -50,7 +50,8 @@ static func next_mode(m: int) -> int:
 
 
 static func mult(key: String, m: int = -1) -> float:
-	return float((MODES[clamp_mode(current if m < 0 else m)] as Dictionary)[key])
+	var v := float((MODES[clamp_mode(current if m < 0 else m)] as Dictionary)[key])
+	return v * WeaponPowerW134.enemy_hp_k() if key == "hp" else v          # w141 quantum amp: foes have ENEMY_HP_K x the health (the hero's damage taken is untouched)
 
 
 ## Multiplier on enemy aim error for a player with `hp_frac` (0..1) health (see HURT_AIM).

@@ -507,15 +507,15 @@ func _previews_rules() -> void:
 		await TestLib.frames(_host, 1)
 	var e := BlastTable.entry(&"gr_frag")
 	var ring := _w._launch._ring
-	TestLib.check(ring != null and ring.visible and is_equal_approx(ring.scale.x, float(e["radius"]) * 2.0), "the ring on the ground is %.1f m wide: the table radius x 2" % (float(e["radius"]) * 2.0))
-	TestLib.check(is_equal_approx(BlastPreview.radius_shown, float(e["radius"])) and BlastPreview.text_shown.contains("%d M" % roundi(float(e["radius"]))), "the HUD line names the radius: %s" % BlastPreview.text_shown)
+	TestLib.check(ring != null and ring.visible and is_equal_approx(ring.scale.x, float(e["radius"]) * BlastTable.radius_amp(e) * 2.0), "the ring on the ground is %.1f m wide: the amped table radius x 2" % (float(e["radius"]) * BlastTable.radius_amp(e) * 2.0))
+	TestLib.check(is_equal_approx(BlastPreview.radius_shown, float(e["radius"]) * BlastTable.radius_amp(e)) and BlastPreview.text_shown.contains("%d M" % roundi(float(e["radius"]) * BlastTable.radius_amp(e))), "the HUD line names the radius: %s" % BlastPreview.text_shown)
 	for id: StringName in [&"la_mortar", &"la_thermo", &"mn_prox", &"st_air_l"]:
 		_equip(id)
 		for i in 3:
 			_w.tick(DT, false, false, false, false)
 			await TestLib.frames(_host, 1)
 		var ee := BlastTable.entry(id)
-		TestLib.check(is_equal_approx(_w._launch._ring.scale.x, float(ee["radius"]) * 2.0), "%s: the ring is as wide as its radius (%.1f m)" % [id, float(ee["radius"])])
+		TestLib.check(is_equal_approx(_w._launch._ring.scale.x, float(ee["radius"]) * BlastTable.radius_amp(ee) * 2.0), "%s: the ring is as wide as its radius (%.1f m)" % [id, float(ee["radius"]) * BlastTable.radius_amp(ee)])
 	_equip(&"mn_prox")
 	for i in 3:
 		_w.tick(DT, false, false, false, false)

@@ -398,8 +398,8 @@ func _update_preview(dt: float, aim_at := Vector3.INF) -> void:                 
 		_la._lock.visible = false
 		_la._update_dots(pt, d)
 		BlastPreview.update(p.weapon, d, pt, _la)
-		var r := float(e["radius"]) * radius_mult()
-		if absf(radius_mult() - 1.0) > 0.001:                                 # the COIL SPREAD skill: the ring and the wall show the bigger radius
+		var r := float(e["radius"]) * radius_mult() * BlastTable.radius_amp(e)
+		if absf(r - BlastPreview.radius_shown) > 0.001:                                 # the COIL SPREAD skill: the ring and the wall show the bigger radius
 			_la._ring.scale = Vector3(r * 2.0, r * 2.0, 1.0)
 			if is_instance_valid(BlastPreview._wall):
 				var wt := BlastPreview._wall.global_transform
