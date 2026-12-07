@@ -21,12 +21,18 @@ func _ck(ok: bool, text: String) -> bool:
 	return ok
 
 
+## w140-controls: BLAST and ENTER stand in two places now (BLAST is always there on the street), so "the slot" is the DOOR slot: ENTER when it is up, else BLAST alone.
 func _slot() -> String:
-	if not a.hud_button("snake_blast").is_empty():
-		return "blast"
 	if not a.hud_button("interact").is_empty():
 		return "enter"
+	if not a.hud_button("snake_blast").is_empty():
+		return "blast"
 	return "-"
+
+
+## The action that answers a finger at `pos` right now.
+func _under(pos: Vector2) -> String:
+	return String(a.tc.button_under(pos).get("action", &""))
 
 
 ## What the crosshair ray (SnakeAim.point's ray) hits within `reach`: "nothing" or the collider and the point (w119 CI diagnostics).
@@ -97,13 +103,13 @@ func _held_blast() -> void:
 	await a.pframes(6)
 	var car := vm.spawn_parked(&"sedan", p.global_position + Vector3(0.0, 0.0, 2.6), YAW)
 	await a.pframes(40)
-	_ck(car != null and _slot() == "blast" and sb.aiming, "a car in reach while the thumb holds BLAST: the button under the thumb stays BLAST and the ring stays (%s)" % _slot())
+	_ck(car != null and _under(at) == "snake_blast" and sb.aiming, "a car in reach while the thumb holds BLAST: the button under the thumb stays BLAST and the ring stays (%s)" % _under(at))
 	var t0 := sb.thrown
 	a.finger_up()
 	await a.pframes(4)
 	_ck(sb.thrown == t0 + 1, "letting go throws the snake")
 	await a.pframes(20)
-	_ck(_slot() == "blast", "just after a throw the slot is still BLAST for the next throw, car or no car (%s)" % _slot())
+	_ck(_under(at) == "snake_blast", "just after a throw the button under the thumb is still BLAST for the next throw, car or no car (%s)" % _under(at))
 	await a.until(func() -> bool: return sb.flying.is_empty(), 90)
 	if car != null:                                         # the burst may have pushed the car: put it back beside the hero
 		car.global_position = p.global_position + Vector3(0.0, 0.0, 2.6)

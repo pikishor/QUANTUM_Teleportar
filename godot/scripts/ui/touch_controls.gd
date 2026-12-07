@@ -17,7 +17,8 @@ const USE_REACH := 4.2              ## metres: a vehicle this close enables USE
 ## WAVE 118 (owner: "all controls come as options on screen like gta. It should not be cluttered but like 5 circle for driving etc."): ONE SMALL SET OF ROUND BUTTONS PER MODE.
 ## Every action of the mode the hero is in is a round button on screen; each mode shows only its own set. The slots (canvas px at the base height, from the bottom-right corner):
 ##   MAIN (150,165) the big one   UPPER (150,355)   LOW (340,110)   MID (305,270)   FAR (500,105)   OUT (465,250)   DOOR (150,500)
-##   on foot      FIRE   ZIP      JUMP    SWING    -       -      ENTER / USE in reach, else BLAST    edge chips: CROUCH RELOAD ABILITY / FLY    top: PAUSE MORE WEAPON
+##   on foot      FIRE   ZIP      JUMP    SWING    -       BLAST  ENTER / USE (only with something in reach)    edge chips: CROUCH RELOAD ABILITY / FLY    top: PAUSE MORE WEAPON
+##                (w140-controls: BLAST has the OUT slot to itself and ENTER the DOOR slot; until wave 139 they shared the DOOR slot and it swapped under the thumb)
 ##                (wave 119, owner "like 5 circle": exactly 5 round action buttons; AIM on the street = auto-aim (AimAssist while FIRE is held), the task's fallback; RELOAD a chip, the magazine also reloads by itself)
 ##                one SNAKE button for swing + zip + fly was tried on paper and dropped: the hold IS the rope (a held swing chains), so a hold cannot also be FLY, and tap-zip next to
 ##                tap-swing near an anchor is the wave 117 bug (SWING on the street zipped); SWING and ZIP stay two buttons, FLY = the chip or a held SWING with nothing to bite
@@ -47,7 +48,7 @@ const BUTTONS := [
 	{"action": &"fly", "dx": 150.0, "dy": 500.0, "r": 52.0, "fs": 24, "label": "LAND", "need": &"land"},              # in snake flight: the way out sits in the DOOR slot
 	{"action": &"crouch", "dx": 500.0, "dy": 105.0, "r": 52.0, "fs": 24, "label": "DOWN", "need": &"down"},       # snake flight, helicopter, plane: descend (the LOW slot reads UP)
 	{"action": &"interact", "dx": 150.0, "dy": 500.0, "r": 52.0, "fs": 24, "label": "USE", "need": &"vehicle"},     # the DOOR slot: ENTER beside a vehicle, EXIT in one
-	{"action": &"snake_blast", "dx": 150.0, "dy": 500.0, "r": 52.0, "fs": 22, "label": "BLAST", "need": &"blast"},     # wave 119: the context slot on the street when nothing is in reach: SNAKE BLAST (w119-blasts reads the action)
+	{"action": &"snake_blast", "dx": 465.0, "dy": 250.0, "r": 52.0, "fs": 22, "label": "BLAST", "need": &"blast"},     # SNAKE BLAST (w119-blasts reads the action). w140-controls: the OUT slot, its own place, always there on the street (it shared the DOOR slot with ENTER and a thumb meant for BLAST got a car); a swipe down has 130 px of glass under it on a phone
 	{"action": &"leave_building", "dx": 150.0, "dy": 500.0, "r": 52.0, "fs": 22, "label": "LEAVE", "need": &"interior"},       # inside a building: out from anywhere (a job in progress asks to tap twice)
 	{"action": &"interact", "dx": 305.0, "dy": 270.0, "r": 56.0, "fs": 24, "label": "USE", "need": &"use_in"},      # inside a building: TALK, CRACK, FREE ... at the spot that offers it
 	{"action": &"swap", "dx": 268.0, "dy": 118.0, "r": 50.0, "fs": 22, "label": "WEAPON", "need": &"weapon", "top": true},
@@ -101,8 +102,8 @@ const NEED_MODES := {
 
 ## True when buttons `a` and `b` (rows of BUTTONS) can never be on screen together.
 static func exclusive(a: Dictionary, b: Dictionary) -> bool:
-	if (a["need"] == &"vehicle" and b["need"] in [&"interior", &"blast"]) or (b["need"] == &"vehicle" and a["need"] in [&"interior", &"blast"]):
-		return true                                  # wave 119: the context slot is ENTER / USE with something in reach, SNAKE BLAST without
+	if not W140C and ((a["need"] == &"vehicle" and b["need"] == &"blast") or (b["need"] == &"vehicle" and a["need"] == &"blast")):
+		return true                                  # wave 119 to 139: the context slot was ENTER / USE with something in reach, SNAKE BLAST without (w140: two places, both can be up)
 	if (a["need"] == &"vehicle" and b["need"] == &"interior") or (a["need"] == &"interior" and b["need"] == &"vehicle"):
 		return true                                  # the DOOR slot indoors: LEAVE (leave_building) everywhere but at the door, where USE says LEAVE
 	var ma: Array = NEED_MODES.get(a["need"], ALL_MODES)
@@ -180,6 +181,12 @@ var _use_near := false
 var _slot_enter := false           ## w119-critic: what the outdoor context slot shows (ENTER or SNAKE BLAST), settled: see _settle_slot
 var _slot_t := 0.0
 static var CRITIC_OLD := OS.get_environment("W119C_OLD") == "1"     ## w119-critic fixes off (the fail-first run of tests/test_w119_critic.gd)
+## w140-controls (score_w139: "a finger meant for BLAST seated the hero in a car in 3 of 6 snake runs"): BLAST and ENTER / HIJACK are two buttons in two places. BLAST never
+## leaves its place while the hero is on foot, ENTER comes and goes in the DOOR slot, and neither ever stands where the other was. A swipe on BLAST is a quick flick off the
+## button (BLAST_SWIPE within BLAST_SWIPE_TIME of the press); a thumb that drifts on a held aim no longer changes the species and loses the throw.
+## W140C_OLD=1: the wave 139 controls (one shared slot, the 34 px swipe at any time) for the fail-first run of tests/test_w140_controls.gd.
+static var W140C := OS.get_environment("W140C_OLD") != "1"
+const OLD_BLAST_AT := Vector2(150.0, 500.0)      ## where BLAST stood until wave 139 (the DOOR slot)
 const SLOT_SETTLE := 0.25           ## seconds a new ENTER / BLAST choice must hold before the slot changes (traffic in reach flipped it under the thumb: an ENTER tap threw a snake)
 const SLOT_BLAST_KEEP := 2.5        ## seconds after a snake throw the slot stays SNAKE BLAST (a passing car took the button between two throws)
 var _use_t := 0.0
@@ -209,7 +216,12 @@ static var hold_fast_taps := true
 static var _chip_tex: Texture2D
 static var door_air_fix := true               ## w118 critic: false = the old door label (EXIT while flying, where it cannot work)
 var _blast_from := {}               ## w139-snakes: finger index -> where it went down on BLAST (a swipe up / down changes the species)
-const BLAST_SWIPE := 34.0           ## w139-snakes: px (at scale 1) of vertical travel that is a species swipe, not a held aim
+var draw_stats := {}                ## w140: what the last frame of the buttons drew: {arcs, sizes (the label sizes: a glyph atlas and a draw call each), sprites, labels} (tests)
+var _blast_at := {}                 ## w140: finger index -> msec of its press on BLAST
+const BLAST_SWIPE_OLD := 34.0       ## w139-snakes: px (at scale 1) of vertical travel that was a species swipe (3 mm on a phone: a held aim that drifted lost its throw)
+const BLAST_SWIPE := 60.0           ## w140: px (at scale 1) of vertical travel of a species swipe: the thumb leaves the disc (r 52)
+const DOOR_SNAP := 4                ## w140: px (at scale 1) the on-foot door label may shrink to share a label size already on screen
+const BLAST_SWIPE_TIME := 0.45      ## w140: s after the press in which that travel is a swipe; later the press is a held aim, whatever the thumb does
 var _press_at := {}                 ## finger index -> [physics frame, process frame] of the press
 var _late := {}                     ## action -> [physics frame, process frame]: releases that wait for the game to see the press
 
@@ -388,13 +400,13 @@ func _settle_slot(delta: float) -> void:
 		_slot_enter = _use_near
 		return
 	var sbi := SnakeBlasts.instance
-	var keep := is_instance_valid(sbi) and (sbi.aiming or sbi.since_throw < SLOT_BLAST_KEEP)
+	var keep := not W140C and is_instance_valid(sbi) and (sbi.aiming or sbi.since_throw < SLOT_BLAST_KEEP)       # w140: BLAST has its own place, ENTER need not wait for it
 	var want := _use_near and not keep
 	if want == _slot_enter:
 		_slot_t = 0.0
 		return
 	_slot_t += delta
-	if (_slot_t >= SLOT_SETTLE or not want) and not _action_held(&"snake_blast") and not _action_held(&"interact"):
+	if (_slot_t >= SLOT_SETTLE or not want) and (W140C or not _action_held(&"snake_blast")) and not _action_held(&"interact"):
 		_slot_enter = want
 		_slot_t = 0.0
 		if _canvas != null:
@@ -421,6 +433,7 @@ func _forget(id: int) -> void:
 	if id == _look_id:
 		_look_id = -1
 	_blast_from.erase(id)
+	_blast_at.erase(id)
 	if _held.has(id):
 		var act: StringName = (_held[id] as Dictionary)["action"]
 		_held.erase(id)
@@ -602,6 +615,7 @@ func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
 	_held[id] = b
 	if b["action"] == &"snake_blast":
 		_blast_from[id] = pos
+		_blast_at[id] = Time.get_ticks_msec()
 	_press_at[id] = [Engine.get_physics_frames(), Engine.get_process_frames()]
 	_late.erase(b["action"])
 	Input.action_press(b["action"])
@@ -630,7 +644,10 @@ func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
 	if _blast_from.has(id) and _held.has(id) and is_instance_valid(SnakeBlasts.instance):      # w139-snakes: a swipe on BLAST: up = the next species, down = the one before
 		var from: Vector2 = _blast_from[id]
 		var dv: Vector2 = pos - from
-		if from != Vector2.INF and absf(dv.y) > BLAST_SWIPE * _scale() and absf(dv.y) > absf(dv.x) * 1.2:
+		var swipe := absf(dv.y) > BLAST_SWIPE_OLD * _scale() and absf(dv.y) > absf(dv.x) * 1.2
+		if W140C:          # a quick flick off the disc, up or down (a thumb's arc leans sideways: mostly vertical is enough); a slow drift on a held aim is not a swipe
+			swipe = absf(dv.y) > BLAST_SWIPE * _scale() and absf(dv.y) >= absf(dv.x) and float(Time.get_ticks_msec() - int(_blast_at.get(id, 0))) <= BLAST_SWIPE_TIME * 1000.0
+		if from != Vector2.INF and swipe:
 			SnakeBlasts.instance.cycle(1 if dv.y < 0.0 else -1)
 			_blast_from[id] = Vector2.INF                       # one swipe, one species: the next change needs a new swipe
 			_canvas.queue_redraw()
@@ -685,6 +702,7 @@ func touch_up(id: int, keep_fast := false) -> void:
 		aim_latched = tapped and not bool(at0[2]) and Game.is_playing()
 		_canvas.queue_redraw()
 	_blast_from.erase(id)
+	_blast_at.erase(id)
 	if _held.has(id):
 		var act: StringName = (_held[id] as Dictionary)["action"]
 		var at: Array = _press_at.get(id, [-1, -1])
@@ -853,8 +871,8 @@ func button_visible(b: Dictionary) -> bool:
 			return UiSettings.s_touch_teleport and is_instance_valid(Game.player) and Game.player.get("quantum") != null and not _driving() and not _flying()
 		&"reload_chip":      # the RELOAD chip: on foot and in snake flight (w137-combat: FIRE and AIM show in flight, a half magazine could not be topped up there)
 			return is_instance_valid(Game.player) and not _driving()
-		&"blast":            # the context slot with nothing in reach: SNAKE BLAST
-			return is_instance_valid(Game.player) and not _driving() and not _flying() and not _slot_enter and InputMap.has_action(&"snake_blast") \
+		&"blast":            # SNAKE BLAST: on the street, always (w140: its own place; until wave 139 only while the shared slot was not ENTER)
+			return is_instance_valid(Game.player) and not _driving() and not _flying() and (W140C or not _slot_enter) and InputMap.has_action(&"snake_blast") \
 					and Game.player.get("snake") != null and (Game.player.get("snake") as SnakeTraversal).button_shown()
 		&"foot_ground":      # CROUCH: on foot and not in snake flight (there the same action is the DOWN button)
 			return is_instance_valid(Game.player) and not _driving() and not _flying()
@@ -1423,6 +1441,8 @@ static func centre_at(b: Dictionary, vp: Vector2) -> Vector2:
 	var ins := UiUtil.insets(vp)
 	var top: bool = b.get("top", false)
 	var d := Vector2(float(b["dx"]), float(b["dy"]))
+	if not W140C and b["action"] == &"snake_blast":
+		d = OLD_BLAST_AT
 	if UiSettings.s_left_hand and top and not b.get("side", &"") == &"left" and d.y >= LH_MORE_FROM:
 		d.x += LH_MORE_SHIFT                              # what MORE opens steps clear of the chip rows, which LEFT HAND brings to this side
 	if not UiSettings.s_touch_layout.is_empty():         # w137: the player's own layout (OPTIONS > CONTROLS > TOUCH > MOVE BUTTONS, scripts/ui/touch_layout.gd): an offset per slot
@@ -1593,6 +1613,8 @@ func _draw_ui_body() -> void:
 	var arcs: Array = []
 	var hinted := hint_action()            # wave 137: the button the hint on screen names (ringed below)
 	var glows: Array = []
+	var door_from := -1                    # w140: the rows of `labels` that are the on-foot door button's (ENTER / HIJACK ...)
+	var door_to := -1
 	var down: Array = []
 	for b: Dictionary in _held.values():
 		down.append(b["action"])
@@ -1624,7 +1646,7 @@ func _draw_ui_body() -> void:
 				dim = 0.6
 				arcs.append([centre, r + 4.0 * s, -PI * 0.5 + TAU * gfr, Color(tint, 0.9)])       # w137-combat: the GADGET cooldown sweep
 		if b["action"] == &"snake_blast":
-			SnakeBlasts.button_arcs(arcs, centre, r, s)               # wave 119 (w119-blasts): the species colour and the recharge arc
+			SnakeBlasts.button_arcs(arcs, centre, r, s, sprites if W140C else null)               # wave 119 (w119-blasts): the species colour and the recharge arc (w140: the full ring is a sprite row, no draw call)
 			var sbx := SnakeBlasts.instance
 			if is_instance_valid(sbx) and sbx.pop_t > 0.0:           # w139-snakes: the species a swipe picked pops above the thumb (a row of the one label list: no draw call more)
 				labels.append([centre + Vector2(-r * 1.8, -r - 10.0 * s), String((SnakeBlasts.row(sbx.species) as Dictionary)["name"]), r * 3.6, clampf(sbx.pop_t / 0.3, 0.0, 1.0), int(b["fs"])])
@@ -1670,6 +1692,9 @@ func _draw_ui_body() -> void:
 		else:
 			sprites.append([Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), Color(tint, (1.0 if on else 0.85) * dim)])
 		var fs := _label_size(b, font, r, s)
+		var is_door: bool = b["need"] == &"vehicle" and not _driving() and not _flying()
+		if is_door:
+			door_from = labels.size()
 		if b["action"] == &"swap":                      # WEAPON: the weapon's silhouette over the ammo count (no separate ammo plate)
 			_weapon_face(c, font, centre, r, s, labels)
 			continue
@@ -1677,8 +1702,25 @@ func _draw_ui_body() -> void:
 		if two_lines(lb):
 			labels.append([centre + Vector2(-r, float(fs) * -0.2 * s), lb.get_slice(" ", 0), r * 2.0, dim, fs])
 			labels.append([centre + Vector2(-r, float(fs) * 0.86 * s), lb.get_slice(" ", 1), r * 2.0, dim, fs])
+			if is_door:
+				door_to = labels.size()
 			continue
 		labels.append([centre + Vector2(-r, float(fs) * 0.36 * s), lb, r * 2.0, dim, fs])
+		if is_door:
+			door_to = labels.size()
+	if W140C and door_from >= 0:                    # w140: ENTER / HIJACK stands beside BLAST now, and its label size (24) was a glyph atlas and a draw call of its own on foot:
+		var used := {}                              # it takes the nearest size another label of this frame already has (at most DOOR_SNAP smaller: 24 -> 22, the size of BLAST and LEAVE)
+		for i in labels.size():
+			if i < door_from or i >= door_to:
+				used[int((labels[i] as Array)[4])] = true
+		for i in range(door_from, door_to):
+			var l: Array = labels[i]
+			var best := -1
+			for u: int in used.keys():
+				if u <= int(l[4]) and u >= int(l[4]) - DOOR_SNAP and u > best:
+					best = u
+			if best > 0 and best != int(l[4]):
+				l[4] = best
 	for g: Array in glows:
 		c.draw_texture_rect(UiUtil.sprite(&"disc"), g[0], false, g[1])
 	SnakeFx.hud_cues(self, s, sprites, labels)                 # w117-rope: the ZIP anchor marker, NO ANCHOR, the flight energy warning (rows of the two lists drawn below: no draw call more)
@@ -1692,6 +1734,7 @@ func _draw_ui_body() -> void:
 	var sizes := {}
 	for l: Array in labels:
 		sizes[l[4]] = true
+	draw_stats = {"arcs": arcs.size(), "sizes": sizes.keys(), "sprites": sprites.size(), "labels": labels.size()}
 	for fsz: int in sizes.keys():                       # shadows, then text, one size at a time (glyph atlases are per size)
 		for l: Array in labels:
 			if l[4] == fsz:

@@ -135,6 +135,24 @@ const APPROACH_STICK := 6.0          ## m taken off the car that is his target a
 const APPROACH_LOSE := 40.0          ## m: the target is given up beyond this (a shoved car is followed out to here)
 const POLICE_LAST := 100.0           ## m added to a moving police car in reach: it is taken only when no other car is
 var police_refused := 0              ## times reach_query passed over a moving police car because the hero aims for a standing car (tests)
+## w140-controls (score_w139 vehicles: "ENTER put him in Car_interceptor while the skiff stood 3.2 m away", a stopped roadblock car in his path; "ENTER did not seat the hero in
+## 2 of 12 rides" at 4 to 5 stars). A probe at 5 stars (18 rides by finger) showed three ways a ride is lost there, all of them police cars at the hero's side:
+##  (a) a police car that has STOPPED beside him (a roadblock, a patrol that boxed him in) was offered like any car and stood nearer than the car he walked to;
+##  (b) a ram shoved the car he walked to out of the 1.9 m reach just as he arrived: no ENTER at all;
+##  (c) the slot said ENTER for a stopped police car, the car pulled away (over 1.5 m/s) before the finger landed, and the press was refused: ENTER shown, pressed, nothing.
+## Now: (a) a police car with a driver, stopped or not, is not offered while the car he aims for stands ahead of him within AIM_NEAR; (b) with the police on him (a police car
+## in his reach, or a star of heat) the car he aims for is his from AIM_REACH; (c) a police car the slot has offered for a third of a second stays his for OFFER_TICKS when it starts to roll.
+## W140C_OLD=1: the wave 139 rules (the fail-first run of tests/test_w140_enter.gd).
+static var W140C := OS.get_environment("W140C_OLD") != "1"
+const AIM_NEAR := 8.0                ## m (hull edge): the car he aims for this close switches a stopped police car's ENTER off
+const AIM_REACH := 4.5               ## m (hull edge): ENTER takes the car he aims for from here while the police are on him (VehicleSpecs.ENTER_REACH otherwise)
+const OFFER_TICKS := 45              ## physics ticks a police car that ENTER offered stays offered after it started to move
+var aim_reached := 0                 ## times reach_query offered the car he aims for beyond the normal reach (tests)
+var _pol_offer: Vehicle
+var _pol_offer_tick := -1000
+var _pol_offer_from := -1000
+const OFFER_MIN := 20                ## physics ticks it must have stood there on offer first (the slot shows a new ENTER after 0.25 s: a car that stopped for a tick was never drawn)
+const OFFER_GAP := 20                ## physics ticks without a query that end an offer
 var _aim: Vehicle
 var _aim_frame := -1
 
@@ -153,6 +171,11 @@ func _hero_aim() -> Vector2:
 
 func _is_police(v: Vehicle) -> bool:
 	return v.patrol or v.cop or VehicleSpecs.is_siren(v.kind)
+
+
+## A police car with its driver in it (a patrol on the chase, a cop on his round, a car holding a roadblock), moving or stopped.
+func _has_police_driver(v: Vehicle) -> bool:
+	return _is_police(v) and (v.chasing or v.ai or v.path_road >= 0)
 
 
 ## w139: the driverless car the hero on foot aims for, or null. `was`: the target of the last frame (it sticks, and it may have been shoved). `skip_kept`: pass over the cars
@@ -368,6 +391,15 @@ func reach_query(pos: Vector3) -> Dictionary:
 	var fwd := Vector2(-sin(yaw), -cos(yaw))
 	var best := {}
 	var best_s := INF
+	var aim: Vehicle = aim_car() if W140C and W139 and not is_instance_valid(driven) and _aims_ahead() else null       # w140: the car he aims for, ahead of him
+	var aim_edge := aim.edge_distance(pos) if aim != null else INF
+	var pressed := false                             # w140 (b): the police are on him
+	if aim != null:
+		pressed = Game.heat >= 1.0
+		for c in list:
+			if not pressed and c != aim and c.active and not c.dead and _has_police_driver(c) and c.edge_distance(pos) <= VehicleSpecs.ENTER_REACH + VehicleSpecs.ENTER_MOVING_MAX:
+				pressed = true
+	var tick := Engine.get_physics_frames()
 	for c in list:
 		if c.dead or not c.active or c.wreck or c.sunk or c.driver_is_player:
 			continue
@@ -377,15 +409,27 @@ func reach_query(pos: Vector3) -> Dictionary:
 		var flat := Vector2(c.global_position.x - pos.x, c.global_position.z - pos.z).length()
 		var edge := c.edge_distance(pos)
 		var reach := VehicleSpecs.ENTER_REACH + minf(absf(c.speed) * VehicleSpecs.ENTER_MOVING, VehicleSpecs.ENTER_MOVING_MAX)
+		var far_aim := false
 		if not (edge <= reach or flat <= 4.2):
-			continue
+			if not (c == aim and pressed and edge <= AIM_REACH):
+				continue
+			far_aim = true                           # w140 (b): the car he aims for, a step out of reach, with the police on him
 		if dy >= 2.0 and c.craft == null:
 			reach_blocked = true
 			continue
-		var police_run := W139 and _is_police(c) and (c.chasing or c.ai or c.path_road >= 0) and absf(c.speed) > 1.5
-		if police_run and _aims_ahead():
+		var police_run := W139 and _has_police_driver(c) and absf(c.speed) > 1.5
+		if W140C and W139:
+			var offered := c == _pol_offer and tick - _pol_offer_tick <= OFFER_TICKS and _pol_offer_tick - _pol_offer_from >= OFFER_MIN
+			if _has_police_driver(c) and aim != null and c != aim and c != ride and (aim_edge <= AIM_NEAR or (police_run and not offered)):
+				police_refused += 1                  # w140 (a): stopped or not, it is not the car he aims for
+				continue
+			if offered:
+				police_run = false                   # w140 (c): the slot said ENTER for it: it is scored as it was
+		elif police_run and _aims_ahead():
 			police_refused += 1                      # w139: he aims for a standing car: the police car that drives through his reach is not his ENTER
 			continue
+		if far_aim:
+			aim_reached += 1
 		var score := minf(edge, flat - 2.0) + (POLICE_LAST if police_run else 0.0)
 		var own := c == ride or c == starter or c.garage_car
 		if own or (ArmourSites.pick_on and (c.has_meta(&"called") or c.has_meta(&"fixed") or c.has_meta(&"spawned") or c.has_meta(&"mission_ride"))):
@@ -394,6 +438,13 @@ func reach_query(pos: Vector3) -> Dictionary:
 		if score < best_s:
 			best_s = score
 			best = {"car": c, "src": &"real", "i": -1, "kind": c.kind, "ai": c.ai or c.chasing or c.path_road >= 0, "edge": edge, "score": score}
+	if W140C and not best.is_empty():                 # (c) remember the police car this query offers; the stamp is not renewed once it rolls, so it stays his for OFFER_TICKS more
+		var bc := best["car"] as Vehicle
+		if _has_police_driver(bc) and absf(bc.speed) <= 1.5:
+			if bc != _pol_offer or tick - _pol_offer_tick > OFFER_GAP:
+				_pol_offer_from = tick               # a new offer (the HUD asks several times a second: a longer silence means it was not offered in between)
+			_pol_offer = bc
+			_pol_offer_tick = tick
 	if not is_instance_valid(driven):
 		var r := VehicleSpecs.ENTER_REACH + 0.6
 		var nt := NearTraffic.instance
