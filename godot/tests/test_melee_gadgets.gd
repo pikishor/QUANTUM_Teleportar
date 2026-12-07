@@ -288,6 +288,10 @@ func _throwables() -> void:
 		TestLib.check(boom and e.hp < hp1, "an enemy stepping near the mine sets it off")
 	# decoy: unaware enemies are drawn in
 	t.clear()
+	BlastOps.shared(host.get_tree()).reset()           # w141: the earlier gear leaves burning fields that wake the foe that stands in them
+	for d in em.list.duplicate():                      # w141: foes have 3.2x the health, the earlier gear leaves some alive and the cap is full: free all but the shared test foe
+		if d != e and is_instance_valid(d) and d.active:
+			em.release(d)
 	var wary := _enemy(Vector3(0, 0, 500), false, &"sentinel")
 	TestLib.check(await _throw(t, &"decoy"), "a decoy is thrown")
 	live = await _live_ready(t, &"decoy")

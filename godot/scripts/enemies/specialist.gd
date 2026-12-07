@@ -83,7 +83,7 @@ func setup(t: StringName) -> void:
 
 func _on_activate() -> void:
 	super._on_activate()
-	shield_max = float(cfg.get("shield_hp", 0.0))
+	shield_max = float(cfg.get("shield_hp", 0.0)) * Difficulty.mult("hp")          # w141: the shield is part of his health
 	shield_hp = shield_max
 	_shield_flash = 0.0
 	_locked = false

@@ -1107,8 +1107,29 @@ func _add_zone(z: Dictionary) -> void:
 	_zones.append(z)
 
 
-func fire_field(pos: Vector3, radius: float, secs: float, dps: float, source: Variant) -> void:
-	var z := {"kind": &"fire", "pos": pos, "radius": radius, "left": secs, "tick": 0.0, "dps": dps, "src": source, "e": {}, "node": null}
+const FIRE_SPREAD_GEN := 2
+const FIRE_SPREAD_CHANCE := 0.5
+const MAX_FIRES := 6          ## burning fields alive at once (perf: each one is pooled flames + one mark)
+var fire_spread_n := 0
+
+
+func fire_count() -> int:
+	var n := 0
+	for z: Dictionary in _zones:
+		if StringName(z["kind"]) == &"fire":
+			n += 1
+	return n
+
+
+func fire_field(pos: Vector3, radius: float, secs: float, dps: float, source: Variant, gen := 0) -> void:
+	if gen == 0 and fire_count() >= MAX_FIRES:               # the oldest burning field gives way
+		for j in _zones.size():
+			if StringName((_zones[j] as Dictionary)["kind"]) == &"fire":
+				_zones.remove_at(j)
+				break
+	elif gen > 0 and fire_count() >= MAX_FIRES:
+		return
+	var z := {"kind": &"fire", "pos": pos, "radius": radius, "left": secs, "tick": 0.0, "dps": dps, "src": source, "e": {}, "node": null, "gen": gen, "burnt": false}
 	_add_zone(z)
 	FX.blast_marks(pos, radius * 0.8, BlastElements.FIRE)
 	BlastFx.shared().flames(pos, radius, 8)
@@ -1247,14 +1268,26 @@ func _tick_fire(z: Dictionary) -> void:
 	var radius := float(z["radius"])
 	var dps := float(z["dps"])
 	BlastFx.shared().flames(pos, radius, 4)
+	if not bool(z.get("burnt", true)):                          # the first tick: props in the fire go up
+		z["burnt"] = true
+		if Breakables.current != null:
+			Breakables.current.blast(pos, radius * 0.8)
+	var gen := int(z.get("gen", 0))
+	if gen < FIRE_SPREAD_GEN and float(z["left"]) > 2.0 and randf() < FIRE_SPREAD_CHANCE:     # the fire spreads to the ground next to it
+		var a := randf() * TAU
+		fire_spread_n += 1
+		fire_field(pos + Vector3(cos(a), 0.0, sin(a)) * radius * 0.9, radius * 0.7, float(z["left"]) * 0.7, dps, z.get("src"), gen + 1)
 	var credit := BlastCredit.credited(z.get("src"), BlastTable._is_hero(z.get("src"), {}))
 	for en in Gear.living_enemies(get_tree()):
 		if en.global_position.distance_to(pos) < radius:
 			burn(en, dps, 2.0, credit)
+	var own_car: Variant = Game.player.get(&"vehicle") if is_instance_valid(Game.player) else null
 	for n: Node in get_tree().get_nodes_in_group(&"vehicle"):
 		var v := n as Node3D
+		if v == own_car and Difficulty.current < 2:
+			continue                      # w141 CI: the hero's own fires (now wider and spreading) no longer burn the car he drives below HARD, as his mines already spare it
 		if v != null and not PlayerWeapon._is_dead(v) and v.global_position.distance_to(pos) < radius + 1.5 and v.has_method(&"damage"):
-			v.call(&"damage", dps * 0.5 * 0.5)
+			v.call(&"damage", dps * 0.5 * 1.5)
 	if is_instance_valid(Game.world) and Game.world.get(&"ambient") != null:                 # people run from a fire whether or not they can be hurt (the casualties option)
 		Game.world.ambient.crowd.scare_from(pos, radius * 2.0)
 

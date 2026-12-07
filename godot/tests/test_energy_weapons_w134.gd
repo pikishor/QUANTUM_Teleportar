@@ -57,7 +57,7 @@ func run(h: Node) -> void:
 
 func _table() -> void:
 	var M := BalanceModel
-	TestLib.check(is_equal_approx(float(WeaponDefs.def(&"carbine")["damage"]), 17.5), "the carbine round hits for 17.5 (was 14): %.1f" % float(WeaponDefs.def(&"carbine")["damage"]))
+	TestLib.check(is_equal_approx(float(WeaponDefs.def(&"carbine")["damage"]), 17.5 * WeaponPowerW134.AMP), "the carbine round hits for 17.5 (was 14): %.1f" % float(WeaponDefs.def(&"carbine")["damage"]))
 	var base := M.weapon_dps(&"carbine")
 	var weak: Array[String] = []
 	for id: StringName in WeaponDefs.IDS:

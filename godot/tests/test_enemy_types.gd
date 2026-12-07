@@ -161,7 +161,7 @@ func _table_and_selection() -> void:
 func _shield() -> void:
 	await _fresh()
 	var s := await _spawn(&"shield", Vector3(18.0, 0.0, 0.0), false, true) as Specialist
-	TestLib.check(s != null and s.shield_up() and is_equal_approx(s.shield_hp, 160.0), "a shield trooper with a 160 point shield")
+	TestLib.check(s != null and s.shield_up() and is_equal_approx(s.shield_hp, 160.0 * Difficulty.mult("hp")), "a shield trooper with a 160 point shield (times the hp multiplier)")
 	TestLib.check(s.shield_node != null and s.shield_node.visible, "the shield plate is shown")
 	_face(s, p.global_position)
 	TestLib.check(s.shield_blocks(p.global_position), "a shooter in front is blocked")
@@ -171,7 +171,7 @@ func _shield() -> void:
 	var hp0 := s.hp
 	p.weapon.fire_t = 0.0
 	p.weapon.tick(DT, true, false, false, false)
-	TestLib.check(is_equal_approx(s.hp, hp0) and s.shield_hp < 160.0, "a carbine round from the front hits the shield, not the trooper (%.0f left)" % s.shield_hp)
+	TestLib.check(is_equal_approx(s.hp, hp0) and s.shield_hp < 160.0 * Difficulty.mult("hp"), "a carbine round from the front hits the shield, not the trooper (%.0f left)" % s.shield_hp)
 	# flank him: turn the body away from the player, the same shot now lands
 	_face(s, Vector3(40.0, 0.0, 0.0))
 	await e.frames(2)

@@ -284,8 +284,15 @@ func machine_puff(pos: Vector3, vel: Vector3, size0: float, size1: float, life: 
 	var slot := -1
 	var oldest := -1
 	var worst := 0.3
+	var bold := -1                                        # w141: the most faded blast puff (a pool kept full by amped blasts and their fires must not starve the smoke of a wreck or a tail pipe)
+	var bworst := 0.0
 	for i in cap:
 		var a := _c_alive[i]
+		if a == 1:
+			var bu := _c_age[i] / maxf(_c_life[i], 0.01)
+			if bu >= bworst:
+				bworst = bu
+				bold = i
 		if a == 2:
 			mine += 1
 			var u := _c_age[i] / maxf(_c_life[i], 0.01)
@@ -295,9 +302,12 @@ func machine_puff(pos: Vector3, vel: Vector3, size0: float, size1: float, life: 
 		elif a == 0 and slot < 0:
 			slot = i
 	if mine >= room or slot < 0:
-		if oldest < 0:
+		if oldest >= 0:
+			slot = oldest                                 # the machine's own oldest puff makes room
+		elif slot < 0 and bold >= 0 and mine < room:
+			slot = bold                                   # the pool is full of blast puffs: the most faded one makes room
+		else:
 			return false
-		slot = oldest                                     # the machine's own oldest puff makes room
 		_c_live -= 1
 	_c_alive[slot] = 2
 	_c_age[slot] = 0.0

@@ -758,7 +758,7 @@ func _weak_points() -> void:
 	bs.wk.last_idx = -1
 	bs.hit_ray(from_back, (lp - from_back).normalized())
 	TestLib.check(front_idx == 0 and bs.wk.last_idx != 0 and not lb.is_empty(), "the sniper's lens is a weak point only for a shot from the front")
-	bs.wk.damage_part(0, 40.0)
+	bs.wk.damage_part(0, 40.0 * Difficulty.mult("hp"))          # w141: foes have 3.2x the health, the lens too
 	TestLib.check(bs._stun > 0.0 or bs.open_t > 0.0, "a lens hit stuns the sniper")
 	var tu := w.spawn_one(&"auto_turret", ARENA + Vector3(-10.0, 0.0, 30.0), &"", false) as RosterFoe
 	var sp := _weak_world(tu, 0)

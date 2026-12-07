@@ -123,7 +123,7 @@ func _live() -> void:
 	await TestLib.frames(host, 6)
 	var la: LaunchAim = w._launch
 	TestLib.check(la != null and la.active and la.landing.is_finite(), "holding a launcher shows where it will land")
-	TestLib.check(la != null and la._ring != null and la._ring.visible and la._dots.visible and is_equal_approx(la._ring.scale.x, float(WeaponDefs.def(&"rocket")["blast_radius"]) * 2.0), "the landing ring is as wide as the blast (%.1f m)" % float(WeaponDefs.def(&"rocket")["blast_radius"]))
+	TestLib.check(la != null and la._ring != null and la._ring.visible and la._dots.visible and is_equal_approx(la._ring.scale.x, float(WeaponDefs.def(&"rocket")["blast_radius"]) * BlastTable.radius_amp(BlastTable.entry(&"w_rocket")) * 2.0), "the landing ring is as wide as the blast (%.1f m)" % float(WeaponDefs.def(&"rocket")["blast_radius"]))
 	var mgr := Game.enemies as EnemyManager
 	var fwd := -p.camera_rig.camera.global_basis.z
 	fwd.y = 0.0
