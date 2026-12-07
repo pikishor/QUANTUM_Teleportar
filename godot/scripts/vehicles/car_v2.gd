@@ -170,6 +170,9 @@ func _make_materials(spec: Dictionary) -> void:
 	paint_mat.resource_name = "Paint"
 	paint_mat.shader = shader("car_paint")
 	paint_mat.set_shader_parameter(&"flake_tex", flake_texture())
+	if not ArtDirection.old:                                     # w140-visuals: lacquer, not clay (car_paint.gdshader day_glow / horizon_line)
+		paint_mat.set_shader_parameter(&"day_glow", ArtDirection.PAINT_DAY_GLOW)
+		paint_mat.set_shader_parameter(&"horizon_line", ArtDirection.PAINT_HORIZON)
 	details_mat = ShaderMaterial.new()
 	details_mat.resource_name = "Details"
 	details_mat.shader = shader("car_details")

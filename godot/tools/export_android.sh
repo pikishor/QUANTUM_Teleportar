@@ -47,8 +47,12 @@ case "$MODE" in
     : "${GODOT_ANDROID_KEYSTORE_RELEASE_USER:?set GODOT_ANDROID_KEYSTORE_RELEASE_USER}"
     : "${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:?set GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD}"
     tools/install_android_template.sh
+    # Play Asset Delivery (w140): the game's files go into install-time asset packs of at most 1.5 GB each, so the base module (Play's 200 MB limit) holds
+    # the engine only. Nothing is compressed or dropped. Gradle sorts the files when it starts; the bundle is checked against Play's limits afterwards.
+    python3 -I tools/release/asset_packs.py install android/build
     OUT="build/android/quantum-teleportar.aab"
-    "$BIN" --headless --path . --export-release "Android AAB" "$OUT" ;;
+    "$BIN" --headless --path . --export-release "Android AAB" "$OUT"
+    python3 -I tools/release/asset_packs.py check "$OUT" ;;
   *) echo "usage: $0 apk|aab" >&2; exit 2 ;;
 esac
 test -s "$OUT" || { echo "error: export produced no $OUT" >&2; exit 1; }

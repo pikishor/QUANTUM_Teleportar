@@ -175,8 +175,10 @@ func after(_t0: StringName) -> void:
 	var pt := v.global_position + Vector3(-sin(h), 0.0, -cos(h)) * 120.0 + Vector3(0.0, 3.0, 0.0)
 	await _aim_finger(pt, 0.01)
 	var yp0 := _cam_yp()
+	var gf0 := GameFeel.fired
 	await _wait(CameraRig.FREE_LOOK_TIME * 3.0)
 	var yp1 := _cam_yp()
+	print("SIGHT WHY: lens lift %.2f m (lifted frames %d), sight-line tilt %.3f, game-feel events in the wait %d (last %s), hull speed %.2f" % [float(p.camera_rig.get(&"_lift")), int(p.camera_rig.get(&"lifts")), float(p.camera_rig.get(&"_los_tilt")), GameFeel.fired - gf0, GameFeel.last, v.speed])      # w140-integration: what moved the view when it drifts (2 of 14 runs, unexplained)
 	var drift := absf(wrapf(yp1.x - yp0.x, -PI, PI)) + absf(yp1.y - yp0.y)
 	var ad := v.aim_dir()
 	var terr := absf(wrapf(atan2(-ad.x, -ad.z) - yp0.x, -PI, PI))
@@ -313,6 +315,18 @@ func _fight(k: CampaignRunner, v: Vehicle, t0: float) -> void:
 		await shoot(v, tgt)
 
 
+var shell_blocked := 0                    ## shots held back because the shell's own line did not meet the target (a prop, the ground, or nothing: over it)
+
+
+## What the main gun's shell would hit now: the ray VehicleWeapons._shoot casts (muzzle, the laid gun's direction, the gun's range), without the spread. null: nothing.
+func _shell_hit(v: Vehicle) -> Object:
+	var o := v.weapons.muzzle()
+	var q := PhysicsRayQueryParameters3D.create(o, o + v.aim_dir() * float(v.weapons.def.get("range", 200.0)), Game.L_WORLD | Game.L_ENEMY | Game.L_VEHICLE)
+	q.exclude = [v.get_rid()]
+	var r := v.get_world_3d().direct_space_state.intersect_ray(q)
+	return null if r.is_empty() else r["collider"]
+
+
 ## What stands in the line of fire from the gun to `tgt`: null when it is clear (or only the target itself).
 func _blocker(v: Vehicle, tgt: Vehicle) -> Object:
 	var q := PhysicsRayQueryParameters3D.create(VehicleCraft.muzzle_origin(v), tgt.global_position + Vector3(0.0, 1.2, 0.0), Game.L_WORLD | Game.L_VEHICLE)
@@ -357,12 +371,24 @@ func shoot(v: Vehicle, tgt: Vehicle) -> void:
 		print("SHOT %s: the gun is not on it (%.3f rad off), moving" % [tgt.kind, (aim_pt - VehicleCraft.muzzle_origin(v)).normalized().angle_to(v.aim_dir())])
 		await close_in(v, tgt)
 		return
+	var sh := _shell_hit(v)
+	if not lob and sh != tgt:
+		# w140-integration: the shell's own line (muzzle along the laid gun, as VehicleWeapons._shoot casts it) meets a kerb prop or the ground short of the tank. _blocker casts
+		# from the hull's gun height to 1.2 m over the target and missed a 1.5 m prop 32 m out: the bot fired 37 shells into it for 200 game s (tank_convoy, 3 of 9 runs,
+		# with and without W140A_OLD); in another run the line met nothing (the shells flew over a low tank, hp 232 -> 232 for 200 s). A player who sees his shells burst
+		# on a post or sail past moves; the bot drives on towards the target instead of firing blind.
+		shell_blocked += 1
+		print("SHOT %s: the shell's line meets %s, not the tank, moving" % [tgt.kind, sh])
+		await close_in(v, tgt)
+		return
 	var s0 := v.weapons.shots
 	if fg.press(2, &"fire"):
 		await _until(func() -> bool: return v.weapons.shots > s0, 1.5)
 		fg.up(2)
 	await _wait(2.4 if bool(v.weapons.def.get("indirect", false)) else 0.5)
 	print("SHOT %s %d m: aimed %s turret err %.3f fired %s hp %.0f -> %s" % [tgt.kind if is_instance_valid(tgt) else "?", roundi(_flat(v.global_position, aim_pt)), aimed, (aim_pt - VehicleCraft.muzzle_origin(v)).normalized().angle_to(v.aim_dir()), v.weapons.shots > s0, hp0, str(roundi(tgt.hp)) if is_instance_valid(tgt) else "gone"])
+	if is_instance_valid(tgt) and tgt.hp >= hp0:
+		print("  NO DAMAGE: the shell line meets %s; armour's last victim %s (zone %s); target active %s dead %s; ammo %d heat %.2f locked %s" % [_shell_hit(v), TankArmour.last_victim, TankArmour.last_zone, tgt.active, tgt.dead, v.weapons.ammo, v.weapons.heat, v.weapons.locked])
 
 
 # --- convoy (tests/test_tankmis_w129_b.gd checks what this records) ---------------------------------------------------------------

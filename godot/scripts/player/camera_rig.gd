@@ -765,18 +765,44 @@ var _los_tilt := 0.0
 var los_pulls := 0                      ## frames the sight line pulled the chase lens in (tests)
 
 
-func _chase_sightline(cam: Vector3, drv: bool, dt: float, short_tilt: float) -> Vector3:
+func _chase_sightline(cam: Vector3, drv: bool, dt: float, short_tilt: float, rest := Vector3.INF) -> Vector3:
 	var want_tilt := 0.0
+	over_rest = false
 	if LOS_W138 and drv and veh_view != 2 and is_instance_valid(_follow) and _follow.is_inside_tree() and _follow.get(&"cls") != &"heli" and _follow.get(&"cls") != &"plane":
 		var spec: Variant = _follow.get(&"spec")
 		var hg := float((spec as Dictionary).get("hgt", 1.4)) if spec is Dictionary else 1.4
 		var tgt := _follow.global_position + Vector3(0.0, hg * 0.6, 0.0)
 		_probe.collision_mask = Game.L_WORLD
+		if not ArtDirection.old and rest.is_finite() and rest.distance_to(cam) > 0.5:
+			# w140-visuals: the spring arm cut by a LOW wall behind the vehicle (a barrier, a median slab, a planter row) left the lens pressed against the wall's grey
+			# side, close over the boot (score_w139 LOW_drive_02). When the full arm, raised by at most LIFT_MAX, sees the vehicle over the wall, that lens is used.
+			_probe.from = tgt
+			_probe.to = rest
+			var rh := get_world_3d().direct_space_state.intersect_ray(_probe)
+			if not rh.is_empty():
+				var up := _lift_over(tgt, rest, rh)
+				if up.y > rest.y:
+					cam = rest
+					over_rest = true
 		_probe.from = tgt
 		_probe.to = cam
 		var hit := get_world_3d().direct_space_state.intersect_ray(_probe)
 		var pulled := not hit.is_empty() and _is_facade(hit)
-		if pulled:
+		var want_lift := 0.0
+		if not hit.is_empty() and not ArtDirection.old:
+			# w140-visuals: a LOW wall between the lens and the vehicle (a road barrier, a planter, a median slab, a low building's wall): the lens rises over it
+			# instead of filming its untextured side (score_w139 LOW_drive_02: the sedan behind a long grey slab, the lens against it). A wall too tall to clear:
+			# a facade still brings the lens in front of it (w138), anything else (a pole, a sign mast) is passed as before.
+			var lift_cam := _lift_over(tgt, cam, hit)
+			if lift_cam.y > cam.y:
+				want_lift = lift_cam.y - cam.y
+				pulled = false
+		_lift = want_lift if dt <= 0.0 or want_lift > _lift else PlayerUtil.damp(_lift, want_lift, 2.5, dt)     # up at once (never a frame of wall), down eased
+		if _lift > 0.01 and not pulled:
+			cam.y += _lift
+			lifts += 1
+			pulled = want_lift > 0.0                                      # tip the lens down at the vehicle while it is over the wall
+		elif pulled:
 			var d := (hit["position"] as Vector3) - tgt
 			var keep := maxf(d.length() - 0.5, 1.2)
 			cam = tgt + d.normalized() * keep + Vector3(0.0, 0.6, 0.0)
@@ -795,8 +821,42 @@ func _chase_sightline(cam: Vector3, drv: bool, dt: float, short_tilt: float) -> 
 	return cam
 
 
+const LIFT_MAX := 3.2                   ## w140-visuals: the most the chase lens rises over a low wall (metres); a taller obstacle pulls the lens in front of it instead
+const LIFT_CLEAR := 0.45                ## ... and the sight line passes this far over the wall's top
+var _lift := 0.0                        ## metres the chase lens is raised over a low wall (eased down)
+var over_rest := false                  ## this frame the chase lens kept its full arm and rose over a low wall the spring arm hit (tests)
+var lifts := 0                          ## frames the lens was raised over a low wall (tests)
+
+
+## The lens position raised so that the line from the vehicle (`tgt`) to it clears the wall the ray hit (`hit`) by LIFT_CLEAR; `cam` unchanged when the wall is too
+## tall (more than LIFT_MAX of lift) or the raised line is blocked as well (an awning, a bridge).
+func _lift_over(tgt: Vector3, cam: Vector3, hit: Dictionary) -> Vector3:
+	var hp: Vector3 = hit["position"]
+	var space := get_world_3d().direct_space_state
+	var into := (cam - tgt).normalized() * 0.15                      # a little inside the wall: a ray straight down its face could slip past it
+	_probe.from = Vector3(hp.x + into.x, maxf(cam.y, hp.y) + LIFT_MAX + 2.0, hp.z + into.z)
+	_probe.to = Vector3(hp.x + into.x, hp.y - 0.05, hp.z + into.z)
+	_probe.hit_from_inside = true                                    # a wall taller than the probe's start: the hit is the start itself, so it reads as too tall
+	var top_hit := space.intersect_ray(_probe)
+	_probe.hit_from_inside = false
+	var top := (top_hit["position"] as Vector3).y if not top_hit.is_empty() else hp.y
+	var d_hit := Vector2(hp.x - tgt.x, hp.z - tgt.z).length()
+	var d_cam := Vector2(cam.x - tgt.x, cam.z - tgt.z).length()
+	if d_hit < 0.2 or d_cam < d_hit:
+		return cam
+	var need_y := tgt.y + (top + LIFT_CLEAR - tgt.y) * d_cam / d_hit
+	if need_y - cam.y > LIFT_MAX:
+		return cam
+	var up := Vector3(cam.x, maxf(need_y, cam.y + 0.05), cam.z)
+	_probe.from = tgt
+	_probe.to = up
+	if not space.intersect_ray(_probe).is_empty():
+		return cam
+	return up
+
+
 func _short_arm_tilt(drv: bool, height: float) -> float:
-	if not drv or not SHORT_TILT_W135 or _ratio >= 0.999 or veh_view == 2 or height <= 0.05:
+	if not drv or not SHORT_TILT_W135 or _ratio >= 0.999 or veh_view == 2 or height <= 0.05 or over_rest:
 		return 0.0
 	var full := maxf(arm.spring_length, 0.5)
 	return clampf(atan2(height, maxf(full * _ratio, 0.5)) - atan2(height, full), 0.0, 1.0)
@@ -1103,7 +1163,7 @@ func _update_view(dt: float) -> void:
 	var cam_pos := _pivot_pos + (aim_basis * Vector3(sin(a), 0.0, cos(a))) * (arm.spring_length * _ratio)
 	cam_pos = _stair_crane(cam_pos, aim_basis * Vector3(sin(a), 0.0, cos(a)), arm.spring_length, drv, dt)     # w136-leftovers: a short arm in a walk-in tower lifts the lens over the head
 	cam_pos = FreedomData.ramp_clear(cam_pos)                    # w137-w136left: the lens never sits inside a stunt ramp (on foot or in the chase view): it rides over the deck
-	cam_pos = _chase_sightline(cam_pos, drv, dt, _short_arm_tilt(drv, height))       # w138: no building between the chase lens and the vehicle
+	cam_pos = _chase_sightline(cam_pos, drv, dt, _short_arm_tilt(drv, height), _pivot_pos + (aim_basis * Vector3(sin(a), 0.0, cos(a))) * arm.spring_length)       # w138: no building between the chase lens and the vehicle
 
 	if not _props_excluded:
 		_exclude_props()

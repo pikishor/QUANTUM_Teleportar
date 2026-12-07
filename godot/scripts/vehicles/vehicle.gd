@@ -115,6 +115,13 @@ var _crash_age := 99.0              ## seconds since the last crash (a car that 
 var _nudge_t := 0.0                ## seconds of automatic reverse left
 var _nudge_steer := 0.0
 var wedge_count := 0               ## how many times the car backed itself out (tests, stats)
+var _hull_touch := 99.0              ## w140: s since the hull last pressed on another vehicle's
+var _held_still := 0.0               ## w140: s the throttle has been held with the vehicle not moving
+var _escape_t := 0.0                 ## w140: s left of the steer-away after a BACKING OUT
+var _since_nudge := 99.0
+var _wall_n := Vector3.ZERO           ## w140: the normal of the last wall / post the hull met
+const BIKE_HULL_SECS := 0.9          ## w140: a bike held still against a car this long backs out (a car in a queue never does: w137 #16)
+const ESCAPE_SECS := 0.5
 var _rev := 0.0
 var _ram_cd := 0.0
 var _siren_t := 0.0
@@ -573,6 +580,10 @@ func crash(v: float, at: Vector3, n: Vector3, other_mass := INF) -> float:
 		return 0.0                                                   # the same crash, still grinding along the wall
 	_heave_v -= clampf(v * 0.12, 0.0, 2.2)                       # the suspension compresses: the body drops and rebounds
 	_pitch_v += clampf(v * 0.05, 0.0, 0.9) * (1.0 if forward().dot(n) < 0.0 else -1.0)
+	if body_w140:
+		_roll_v += clampf(v * 0.04, 0.0, 0.7) * signf(right().dot(n))        # w140-animation: a side hit rocks the body over
+		if driver_is_player and v > VehicleSpecs.CRASH_SAFE:
+			GameFeel.fire(&"heavy_crash" if v >= VehicleSpecs.CRASH_BUMP_V else &"crash")      # the camera shakes and the phone thumps with the hero's crash
 	var lost := 0.0
 	var frac := crash_fraction(v)
 	if frac > 0.0:
@@ -820,26 +831,54 @@ func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := f
 	tires_flat = maxf(tires_flat - dt, 0.0)
 	_crash_age += dt
 	_world_touch += dt
-	if craft != null:                                    # helicopter, plane, boat, tank: VehicleCraft
+	_hull_touch += dt
+	_escape_t = maxf(_escape_t - dt, 0.0)
+	var tank_wedge := body_w140 and cls == &"tank" and craft != null      # w140-animation: score_w139 "the tank sits at 0 km/h in every frame": a tank nosed into a wall with the stick held stood there for good
+	if craft != null and not tank_wedge:                 # helicopter, plane, boat (and the wave 139 tank): VehicleCraft
 		VehicleCraft.step(self, dt, thr, steer, handbrake, boost)
 		return
-	if driver_is_player and (cls == &"car" or (W138 and (cls == &"bike" or cls == &"hover"))):      # w138-vehicles: a bike or a hover craft nosed into a wall backs out too (score_w137: the LOW bike sat on a wall at 0 km/h)
+	if driver_is_player and (cls == &"car" or tank_wedge or (W138 and (cls == &"bike" or cls == &"hover"))):      # w138-vehicles: a bike or a hover craft nosed into a wall backs out too (score_w137: the LOW bike sat on a wall at 0 km/h)
 		# wedged: the throttle is held and the car does not move (a shopfront, a lamp post, another car). It backs out by itself for a second, wheel turned away.
+		var hull_wedge := body_w140 and cls == &"bike" and _hull_touch < WEDGE_TOUCH and _held_still > BIKE_HULL_SECS     # w140: a bike pinned on a car's flank (score_w139 MED bike: 0 km/h against a car)
+		if thr > 0.5 and absf(vel.length()) < VehicleSpecs.WEDGE_SPEED_CRASH:
+			_held_still += dt
+		else:
+			_held_still = 0.0
 		if _nudge_t > 0.0:
 			_nudge_t -= dt
 			thr = -1.0
-			steer = _nudge_steer
+			steer = _nudge_steer * (0.5 if (body_w140 and cls == &"bike") else 1.0)      # w140: a bike reverses fast; a full lock swung it 90 degrees into the next wall
 			handbrake = false
-		elif thr > 0.5 and absf(vel.length()) < (VehicleSpecs.WEDGE_SPEED_CRASH if _crash_age < VehicleSpecs.WEDGE_AFTER_CRASH else VehicleSpecs.WEDGE_SPEED) and (not VehicleManager.W137 or _world_touch < WEDGE_TOUCH):
+			if _nudge_t <= 0.0 and body_w140:
+				_escape_t = ESCAPE_SECS                          # w140: then drive off with the wheel the other way (the reverse swung the nose round; straight on was the same wall again)
+		elif thr > 0.5 and absf(vel.length()) < (VehicleSpecs.WEDGE_SPEED_CRASH if _crash_age < VehicleSpecs.WEDGE_AFTER_CRASH else VehicleSpecs.WEDGE_SPEED) and (not VehicleManager.W137 or _world_touch < WEDGE_TOUCH or hull_wedge):
 			_wedge_t += dt
 			if _wedge_t > VehicleSpecs.WEDGE_SECS:
 				_wedge_t = 0.0
-				_nudge_t = VehicleSpecs.NUDGE_SECS
+				_held_still = 0.0
+				_nudge_t = VehicleSpecs.NUDGE_SECS * (1.5 if (body_w140 and _since_nudge < 6.0) else 1.0)       # w140: the second try in a row backs out further
+				var again := body_w140 and _since_nudge < 6.0 and _nudge_steer != 0.0
+				var last_steer := _nudge_steer
 				_nudge_steer = -signf(steer) if absf(steer) > 0.1 else (1.0 if randf() < 0.5 else -1.0)
+				if tank_wedge and absf(steer) <= 0.1 and tank_aim:
+					# w140 (checker): the stick is straight, so the side was a coin toss: a tank met a wall at an angle, swung INTO it half the time and needed three back-outs
+					# (13 s) to get away. It now swings its nose to the open side (the side the wall's face looks to); head on, a second try keeps the side of the first.
+					var side := right().dot(_wall_n)
+					if absf(side) > 0.15:
+						_nudge_steer = signf(side) * (-1.0 if bool(spec.get("wheeled", false)) else 1.0)       # tracks pivot the same way going back; wheels swing the nose against the lock
+					elif again:
+						_nudge_steer = last_steer
+				_since_nudge = 0.0
 				wedge_count += 1
 				Game.say("BACKING OUT", 1.2)
 		else:
 			_wedge_t = 0.0
+			if _escape_t > 0.0 and thr > 0.05 and absf(steer) < 0.35:
+				steer = 0.35 * (_nudge_steer if (tank_wedge and not bool(spec.get("wheeled", false))) else -_nudge_steer)       # a tracked hull pivots the same way going back and forth
+	_since_nudge += dt
+	if craft != null:
+		VehicleCraft.step(self, dt, thr, steer, handbrake, boost)
+		return
 	if cls == &"car":
 		_drive_car(dt, thr, steer, handbrake, boost)
 	else:
@@ -1128,6 +1167,9 @@ func _move(dt: float) -> void:
 	var col := move_and_collide(motion)
 	if col != null and not (col.get_collider() is Vehicle):
 		_world_touch = 0.0                                       # w137 #16: a wall, a kerb stone, a lamp post (the wedge rule), never another car's hull
+		_wall_n = col.get_normal()                                # w140 (checker): the wall's face, so a tank backs out with its nose swung away from it
+	elif col != null:
+		_hull_touch = 0.0
 	if col != null and cls == &"tank" and _knock_prop(col):
 		col = move_and_collide(col.get_remainder())                # w128-open: the tank rolls on through the lamp post / hydrant / bench it knocked down
 	if col != null:
@@ -1929,7 +1971,14 @@ func _sync_body(dt: float, yaw_est: float) -> void:
 		lat = lat_acc
 	var tp := clampf(acc * VehicleSpecs.BODY_PITCH, -VehicleSpecs.BODY_PITCH_MAX, VehicleSpecs.BODY_PITCH_MAX)
 	var tr := clampf(-lat * VehicleSpecs.BODY_ROLL, -VehicleSpecs.BODY_ROLL_MAX, VehicleSpecs.BODY_ROLL_MAX)
-	if absf(speed) > 4.0 and cls == &"car":              # suspension bounce: the road is not a billiard table (seams, patches, manhole covers every few metres)
+	body_spring(dt, tp, tr, cls == &"car")
+	visual.model.rotation = Vector3(_pitch + ground_pitch, 0.0, _roll - 0.02 * visual.deform + ground_roll)
+	visual.model.position = Vector3(0.0, _heave - 0.05 * visual.deform, 0.0)
+
+
+## The body on its springs, one tick: pitch and roll chase tp / tr (rad), the heave settles to 0; crash() and the road seams (`road`) kick the rates. Cars, bikes and tanks.
+func body_spring(dt: float, tp: float, tr: float, road: bool) -> void:
+	if absf(speed) > 4.0 and road:                       # suspension bounce: the road is not a billiard table (seams, patches, manhole covers every few metres)
 		_road_t -= dt
 		if _road_t <= 0.0:
 			_road_t = randf_range(2.0, 6.0) / maxf(absf(speed), 4.0)
@@ -1948,8 +1997,18 @@ func _sync_body(dt: float, yaw_est: float) -> void:
 	_pitch = clampf(_pitch, -0.14, 0.14)
 	_roll = clampf(_roll, -0.16, 0.16)
 	_heave = clampf(_heave, -0.14, 0.1)
-	visual.model.rotation = Vector3(_pitch + ground_pitch, 0.0, _roll - 0.02 * visual.deform + ground_roll)
-	visual.model.position = Vector3(0.0, _heave - 0.05 * visual.deform, 0.0)
+
+
+## The body's spring state now {pitch, roll, heave} (tests).
+func body_motion() -> Dictionary:
+	return {"pitch": _pitch, "roll": _roll, "heave": _heave}
+
+
+## w140-animation: the body motion of a bike and a tank (score_w139 "vehicles have no body motion or crash response"): wave 139 had a lean (bike) and a damped pitch
+## (tank) only, nothing on the springs, so a crash, a hard stop or a seam did not move the body. W140A_OLD=1: the wave 139 bodies.
+static var body_w140 := OS.get_environment("W140A_OLD") != "1"
+## W140A_COIN=1: the builder's first tank rule (a coin toss for the side of the back-out), for the fail-first run of test_w140_drive #3.
+static var tank_aim := OS.get_environment("W140A_COIN") != "1"
 
 
 ## Bike: the body rolls into the turn, lean = atan(v * yaw rate / g), for the player's bike and for traffic alike.
@@ -1959,6 +2018,11 @@ func _sync_bike(dt: float) -> void:
 	lean = _damp(lean, want, 8.0, dt)
 	var acc := (speed - _last_vf) / maxf(dt, 0.0001)
 	_lean_p = _damp(_lean_p, clampf(-acc * 0.002, -0.07, 0.07), 6.0, dt)       # nose lifts when accelerating
+	if body_w140 and (driver_is_player or _dist < 70.0):
+		body_spring(dt, clampf(acc * 0.006, -0.06, 0.05), 0.0, true)       # the forks dive under the brake, the seams and a crash bounce it
+		visual.model.rotation = Vector3(_lean_p + _pitch + ground_pitch, 0.0, -lean + ground_roll)
+		visual.model.position = Vector3(0.0, _heave * 0.7, 0.0)
+		return
 	visual.model.rotation = Vector3(_lean_p + ground_pitch, 0.0, -lean + ground_roll)
 
 

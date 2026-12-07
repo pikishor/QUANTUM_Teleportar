@@ -100,6 +100,7 @@ func _make_materials() -> void:
 		m.set_shader_parameter(&"snow_line", TerrainBase.SNOW_LINE)
 		m.set_shader_parameter(&"flat_col", TerrainTextures.flat_colors())
 		WorldLookW136.terrain(m)                                      # w136-world: LOW cliff projection, snow on ledges and in patches
+		ArtDirection.terrain(m)                                       # w140-visuals: relief on LOW ground near the lens
 	_mat_far.set_shader_parameter(&"hole", _hole)
 	_mat.set_shader_parameter(&"morph_band", morph_band())
 	_mat.set_shader_parameter(&"morph_sink", FAR_SINK - 0.25)        # the chunk stays a hand above the far tile it overlaps for a moment (no z-fight)

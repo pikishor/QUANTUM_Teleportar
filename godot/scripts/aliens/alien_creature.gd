@@ -76,6 +76,10 @@ var _voice_t := 3.0
 var _hatch_t := 4.0
 var _pitch := 0.0
 var _hurt_flinch := 0.0
+var kick := 0.0                                  ## w140-animation: the body's hit recoil in rad (a spring: snaps away from the shooter, wobbles back); visual only, the hit shapes do not tilt
+var kicks := 0                                   ## hits that kicked the body (tests)
+var _kick_v := 0.0
+var _kick_dir := Vector2(0.0, 1.0)               ## local (x, z) way the top of the body is pushed
 var _last_pos := Vector3.INF
 var _shield := 0.0
 var _lure_end := -1.0                            ## w137-combat: the clock (_clock) until which a decoy holds it (hear)
@@ -250,12 +254,51 @@ func damage(amount: float, crit := false, _mirrored := false) -> void:
 			world.fx.spark(center(), Color(0.4, 0.9, 1.0))
 	hp -= amount
 	_pulse = 1.0
+	_hit_kick(amount, crit)
 	if not aggro:
 		_wake()
 	_on_hurt(amount, crit)
 	Sfx.play_at(&"hit", center(), -5.0)
 	if hp <= 0.0:
 		die()
+
+
+## w140-animation: every hit that lands kicks the body back from the shooter (score_w139 "thin impact: no stagger"): a spring on the root's tilt, bigger for a crit or a
+## big share of the hp, smaller on a boss (a heavy body only rocks). It does not interrupt anything (stagger() does that) so it also plays on foes that never stagger.
+const KICK_V := 2.8                              ## rad/s of tilt rate per full kick (peak about 0.12 rad)
+const KICK_MAX := 0.2
+const KICK_OLD_ENV := "W140A_OLD"
+static var kick_on := OS.get_environment(KICK_OLD_ENV) != "1"
+
+
+func _hit_kick(amount: float, crit: bool) -> void:
+	if not kick_on or not active or cls == AlienSpecies.STATIC or mech == &"nest" or mech == &"turret" or mech == &"relay":
+		return
+	var k := clampf(0.35 + 8.0 * amount / maxf(max_hp, 1.0), 0.35, 1.0) * (1.35 if crit else 1.0)
+	if family == AlienSpecies.BOSS:
+		k *= 0.7
+	var h := hero_pos()
+	if h.is_finite():
+		var l := Basis(Vector3.UP, heading).inverse() * (global_position - h)
+		var l2 := Vector2(l.x, l.z)
+		if l2.length() > 0.05:
+			_kick_dir = l2.normalized()
+	_kick_v = minf(_kick_v + KICK_V * k, KICK_V * 1.6)
+	kicks += 1
+
+
+func _tick_kick(dt: float) -> void:
+	if kick == 0.0 and _kick_v == 0.0:
+		return
+	var left := minf(dt, 0.05)
+	while left > 0.0:
+		var hh := minf(left, 0.01)
+		_kick_v += (-260.0 * kick - 20.0 * _kick_v) * hh
+		kick = clampf(kick + _kick_v * hh, -KICK_MAX, KICK_MAX)
+		left -= hh
+	if absf(kick) < 0.001 and absf(_kick_v) < 0.01:
+		kick = 0.0
+		_kick_v = 0.0
 
 
 ## Hook for subclasses (the bosses react to phases).
@@ -418,6 +461,7 @@ func tick(dt: float) -> void:
 	_stun = maxf(0.0, _stun - dt)
 	_off = maxf(0.0, _off - dt)
 	_hurt_flinch = maxf(0.0, _hurt_flinch - dt)
+	_tick_kick(dt)
 	_voice_t -= dt
 	_refresh_ground(dt)
 	if _off > 0.0 or (_stun > 0.0 and state != &"leap" and state != &"dive"):
@@ -627,7 +671,7 @@ func _apply() -> void:
 		position.y = base - (1.0 - rise) * _bury_depth() if cls != AlienSpecies.STATIC else ground
 	elif state != &"leap" and state != &"pounce":
 		position.y = lerpf(position.y, ground, clampf(18.0 * get_physics_process_delta_time(), 0.0, 1.0)) if absf(position.y - ground) < 1.5 else ground
-	rotation = Vector3(_pitch, heading, 0.0)
+	rotation = Vector3(_pitch + _kick_dir.y * kick, heading, -_kick_dir.x * kick)
 	visible = exposed or rise > 0.02
 	if mat != null:
 		mat.set_shader_parameter(&"pulse", maxf(_pulse, _hurt_flinch))

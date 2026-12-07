@@ -1,6 +1,6 @@
 extends RefCounted
 ## WorldEnvironment + moon light for the cyber-noir city: procedural night sky (ambient and reflections come from it),
-## exponential fog plus a ground haze layer, glow/bloom, ACES tonemap and a restrained grade. Quality tiers scale shadows, MSAA,
+## exponential fog plus a ground haze layer, glow/bloom, the AgX tone curve of ArtDirection (w140; ACES with W140V_OLD=1) and a restrained grade. Quality tiers scale shadows, MSAA,
 ## render scale and the sky radiance size.
 
 const SKY_SHADER := preload("res://assets/shaders/sky.gdshader")
@@ -47,6 +47,8 @@ func build(parent: Node3D) -> void:
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.0
+	env.set_meta(&"contrast_base", env.adjustment_contrast)
+	env.set_meta(&"sat_base", env.adjustment_saturation)
 	# bloom: windows, signs and lamps carry HDR emission
 	env.glow_enabled = true
 	env.glow_intensity = 0.9
@@ -80,6 +82,7 @@ func build(parent: Node3D) -> void:
 		env.fog_density = 0.0042
 		env.glow_hdr_threshold = COMPAT_GLOW_THRESHOLD
 		env.glow_strength = COMPAT_GLOW_STRENGTH
+	ArtDirection.apply_tone(env, env.tonemap_exposure)    # w140-visuals: the one tone curve of the look (AgX), on top of the Compatibility lift
 
 	world_env = WorldEnvironment.new()
 	world_env.name = "Environment"
@@ -129,6 +132,7 @@ func apply_quality(level: int, vp: Viewport) -> void:
 	env.set_meta(&"glow_thr_base", env.glow_hdr_threshold)   # DayNight (PostFx2.apply_env) raises it by day from this base
 	env.glow_hdr_luminance_cap = 3.5 if tame else 12.0
 	env.adjustment_contrast = [1.14, 1.08, 1.06][level]       # LOW: a light 'sharpen' (the post-process filter is off there)
+	env.set_meta(&"contrast_base", env.adjustment_contrast)  # w140-visuals: DayNight multiplies the biome grade's contrast onto this
 	env.fog_density = 0.0042 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0.0052
 	# LOW+: no bloom (the glow chain is several full-screen passes), no colour adjustment pass, no height fog layer and no aerial perspective; plain distance fog stays (it hides the pop-in)
 	var lowplus := level == 0 and LowPlus.on()

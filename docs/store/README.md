@@ -1,4 +1,4 @@
-# Store kit (wave 138)
+# Store kit (waves 138 and 140)
 
 What is here, what the build already carries, and what only the owner can do. Release steps and signing: `docs/RELEASE.md`. No secret, keystore or password belongs in this folder or anywhere in the repository.
 
@@ -10,6 +10,8 @@ What is here, what the build already carries, and what only the owner can do. Re
 | `art/icon_512.png` | Google Play icon (512 x 512, opaque), made from the game icon |
 | `art/feature_1024x500.png` | Google Play feature graphic; a placeholder made from the icon until key art exists |
 | `../PRIVACY_POLICY.md` | The privacy policy; the same text is in the game (EXTRAS, ABOUT, PRIVACY POLICY) |
+| `../privacy/index.html` | The policy as a web page for GitHub Pages, built from the file above by `godot/tools/release/make_privacy_page.py`. URL: https://pikishor.github.io/QUANTUM_Teleportar/privacy/ (also behind the PRIVACY POLICY button in ABOUT) |
+| `screenshots/<set>/` | Store screenshots, made by `godot/tools/release/store_shots.sh` at the stores' sizes (`play_phone` is committed; the larger sets are made on demand) |
 
 Art is rebuilt with `python3 -I godot/tools/release/make_store_art.py`.
 
@@ -29,13 +31,13 @@ Art is rebuilt with `python3 -I godot/tools/release/make_store_art.py`.
 | In-game legal | ABOUT: version, credits, the engine's licence texts, the privacy policy in three languages |
 
 ## Open: needs the owner, a device or a store account
-- Privacy policy: fill in publisher name, contact email and date; host it at a public HTTPS URL; paste the URL into both consoles and into `AboutScreen.PRIVACY_URL`.
+- Privacy policy: the page and the in-game link are in place. The owner turns on GitHub Pages once (repository Settings, Pages, "Deploy from a branch", branch `main`, folder `/docs`); the page is then live at https://pikishor.github.io/QUANTUM_Teleportar/privacy/. Fill in publisher name, contact email and date in `docs/PRIVACY_POLICY.md`, run `python3 -I godot/tools/release/make_privacy_page.py`, and paste the URL into both consoles. If the policy is hosted somewhere else, change `AboutScreen.PRIVACY_URL`.
 - Target API level: Play raises the required level every year. Before the first upload, read the level Play Console asks for. If it is above 35, set
   `gradle_build/target_sdk` in the "Android AAB" preset and add the matching `platforms;android-NN` line to `godot/tools/setup_android_sdk.sh`, then run a signed build.
   This was not changed blind: no Android build can be run in the development sandbox.
-- Screenshots: 2 to 8 phone screenshots per store. Play takes a side ratio of at most 2:1, so capture at 1920 x 1080 (not at the 844 x 390 test size). Apple needs 2868 x 1320 (6.9 inch) and iPad sizes if iPad stays supported.
+- Screenshots: `godot/tools/release/store_shots.sh` captures 8 spots per set at 1920x1080 (Play phone), 2560x1440 (Play tablet), 2868x1320 and 2778x1284 (iPhone) and 2752x2064 (iPad). They come from a software renderer in the sandbox; before upload, run the script on a machine with a real GPU, pick the best 2 to 8 and add captions if wanted. Shots with the touch HUD taken on a real phone are a good addition.
 - Trailer (optional on both stores), artist-made key art for the feature graphic.
 - Rating questionnaire and the data safety form: submit them in the consoles from the two draft files here.
-- Package size: the AAB base module is over Play's 200 MB limit until the asset pack split of `docs/RELEASE.md` section 11 is built.
+- Package size: `export_android.sh aab` now splits the game into install-time asset packs and checks the bundle against Play's limits (`docs/RELEASE.md` section 11). No bundle could be built in the sandbox: the first CI release build and an install from the internal testing track are the proof.
 - A closed test on real phones, including a check that the haptics are felt.
 - iOS: the team id in the preset is a placeholder; CI writes the real one from a secret.

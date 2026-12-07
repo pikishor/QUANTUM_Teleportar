@@ -3,9 +3,12 @@ extends RefCounted
 ## w137: ABOUT (EXTRAS on the title and the pause menu; Hud draws it when `_about_open`): who made the game, what it is built with, the licence notices a shipped build
 ## must carry (the Godot Engine's MIT licence and the notices of the components inside it, read from the engine itself; the CC0 art and sound sources) and the privacy
 ## summary. Pages of wrapped text with PREV / NEXT / BACK (`about_prev`, `about_next`, `about_back`), every button at least TOUCH_MIN high. A PRIVACY POLICY button opens
-## PRIVACY_URL in the browser once the owner has hosted the policy (docs/PRIVACY_POLICY.md); the PRIVACY POLICY page carries the whole text either way (w138).
+## PRIVACY_URL (the hosted copy of docs/PRIVACY_POLICY.md) in the browser; the PRIVACY POLICY page carries the whole text either way (w138).
 
-const PRIVACY_URL := ""               ## the hosted privacy policy (empty until the owner publishes it: the button is not shown then)
+## w140: the hosted privacy policy: docs/privacy/index.html (built from docs/PRIVACY_POLICY.md by tools/release/make_privacy_page.py), served by GitHub Pages
+## from the /docs folder of the main branch. The stores get the same URL. The button is on every ABOUT page; the browser opens it (no INTERNET permission needed).
+const PRIVACY_URL := "https://pikishor.github.io/QUANTUM_Teleportar/privacy/"
+static var opener := Callable()       ## tests: called with the URL in place of OS.shell_open
 const TOP := 150.0                    ## base px: first text line
 const BOTTOM := 610.0                 ## base px: the button row starts under this
 const BTN_H := 84.0                   ## base px: 45 real px on the smallest phone (a finger)
@@ -156,7 +159,7 @@ static func layout(hud: Hud, cx: float, s: float) -> void:
 	hud._add(&"about_prev", Rect2(cx - 350.0 * s, y, 200.0 * s, BTN_H * s), "PREV", page > 0)
 	hud._add(&"about_back", Rect2(cx - 100.0 * s, y, 200.0 * s, BTN_H * s), "BACK", false)
 	hud._add(&"about_next", Rect2(cx + 150.0 * s, y, 200.0 * s, BTN_H * s), "NEXT", page < n - 1)
-	if PRIVACY_URL != "" and page == 0:
+	if PRIVACY_URL != "":
 		hud._add(&"about_privacy", Rect2(cx + 380.0 * s, y, 240.0 * s, BTN_H * s), "PRIVACY POLICY", false)
 
 
@@ -191,6 +194,9 @@ static func press(hud: Hud, id: StringName) -> bool:
 		&"about_privacy":
 			if PRIVACY_URL == "":
 				return false
-			OS.shell_open(PRIVACY_URL)
+			if opener.is_valid():
+				opener.call(PRIVACY_URL)
+			elif DisplayServer.get_name() != "headless":               # a headless run (the test suite, a server) has no browser to hand the address to
+				OS.shell_open(PRIVACY_URL)
 			return true
 	return false

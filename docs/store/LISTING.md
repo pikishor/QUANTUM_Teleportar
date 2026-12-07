@@ -75,6 +75,11 @@ One day to stop the hive. Teleport across an open city, take any car, helicopter
 open world,sci-fi,action,shooter,teleport,alien,driving,helicopter,tank,offline,cyberpunk
 ```
 
+## Privacy policy URL (both consoles)
+https://pikishor.github.io/QUANTUM_Teleportar/privacy/
+
+Served by GitHub Pages from `docs/privacy/index.html`; the game opens the same address from ABOUT.
+
 ## Categories and tags
 - Google Play: Game, Action. Tags to pick in the console: Action, Shooter, Open world, Single player, Offline, Stylised.
 - Apple: primary Games (Action), secondary Games (Adventure).
