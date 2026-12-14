@@ -62,12 +62,22 @@ func run(h: Node) -> void:
 	var dark := _dark_smoke(fx)
 	var mine: Array[int] = []                                                    # the puffs of THIS blast (a burning car from the blasts before smokes too)
 	for i in BlastFx.CLOUD_TOTAL:
-		if fx._c_alive[i] != 0 and int(fx._c_kind[i]) == BlastFx.K_SMOKE and (fx._c_col[i] as Color).get_luminance() < 0.25 and fx._c_age[i] < 0.2 and Vector2(fx._c_pos[i].x - street.x, fx._c_pos[i].z - street.z).length() < 6.0:
+		if fx._c_alive[i] != 0 and int(fx._c_kind[i]) == BlastFx.K_SMOKE and (fx._c_col[i] as Color).get_luminance() < 0.25 and fx._c_age[i] < 0.2 and float(fx._c_vel[i].y) > 3.0 and Vector2(fx._c_pos[i].x - street.x, fx._c_pos[i].z - street.z).length() < 6.0:
 			mine.append(i)
-	var start := _centre_of(fx, mine)
+	var start_pos := {}
+	for i in mine:
+		start_pos[i] = fx._c_pos[i]
 	for i in 150:
 		await A.pframes(1)
-	var after := _centre_of(fx, mine)
+	var kept: Array[int] = []                                                    # a puff that died early leaves its slot to the next blast's puff: only the column's own puffs (same slot, aged the whole wait) are measured
+	for i in mine:
+		if fx._c_alive[i] != 0 and fx._c_age[i] > 2.0:
+			kept.append(i)
+	var after := _centre_of(fx, kept)
+	var start := Vector3.ZERO
+	for i in kept:
+		start += start_pos[i] as Vector3
+	start = start / float(maxi(kept.size(), 1))
 	var drift := (after - start)
 	var down := Vector3(drift.x, 0.0, drift.z).dot(BlastFx.WIND.normalized())
 	TestLib.check(dark >= 2, "a rocket leaves a column of %d dark smoke puffs (near-black, not the old pale pink haze)" % dark)
