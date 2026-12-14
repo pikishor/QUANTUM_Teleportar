@@ -23,6 +23,11 @@ const ARMS := {
 		"color": Color(1.0, 0.8, 0.4), "range": 900.0, "homing": 2.6, "lock": true},
 	&"bomb": {"name": "BOMBS", "short": "BOMB", "blast_id": &"ord_bomb_dumb", "rate": 1.6, "salvo": 1, "dmg": 280.0, "blast": 12.0, "speed": 0.0, "life": 16.0, "ammo": 6, "reload": 7.0,
 		"color": Color(1.0, 0.55, 0.2), "grav": 22.0, "inherit": 1.0, "look": &"bomb", "range": 0.0},
+	&"minigun": {"name": "MINIGUN", "short": "MINIGUN", "kind": "gun", "rate": 26.0, "dmg": 16.0, "ammo": 600, "reload": 0.25, "range": 280.0, "spread": 0.03, "color": Color(1.0, 0.85, 0.4)},
+	&"qmissile": {"name": "QUANTUM MISSILE", "short": "QUANTUM", "blast_id": &"ord_air_qmissile", "rate": 1.0, "salvo": 1, "dmg": 240.0, "blast": 10.0, "speed": 230.0, "life": 5.0, "ammo": 4, "reload": 6.0,
+		"color": Color(0.55, 0.85, 1.0), "range": 1000.0, "homing": 3.2, "lock": true},
+	&"qbomb": {"name": "QUANTUM BOMB", "short": "QBOMB", "blast_id": &"ord_air_qbomb", "rate": 1.2, "salvo": 1, "dmg": 420.0, "blast": 14.0, "speed": 0.0, "life": 16.0, "ammo": 3, "reload": 10.0,
+		"color": Color(0.6, 0.8, 1.0), "grav": 22.0, "inherit": 1.0, "look": &"bomb", "range": 0.0},
 	&"drop": {"name": "CARGO DROP", "short": "DROP", "rate": 0.7, "salvo": 1, "dmg": 0.0, "blast": 0.0, "speed": 0.0, "life": 60.0, "ammo": 3, "reload": 18.0, "color": Color(0.9, 0.85, 0.6),
 		"grav": 14.0, "inherit": 0.8, "chute": 7.0, "look": &"crate", "range": 0.0},
 	&"flare": {"name": "FLARES", "short": "FLARE", "rate": 1.4, "ammo": 12, "burst": 3, "reload": 5.0, "color": Color(1.0, 0.95, 0.8)},
@@ -30,16 +35,16 @@ const ARMS := {
 const ORDER: Array[StringName] = [&"rocket", &"missile", &"bomb", &"drop"]
 ## The arms of each class of aircraft (the guns are separate). Attack helicopters and fighters fight, transports drop, airliners carry nothing.
 const LOADOUT := {
-	&"gunship": [&"rocket", &"missile", &"flare"], &"h_attack": [&"rocket", &"missile", &"flare"], &"h_stealth": [&"missile", &"rocket", &"flare"], &"h_coax": [&"rocket", &"missile", &"flare"],
-	&"heli": [&"rocket", &"flare"], &"h_naval": [&"missile", &"flare"], &"h_quantum": [&"missile", &"flare"], &"h_void": [&"missile", &"flare"], &"h_tilt": [&"rocket", &"drop", &"flare"],
+	&"gunship": [&"rocket", &"missile", &"minigun", &"qmissile", &"flare"], &"h_attack": [&"rocket", &"missile", &"minigun", &"qmissile", &"flare"], &"h_stealth": [&"missile", &"rocket", &"qmissile", &"flare"], &"h_coax": [&"rocket", &"missile", &"minigun", &"flare"],
+	&"heli": [&"rocket", &"minigun", &"flare"], &"h_naval": [&"missile", &"minigun", &"flare"], &"h_quantum": [&"qmissile", &"missile", &"qbomb", &"minigun", &"flare"], &"h_void": [&"qmissile", &"missile", &"qbomb", &"flare"], &"h_tilt": [&"rocket", &"minigun", &"drop", &"flare"],
 	&"hauler": [&"drop", &"flare"], &"h_heavy": [&"drop", &"flare"], &"h_tandem": [&"drop", &"flare"], &"h_crane": [&"drop"], &"h_utility": [&"drop", &"flare"], &"h_police": [&"flare"],
 	&"h_medic": [&"flare"], &"h_vip": [&"flare"], &"h_scout": [&"flare"], &"h_news": [], &"h_trainer": [], &"h_fire": [], &"h_gull": [], &"h_ultra": [&"flare"],
-	&"jet": [&"missile", &"bomb", &"flare"], &"plane": [&"rocket", &"bomb", &"flare"], &"cargo": [&"drop", &"bomb", &"flare"], &"bizjet": [&"flare"], &"airliner": [],
+	&"jet": [&"missile", &"bomb", &"qmissile", &"flare"], &"plane": [&"rocket", &"bomb", &"minigun", &"flare"], &"cargo": [&"drop", &"bomb", &"flare"], &"bizjet": [&"flare"], &"airliner": [],
 }
 ## The role of a plane of the wave 126 roster (PlaneRoster.DEFS[kind].role, w126-planes) or a `role` in a VehicleSpecs row -> its arms.
 const ROLES := {
-	"fighter": [&"missile", &"bomb", &"flare"], "interceptor": [&"missile", &"flare"], "stealth fighter": [&"missile", &"bomb", &"flare"], "ground attack": [&"rocket", &"bomb", &"flare"],
-	"bomber": [&"bomb", &"flare"], "stealth bomber": [&"bomb", &"flare"], "combat drone": [&"missile", &"bomb"], "recon drone": [], "sci-fi": [&"missile", &"rocket", &"flare"],
+	"fighter": [&"missile", &"bomb", &"minigun", &"qmissile", &"flare"], "interceptor": [&"missile", &"flare"], "stealth fighter": [&"missile", &"bomb", &"qmissile", &"flare"], "ground attack": [&"rocket", &"bomb", &"minigun", &"flare"],
+	"bomber": [&"bomb", &"flare"], "stealth bomber": [&"bomb", &"qbomb", &"flare"], "combat drone": [&"missile", &"bomb"], "recon drone": [], "sci-fi": [&"qmissile", &"missile", &"qbomb", &"rocket", &"flare"],
 	"freighter": [&"drop", &"flare"], "tanker": [&"flare"], "AWACS": [&"flare"], "crop duster": [&"drop"], "bush": [&"drop"], "seaplane": [&"drop"], "flying boat": [&"drop", &"flare"],
 	"trainer": [&"rocket"], "light": [], "aerobatic": [], "racer": [], "glider": [], "light twin": [], "regional": [], "narrow-body": [], "wide-body": [], "jumbo": [], "supersonic": [&"flare"],
 }
@@ -137,6 +142,16 @@ static func ensure_blast(id: StringName) -> bool:
 			BlastTable.register(&"ord_air_missile", {"cat": &"aircraft", "name": "AIR MISSILE", "radius": 9.0, "core": 2.0, "enemy": 170.0, "vehicle": 320.0, "element": &"fire", "tag": "AMS", "tier": 4,
 					"note": "LOCKS ON  HOMES ON AIRCRAFT AND VEHICLES", "knock": 12.0, "lift": 11.0})
 		return true
+	if id == &"ord_air_qmissile":
+		if not BlastTable.has_entry(id):
+			BlastTable.register(id, {"cat": &"aircraft", "name": "QUANTUM MISSILE", "radius": 10.0, "core": 2.4, "enemy": 220.0, "vehicle": 380.0, "element": &"quantum", "tag": "AQM", "tier": 5,
+					"note": "A QUANTUM WARHEAD  HOMES ON ITS LOCK  TEARS A WIDE HOLE", "knock": 14.0, "lift": 12.0})
+		return true
+	if id == &"ord_air_qbomb":
+		if not BlastTable.has_entry(id):
+			BlastTable.register(id, {"cat": &"aircraft", "name": "QUANTUM BOMB", "radius": 14.0, "core": 3.4, "enemy": 300.0, "vehicle": 480.0, "element": &"quantum", "tag": "AQB", "tier": 5,
+					"note": "DROPPED FROM THE BELLY  A QUANTUM FIREBALL THAT SPREADS FIRE", "knock": 18.0, "lift": 14.0})
+		return true
 	return false
 
 
@@ -163,6 +178,12 @@ func reload_full() -> void:
 	_flare_cd = 0.0
 	lock_target = null
 	lock_t = 0.0
+
+
+## The selected arm is a seeker missile (MISSILE, QUANTUM): it takes a lock.
+func _homing() -> bool:
+	var k := current()
+	return k != &"" and bool(ARMS[k].get("lock", false))
 
 
 func current() -> StringName:
@@ -194,7 +215,7 @@ func select(k: StringName) -> bool:
 
 
 func locked() -> bool:
-	return current() == &"missile" and is_instance_valid(lock_target) and lock_t >= LOCK_TIME
+	return _homing() and is_instance_valid(lock_target) and lock_t >= LOCK_TIME
 
 
 ## The words on the AIM button: "MISSILE 8", "LOCKED 8", "BOMB 6" (two words: the touch HUD draws them on two lines).
@@ -203,7 +224,7 @@ func label() -> String:
 	if k == &"":
 		return ""
 	var n := int(ammo.get(k, 0))
-	if k == &"missile" and is_instance_valid(lock_target):
+	if _homing() and is_instance_valid(lock_target):
 		return ("LOCKED %d" if locked() else "LOCK %d") % n
 	return "%s %d" % [String(ARMS[k]["short"]), n]
 
@@ -230,7 +251,7 @@ func tick(dt: float, fire: bool) -> bool:
 			cycle()
 		if has_flare and InputMap.has_action(&"flare") and Input.is_action_just_pressed(&"flare"):
 			fire_flares()
-	if current() == &"missile":
+	if _homing():
 		_seek(dt)
 	if fire and _cd <= 0.0 and int(ammo.get(current(), 0)) > 0:
 		return fire_now()
@@ -260,7 +281,7 @@ func fire_now() -> bool:
 					ammo[k] = int(ammo[k]) - 1
 					shots[k] = int(shots[k]) + 1
 					fired = true
-		&"missile":
+		&"missile", &"qmissile":
 			var tgt: Node3D = lock_target if locked() else null
 			_side = -_side
 			var o2 := car.muzzle_pos() + car.right() * _side * (float(car.spec["wid"]) * 0.25) + Vector3(0.0, -0.6, 0.0)
@@ -273,7 +294,12 @@ func fire_now() -> bool:
 				ammo[k] = int(ammo[k]) - 1
 				shots[k] = int(shots[k]) + 1
 				fired = true
-		&"bomb", &"drop":
+		&"minigun":
+			_mini(k, d)
+			ammo[k] = int(ammo[k]) - 1
+			shots[k] = int(shots[k]) + 1
+			return true
+		&"bomb", &"qbomb", &"drop":
 			var belly := car.global_position + Vector3(0.0, maxf(float(car.spec["hgt"]) * 0.15, 0.4) - 1.2, 0.0)
 			if AirRockets.launch(car, d, belly, car.forward(), null):
 				ammo[k] = int(ammo[k]) - 1
@@ -313,7 +339,7 @@ func _seek(dt: float) -> void:
 	var dir := car.aim_dir()
 	if is_instance_valid(lock_target) and _valid_target(lock_target):
 		var to := lock_target.global_position - car.global_position
-		var rng := float(ARMS[&"missile"]["range"])
+		var rng := float(ARMS[current() if _homing() else &"missile"]["range"])
 		if to.length() <= rng and to.normalized().angle_to(dir) <= (LOCK_KEEP if lock_t >= LOCK_TIME else LOCK_CONE):
 			var was := lock_t >= LOCK_TIME
 			lock_t += dt
@@ -343,7 +369,7 @@ func find_target(dir: Vector3) -> Node3D:
 	var best: Node3D = null
 	var bs := INF
 	var o := car.global_position
-	var rng := float(ARMS[&"missile"]["range"])
+	var rng := float(ARMS[current() if _homing() else &"missile"]["range"])
 	for grp in [&"vehicle", &"enemy"]:
 		for n: Node in car.get_tree().get_nodes_in_group(grp):
 			var t := n as Node3D
@@ -391,7 +417,7 @@ static func draw_hud(c: Control, v: Vehicle, s: float) -> void:
 	var cam := c.get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	if a.current() == &"missile" and is_instance_valid(a.lock_target):
+	if a._homing() and is_instance_valid(a.lock_target):
 		var tp := a.lock_target.global_position + Vector3(0.0, 1.0, 0.0)
 		if not cam.is_position_behind(tp):
 			var sp := cam.unproject_position(tp)
@@ -405,7 +431,7 @@ static func draw_hud(c: Control, v: Vehicle, s: float) -> void:
 					var corner := sp + Vector2(sx, sy) * box
 					c.draw_line(corner, corner - Vector2(sx, 0.0) * box * 0.5, col, w)
 					c.draw_line(corner, corner - Vector2(0.0, sy) * box * 0.5, col, w)
-	elif a.current() == &"bomb" and v.craft != null and v.craft.airborne:
+	elif (a.current() == &"bomb" or a.current() == &"qbomb") and v.craft != null and v.craft.airborne:
 		var ip := a.bomb_impact()
 		if ip.is_finite() and not cam.is_position_behind(ip):
 			var sp2 := cam.unproject_position(ip)
@@ -422,3 +448,29 @@ static func draw_hud(c: Control, v: Vehicle, s: float) -> void:
 				var dir := (sp2 - e).normalized() if sp2.distance_to(e) > 0.5 else Vector2.DOWN
 				var side := Vector2(-dir.y, dir.x)
 				c.draw_colored_polygon(PackedVector2Array([e + dir * 16.0 * s, e - dir * 8.0 * s + side * 13.0 * s, e - dir * 8.0 * s - side * 13.0 * s]), col2)
+
+
+## A minigun round from the nose along the aim line (rotor-craft and planes): a hitscan with spread, a spark and a tracer (the guns of the tanks' coax, in the air).
+func _mini(_k: StringName, d: Dictionary) -> void:
+	var dir := car.aim_dir()
+	var origin := car.muzzle_pos()
+	var spread := float(d.get("spread", 0.0))
+	dir = dir.rotated(Vector3.UP, randf_range(-spread, spread)).rotated(car.right(), randf_range(-spread, spread) * 0.5)
+	var to := origin + dir * float(d["range"])
+	var q := PhysicsRayQueryParameters3D.create(origin, to, Game.L_WORLD | Game.L_ENEMY | Game.L_VEHICLE)
+	q.exclude = [car.get_rid()]
+	var r := car.get_world_3d().direct_space_state.intersect_ray(q)
+	var end := to
+	if not r.is_empty():
+		end = r["position"]
+		var col: Object = r["collider"]
+		if col != null and col.has_method(&"damage"):
+			if TankArmour.hit(col, end, dir, float(d["dmg"]), &"light") == &"":
+				col.call(&"damage", float(d["dmg"]))
+			if car.driver_is_player and col is Node and (col as Node).is_in_group(&"enemy"):
+				BlastCredit.dealt(col, float(d["dmg"]))
+			if car.weapons != null:
+				car.weapons.alt_hits += 1
+		FX.burst(end, d["color"], 3, 3.0, 0.2, 5.0, 0.35)
+	FX.tracer(origin, end, d["color"])
+	WeaponAudio.vehicle_fire(&"mg", origin, car.driver_is_player, 1.2)

@@ -30,6 +30,8 @@ const STOP_GAP := 0.3
 const OLD_ENV := "W140A_OLD"
 static var hits_on := OS.get_environment(OLD_ENV) != "1"         ## W140A_OLD=1: the wave 139 feel (no hit / snake / crash events)
 static var _gate_ms := -100000
+static var _target_ms := {}
+const TARGET_GAP := 1.5                        ## w141b: one hit-stop per foe per 1.5 s (a kraken took 73 in 12 s)
 const HEAVY_WEAPONS: Array[StringName] = [&"lance", &"scatter", &"grenade", &"revolver", &"blade", &"marksman", &"breacher", &"rocket"]
 const STOP_MAX := 0.12
 const LOW_HP := 0.3
@@ -57,17 +59,22 @@ static func effective(event: StringName) -> Dictionary:
 	return p
 
 
-static func fire(event: StringName) -> Dictionary:
+static func fire(event: StringName, target: Object = null) -> Dictionary:
 	var p := effective(event)
 	if GATED.has(event):
 		if not hits_on:
 			return p
 		var now := Time.get_ticks_msec()
 		if float(p["stop"]) > 0.0:
-			if now - _gate_ms < int(STOP_GAP * 1000.0):
+			var tid := target.get_instance_id() if target != null and is_instance_valid(target) else 0
+			if now - _gate_ms < int(STOP_GAP * 1000.0) or (tid != 0 and now - int(_target_ms.get(tid, -100000)) < int(TARGET_GAP * 1000.0)):
 				p["stop"] = 0.0
 			else:
 				_gate_ms = now
+				if tid != 0:
+					if _target_ms.size() > 64:
+						_target_ms.clear()
+					_target_ms[tid] = now
 	fired += 1
 	last = event
 	if float(p["shake"]) > 0.0:

@@ -20,4 +20,3 @@ Do NOT commit: docs/sprint/progress/auto_*.md, AUTO_INDEX.md, docs/sprint/audit_
 - perf run 1 (final code): LOW 78/100 139k death 111 OK; MED 99/131 278k death 147 OK; HIGH 116/153 391k death 169 OK; AIR L/M/H PASS (worst LOW tank9 107, MED heli 134, HIGH heli 139). Next visual_qa
 - visual_qa 27/27 PASS, latest.png looked at (normal). Next: final reruns (2 jobs, suite136/final.txt)
 - final reruns 16/16 PASS; HANDOFF section written. Next: commit + push
-- DONE: commit 98e468d9 pushed to origin/main (this line left uncommitted); HEAD copy deleted
