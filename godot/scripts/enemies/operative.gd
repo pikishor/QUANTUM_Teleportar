@@ -1092,6 +1092,7 @@ func _animate_legs_only(delta: float) -> void:
 
 func _place(delta: float) -> void:
 	rotation.y = yaw          # no banking for a human
+	_tick_kick(delta)         # w141b: the hit recoil
 
 
 func _tick_dead(delta: float) -> void:

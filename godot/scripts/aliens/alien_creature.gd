@@ -190,12 +190,13 @@ func _bury_depth() -> float:
 
 ## The nearest hit of a ray on the body shapes: {t, zone, point}, {} for a miss (a buried or submerged body cannot be hit).
 func hit_ray(o: Vector3, d: Vector3) -> Dictionary:
-	if dead or not active or not exposed:
+	if dead or not active or not (exposed or _hunted_under()):
 		return {}
+	var lift := Vector3(0.0, (1.0 - rise) * _bury_depth(), 0.0) if not exposed else Vector3.ZERO     # w141b: a hunting submerged body is shot where it swims, at its surfaced height
 	var best := INF
 	var zone: StringName = HitZones.BODY
 	for s: Array in shapes:
-		var c := global_position + _to_world(s[0] as Vector3)
+		var c := global_position + _to_world(s[0] as Vector3) + lift
 		var r := float(s[1]) * vis
 		var t := PlayerUtil.ray_sphere(o, d, c, r)
 		if t < best:
@@ -211,14 +212,20 @@ func set_exposed(v: bool) -> void:
 	exposed = v
 	if dead:
 		return
+	v = v or _hunted_under()
 	if v and not is_in_group(&"enemy"):
 		add_to_group(&"enemy")
 	elif not v and is_in_group(&"enemy"):
 		remove_from_group(&"enemy")
 
 
+## w141b-impact: a submerged (water) foe that is hunting the hero can be shot (score_w140: reef lurker and kraken arm took no damage); the shot lands at 0.6x.
+func _hunted_under() -> bool:
+	return aggro and not dead and active and cls == AlienSpecies.WATER
+
+
 func is_hittable() -> bool:
-	return not dead and active and exposed
+	return not dead and active and (exposed or _hunted_under())
 
 
 func stagger(power: float) -> void:
@@ -246,7 +253,9 @@ func damage(amount: float, crit := false, _mirrored := false) -> void:
 	if dead or not active or amount <= 0.0:
 		return
 	if not exposed:
-		return
+		if not _hunted_under():
+			return
+		amount *= 0.6
 	if _shield > 0.0:
 		amount *= 0.12
 		Sfx.play_at(&"ricochet", center(), -6.0)
@@ -311,6 +320,7 @@ func _on_hurt(_amount: float, _crit: bool) -> void:
 
 func _wake() -> void:
 	aggro = true
+	set_exposed(exposed)                       # a hunting submerged body joins the enemy group (w141b)
 	if not group.is_empty():
 		for member in (group.get("members", []) as Array):
 			# the loop variable is NOT typed: assigning a freed pack member (an air strike took it) to a typed variable is itself a script error, raised on every wake (see _separate;

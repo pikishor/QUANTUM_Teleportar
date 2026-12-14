@@ -356,6 +356,7 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 	_bar_t = BAR_SECONDS
 	_stagger = 0.25
 	_flash = 0.1
+	_hit_kick(amount, crit)
 	_hit_effect(crit)
 	Sfx.play_at(&"hit", center(), -5.0)
 	if not mirrored:
@@ -765,8 +766,46 @@ func _ground_y(_x: float, _z: float) -> float:
 	return _hover + sin(_t * 2.2) * 0.12 + base
 
 
+## w141b-impact: em:* foes recoil like the roster foes (score_w140: 0.000 rad): a spring on the root's tilt away from the hero.
+var kick := 0.0
+var kicks := 0
+var _kick_v := 0.0
+var _kick_dir := Vector2(0.0, 1.0)
+
+
+func _hit_kick(amount: float, crit: bool) -> void:
+	if not AlienCreature.kick_on:
+		return
+	var k := clampf(0.35 + 8.0 * amount / maxf(max_hp, 1.0), 0.35, 1.0) * (1.35 if crit else 1.0)
+	var pl := Game.player as Node3D
+	if pl != null and is_instance_valid(pl):
+		var l := Basis(Vector3.UP, yaw).inverse() * (global_position - pl.global_position)
+		var l2 := Vector2(l.x, l.z)
+		if l2.length() > 0.05:
+			_kick_dir = l2.normalized()
+	_kick_v = minf(_kick_v + 2.8 * k, 4.5)
+	kicks += 1
+
+
+func _tick_kick(dt: float) -> void:
+	if kick == 0.0 and _kick_v == 0.0:
+		return
+	var left := minf(dt, 0.05)
+	while left > 0.0:
+		var hh := minf(left, 0.01)
+		_kick_v += (-260.0 * kick - 20.0 * _kick_v) * hh
+		kick = clampf(kick + _kick_v * hh, -0.2, 0.2)
+		left -= hh
+	if absf(kick) < 0.001 and absf(_kick_v) < 0.01:
+		kick = 0.0
+		_kick_v = 0.0
+	rotation.x = -_kick_dir.y * kick
+	rotation.z = _kick_dir.x * kick
+
+
 func _place(delta: float) -> void:
 	rotation.y = yaw
+	_tick_kick(delta)
 	if model != null:
 		_bank = lerpf(_bank, clampf(-_mx * 0.15, -0.2, 0.2), 1.0 - exp(-5.0 * delta))
 		model.rotation.z = _bank

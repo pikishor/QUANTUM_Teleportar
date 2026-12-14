@@ -480,6 +480,7 @@ func _process_body(delta: float) -> void:
 
 
 var _stop_prev_scale := 1.0
+var _feel_us := 0
 
 
 ## Hit-stop: a near-freeze for `sec` real seconds on a heavy kill or slam. Skipped under reduce-motion, outside play and during the teleport slow motion.
@@ -505,7 +506,9 @@ func _end_stop() -> void:
 
 ## Per-frame feel: hit-stop timer (real seconds), motion-blur-lite decay, low-health heartbeat haptics.
 func _tick_feel(delta: float) -> void:
-	var real := delta / maxf(Engine.time_scale, 0.05)
+	var now_us := Time.get_ticks_usec()
+	var real := clampf(float(now_us - _feel_us) * 0.000001, 0.0, 0.1) if _feel_us > 0 else delta   # w141b: wall-clock, not delta / scale (a 1x or 4x step over 0.05 ended every stop in a frame)
+	_feel_us = now_us
 	if _stop_left > 0.0:
 		_stop_left -= real
 		if _stop_left <= 0.0 or Game.state != &"play":
@@ -819,6 +822,35 @@ func _chase_sightline(cam: Vector3, drv: bool, dt: float, short_tilt: float, res
 			want_tilt = clampf(below + pitch - short_tilt - room, 0.0, 0.9)
 	_los_tilt = want_tilt if dt <= 0.0 else PlayerUtil.damp(_los_tilt, want_tilt, 6.0, dt)
 	return cam
+
+
+## w141b-impact (score_w140: 9 to 12 of 28 chase samples blocked under heat, the lens inside a neighbouring patrol car or van): the chase lens only tested world walls. A second
+## ray from the followed vehicle to the lens, against the other vehicles, brings the lens in front of the one it meets and a little up over it.
+var chase_veh_pulls := 0
+func _chase_vehicle_clear(cam: Vector3) -> Vector3:
+	if not is_instance_valid(_follow) or not _follow.is_inside_tree() or _follow.get(&"cls") == &"heli" or _follow.get(&"cls") == &"plane":
+		return cam
+	var spec: Variant = _follow.get(&"spec")
+	var hg := float((spec as Dictionary).get("hgt", 1.4)) if spec is Dictionary else 1.4
+	var tgt := _follow.global_position + Vector3(0.0, hg * 0.9, 0.0)
+	var d := cam - tgt
+	var len := d.length()
+	if len < 0.5:
+		return cam
+	_probe.collision_mask = Game.L_VEHICLE
+	_probe.from = tgt
+	_probe.to = cam + d / len * 0.6
+	var ex: Array[RID] = []
+	if _follow is CollisionObject3D:
+		ex.append((_follow as CollisionObject3D).get_rid())
+	_probe.exclude = ex
+	var hit := get_world_3d().direct_space_state.intersect_ray(_probe)
+	_probe.exclude = []
+	if hit.is_empty():
+		return cam
+	chase_veh_pulls += 1
+	var at := (hit["position"] as Vector3).distance_to(tgt)
+	return tgt + d / len * maxf(at - 0.7, 1.2) + Vector3(0.0, 0.5, 0.0)
 
 
 const LIFT_MAX := 3.2                   ## w140-visuals: the most the chase lens rises over a low wall (metres); a taller obstacle pulls the lens in front of it instead
@@ -1164,6 +1196,8 @@ func _update_view(dt: float) -> void:
 	cam_pos = _stair_crane(cam_pos, aim_basis * Vector3(sin(a), 0.0, cos(a)), arm.spring_length, drv, dt)     # w136-leftovers: a short arm in a walk-in tower lifts the lens over the head
 	cam_pos = FreedomData.ramp_clear(cam_pos)                    # w137-w136left: the lens never sits inside a stunt ramp (on foot or in the chase view): it rides over the deck
 	cam_pos = _chase_sightline(cam_pos, drv, dt, _short_arm_tilt(drv, height), _pivot_pos + (aim_basis * Vector3(sin(a), 0.0, cos(a))) * arm.spring_length)       # w138: no building between the chase lens and the vehicle
+	if drv and veh_view != 2:
+		cam_pos = _chase_vehicle_clear(cam_pos)
 
 	if not _props_excluded:
 		_exclude_props()

@@ -24,6 +24,9 @@ const ARMS := {
 	&"roof": {"name": "ROOF MACHINE GUN", "short": "HMG", "kind": "gun", "rate": 9.0, "dmg": 17.0, "ammo": 250, "reload": 0.16, "range": 210.0, "spread": 0.025, "color": Color(1.0, 0.8, 0.35), "roof": true},
 	&"atgm": {"name": "GUIDED MISSILE", "short": "ATGM", "blast_id": &"ord_atgm", "rate": 0.7, "salvo": 1, "dmg": 420.0, "blast": 4.0, "speed": 85.0, "life": 7.0, "ammo": 4, "reload": 9.0,
 		"color": Color(1.0, 0.75, 0.35), "range": 560.0, "homing": 2.4, "lock": true, "pen": &"ap"},
+	&"mini": {"name": "MINIGUN", "short": "MINIGUN", "kind": "gun", "rate": 30.0, "dmg": 10.0, "ammo": 600, "reload": 0.25, "range": 220.0, "spread": 0.035, "color": Color(1.0, 0.85, 0.4)},
+	&"qatgm": {"name": "QUANTUM MISSILE", "short": "QUANTUM", "blast_id": &"ord_air_qmissile", "rate": 0.8, "salvo": 1, "dmg": 360.0, "blast": 10.0, "speed": 120.0, "life": 6.0, "ammo": 3, "reload": 10.0,
+		"color": Color(0.55, 0.85, 1.0), "range": 700.0, "homing": 3.0, "lock": true, "pen": &"ap"},
 	&"salvo": {"name": "ROCKET SALVO", "short": "SALVO", "blast_id": &"ord_tank_rocket", "rate": 0.4, "salvo": 6, "dmg": 70.0, "blast": 6.0, "speed": 120.0, "life": 4.5, "ammo": 18, "reload": 2.5,
 		"color": Color(1.0, 0.6, 0.2), "range": 480.0},
 	&"sam": {"name": "SEEKER MISSILES", "short": "MISSILE", "blast_id": &"ord_air_missile", "rate": 1.6, "salvo": 1, "dmg": 130.0, "blast": 8.0, "speed": 200.0, "life": 3.5, "ammo": 8, "reload": 3.0,
@@ -31,8 +34,8 @@ const ARMS := {
 	&"smoke": {"name": "SMOKE LAUNCHERS", "short": "SMOKE", "ammo": 3, "reload": 20.0, "rate": 1.0},
 }
 const LOADOUT := {
-	&"tank": [&"coax", &"roof", &"atgm", &"smoke"], &"ltank": [&"coax", &"atgm", &"smoke"], &"apc": [&"roof", &"atgm", &"smoke"],
-	&"artillery": [&"roof", &"salvo", &"smoke"], &"aatank": [&"sam", &"roof", &"smoke"],
+	&"tank": [&"coax", &"roof", &"mini", &"atgm", &"qatgm", &"salvo", &"smoke"], &"ltank": [&"coax", &"mini", &"atgm", &"smoke"], &"apc": [&"roof", &"mini", &"atgm", &"salvo", &"smoke"],
+	&"artillery": [&"roof", &"mini", &"salvo", &"qatgm", &"smoke"], &"aatank": [&"sam", &"roof", &"mini", &"qatgm", &"smoke"],
 }
 
 static var on := OS.get_environment("W127A_OLD") != "1"
@@ -263,11 +266,11 @@ func fire_now() -> bool:
 	_cd = 1.0 / float(d["rate"])
 	var fired := false
 	match k:
-		&"coax", &"roof":
+		&"coax", &"roof", &"mini":
 			_gun(k, d)
 			ammo[k] = int(ammo[k]) - 1
 			fired = true
-		&"atgm", &"sam":
+		&"atgm", &"sam", &"qatgm":
 			var tgt: Node3D = lock_target if locked() else null
 			_side = -_side
 			var o := VehicleCraft.muzzle_origin(car) + car.aim_dir() * 0.8 + car.aim_dir().cross(Vector3.UP).normalized() * _side * float(car.spec["wid"]) * 0.32 + Vector3(0.0, 0.5, 0.0)
