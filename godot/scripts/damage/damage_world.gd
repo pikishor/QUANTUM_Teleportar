@@ -167,7 +167,7 @@ func _fire_area(pos: Vector3, radius: float, tree: SceneTree) -> void:
 	var left := Dmg.cap(&"fires")
 	for v: Node in tree.get_nodes_in_group(&"vehicle"):
 		var car := v as Vehicle
-		if car == null or car.dead or car.wreck or not car.active or car.fuse >= 0.0 or left <= 0:
+		if car == null or car.dead or car.wreck or not car.active or car.fuse >= 0.0 or left <= 0 or car.spared_fire():
 			continue
 		var d := car.global_position.distance_to(pos)
 		if d <= radius + 1.0:
