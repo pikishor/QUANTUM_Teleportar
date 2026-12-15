@@ -2076,3 +2076,10 @@ Merged: vehicle-arms (gunship and tank get MINIGUN / QUANTUM / QBOMB arms throug
 - Suite (3 jobs, clean XDG_DATA_HOME): 430 pass, 10 flaky-pass, 16 first-pass fails; 10 of those pass serially, 2 were fixed above, and 6 fail identically on the wave 141 base da2b804d (pre-existing, not from this wave): test_anim_w128 (ENTER not shown beside a parked sparrow), test_big_city, test_combat_feel, test_full_quick, test_integration (60-140 s timeouts), test_popin_forest_w134.
 - Perf: LOW total draws 96/100, MED total triangles 278177/280000, AIR tiers 0 and 1 pass; the tier 2 AIR leg hit the time limit (it passed in the impact checker's run). visual_qa 27/27.
 - Open: sport car stall under heat, ENTER vs vehicle in front of the camera, QBOMB not touch-tested, chase "inside glass" case.
+
+## Wave 142 integration (log docs/sprint/progress/w142-integrator.md)
+- In: visible-amp (bigger fireballs, flames 1.6x and longer lived, wider scorch, stronger camera shake, a screen flash on big blasts, a quantum shell and second ring, flames on cars in a burning field) and vehicle-fire (aliens, air arms and vehicle specs: tank, APC, sport car, water shot, air fire). Both merged clean.
+- Fixed at the cause: the longer-lived flames filled the cloud pool, so a rocket on water got 0-2 spray puffs (test_blastfx_w128 failed on the merge). BlastFx.puff now lets a blast's own spray or flash take the oldest slot when the pool is full.
+- Suite (3 jobs, clean XDG_DATA_HOME): 439 pass, 9 flaky-pass, 12 first-pass fails; 8 passed on serial re-run, blastfx_w128 fixed above, and test_anim_w128 (h_scout cyclic hand), test_full_quick and test_integration (timeouts) fail identically on origin/main (pre-existing, load-sensitive).
+- Perf (PERF_CHECK=1 tools/perf_report.sh 0 1 2): LOW total draws 96/100, MED total triangles 279034/280000 (death 279118), HIGH 140 draws / 388768 prims, AIR tiers 0, 1, 2 pass. MED has under 1000 triangles of headroom: pool effects before adding any.
+- Open: quantum shell/ring test is weak (passes with the block disabled); LOW/MED ring frames, fire spread on cars, and scorch width are unproven in frames.

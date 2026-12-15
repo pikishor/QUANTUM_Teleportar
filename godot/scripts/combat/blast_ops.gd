@@ -1267,7 +1267,7 @@ func _tick_fire(z: Dictionary) -> void:
 	var pos: Vector3 = z["pos"]
 	var radius := float(z["radius"])
 	var dps := float(z["dps"])
-	BlastFx.shared().flames(pos, radius, 4)
+	BlastFx.shared().flames(pos, radius, 6)
 	if not bool(z.get("burnt", true)):                          # the first tick: props in the fire go up
 		z["burnt"] = true
 		if Breakables.current != null:
@@ -1288,6 +1288,7 @@ func _tick_fire(z: Dictionary) -> void:
 			continue                      # w141 CI: the hero's own fires (now wider and spreading) no longer burn the car he drives below HARD, as his mines already spare it
 		if v != null and not PlayerWeapon._is_dead(v) and v.global_position.distance_to(pos) < radius + 1.5 and v.has_method(&"damage"):
 			v.call(&"damage", dps * 0.5 * 1.5)
+			BlastFx.shared().flame_on(v.global_position, radius * 0.25)
 	if is_instance_valid(Game.world) and Game.world.get(&"ambient") != null:                 # people run from a fire whether or not they can be hurt (the casualties option)
 		Game.world.ambient.crowd.scare_from(pos, radius * 2.0)
 

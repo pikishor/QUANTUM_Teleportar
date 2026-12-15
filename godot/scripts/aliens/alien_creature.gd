@@ -220,8 +220,15 @@ func set_exposed(v: bool) -> void:
 
 
 ## w141b-impact: a submerged (water) foe that is hunting the hero can be shot (score_w140: reef lurker and kraken arm took no damage); the shot lands at 0.6x.
+## w142: the reef lurker and the kraken arm can also be shot BEFORE they hunt, once the hero is inside their sight (score_w141: both took 0 damage, a first shot never woke them). Burrowers
+## (cls BURROW) are never in this set, and a stalker mid-blink stays untouchable in specialist.gd.
+const WET_SHOT: Array[StringName] = [&"reef_lurker", &"kraken_arm"]
+
+
 func _hunted_under() -> bool:
-	return aggro and not dead and active and cls == AlienSpecies.WATER
+	if dead or not active or cls != AlienSpecies.WATER:
+		return false
+	return aggro or (is_inside_tree() and (WET_SHOT.has(id) and flat_dist() <= float(spec["sight"])))
 
 
 func is_hittable() -> bool:
@@ -496,6 +503,8 @@ func tick(dt: float) -> void:
 		&"burrow": _tick_burrow(dt, d)
 		&"serpent": _tick_serpent(dt, d)
 		_: _tick_extra(dt, d)
+	if cls == AlienSpecies.WATER and WET_SHOT.has(id):
+		set_exposed(exposed)                   # w142: the enemy group follows the hero's coming into sight (a submerged lurker is shot, aimed at and blasted from then on)
 	if _voice_t <= 0.0:
 		_voice_t = randf_range(4.0, 9.0)
 		_voice()

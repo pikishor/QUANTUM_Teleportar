@@ -29,6 +29,10 @@ static var instance: BlastFx = null
 static var real_on := OS.get_environment("W128B_OLD") != "1"
 const WIND := Vector3(1.3, 0.0, 0.55)                   ## m/s the smoke of a blast drifts (one prevailing wind for the whole city)
 const SOUND_SPEED := 343.0
+const FLAME_AMP := 1.6                                  ## w142: flame tongues this much bigger (and 1.5x longer lived)
+const SCORCH_AMP := 1.3
+const SHAKE_AMP := 1.6                                  ## w142: camera shake of a blast scaled up (it was lost in the street noise at 844x390)
+const FLASH_MIN_RADIUS := 3.0
 static var last_ground: StringName = &""               ## the ground kind of the latest blast (tests read it)
 static var last_layers: Array[StringName] = []         ## the sound layers of the latest blast (tests read them)
 
@@ -248,7 +252,7 @@ func puff(pos: Vector3, vel: Vector3, size0: float, size1: float, life: float, c
 			if a >= worst:
 				worst = a
 				slot = i
-		if worst < 0.5:
+		if worst < (0.0 if kind == K_SPRAY or kind == K_FLASH else 0.5):          # w142: the longer-lived flames fill the pool; a blast's own splash / flash still takes the oldest slot
 			return false
 		_c_live -= 1
 	_c_alive[slot] = 1
@@ -434,6 +438,16 @@ func screen_flash(strength: float, secs: float) -> void:
 	_flash_rect.visible = true
 	flashes_made += 1
 	set_process(true)
+
+
+## w142: a blast whitens (or, quantum, violet-whites) the screen for a moment, scaled by its size and distance; below FLASH_MIN_RADIUS, or far away, nothing.
+func blast_flash(radius: float, cam_d: float, element: StringName) -> void:
+	if radius < FLASH_MIN_RADIUS:
+		return
+	var k := clampf(radius / 14.0, 0.0, 1.0) * clampf(1.0 - (cam_d - 4.0) / (radius * 4.0 + 20.0), 0.0, 1.0)
+	if element == BlastElements.QUANTUM:
+		k *= 1.3
+	screen_flash(minf(k * 0.6, 0.55), 0.18 + radius * 0.02)
 
 
 func flash_alpha() -> float:
@@ -638,7 +652,9 @@ static func play(e: Dictionary, pos: Vector3, radius: float, opts: Dictionary) -
 			if not bool(e.get("legacy", false)) and near:
 				shared()._extras(e, pos, radius, cam_d)
 	if not quiet:
-		FX.shake(clampf(radius * 1.6 / (cam_d + 6.0) * float(BlastElements.data(element)["shake"]) * float(e.get("shake", 1.0)), 0.0, 1.0))
+		FX.shake(clampf(radius * 1.6 * SHAKE_AMP / (cam_d + 6.0) * float(BlastElements.data(element)["shake"]) * float(e.get("shake", 1.0)), 0.0, 1.0))
+		if me == null or fx_id in [&"dome", &"ember", &"shock", &"default"]:
+			shared().blast_flash(radius, cam_d, element)
 		Game.blast_feel(radius, cam_d)
 		_sound(e, pos, radius)
 		if real_on:
@@ -800,9 +816,12 @@ static func _default_look(e: Dictionary, pos: Vector3, radius: float, opts: Dict
 		FX.blast(pos, radius, col, 0.5, style, burn, true, element)
 	else:
 		FX.blast(pos, radius, col, 0.5, style, burn)
-	var crater := float(e.get("crater", 1.0))
+	var crater := float(e.get("crater", 1.0)) * SCORCH_AMP
 	if marks and crater > 0.0:
 		FX.blast_marks(pos, radius * crater if not legacy else radius, element)
+	if element == BlastElements.QUANTUM and radius >= 2.5 and not legacy and Game.camera != null and Game.camera.global_position.distance_to(pos) < FAR_SKIP:     # w142: quantum blasts get their own look: a violet-white shell and a second, slower ring
+		shared().dome(pos + Vector3(0.0, radius * 0.2, 0.0), radius * 1.25, BlastElements.color(element, "mid"), 0.04, 0.16, 0.5, 1.5, 3.0)
+		_ring(pos, radius * 1.9, BlastElements.color(element, "ring"), 2, 0.9, true)
 
 
 static func _ring(pos: Vector3, radius: float, color: Color, mode: int, life: float, near: bool) -> void:
@@ -909,13 +928,19 @@ func flames(pos: Vector3, radius: float, n: int) -> void:
 		var gp := ground_under(base)                                                                 # the fire stands ON the street, not at the height of the blast (the wave 113 critic saw flames hanging in the air)
 		if gp != Vector3.INF:
 			base = gp
-		var w := 0.7 + radius * 0.09                                                                 # a tongue: about twice as tall as it is wide, tip first when it dies
+		var w := (0.7 + radius * 0.09) * FLAME_AMP                                                                 # a tongue: about twice as tall as it is wide, tip first when it dies
 		if i % 3 == 2:                                                                               # every third puff is the BED of the fire: wide and low, hot, it keeps the tongues from looking like lanterns
-			puff(base + Vector3(0.0, w * 0.32, 0.0), Vector3(0.0, 0.2, 0.0), w * 1.9, w * 1.5, 1.0 + _rng.randf() * 0.5, Color(1.0, 0.3, 0.04, 0.95), K_FLAME, 0.4, 0.8, 0.62)
+			puff(base + Vector3(0.0, w * 0.32, 0.0), Vector3(0.0, 0.2, 0.0), w * 1.9, w * 1.5, (1.0 + _rng.randf() * 0.5) * 1.5, Color(1.0, 0.3, 0.04, 0.95), K_FLAME, 0.4, 0.8, 0.62)
 		else:
-			puff(base + Vector3(0.0, w * 1.1, 0.0), Vector3(0.0, 0.55, 0.0), w, w * 0.8, 0.8 + _rng.randf() * 0.45, Color(1.0, 0.36 + 0.22 * _rng.randf(), 0.05, 0.9), K_FLAME, 0.28, 1.2, 2.3)
+			puff(base + Vector3(0.0, w * 1.1, 0.0), Vector3(0.0, 0.55, 0.0), w, w * 0.8, (0.8 + _rng.randf() * 0.45) * 1.5, Color(1.0, 0.36 + 0.22 * _rng.randf(), 0.05, 0.9), K_FLAME, 0.28, 1.2, 2.3)
 	if Game.quality > 0 and _rng.randf() < 0.5:
 		puff(pos + Vector3(0.0, 1.8, 0.0), Vector3(0.0, 2.0, 0.0), radius * 0.35, radius * 0.7, 2.6, Color(0.2, 0.19, 0.19, 0.75), K_SMOKE, 0.0, 0.5)
+
+
+## w142: a tongue of fire on something that stands in a burning field (a car, a wreck): called by BlastOps for each vehicle in the flames.
+func flame_on(target: Vector3, size: float) -> void:
+	var w := clampf(size, 1.0, 3.0) * 0.8
+	puff(target + Vector3(0.0, w * 0.9, 0.0), Vector3(0.0, 0.7, 0.0), w, w * 0.9, 1.4 + _rng.randf() * 0.5, Color(1.0, 0.4 + 0.2 * _rng.randf(), 0.05, 0.92), K_FLAME, 0.35, 1.0, 2.0)
 
 
 func _water(e: Dictionary, pos: Vector3, radius: float, near: bool) -> void:

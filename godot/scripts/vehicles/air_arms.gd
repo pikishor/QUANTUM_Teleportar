@@ -45,8 +45,8 @@ const LOADOUT := {
 const ROLES := {
 	"fighter": [&"missile", &"bomb", &"minigun", &"qmissile", &"flare"], "interceptor": [&"missile", &"flare"], "stealth fighter": [&"missile", &"bomb", &"qmissile", &"flare"], "ground attack": [&"rocket", &"bomb", &"minigun", &"flare"],
 	"bomber": [&"bomb", &"flare"], "stealth bomber": [&"bomb", &"qbomb", &"flare"], "combat drone": [&"missile", &"bomb"], "recon drone": [], "sci-fi": [&"qmissile", &"missile", &"qbomb", &"rocket", &"flare"],
-	"freighter": [&"drop", &"flare"], "tanker": [&"flare"], "AWACS": [&"flare"], "crop duster": [&"drop"], "bush": [&"drop"], "seaplane": [&"drop"], "flying boat": [&"drop", &"flare"],
-	"trainer": [&"rocket"], "light": [], "aerobatic": [], "racer": [], "glider": [], "light twin": [], "regional": [], "narrow-body": [], "wide-body": [], "jumbo": [], "supersonic": [&"flare"],
+	"freighter": [&"drop", &"flare"], "tanker": [&"flare"], "AWACS": [&"flare"], "crop duster": [&"drop", &"bomb", &"minigun"], "bush": [&"drop", &"rocket", &"minigun"], "seaplane": [&"drop", &"rocket", &"minigun"], "flying boat": [&"drop", &"flare"],
+	"trainer": [&"rocket", &"minigun", &"flare"], "light": [&"rocket", &"bomb", &"minigun", &"flare"], "aerobatic": [&"rocket", &"minigun", &"flare"], "racer": [&"rocket", &"minigun"], "glider": [&"minigun"], "light twin": [&"rocket", &"bomb", &"minigun", &"flare"], "regional": [], "narrow-body": [], "wide-body": [], "jumbo": [], "supersonic": [&"flare"],
 }
 
 static var on := OS.get_environment("W126A_OLD") != "1"
