@@ -479,7 +479,7 @@ func blast_ring(pos: Vector3, radius: float, color: Color, style: int) -> void:
 		else:                                                          # cyan: the collapse pulse
 			ring(pos, Vector3.UP, rr, color, MAGENTA if color.b < 0.99 else PALE, MODE_PULSE, 0.6)
 		return
-	if Game.quality < 2 or radius < 6.0 or live_rings() >= ring_cap(Game.quality) - 1:       # HIGH only and not for enemy-death sized blasts: the death spike budgets have no spare draws
+	if radius < 6.0 or (Game.quality < 1 and radius < 8.0) or live_rings() >= ring_cap(Game.quality) - 1:       # MED and HIGH from radius 6, LOW from 8 (w142; it was HIGH only), never for enemy-death sized blasts: the death spike budgets have no spare draws
 		return
 	var warm := Color(1.0, 0.62, 0.28)
 	ring(pos + Vector3(0.0, 0.1, 0.0), Vector3.UP, maxf(radius * 1.6, 2.5), warm, Color(1.0, 0.9, 0.7), MODE_SHOCK, 0.4 if style == 0 else 0.7)

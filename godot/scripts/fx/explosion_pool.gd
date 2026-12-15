@@ -201,6 +201,9 @@ static func tier_scale(tier: int) -> float:
 
 
 ## Start an explosion. style STYLE_FIRE / STYLE_QUANTUM / STYLE_WRECK (a burning car: `burn` seconds of flame and smoke).
+const VIS_AMP := 1.3                        ## w142: the fireball and the shock disc are drawn this much wider than the radius (same quads, no extra draws): the amped blasts must read on a phone
+
+
 func play(pos: Vector3, radius: float, color: Color, style := STYLE_FIRE, burn := 0.0, element := &"") -> void:
 	var tier := Game.quality
 	var explicit := BlastElements.valid(element)
@@ -233,7 +236,7 @@ func play(pos: Vector3, radius: float, color: Color, style := STYLE_FIRE, burn :
 	s.ring_t = s.fire_t * (1.1 if quantum else 0.85)
 	s.smoke_t = 0.0 if quantum else clampf(2.1 + 0.12 * r, 2.4, 3.6)
 	s.n_puffs = 0 if quantum or (tier == 0 and s.small and burn <= 0.0) else (1 if s.small else mini(PUFFS, puff_count(tier)))
-	s.fire_size = r * (2.1 if quantum else 1.5)
+	s.fire_size = r * (2.1 if quantum else 1.5) * VIS_AMP
 	s.glow = 1.0
 	var mid: Color
 	if explicit:
@@ -294,7 +297,7 @@ func play(pos: Vector3, radius: float, color: Color, style := STYLE_FIRE, burn :
 			p.global_position = pos + Vector3(0.0, r * 0.3, 0.0)
 		p.visible = false
 	# ground flash and shock ring
-	var gs := r * 2.3
+	var gs := r * 2.3 * VIS_AMP
 	s.ground.scale = Vector3(gs, 1.0, gs)
 	s.ground.global_position = Vector3(pos.x, GROUND_Y if pos.y < 4.0 else pos.y, pos.z)
 	s.ground_mat.set_shader_parameter(&"tint", mid)

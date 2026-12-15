@@ -492,6 +492,16 @@ const WEAPONS := {
 	&"t_walker": {"name": "PHASE CANNON", "rate": 1.6, "dmg": 70.0, "heat": 0.3, "cool": 0.32, "ammo": 60, "range": 220.0, "spread": 0.0, "blast": 3.5, "color": Color(1.0, 0.35, 0.95)},
 	&"t_halftrack": {"name": "HEAVY MACHINE GUN", "rate": 10.0, "dmg": 9.0, "heat": 0.04, "cool": 0.3, "ammo": 600, "range": 150.0, "spread": 0.02, "color": Color(1.0, 0.85, 0.4)},
 	# w127-tanks END WEAPONS
+	# w142 light planes carry wing guns (their AirArms add rockets, bombs and a minigun by role): FIRE on the touch layer
+	&"p_cub": {"name": "WING GUNS", "rate": 12.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 400, "range": 170.0, "spread": 0.025, "color": Color(1.0, 0.9, 0.5)},
+	&"p_trainer": {"name": "WING GUNS", "rate": 12.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 400, "range": 170.0, "spread": 0.025, "color": Color(1.0, 0.9, 0.5)},
+	&"p_biplane": {"name": "WING GUNS", "rate": 12.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 400, "range": 170.0, "spread": 0.025, "color": Color(1.0, 0.9, 0.5)},
+	&"p_duster": {"name": "WING GUNS", "rate": 10.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 300, "range": 160.0, "spread": 0.03, "color": Color(1.0, 0.9, 0.5)},
+	&"p_seaplane": {"name": "WING GUNS", "rate": 10.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 300, "range": 160.0, "spread": 0.03, "color": Color(1.0, 0.9, 0.5)},
+	&"p_bush": {"name": "WING GUNS", "rate": 10.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 300, "range": 160.0, "spread": 0.03, "color": Color(1.0, 0.9, 0.5)},
+	&"p_twin": {"name": "TWIN WING GUNS", "rate": 14.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 500, "range": 180.0, "spread": 0.025, "color": Color(1.0, 0.9, 0.5)},
+	&"p_racer": {"name": "WING GUNS", "rate": 14.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 400, "range": 180.0, "spread": 0.025, "color": Color(1.0, 0.9, 0.5)},
+	&"p_glider": {"name": "WING GUNS", "rate": 10.0, "dmg": 10.0, "heat": 0.05, "cool": 0.3, "ammo": 300, "range": 160.0, "spread": 0.03, "color": Color(1.0, 0.9, 0.5)},
 }
 ## The secondary weapon of the aircraft with "arms2" (the AIM button while flying): unguided ROCKETS and homing-lite MISSILES that fly a real distance (AircraftArms): rate = shots/s (a salvo fires `salvo` rockets),
 ## dmg = direct hit, blast = radius m, speed = m/s, life = s in flight, reload = s for one round back.
