@@ -414,7 +414,7 @@ func _spread(wreck: Vehicle) -> void:
 	var mgr := wreck.manager as VehicleManager
 	if mgr != null:
 		for o in mgr.list:
-			if o == wreck or o.dead or not o.active or o.wreck or o.fuse >= 0.0:
+			if o == wreck or o.dead or not o.active or o.wreck or o.fuse >= 0.0 or o.spared_fire():
 				continue
 			var d := o.global_position.distance_to(wreck.global_position)
 			if d <= SPREAD_R and _rng.randf() < 0.35:

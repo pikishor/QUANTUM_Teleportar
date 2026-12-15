@@ -757,11 +757,17 @@ func _chain_ignite(pos: Vector3) -> void:
 	if mgr == null:
 		return
 	for o in mgr.list:
-		if o == self or o.dead or not o.active or o.wreck:
+		if o == self or o.dead or not o.active or o.wreck or o.spared_fire():
 			continue
 		var d := o.global_position.distance_to(pos)
 		if d <= VehicleSpecs.CHAIN_RADIUS:
 			o.ignite(VehicleSpecs.CHAIN_DELAY * (0.4 + 0.6 * d / VehicleSpecs.CHAIN_RADIUS))
+
+
+## w142 CI: the world's fire (a fire field, a wreck's chain, a burning wreck's spread) leaves the machine the hero sits in alone below HARD, as BlastOps._tick_fire already does: a fuse on his
+## own ride threw him out of it mid-hold (the touch audit's FIRE hold, test_world_w137_b's ENTER) once the fires grew wide and spread. Enemy fire (tank_armour) still ignites it.
+func spared_fire() -> bool:
+	return driver_is_player and Difficulty.current < 2
 
 
 ## Sets the car alight: it burns and explodes after `delay` seconds (the earliest fuse wins).
