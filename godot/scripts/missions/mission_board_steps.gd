@@ -26,6 +26,8 @@ static func steps(t: StringName, tier: int, r: RandomNumberGenerator) -> Array[D
 				_s("kill_target", "TAKE OUT THE FIRST PATROL", {"enemy": "operative", "guards": 1 + g, "hp_mult": 1.0, "name": "PATROL", "range": RANGE_MID}),
 				_s("kill_target", "TAKE OUT THE SECOND PATROL", {"enemy": "operative", "guards": 2 + g, "hp_mult": 1.2, "name": "PATROL", "range": [60.0, 110.0]}),
 			]
+			if tier >= 1 and r != null and r.randf() < 0.5:     # w143: a varied objective: the second patrol has an elite captain
+				out[1] = _s("kill_target", "TAKE DOWN THE PATROL CAPTAIN", {"target": "specialist", "guards": 1 + g, "hp_mult": 1.6, "name": "CAPTAIN", "range": [60.0, 110.0]})
 		"vehicle":
 			out = [
 				_s("chase", "DESTROY THE ARMOURED CAR", {"on_foot": true, "hp": 130.0, "cruise": 2.0, "range": RANGE_MID}),

@@ -7,6 +7,9 @@
 #include "res://assets/shaders/common.gdshaderinc"
 #include "res://assets/shaders/signage.gdshaderinc"
 #include "res://assets/shaders/material_v2.gdshaderinc"
+#ifndef MIRROR
+#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
+#endif
 
 global uniform float wetness;
 // Distance LOD: an instance shrinks to its base point between lod_range.x and lod_range.y metres from the camera (ground plane). The city
@@ -220,10 +223,19 @@ void fragment() {
 #ifdef MIRROR
 	ALBEDO = emit + col * vec3(0.05, 0.07, 0.09);
 #else
+	// w143: street furniture in a building's shade is shaded too (the same height-map march as the street under it)
+	float hs_occ = 0.0;
+	if (hs_steps > 0.5) {
+		vec3 hs_wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 hs_wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float hs_ndl = dot(hs_wn, city_sun.xyz);
+		hs_occ = hs_occlusion(hs_wp + hs_wn * 0.1, 0.4, length(VERTEX));
+		col *= hs_light(hs_occ, hs_ndl);
+	}
 	ALBEDO = col;
 	METALLIC = v_mr.x;
 	ROUGHNESS = rough;
-	SPECULAR = 0.5;
+	SPECULAR = 0.5 * (1.0 - 0.7 * hs_occ);
 	// A faint cool fill from the lit city around (the ground does the same with `ambient_boost`): near-black furniture (benches, planters, bollards) receives
 	// almost no light at night and used to read as a flat black hole; this keeps its form, brighter on faces that look up at the sky glow.
 	vec3 n_up = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).xyz;

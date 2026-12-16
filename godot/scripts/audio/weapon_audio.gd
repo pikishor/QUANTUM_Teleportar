@@ -386,6 +386,7 @@ static func explosion(pos: Vector3, radius: float, vol := -3.0, pitch := 1.0) ->
 	last_blast = nm
 	explosions += 1
 	Sfx.play_at(nm, pos, vol, pitch * lerpf(1.08, 0.92, clampf(radius / 24.0, 0.0, 1.0)))
+	blast_layers(pos, radius, vol, pitch)
 	var size := &"blast_small" if nm == &"bm_small" else (&"blast_medium" if nm == &"bm_medium" else (&"blast_large" if nm == &"bm_large" else &"blast_huge"))
 	if is_instance_valid(Game.player):
 		var pd := (Game.player as Node3D).global_position.distance_to(pos)
@@ -395,6 +396,59 @@ static func explosion(pos: Vector3, radius: float, vol := -3.0, pitch := 1.0) ->
 				haptic(size)                                         # a large blast is never felt LESS from inside it than from across the street
 		elif pd < radius * 3.0 + 12.0:
 			haptic(size)
+
+
+## w143: the layers an amped blast stacks on top of its size file: [sound, dB offset, pitch, delay s]. A bigger radius adds more: a sub thump, a tail, then falling debris and a collapse.
+static func blast_recipe(radius: float) -> Array:
+	var out: Array = []
+	if radius >= 5.0:
+		out.append([&"explosion_small", -3.0, 0.55, 0.0])                       # the sub thump under the crack
+	if radius >= 9.0:
+		out.append([&"wt_large", -5.0, 1.0, 0.10])                              # the tail the street throws back
+	if radius >= 12.0:
+		out.append([&"impact_concrete", -4.0, 0.8, 0.35])                       # debris
+		out.append([&"impact_metal", -5.0, 0.7, 0.60])
+	if radius >= 18.0:
+		out.append([&"collapse", -6.0, 0.9, 0.45])                              # the street comes down
+		out.append([&"distant_boom", -4.0, 0.8, 0.9])                           # the echo off the towers
+	return out
+
+
+static var layers_played := 0                ## layers started (tests)
+
+
+## w143: how loud the shock wave of a big blast arrives as a flat (non-positional) voice, in dB, for a listener `dist` metres away. The w143 proof run recorded an 18 m blast
+## at 30 m as quieter than a 9 m grenade at 18 m (the 3D roll-off does not know the radius): an amped blast is felt in full within 1.5 x its radius, then drops 6 dB per radius,
+## down to -24 dB. Below PRESSURE_MIN_R the positional thump stays as it was.
+const PRESSURE_MIN_R := 9.0
+static var pressure_played := 0              ## flat shock-wave voices started (tests)
+
+
+static func blast_pressure_db(radius: float, dist: float) -> float:
+	if radius < PRESSURE_MIN_R:
+		return -INF
+	return clampf(-(dist - radius * 1.5) / radius * 6.0, -24.0, 0.0)
+
+
+static func blast_layers(pos: Vector3, radius: float, vol: float, pitch := 1.0) -> int:
+	var rec := blast_recipe(radius)
+	var lis := Game.camera.global_position if is_instance_valid(Game.camera) else ((Game.player as Node3D).global_position if is_instance_valid(Game.player) else pos)
+	var press := blast_pressure_db(radius, lis.distance_to(pos))
+	for row: Array in rec:
+		var d := float(row[3])
+		var v := vol + float(row[1])
+		var p := pitch * float(row[2])
+		if d <= 0.0 and row[0] == &"explosion_small" and press > -INF:
+			Sfx.play(row[0], v + press, p)                                  # the shock wave of an amped blast: felt across the street, not rolled off like a pistol
+			pressure_played += 1
+		elif d <= 0.0:
+			Sfx.play_at(row[0], pos, v, p)
+		else:
+			Sfx._later(row[0], pos, v, p, d)
+		layers_played += 1
+	if not rec.is_empty():
+		Sfx.combat_surge(clampf(radius / 20.0, 0.2, 1.0))            # the score answers a big blast
+	return rec.size()
 
 
 ## A material hit by a bullet: wood, dirt, foliage, water, armour and shield have their own impact, the five of Sfx the rest; metal and stone (and glancing concrete) ricochet with their own whine.

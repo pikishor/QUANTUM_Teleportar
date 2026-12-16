@@ -75,6 +75,9 @@ func run(host: Node) -> void:
 
 func _fresh() -> void:
 	em.clear()
+	var ops := BlastOps.shared(root.get_tree())          # w143: a quantum warhead of 9 m or more now leaves a burning field; the one an earlier case left must not reach the next (it woke a flashed foe)
+	if ops != null:
+		ops.reset()
 	Game.heat = 0.0
 	Game.state = &"play"
 	Upgrades.reset()

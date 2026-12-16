@@ -41,6 +41,7 @@ var puffs_made := 0
 var domes_made := 0
 var columns_made := 0
 var flashes_made := 0
+var flame_ons := 0                    ## w143: flame tongues stood on a car or wreck in a burning field (counter for tests/test_w143_blast_proof.gd)
 var by_fx: Dictionary = {}
 
 # the cloud pool, structure of arrays
@@ -653,7 +654,7 @@ static func play(e: Dictionary, pos: Vector3, radius: float, opts: Dictionary) -
 				shared()._extras(e, pos, radius, cam_d)
 	if not quiet:
 		FX.shake(clampf(radius * 1.6 * SHAKE_AMP / (cam_d + 6.0) * float(BlastElements.data(element)["shake"]) * float(e.get("shake", 1.0)), 0.0, 1.0))
-		if me == null or fx_id in [&"dome", &"ember", &"shock", &"default"]:
+		if me == null or fx_id in [&"dome", &"ember", &"shock", &"default", &"well", &"collapse", &"blackhole"]:      # w143: the quantum blasts flash too (the collapse charge's burst showed no flash)
 			shared().blast_flash(radius, cam_d, element)
 		Game.blast_feel(radius, cam_d)
 		_sound(e, pos, radius)
@@ -939,6 +940,7 @@ func flames(pos: Vector3, radius: float, n: int) -> void:
 
 ## w142: a tongue of fire on something that stands in a burning field (a car, a wreck): called by BlastOps for each vehicle in the flames.
 func flame_on(target: Vector3, size: float) -> void:
+	flame_ons += 1
 	var w := clampf(size, 1.0, 3.0) * 0.8
 	puff(target + Vector3(0.0, w * 0.9, 0.0), Vector3(0.0, 0.7, 0.0), w, w * 0.9, 1.4 + _rng.randf() * 0.5, Color(1.0, 0.4 + 0.2 * _rng.randf(), 0.05, 0.92), K_FLAME, 0.35, 1.0, 2.0)
 

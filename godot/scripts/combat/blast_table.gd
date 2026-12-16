@@ -315,6 +315,9 @@ static func _dmg_mult(e: Dictionary, source: Variant, opts: Dictionary) -> float
 ## w141 quantum amp: blasts reach RADIUS_AMP x wider (not the zero-damage utility ones), and any fire / plasma blast with no field of its own leaves a burning one.
 const RADIUS_AMP := 1.5
 const FIRE_DEFAULT := {"radius": 0.55, "time": 8.0, "dps": 16.0}
+## w143: a big quantum warhead (the QBOMB "A QUANTUM FIREBALL THAT SPREADS FIRE", the quantum missile, the collapse charge) burns the ground too; small quantum pops (< 9 m) stay clean.
+## The fields are the same pooled, capped ones (BlastOps.MAX_FIRES), so no new draws.
+const QUANTUM_FIRE_MIN_R := 9.0
 
 
 static func radius_amp(e: Dictionary) -> float:
@@ -327,9 +330,18 @@ static func fire_of(e: Dictionary, radius: float) -> Dictionary:
 	var f: Dictionary = e["fire"]
 	if not f.is_empty() or WeaponPowerW134.off() or float((e["dmg"] as Dictionary)["enemy"]) < 40.0 or float(e.get("radius", 0.0)) < 3.0:
 		return f
-	if not [&"fire", &"plasma"].has(StringName(e["element"])):
+	if not [&"fire", &"plasma"].has(StringName(e["element"])) and not (StringName(e["element"]) == &"quantum" and float(e.get("radius", 0.0)) >= QUANTUM_FIRE_MIN_R):
 		return f
 	return {"radius": radius * float(FIRE_DEFAULT["radius"]), "time": FIRE_DEFAULT["time"], "dps": FIRE_DEFAULT["dps"]}
+
+
+## w143: where a blast measures an enemy from. Its node, except a submerged water foe that can be shot (in sight / hunting): its node lies 8-11 m under the surface it swims at, so a
+## rocket on the water where it is seen and aimed at fell short (reef lurker, kraken arm: 0 damage); it is measured at its centre() (the surfaced body hit_ray() tests). A buried burrower and
+## a body out of sight get no lift (_under_lift() is zero for them) and stay out of the `enemy` group anyway.
+static func blast_point(en: Node3D) -> Vector3:
+	if en is AlienCreature and (en as AlienCreature)._under_lift() != Vector3.ZERO:
+		return (en as AlienCreature).center() - Vector3(0.0, 1.0, 0.0)
+	return en.global_position
 
 
 static func _is_hero(source: Variant, opts: Dictionary) -> bool:
@@ -429,9 +441,10 @@ static func _legacy_targets(e: Dictionary, pos: Vector3, radius: float, dm: floa
 			if en == null:
 				continue
 			var reach := radius + float((e["pad"] as Dictionary)["enemy"])
-			var d := en.global_position.distance_to(pos)
+			var bp := blast_point(en)
+			var d := bp.distance_to(pos)
 			if d < reach:
-				var amount := TestMode.damage(enemy_dmg * dm * factor(e, d, float((e["pad"] as Dictionary)["enemy"])) * _cover(pos, en.global_position + Vector3(0.0, 1.0, 0.0)))
+				var amount := TestMode.damage(enemy_dmg * dm * factor(e, d, float((e["pad"] as Dictionary)["enemy"])) * _cover(pos, bp + Vector3(0.0, 1.0, 0.0)))
 				if StringName(e["id"]) != &"adhoc":
 					_loud(en)                                               # a named weapon blast is loud; the hero's own quantum abilities (an ad-hoc blast: the blink strike) stay as quiet as they were
 				en.call(&"damage", amount)
@@ -498,7 +511,7 @@ static func _targets(e: Dictionary, pos: Vector3, radius: float, dm: float, sour
 		var en := n as Node3D
 		if en == null or not is_instance_valid(en) or not en.is_inside_tree() or bool(en.get(&"dead")):
 			continue
-		var p := en.global_position
+		var p := blast_point(en)
 		var d := p.distance_to(pos)
 		var epad := float(pad["enemy"])
 		if d > radius + epad or not _in_cone(e, pos, p, opts):

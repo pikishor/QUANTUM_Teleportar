@@ -47,6 +47,30 @@ const DEFS := {
 	&"defend": {"title": "DEFEND", "brief": "Hold the position while Vael waves hit it.", "base": 230, "weight": 3, "glyph": &"shield"},
 	&"hack": {"title": "HACK", "brief": "Hold the node's ring until the upload ends.", "base": 190, "weight": 3, "glyph": &"node"},
 }
+## w143 story hook: one Vael line per type, the why behind the job (shown on the card and when the mission starts). Vael is the occupier the LONG TOMORROW story fights.
+const HOOKS := {
+	&"patrol": "Vael patrols are mapping the safehouses. Thin them out.", &"vehicle": "Vael armour hauls the stolen quantum cores. Stop the cars.",
+	&"rescue": "Vael took a courier who knows the tunnels. Get her back.", &"escort": "A defector holds the Vael roster. Keep him breathing.",
+	&"courier": "The resistance needs this package before the curfew drone sweep.", &"heist": "The Vael ledger names every informer. Steal it.",
+	&"stealth": "A silent job: Vael must not know we were there.", &"chase": "A Vael runner carries the access keys. Do not let him reach the gate.",
+	&"convoy": "The convoy feeds the Vael core. Cut it.", &"arena": "Vael sends shock waves at anyone who holds ground. Hold it.",
+	&"boss": "A Vael elite hunts the cell leaders. End him.", &"bounty": "The cell put a price on a Vael informer. Collect it.",
+	&"demolition": "Vael depots hide weapons caches. Blow them open.", &"hijack": "Our buyer needs a clean car, and Vael has the plates burned.",
+	&"defend": "The cell is moving out through this block. Cover them.", &"hack": "Open the Vael net long enough for ORACLE to listen.",
+}
+## w143 payoff: what the finished job did to the Vael, shown on the result card (the story moves with every job, not only with the chapters).
+const OUTCOMES := {
+	&"patrol": "THE PATROL ROUTES ARE BROKEN. THE SAFEHOUSES GO DARK AGAIN.", &"vehicle": "THE CORE CONVOY IS SCRAP. LESS POWER FOR THE ARRAY.",
+	&"rescue": "THE COURIER IS FREE AND TALKING. NEW TUNNEL ROUTES OPEN.", &"escort": "THE DEFECTOR MADE IT. THE VAEL ROSTER IS OURS.",
+	&"courier": "THE PACKAGE BEAT THE CURFEW. LAST LIGHT HOLDS ANOTHER NIGHT.", &"heist": "THE LEDGER IS OURS. THE INFORMERS ARE BURNED.",
+	&"stealth": "IN AND OUT. THE VAEL NEVER KNEW.", &"chase": "THE ACCESS KEYS ARE OURS. THE GATE STAYS SHUT.",
+	&"convoy": "THE CONVOY BURNS. THE VAEL CORE RUNS HUNGRY.", &"arena": "THE GROUND IS HELD. THE CELL CAN MOVE.",
+	&"boss": "THE ELITE IS DOWN. THE CELL LEADERS BREATHE.", &"bounty": "THE INFORMER IS COLLECTED. THE CELL IS SAFER.",
+	&"demolition": "THE CACHE IS RUBBLE. FEWER GUNS ON THE STREET.", &"hijack": "A CLEAN CAR FOR THE RESISTANCE.",
+	&"defend": "THE CELL GOT OUT. THE BLOCK IS OURS FOR NOW.", &"hack": "ORACLE IS IN THE VAEL NET. WE HEAR THEM NOW.",
+}
+const STREAK_STEP := 0.1               ## w143: each mission finished in a row without a drop adds this share of pay to the next, up to STREAK_MAX
+const STREAK_MAX := 0.5
 const TYPES: Array[StringName] = [&"patrol", &"vehicle", &"rescue", &"escort", &"courier", &"heist", &"stealth", &"chase", &"convoy", &"arena", &"boss", &"bounty", &"demolition", &"hijack", &"defend", &"hack"]
 
 ## Turned on by the live game (see the class comment); tests set it themselves.
@@ -71,6 +95,7 @@ var types_done: Dictionary = {}        ## type -> finished count (this session)
 var rng := RandomNumberGenerator.new()
 var first_pending := false             ## a new game is waiting for its first mission
 var move_hints := 0
+var streak := 0                        ## w143: board missions finished in a row (a drop resets it)
 
 var _camp: CampaignRunner
 var _hooked := false
@@ -281,10 +306,11 @@ func build(t: StringName, origin: Vector3, first := false) -> Dictionary:
 	var def: Dictionary = DEFS[t] if not first else {"title": "FIRST JOB", "brief": "Follow the beacon and clear the lookout.", "base": 120, "glyph": &"dest"}
 	var reward := pay_for(float(def["base"]), route, tr)
 	var gift := MissionRewards.gift_text()
-	var brief := str(def["brief"]) + ("  PAYS CREDITS + %s" % gift if gift != "" else "")
+	var hook := str(HOOKS.get(t, "")) if not first else "Vael is watching. Prove you can do the work."
+	var brief := (hook + "  " if hook != "" else "") + str(def["brief"]) + ("  PAYS CREDITS + %s" % gift if gift != "" else "")
 	var offer := {
 		"id": _serial, "type": t if not first else &"first", "title": str(def["title"]), "brief": brief, "gift": gift, "glyph": def["glyph"],
-		"steps": steps, "route_m": route, "reward": reward, "pos": first_pos if first_pos.is_finite() else origin, "tier": tr, "story": false,
+		"hook": hook, "steps": steps, "route_m": route, "reward": reward, "pos": first_pos if first_pos.is_finite() else origin, "tier": tr, "story": false,
 		"chapter": {"id": "board_%d" % _serial, "title": str(def["title"]), "clears_sector": false, "steps": steps},
 	}
 	return offer
@@ -543,6 +569,8 @@ func accept_offer(o: Dictionary) -> bool:
 	if Game.state == &"paused" or Game.state == &"menu":
 		pass
 	Sfx.play(&"mission_start")
+	if str(o.get("hook", "")) != "" and not bool(o.get("story", false)):
+		Game.say(str(o["hook"]), 3.5)                           # w143: the story hook the moment the job starts
 	started.emit(o)
 	return true
 
@@ -640,6 +668,11 @@ func _on_chapter_done(_ch: int) -> void:
 		offers.clear()
 
 
+## w143: extra pay share the next finished mission earns for the current streak.
+func streak_bonus() -> float:
+	return minf(STREAK_MAX, STREAK_STEP * float(streak))
+
+
 ## w137-missions #6: a board mission's chapter is complete: pay it now (MissionRewardHook calls this before it builds the result card; _on_chapter_done then has nothing left to do).
 func settle_now() -> void:
 	if state == &"running":
@@ -655,6 +688,8 @@ func _end(ok: bool, reason: String) -> void:
 	var prog := Game.progress as Progress
 	if ok:
 		pay = int(o.get("reward", 0))
+		pay += int(round(float(pay) * streak_bonus()))
+		streak += 1
 		if prog != null:
 			prog.add_credits(pay)
 			prog.bonus_score(pay)
@@ -666,7 +701,9 @@ func _end(ok: bool, reason: String) -> void:
 		types_done[o.get("type", &"")] = int(types_done.get(o.get("type", &""), 0)) + 1
 	else:
 		failed_count += 1
-	last_result = {"title": str(o.get("title", "")), "ok": ok, "reward": pay, "reason": reason, "type": o.get("type", &"")}
+		streak = 0
+	last_result = {"title": str(o.get("title", "")), "ok": ok, "reward": pay, "reason": reason, "type": o.get("type", &""),
+		"outcome": str(OUTCOMES.get(o.get("type", &""), "")) if ok else "", "streak": streak if ok else 0}
 	state = &"idle"
 	active = {}
 	var k := _campaign()
@@ -681,7 +718,10 @@ func _end(ok: bool, reason: String) -> void:
 		elif prog != null and not _had_story:
 			prog.clear_checkpoint()
 	if ok:
-		Game.say("%s COMPLETE  +%d CREDITS" % [last_result["title"], pay], 3.0)
+		Game.say("%s COMPLETE  +%d CREDITS%s" % [last_result["title"], pay, ("  STREAK x%d" % streak) if streak >= 2 else ""], 3.0)
+		Sfx.play(&"mission_complete", -3.0)                     # w143 payoff: the cue, the score's win sting and the blast of the reward
+		Sfx.combat_surge(0.6)
+		Sfx.play(&"ui_contract_complete", -4.0)
 	else:
 		Game.say("%s DROPPED  %s" % [last_result["title"], reason], 3.0)
 	generate()

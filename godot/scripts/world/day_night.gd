@@ -219,6 +219,7 @@ func apply() -> void:
 	e.glow_strength = _glow_base * LightingPolish.glow_for(n, tier)
 	PostFx2.apply_env(e, n, tier)                      # filmic white point, bloom threshold and AO by time of day
 	var d := light_dir(hour)
+	CitySunShadow.set_sun(d, n, float(OVERCAST.get(Weather.current, 0.0)))     # w143: the buildings' height-map shadows follow the sun
 	sun.transform = Transform3D(Basis.looking_at(-d, Vector3.UP), Vector3.ZERO)
 	var warm := SUN_COLOR.lerp(SKY_DUSK, tw)
 	sun.light_color = warm.lerp(Color(0.58, 0.72, 1.0), n) * (g["sun"] as Color)

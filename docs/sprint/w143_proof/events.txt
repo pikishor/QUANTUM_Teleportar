@@ -1,0 +1,23 @@
+W143EVENT _explore t=3.00 music=explore playing=true surge=0.00
+W143SHOT 00_explore t=4.00
+W143EVENT _open_board t=8.00 music=explore playing=true surge=0.00
+W143SHOT 01_board_story_hooks t=8.70
+W143EVENT _accept t=10.00 music=explore playing=true surge=0.00
+W143OFFER BOUNTY | The cell put a price on a Vael informer. Collect it.
+W143SHOT 02_start_hook t=10.60
+W143EVENT _blast_small t=13.00 music=explore playing=true surge=0.00
+W143BLAST small radius=9.0 layers=2 file=bm_medium
+W143SHOT 03_blast_small t=13.30
+W143EVENT _blast_huge t=27.00 music=explore playing=true surge=0.00
+W143BLAST huge radius=18.0 layers=6 file=bm_large
+W143SHOT 04_blast_huge t=27.23
+W143SHOT 04b_blast_huge_fire t=28.20
+W143EVENT _complete t=40.00 music=explore playing=true surge=0.00
+W143SHOT 05_payoff_card t=43.20
+W143EVENT _next t=48.00 music=explore playing=true surge=0.00
+W143EVENT _accept t=50.00 music=explore playing=true surge=0.00
+W143OFFER CHASE | A Vael runner carries the access keys. Do not let him reach the gate.
+W143SHOT 06_second_job t=50.60
+W143EVENT _complete t=54.00 music=alert playing=true surge=0.00
+W143SHOT 07_payoff_streak t=57.20
+W143EVENT _quit t=62.00 music=alert playing=true surge=0.00

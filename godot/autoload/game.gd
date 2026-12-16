@@ -92,6 +92,7 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_add(&"wetness", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.8)
 	RenderingServer.global_shader_parameter_add(&"rain", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add(&"night", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)      # 0 day .. 1 night, driven by DayNight (windows and lamp pools read it)
+	CitySunShadow.register()    # w143: global `city_sun` (towards the sun + shadow strength) for the height-map building shadows
 	MaterialsV2.register()      # global `mv2_amount`: materials v2 strength by tier (macro variation, decals, wear, glass, sign flicker)
 	RenderingServer.global_shader_parameter_add(LightingPolish.MOOD_PARAM, RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(1, 1, 1, 1))     # lit-window tint + lit share by hour (DayNight)
 	for a in OS.get_cmdline_user_args():

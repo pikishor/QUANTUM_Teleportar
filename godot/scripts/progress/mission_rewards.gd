@@ -233,6 +233,10 @@ static func complete(kind: StringName, title: String) -> Dictionary:
 		"reward": reward, "weapon_line": next_weapon_line(), "weapon_in": missions_to_weapon(), "weapon_next": WeaponLadder.next_target(),
 		"first_ten": n <= FIRST_TEN.size(), "ladder": ladder_rows(), "upgrade": upgrade_hint(),
 	}
+	var bd = Game.missions.get("board") if is_instance_valid(Game.missions) else null      # w143 payoff: the story outcome and the streak of the board job just paid
+	if bd != null and bool(bd.last_result.get("ok", false)) and str(bd.last_result.get("title", "")) == title:
+		result["outcome"] = str(bd.last_result.get("outcome", ""))
+		result["streak"] = int(bd.last_result.get("streak", 0))
 	last_result = result
 	prog.mission_result.emit(result)
 	prog.changed.emit()

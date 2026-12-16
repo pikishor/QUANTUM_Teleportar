@@ -143,6 +143,9 @@ float room_shade(vec2 p, vec3 rd, float cw, float fh, float depth, float rs) {
 }
 
 #include "res://assets/shaders/material_v2.gdshaderinc"
+#ifndef MIRROR
+#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
+#endif
 #include "res://assets/shaders/quantum_surface.gdshaderinc"
 
 void fragment() {
@@ -830,10 +833,22 @@ void fragment() {
 #ifdef MIRROR
 	ALBEDO = emit * emission_scale + albedo * vec3(0.05, 0.07, 0.09);
 #else
-	ALBEDO = albedo;
+	// w143: the shade of the buildings between this wall and the sun (height-map march, every tier; the real shadow map takes over near the camera on MED / HIGH)
+	float hs_occ = 0.0;
+	vec3 hs_k = vec3(1.0);
+	if (hs_steps > 0.5) {
+		vec3 hs_wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 hs_wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float hs_ndl = dot(hs_wn, city_sun.xyz);
+		if (hs_ndl > 0.0) {
+			hs_occ = hs_occlusion(hs_wp + hs_wn * 0.2, abs(hs_wn.y) > 0.5 ? 0.6 : 2.2, dist) * smoothstep(0.0, 0.25, hs_ndl);
+		}
+		hs_k = hs_light(hs_occ, hs_ndl) * (1.0 - hs_canyon_k * hs_canyon(hs_wp, hs_wn));
+	}
+	ALBEDO = albedo * hs_k;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = 0.5;
+	SPECULAR = 0.5 * (1.0 - 0.7 * hs_occ);
 	EMISSION = emit * emission_scale;
 
 	// ---- relief from the height field (screen-space derivative bump, no tangents needed) ------------------------------
