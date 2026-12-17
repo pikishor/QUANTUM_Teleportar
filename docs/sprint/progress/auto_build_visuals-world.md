@@ -1,56 +1,61 @@
-# build:visuals-world (running)
+# build:visuals-world (done)
 
-agent id a9597245de2ac7845, 144 events, first activity 2026-12-16T14:15:20.198Z, last activity 2026-12-16T14:44:25.611Z
+agent id a4858f68ab5d6b948, 395 events, first activity 2026-12-16T14:44:20.356Z, last activity 2026-12-16T18:23:06.494Z
+
+## Final report
+
+I made one real lighting change that makes the city look less like a toy box, but I did not do most of the rest of the task: no new PBR textures, props, building variety or LOD/impostor work. Neither Visuals nor World is likely to reach 8/10 from this alone. **Why the city looked like a toy box:** LOW has no sun shadows at all, and MED's shadows stop at 55 m. So every street, wall, car and bench was lit evenly at every hour. **What I added:** building shadows on every tier, at no cost in draw calls or triangles. - At load, the game builds a small height map of every roof (`scripts/world/city_sun_shadow.gd`, 2 m per pixel, 1.2 MB). - The ground, building, street-furniture and traffic-car shaders read it to decide what is in a building's shadow (`assets/shaders/city_sun_shadow.gdshaderinc`). - Sunlit surfaces get a warm tint and shaded ones a cool tint. - The lower floors of narrow streets and the street floor between tall blocks are darker, and walls get a dark line where they meet the pavement. - The day/night code drives the sun direction: full shadows by day, none at night, weak when overcast. - On LOW the shadows cover the whole view. On MED and HIGH the real shadows keep the near field and these take over beyond 55 m and 130 m. LOW+ has them off. - `W143V_OLD=1` gives the wave 142 look. It shows most clearly in the 16:00 frames: whole streets in a tower's shade, and diagonal shadow bands across the towers. At noon the sun points straight down the north–south streets, so those shadows are short and less visible. Night is unchanged except for the darker lower floors. The hero and the player-driven vehicles do not pick up these shadows, so they can look lit while standing in shade. The GPU cost is 7 to 15 extra lookups per pixel of a tiny texture. The perf gate does not measure GPU time, so that cost is not measured. **Proof** - **New test** `godot/tests/test_w143_visuals.gd`: passes 26 of 26 on the new code and fails 9 of 26 with `W143V_OLD=1`. It checks the roof heights, the settings on each tier, the sun value, shade behind 30 tall towers at 16:30, the furniture and traffic-car materials, and the darker lower floors. - **Existing tests:** 16 related tests all pass (test_w140_visuals, test_day_night, test_lighting_polish, test_materials_v2, test_quantum_materials, test_visual_fixes2, test_post_fx2, test_world_look_w136, test_traffic_density, test_signage, test_wear_layers, test_world, test_atmosphere, test_city_kit, test_big_city, test_cars_v2). - **Frames:** 36 before/after pictures at 844x390 on LOW and MED, in `docs/sprint/progress/w143-visuals-world/`. They show 9 fixed views (noon, dusk, night and 16:00 street, avenue and block shots), with the HUD off and the weather held clear. "Before" uses `W143V_OLD=1`. To re-capture: `godot/tools/w143_city_look.sh TAG QUALITY OUTDIR`. - **Perf gate:** all tiers OK. | Tier | Draws | Triangles | Texture memory | |---|---|---|---| | LOW | 94 / 100 | 138k / 160k | 124 MB | | MED | 125 / 140 | 279.1k ...
 
 ## Last notes of the agent
 
-- 14:18:15 Needs an import first.
-- 14:24:04 Write the mood module and hook it in.
-- 14:33:25 Fix the test's `e` typing, simplify.
+- 16:49:37 Now wire props and near traffic.
+- 17:20:24 Meanwhile I'll draft the progress log.
+- 17:57:05 Now run the HIGH air perf check once tests finish.
+- 18:22:38 Everything passed. Now I'll update the log with the results, commit, and clean up the temp files.
 
 ## Recent steps (last 40)
 
-- 14:15:48 cd /tmp/w143dl && curl -sSL -m 60 -o t.zip -w "%{http_code} %{size_download}\n" "https://ambientcg.com/get?file=Bricks075A_1K-JPG.zip" 2>&1 | tail -3; file t.zip; curl...
-- 14:15:51 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && ls scripts/world | head -80; grep -n "world_brick\|surface_brick\|world_i_\|world_road" -...
-- 14:15:55 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && mkdir -p /tmp/w143 && (time PERF_CHECK=1 PERF_AIR=0 PERF_RES=844x390 PERF_SHOTS=/tmp/w143...
-- 14:16:00 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && grep -n "BUDGETS" -A12 scripts/common/perf_probe.gd | head -30; ls assets/shaders | head ...
-- 14:16:02 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && sed -n 20,140p scripts/world/city_env.gd; grep -n "uniform" assets/shaders/building_core....
-- 14:16:07 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && grep -n -i "grime\|streak\|stain\|weather\|dirt\|soot\|rust" assets/shaders/building_core...
-- 14:16:08 sleep 240; cat /tmp/w143/before.log | head -30; ls /tmp/w143
-- 14:16:09 sleep 200; cat /tmp/w143/before.log | grep -E "RESULT|verdict" ; ls /tmp/w143
-- 14:18:12 timeout 100 bash -c 'while ! grep -q "tier=2" /tmp/w143/before.log 2>/dev/null; do sleep 5; done'; grep -E "PERF RESULT|verdict" /tmp/w143/before.log; ls /tmp/w143
-- 14:18:14 cat /tmp/w143/before.log | head; cat /tmp/w143/before.time; ls /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot/.godot 2>&1 | head -3
-- 14:18:16 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && cat tools/import.sh | head -15; (time flock /tmp/w137_godot.lock tools/import.sh > /tmp/w...
-- 14:19:59 timeout 110 bash -c 'while [ ! -s /tmp/w143/import.time ]; do sleep 5; done'; cat /tmp/w143/import.time; tail -3 /tmp/w143/import.log
-- 14:21:55 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && sed -n 1,60p scripts/world/city_props.gd; grep -n "^func \|^const [A-Z_]* :=" scripts/wor...
-- 14:21:57 timeout 115 bash -c 'while [ ! -s /tmp/w143/import.time ]; do sleep 5; done'; cat /tmp/w143/import.time; tail -c 200 /tmp/w143/import.log
-- 14:23:54 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && grep -n "fog" scripts/world/day_night.gd | head -40; grep -n "fog_sun_scatter\|volumetric...
-- 14:23:56 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && sed -n 215,275p scripts/world/day_night.gd; ls tests | grep -i "art_dir\|w140"
-- 14:24:01 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && sed -n 140,160p scripts/world/city_env.gd; sed -n 1,60p tests/test_w140_visuals.gd; sed -...
-- 14:24:13 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && cat > scripts/world/world_mood_w143.gd <<'EOF' class_name WorldMoodW143 extends RefCounte...
-- 14:24:16 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && grep -n "frozen\|freeze\|var hour\|func set_hour\|func twilight" scripts/world/day_night....
-- 14:24:23 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && sed -n 180,192p scripts/world/day_night.gd; cat > tests/test_world_mood_w143.gd <<'EOF' e...
-- 14:24:26 ls -d /home/user/QUANTUM_Teleportar/godot/.godot /home/user/QUANTUM_Teleportar/.claude/worktrees/*/godot/.godot 2>&1 | head; du -sh /home/user/QUANTUM_Teleportar/godot...
-- 14:24:27 timeout 115 bash -c 'while [ ! -s /tmp/w143/import.time ]; do sleep 5; done'; cat /tmp/w143/import.time; tail -c 100 /tmp/w143/import.log
-- 14:24:28 timeout 118 bash -c 'while [ ! -s /tmp/w143/import.time ]; do sleep 5; done'; cat /tmp/w143/import.time; tail -c 80 /tmp/w143/import.log
-- 14:24:28 timeout 118 bash -c 'while [ ! -s /tmp/w143/import.time ]; do sleep 5; done'; cat /tmp/w143/import.time; tail -c 80 /tmp/w143/import.log
-- 14:27:04 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && flock /tmp/w137_godot.lock tools/import.sh > /tmp/w143/import2.log 2>&1; flock /tmp/w137_...
-- 14:29:07 timeout 118 bash -c 'while pgrep -f "test_world_mood" >/dev/null || pgrep -f "import" >/dev/null; do sleep 5; done'; cat /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e...
-- 14:31:08 sleep 90; cat /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bkqwxybv9.output | tail -20; pgrep -fa godot -i | head -3
-- 14:32:41 timeout 118 bash -c 'while ! grep -q . /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bkqwxybv9.output; do sleep 5; done'; tail...
-- 14:32:43 timeout 118 bash -c 'while ! grep -q . /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bkqwxybv9.output; do sleep 5; done'; tail...
-- 14:32:44 timeout 118 bash -c 'while ! grep -q . /tmp/claude-0/-home-user-QUANTUM-Teleportar/2e2fe9d5-4efc-51be-91b4-8eed795e3168/tasks/bkqwxybv9.output; do sleep 5; done'; tail...
-- 14:33:27 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && python3 - <<'EOF' p='tests/test_world_mood_w143.gd' s=open(p).read() s=s.replace('var e :...
-- 14:35:09 timeout 118 bash -c 'until grep -q "^done" /tmp/w143/t1old.log 2>/dev/null; do sleep 5; done'; grep -E "PASS|FAIL|RESULT|ERROR" /tmp/w143/t1.log | head -20; echo ---; ...
-- 14:37:12 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && sed -i 's/e.fog_sun_scatter > 0.05, "\[#1\] the world Environment at noon scatters the su...
-- 14:39:05 timeout 118 bash -c 'until grep -q "^done" /tmp/w143/t2.log 2>/dev/null; do sleep 5; done'; grep -E "FAIL|RESULT" /tmp/w143/t2.log; echo --; grep -E "FAIL|RESULT" /tmp...
-- 14:41:05 timeout 118 bash -c 'until grep -q "^done" /tmp/w143/t2.log 2>/dev/null; do sleep 5; done'; grep -E "FAIL|RESULT" /tmp/w143/t2.log
-- 14:41:14 cd /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_43c161e4-3a9-3/godot && rm -f /tmp/w143/before_q* && (W143W_OLD=1 PERF_RES=844x390 PERF_SHOTS=/tmp/w143/before fl...
-- 14:41:15 timeout 118 bash -c 'until grep -q "^done" /tmp/w143/after.log 2>/dev/null; do sleep 5; done'; grep -E "PERF RESULT" /tmp/w143/before.log /tmp/w143/after.log
-- 14:41:16 timeout 118 bash -c 'until grep -q "^done" /tmp/w143/after.log 2>/dev/null; do sleep 5; done'; grep -E "PERF RESULT" /tmp/w143/before.log /tmp/w143/after.log
-- 14:41:17 timeout 118 bash -c 'until grep -q "^done" /tmp/w143/after.log 2>/dev/null; do sleep 5; done'; grep -E "PERF RESULT" /tmp/w143/before.log /tmp/w143/after.log
-- 14:41:17 timeout 118 bash -c 'until grep -q "^done" /tmp/w143/after.log 2>/dev/null; do sleep 5; done'; grep -E "PERF RESULT" /tmp/w143/before.log /tmp/w143/after.log
+- 17:16:18 Check running Godot processes and load
+- 17:16:23 Check air perf output
+- 17:20:25 Check air perf output
+- 17:25:07 Check air perf output
+- 17:30:01 Run w143 test
+- 17:30:48 Fix canyon uniform; run test new and old
+- 17:32:18 Relax canyon threshold and debug
+- 17:33:09 Rerun with similar-height selection
+- 17:33:37 Rerun test
+- 17:34:07 Capture final before/after frames LOW and MED
+- 17:34:10 Find tests touching changed code
+- 17:34:11 Check why final capture finished fast
+- 17:34:13 Inspect scratchpad contents
+- 17:34:21 Add capture tool and run final before/after frames
+- 17:34:27 Run related existing tests
+- 17:34:30 Check shop front material copying
+- 17:34:32 Check frame capture progress
+- 17:38:34 Check progress
+- 17:43:18 Build before/after pairs
+- 17:43:20 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_93341b75-780-3/w143look/pair_low_avenue_pm.png
+- 17:43:20 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_93341b75-780-3/w143look/pair_low_street_pm.png
+- 17:43:31 Check progress
+- 17:48:04 Check progress
+- 17:52:59 Convert frames to jpg in docs and measure contrast
+- 17:53:04 Build MED pairs
+- 17:53:05 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_93341b75-780-3/w143look/pair_med_block_pm.png
+- 17:53:06 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_93341b75-780-3/w143look/pair_med_avenue_pm.png
+- 17:53:33 /home/user/QUANTUM_Teleportar/.claude/worktrees/wf_93341b75-780-3/docs/sprint/progress/w143-visuals-world.md
+- 17:53:34 Check test progress
+- 17:56:56 Show changes
+- 17:57:03 Commit the work
+- 17:57:05 Check test progress
+- 18:01:08 Run HIGH airfield perf views
+- 18:01:10 Check remaining tests and air perf
+- 18:06:02 Check progress
+- 18:11:01 Check results
+- 18:13:04 Check results
+- 18:17:46 Check results
+- 18:22:43 Finalize log, commit, clean temp files
+- 18:23:06 
 
 ## Files this agent edited or wrote (last 80, via Edit/Write; shell edits are not listed: use git status)
 
-- (none)
+- .claude/worktrees/wf_93341b75-780-3/docs/sprint/progress/w143-visuals-world.md

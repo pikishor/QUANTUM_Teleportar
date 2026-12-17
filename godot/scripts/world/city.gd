@@ -398,6 +398,8 @@ func set_quality(level: int) -> void:
 	_building_mat.set_shader_parameter(&"far_fade_end", 800.0 if quality >= 1 else 420.0)
 	WorldLookW136.buildings(_building_mat)                          # w136-world: windows as floor bands from the air
 	_apply_low_plus(quality == 0 and LowPlus.on())
+	for m: ShaderMaterial in [_ground.material, _ground.material_lite, _building_mat] + _prop_mats:
+		CitySunShadow.apply(m, quality, quality == 0 and LowPlus.on())     # w143: building shadows from the height map on the street, the facades and the furniture (LOW+ leaves them out)
 
 
 ## LOW+: the lean facade shader for every building (no shop floors, accents, screens or relief), no quantum surface layer on the ground and the facades, material v2 off (MaterialsV2).
@@ -567,6 +569,7 @@ func _build_ground() -> void:
 
 
 func _build_buildings() -> void:
+	CitySunShadow.build(_buildings.buildings, _buildings.meshes)      # w143: the height map of every roof for the building shadows (every tier)
 	_building_mat = _buildings.make_material(false)
 	_building_mirror_mat = _buildings.make_material(true)
 	_building_mat.set_shader_parameter(&"light_map", _ground.light_texture)

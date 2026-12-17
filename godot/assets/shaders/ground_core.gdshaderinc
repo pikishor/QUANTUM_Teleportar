@@ -79,6 +79,8 @@ uniform vec3 moon_color : source_color = vec3(0.55, 0.70, 1.0);
 
 varying vec3 v_wpos;
 
+#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
+
 void vertex() {
 	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -690,6 +692,10 @@ void fragment() {
 	}
 	emit += vec3(1.0, 0.72, 0.42) * glare * 0.22 * gloss * fres * 2.5 * (1.0 - 0.6 * puddle);
 
+	// w143: building shade on the street (height-map march, every tier; MED / HIGH keep their real shadow map near the camera)
+	float hs_occ = hs_occlusion(P, 0.0, dist);
+	albedo *= hs_light(hs_occ, city_sun.y) * (1.0 - 0.6 * hs_ground_ao(q));
+	gloss *= 1.0 - 0.3 * hs_occ;
 	// fake city bounce keeps asphalt readable between the lamps
 	float lift_var = 0.625 + 0.5 * vnoise(q * 0.035 + 13.0) + 0.25 * vnoise(q * 0.2 + 2.0);
 	emit += (albedo * 0.8 + vec3(0.030, 0.038, 0.050)) * vec3(0.55, 0.75, 1.0) * ambient_boost * lift_var * (1.0 + 0.5 * (1.0 - smoothstep(0.0, 45.0, dist)));

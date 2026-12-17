@@ -1,0 +1,7 @@
+==== CRITIC136 SUMMARY LOW ====
+  places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+  map: a finger on the minimap opened it: false
+  drive: not seated
+  foe em:stalker             ALIVE   in 12.2 s (hp 192 -> 192), hero lost   115 hp (worst  37 in 2 game s, 34.6 game s), foe moved  8.4 m, under ground 0.00, above 0.0
+  foes: { "dropped": 0, "alive": 1, "nospawn": 0 }
+  all done in 133 s wall

@@ -1,0 +1,9 @@
+W143 audio proof: the game's own mix (Movie Maker, 48 kHz), events from the bot
+length 62.0 s
+
+explore score (calm, before any fight): mean -22.3 dBFS
+blast_small: mix before -23.5 dBFS, peak -13.9 dBFS (+9.6 dB), louder than the mix by 6 dB for 5.18 s, sub band (<150 Hz) +19.3 dB, 2 separate hits in 1.5 s (layers)
+blast_huge: mix before -21.7 dBFS, peak -14.8 dBFS (+6.8 dB), louder than the mix by 6 dB for 5.05 s, sub band (<150 Hz) +14.2 dB, 1 separate hits in 1.5 s (layers)
+score 6-8.5 s after the huge blast (fire, surge fading): mean -22.7 dBFS (calm was -22.3)
+payoff 1: peak -14.9 dBFS, mean -19.1 dBFS over 3 s, 2 onsets
+payoff 2: peak -13.8 dBFS, mean -21.1 dBFS over 3 s, 3 onsets

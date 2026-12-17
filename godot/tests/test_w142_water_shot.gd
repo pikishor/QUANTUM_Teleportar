@@ -37,14 +37,14 @@ func _water(id: StringName, dist: float) -> void:
 	ok(c != null, "%s spawns" % id)
 	if c == null:
 		return
-	c.global_position.y = p.global_position.y
+	c.global_position.y = p.global_position.y - c._bury_depth()          # w143: sunk by the depth, as its own _apply() sinks the node of a submerged body (level with the hero hid the double sink)
 	c.aggro = false
 	c.set_exposed(false)
 	c.rise = 0.0
 	ok(not c.aggro and not c.exposed, "%s lies submerged and has not woken" % id)
 	var hp0 := c.hp
 	var from := p.global_position + Vector3(0.0, 1.4, 0.0)
-	var dir := (c.center() + Vector3(0.0, c._bury_depth(), 0.0) - from).normalized()
+	var dir := (c.center() - from).normalized()                          # w143: aimed at centre(), as aim assist and the probe aim (was centre() + one depth by hand)
 	c.set_exposed(c.exposed)                            # what its own tick does each frame
 	ok(c.is_hittable(), "[old fails] %s in sight is hittable before it wakes" % id)
 	ok(c.is_in_group(&"enemy"), "[old fails] %s in sight joins the enemy group (aim assist, blasts)" % id)
@@ -52,7 +52,8 @@ func _water(id: StringName, dist: float) -> void:
 	c.damage(10.0)
 	ok(c.hp < hp0, "[old fails] %s takes damage (%.1f -> %.1f)" % [id, hp0, c.hp])
 	var hp1 := c.hp
-	var rr := Game.explode(c.global_position + Vector3(0.0, 1.0, 0.0), 5.0, {"enemy_dmg": 60.0, "car_dmg": 0.0, "player_dmg": 0.0})
+	var rr := Game.explode(c.center(), 5.0,                                 # w143: at the body where it is seen (centre()), not at the node sunk under it
+		 {"enemy_dmg": 60.0, "car_dmg": 0.0, "player_dmg": 0.0})
 	ok(c.hp < hp1, "[old fails] a blast reaches the submerged %s (%.1f -> %.1f)" % [id, hp1, c.hp])
 	# out of sight it is untouchable again (a far shot cannot reach what the hero cannot see)
 	c.aggro = false

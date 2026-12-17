@@ -1,5 +1,5 @@
 extends "res://tests/dev_w135_critic.gd"
-## w136-critic ROAMING REVIEW PROBE (not a suite test). The real main scene as a phone (Game.force_touch, reward cards on, 1200x540), REAL fingers only (tests/w116_fingers.gd).
+## w136-critic ROAMING REVIEW PROBE (not a suite test). The real main scene as a phone (Game.force_touch, reward cards on, 844x390), REAL fingers only (tests/w116_fingers.gd).
 ## Set-up (start spots, spawning the foe or the parked vehicle) is by teleport / spawn; every move, aim, shot, ENTER, pedal and map tap is a finger.
 ## Adds to the wave 135 probe (its phases foes, look, veh, stairs ... still run by name):
 ##   walk    city streets by the stick, view swipes (frames)
@@ -9,10 +9,14 @@ extends "res://tests/dev_w135_critic.gd"
 ##   slope   a walk up the highest mountain's slope by the stick
 ##   map     the minimap tapped by a finger, ZOOM tapped by a finger three times, CLOSE by a finger (frames)
 ##   skiff   a skiff on the river, walked to, ENTER and GAS by finger
-## Runner: xvfb-run godot --rendering-method mobile --resolution 1200x540 res://tests/runner.tscn -- --test=res://tests/dev_w136_critic.gd --timeout=3000
+## Runner: xvfb-run godot --rendering-method mobile --resolution 844x390 res://tests/runner.tscn -- --test=res://tests/dev_w136_critic.gd --timeout=3000
+## w143: the probe no longer forces 1200x540. Under an X screen smaller than that (xvfb -screen 0 844x390, as the wave 142 scorer ran it) the window stayed 844x390 while the
+## viewport was forced to 1200x540: the HUD drew its buttons for one size and the fingers pressed for the other (score_w142 frames: FIRE, JUMP, SWING mid-screen), so ENTER missed
+## (drive "not seated"), the minimap tap missed, FIRE and the view swipes landed on SWING / ZIP (em:brute, em:stalker barely hurt). Each frame and each phase now notes a size mismatch.
 ##   C_FPS=7: cap the frame rate (headless, the timing of the xvfb runs)
 ##   C_Q=0|1 C_PHASES=walk,drive,fly,bank,slope,map,foes,veh,skiff,stairs C_SHOTS=<dir> C_FOES=... C_VEH=...
 
+const PHONE := Vector2i(844, 390)
 var peak := Vector3.ZERO
 var river_i := -1
 var river_at := 0
@@ -25,6 +29,8 @@ func shot(name: String) -> void:
 	var img := tree.root.get_texture().get_image()
 	if img == null or img.is_empty():
 		return
+	if img.get_size() != PHONE:
+		note("FRAME SIZE %s is not the %s phone (%s)" % [img.get_size(), PHONE, name])
 	img.save_jpg("%s/c136_%s_%s.jpg" % [shots, tag, name], 0.8)
 
 
@@ -35,7 +41,8 @@ func run(h: Node) -> void:
 		DirAccess.make_dir_recursive_absolute(shots)
 	q = int(OS.get_environment("C_Q")) if OS.get_environment("C_Q") != "" else 0
 	tag = ["LOW", "MED", "HIGH"][q]
-	tree.root.size = Vector2i(1200, 540)
+	tree.root.size = PHONE                            # w143: the phone frame (was 1200x540: scored frames were not phone size, and under a small X screen the HUD and the fingers disagreed)
+	await _size_settle(h)
 	L = Lib.new()
 	await L.start(h)
 	Game.set_quality(q)
@@ -77,7 +84,26 @@ func run(h: Node) -> void:
 	await L.finish()
 
 
+## w143: wait until the window, the root viewport and the touch HUD agree on the phone size (the HUD lays its buttons out on the visible rect; the fingers aim by it).
+func _size_settle(h: Node) -> void:
+	for i in 30:
+		if DisplayServer.window_get_size() == PHONE and tree.root.size == PHONE:
+			break
+		DisplayServer.window_set_size(PHONE)
+		await h.get_tree().process_frame
+	print("w143 probe size: window %s, root %s" % [DisplayServer.window_get_size(), tree.root.size])
+
+
+## w143: the HUD and the fingers agree (the probe's fingers read button centres from the HUD and send window positions through root.get_final_transform()).
+func _size_ok(what: String) -> bool:
+	var ok := DisplayServer.window_get_size() == tree.root.size
+	if not ok:
+		note("%s: SIZE MISMATCH window %s, root %s (the fingers miss the HUD)" % [what, DisplayServer.window_get_size(), tree.root.size])
+	return ok
+
+
 func _foes() -> void:
+	_size_ok("foes")
 	AlienWorld.instance.enabled = true
 	await super._foes()
 
@@ -151,8 +177,10 @@ func _drive() -> void:
 	var car := vm.spawn_parked(&"sedan", Vector3(5.0, 0.3, 294.0), 0.0)
 	vm._count_fixed()
 	await L.f(10)
+	_size_ok("drive")
 	if car == null or not await _enter(car):
-		note("drive: not seated")
+		note("drive: not seated (label '%s', state %s, playing %s, in %s, car at %.1f m)" % [L.fg.button_label(&"interact"), Game.state, Game.is_playing(), L.p.vehicle,
+			L.p.global_position.distance_to(car.global_position) if car != null else -1.0])
 		return
 	var dsec := float(OS.get_environment("D_SEC")) if OS.get_environment("D_SEC") != "" else 40.0
 	var gas := L.fg.press(5, &"move_forward")
@@ -301,6 +329,7 @@ func _tap(pos: Vector2) -> void:
 func _map() -> void:
 	await L.tp(Vector3(14.0, 0.5, 120.0), 0.0)
 	var ms := tree.root.find_child("MapScreen", true, false) as MapScreen
+	_size_ok("map")
 	await _tap(L.fg.tc._minimap_rect().get_center())
 	await L.f(10)
 	note("map: a finger on the minimap opened it: %s" % MapScreen.up)

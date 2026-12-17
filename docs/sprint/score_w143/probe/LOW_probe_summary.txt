@@ -1,0 +1,14 @@
+==== CRITIC136 SUMMARY LOW ====
+  places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+  walk street: reached true, dist left 1.2, blocks 0
+  drive sedan: GAS true, 10 s, moved 79 m (straight), top 0 m/s, now at (8.0, 0.0, 215.0)
+  map: a finger on the minimap opened it: true
+  map: ZOOM by finger -> zoom 1.00
+  map: ZOOM by finger -> zoom 2.00
+  map: ZOOM by finger -> zoom 4.00
+  map: CLOSE by finger closed it: true
+  foe em:brute               DROPPED in  3.4 s (hp 1216 -> -47), hero lost    46 hp (worst  25 in 2 game s, 10.5 game s), foe moved 13.2 m, under ground 0.00, above 0.0
+  foe em:stalker             DROPPED in  0.8 s (hp 192 -> -64), hero lost     0 hp (worst   0 in 2 game s, 3.1 game s), foe moved 16.2 m, under ground 0.00, above 0.8
+  foe reef_lurker            DROPPED in  4.0 s (hp 704 -> -2), hero lost     0 hp (worst   0 in 2 game s, 4.9 game s), foe moved  1.8 m, under ground 8.24, above 0.0
+  foe kraken_arm             DROPPED in  4.6 s (hp 832 -> -8), hero lost     0 hp (worst   0 in 2 game s, 4.6 game s), foe moved  0.1 m, under ground 11.12, above 0.0
+  foes: { "dropped": 4, "alive": 0, "nospawn": 0 }

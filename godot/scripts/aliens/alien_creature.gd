@@ -172,7 +172,18 @@ func setup(sid: StringName, w: AlienWorld) -> bool:
 func center() -> Vector3:
 	if shapes.is_empty():
 		return global_position + Vector3(0.0, 1.0, 0.0)
-	return global_position + _to_world((shapes[0] as Array)[0] as Vector3)
+	return global_position + _to_world((shapes[0] as Array)[0] as Vector3) + _under_lift()
+
+
+## w143: a hunting (or in-sight, WET_SHOT) submerged body is shot where it swims, at its surfaced height (hit_ray), so it is also AIMED at there: center() (aim assist, the critic probe,
+## blasts, the HUD brackets) used to be the doubly sunk point 8-11 m under the body hit_ray() tests, so every aimed shot went into the ground below it (reef lurker, kraken arm: 0 damage
+## three waves running). Burrowers (cls BURROW) and bodies out of sight get no lift: _hunted_under() is false for them.
+func _under_lift() -> Vector3:
+	if exposed or not _hunted_under():
+		return Vector3.ZERO
+	var base := water_y if cls == AlienSpecies.WATER and water_y != TerrainHeight.NO_WATER else ground
+	var node_sink := clampf(base - global_position.y, 0.0, _bury_depth())          # _apply() sinks the NODE by the depth (not yet before its first tick)
+	return Vector3(0.0, (1.0 - rise) * _bury_depth() + node_sink, 0.0)          # ... and _to_world() sinks the shapes by it again: both are undone
 
 
 func body_box() -> Array:
@@ -192,7 +203,7 @@ func _bury_depth() -> float:
 func hit_ray(o: Vector3, d: Vector3) -> Dictionary:
 	if dead or not active or not (exposed or _hunted_under()):
 		return {}
-	var lift := Vector3(0.0, (1.0 - rise) * _bury_depth(), 0.0) if not exposed else Vector3.ZERO     # w141b: a hunting submerged body is shot where it swims, at its surfaced height
+	var lift := _under_lift()                  # w141b: a hunting submerged body is shot where it swims, at its surfaced height (w143: both sinks undone, as center() is)
 	var best := INF
 	var zone: StringName = HitZones.BODY
 	for s: Array in shapes:

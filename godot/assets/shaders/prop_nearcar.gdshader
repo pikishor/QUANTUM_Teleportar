@@ -5,6 +5,7 @@ render_mode cull_back;
 // (a box kind gets the cabin pushed out to the width of the body), the wheels are placed by the same tables. Fragment stage: prop_nearcar_common.gdshaderinc.
 // MultiMesh INSTANCE_CUSTOM = (paint index, kind 0 .. 11, brake 0 .. 1, lamps 0 .. 1).
 #include "res://assets/shaders/prop_nearcar_common.gdshaderinc"
+#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
 
 void vertex() {
 	int kind = int(INSTANCE_CUSTOM.y + 0.5);
@@ -54,9 +55,17 @@ void fragment() {
 	float metal;
 	vec3 em;
 	near_shade(v_tag, v_obj, v_base, v_nobj, v_ao, v_wl, v_paint, int(v_kind + 0.5), v_brake, v_lamps, v_pool, NORMAL, VIEW, INV_VIEW_MATRIX, TIME, length(VERTEX), false, alb, rough, metal, em);
+	float hs_occ = 0.0;
+	if (hs_steps > 0.5) {                     // w143: a car in a building's shade is shaded (the street's height-map march)
+		vec3 hs_wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 hs_wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		hs_occ = hs_occlusion(hs_wp, 0.4, length(VERTEX));
+		alb *= hs_light(hs_occ, dot(hs_wn, city_sun.xyz));
+		em *= 1.0 - 0.35 * hs_occ;
+	}
 	ALBEDO = alb;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = 0.7;
+	SPECULAR = 0.7 * (1.0 - 0.6 * hs_occ);
 	EMISSION = em;
 }

@@ -375,6 +375,8 @@ func set_tier(level: int, density := 1.0) -> void:
 		_age[i] = -1.0
 	count = n
 	radius = RADII[quality] * (0.85 if quality == 0 and LowPlus.on() else 1.0)
+	for m: ShaderMaterial in [material, material_hi]:
+		CitySunShadow.apply(m, quality, quality == 0 and LowPlus.on())     # w143: cars in a building's shade are shaded (the street's height-map march)
 	mm.visible_instance_count = 0                                      # the step writes the cars the camera sees (a tier switch must not draw 100 cars at the origin)
 	mm_hi.visible_instance_count = 0
 	_hi_cand.clear()

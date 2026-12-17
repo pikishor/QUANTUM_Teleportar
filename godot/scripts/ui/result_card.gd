@@ -347,7 +347,12 @@ func _draw_all() -> void:
 	var head := "MISSION COMPLETE"
 	_text(font, Vector2(l, 64.0 * s), head, int(UiUtil.fit_size(font, head, vp.x - l * 2.0, int(46.0 * s))), UiUtil.CYAN, vp.x - l * 2.0)
 	var sub := "%s    MISSION %d" % [String(current.get("title", "")), int(current.get("n", 0))]
-	_text(font, Vector2(l, 102.0 * s), sub, int(UiUtil.fit_size(font, sub, vp.x - l * 2.0, int(26.0 * s))), Color(1, 1, 1, 0.78), vp.x - l * 2.0)
+	if streak_text() != "":
+		sub += "    " + streak_text()
+	_text(font, Vector2(l, 98.0 * s), sub, int(UiUtil.fit_size(font, sub, vp.x - l * 2.0, int(24.0 * s))), Color(1, 1, 1, 0.78), vp.x - l * 2.0)
+	var oc := outcome_text()
+	if oc != "":                                                               # w143 payoff: what the job did to the Vael
+		_text(font, Vector2(l, 122.0 * s), oc, int(UiUtil.fit_size(font, oc, vp.x - l * 2.0, int(18.0 * s))), UiUtil.GREEN, vp.x - l * 2.0)
 	_draw_credits(c, font, s)
 	_draw_reward(c, font, s)
 	_draw_strip(c, font, s, vp)
@@ -377,6 +382,19 @@ func _draw_all() -> void:
 	c.draw_polyline(npoly, UiUtil.CYAN, 3.5 * s)
 	_text(font, Vector2(nr.position.x, nr.position.y + nr.size.y * 0.5 + 13.0 * s), "NEXT", int(40.0 * s), Color.WHITE, nr.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	MenuKit.glyph(c, &"play", Vector2(nr.end.x - 40.0 * s, nr.position.y + nr.size.y * 0.5), 14.0 * s, Color.WHITE, s)
+
+
+## w143: the story line of the finished job (empty for jobs off the board).
+func outcome_text() -> String:
+	return String(current.get("outcome", ""))
+
+
+## w143: "STREAK x3  +20% PAY" once two or more jobs ran in a row (the bonus is what the NEXT job earns on top).
+func streak_text() -> String:
+	var n := int(current.get("streak", 0))
+	if n < 2:
+		return ""
+	return "STREAK x%d  NEXT JOB +%d%% PAY" % [n, int(round(minf(MissionBoard.STREAK_MAX, MissionBoard.STREAK_STEP * float(n)) * 100.0))]
 
 
 func _draw_credits(c: Control, font: Font, s: float) -> void:

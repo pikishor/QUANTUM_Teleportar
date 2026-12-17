@@ -1136,7 +1136,36 @@ func stem_db(i: int) -> float:
 
 
 func stem_target_db(i: int) -> float:
-	return _stem_target[i]
+	return _stem_target[i] + _surge_lift(i)
+
+
+## w143: the score rises with the fight. A big blast (or a kill streak) pushes a 0..1 surge that lifts bass, perc and lead above the state's mix and fades over SURGE_FADE seconds.
+const SURGE_FADE := 6.0
+const SURGE_LIFT := [0.0, 1.5, 3.0, 4.0, 3.0]          ## dB per stem at surge 1
+var _surge := 0.0
+
+
+## The surge fades whether or not the stems run (tools and bots without music, the legacy loop): it never sticks at its last value.
+func _step_surge(delta: float) -> void:
+	if _surge > 0.0:
+		_surge = maxf(0.0, _surge - delta / SURGE_FADE)
+
+
+func combat_surge(power: float) -> void:
+	_surge = maxf(_surge, clampf(power, 0.0, 1.0))
+
+
+func surge() -> float:
+	return _surge
+
+
+func _surge_lift(i: int) -> float:
+	if _surge <= 0.0 or music_state in [&"menu", &"death", &"win", &"sneak", &"suspect"]:
+		return 0.0
+	var t := _stem_target[i]
+	if t <= -50.0:
+		return (-12.0 - t) * _surge if i == 3 else 0.0           # a silent perc stem comes in under a big blast even while exploring
+	return float(SURGE_LIFT[i]) * _surge
 
 
 func _play_sting(sting_name: StringName) -> void:
@@ -1165,12 +1194,12 @@ func _step_music(delta: float) -> void:
 	var k := 1.0 - exp(-delta / maxf(_stem_tau, 0.01))
 	var moved := false
 	for i in STEMS.size():
-		var diff := _stem_target[i] - _stem_db[i]
+		var diff := _stem_target[i] + _surge_lift(i) - _stem_db[i]
 		if absf(diff) > 0.01:
 			_stem_db[i] += diff * k
 			moved = true
 		elif diff != 0.0:
-			_stem_db[i] = _stem_target[i]
+			_stem_db[i] = _stem_target[i] + _surge_lift(i)
 			moved = true
 	if moved:
 		_push_stem_volumes()
@@ -2266,6 +2295,7 @@ func _process(delta: float) -> void:
 			unload_rare()
 	_step_ducks(delta)
 	_step_radio_hold(delta)
+	_step_surge(delta)
 	if _stems != null:
 		_step_music(delta)
 	_state_poll -= delta

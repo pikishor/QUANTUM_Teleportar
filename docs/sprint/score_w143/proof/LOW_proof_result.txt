@@ -1,0 +1,5 @@
+  w143 proof LOW tank_shell: r 10.5 fireball true (26.3 m) flash true shake 0.67 fires@2s 6 spread +24 car burning true husk true flame tongues +0
+  w143 proof LOW bomb: r 18.0 fireball true (26.3 m) flash true shake 0.67 fires@2s 6 spread +16 car burning true husk true flame tongues +0
+  w143 proof LOW rocket: r 9.8 fireball true (26.3 m) flash true shake 0.67 fires@2s 6 spread +21 car burning true husk true flame tongues +0
+  w143 proof LOW quantum_bomb: r 21.0 fireball true (26.3 m) flash true shake 0.66 fires@2s 6 spread +17 car burning true husk true flame tongues +0
+RESULT: PASS
