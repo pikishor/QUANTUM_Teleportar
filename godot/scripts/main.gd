@@ -19,6 +19,7 @@ const MODULES := [
 func _ready() -> void:
 	# A real run (not a tool, test or bot) first shows LOADING and builds the heavy modules two frames later, so the title never looks frozen.
 	BackKey.ensure(get_tree())          # w137: before the LOADING cover (the HUD made it only after the heavy modules: BACK during loading closed the app)
+	MapScreen.goal_announce = not Game.autostart        # w144-polish: the first-hour "GOAL DONE ... NEXT ..." line in the live game (tests turn it on themselves)
 	var overlay: LoadingOverlay = null
 	if not Game.autostart and (DisplayServer.get_name() != "headless" or OS.get_cmdline_user_args().has("--loading-cover")):      # --loading-cover: the staged build under a headless run (tools)
 		Tr.set_lang(UiSettings.new().language)       # the cover speaks the saved (or the phone's) language before the HUD publishes the settings

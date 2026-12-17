@@ -65,6 +65,16 @@ static func start() -> void:
 	_task = WorkerThreadPool.add_task(_build)
 
 
+## w144-polish: waits for a placement search still running on the worker (AlienWorld._exit_tree). A worker task that runs script code while the engine shuts down is the
+## shutdown hazard TerrainMap.shutdown() already guards against; the sites' task (started on AlienWorld._ready and by the story card) had no such wait at quit.
+static func shutdown() -> bool:
+	if _task == -1:
+		return false
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	return true
+
+
 ## True when the sites exist (finishes the worker task if it is done).
 static func ready_now() -> bool:
 	if built:

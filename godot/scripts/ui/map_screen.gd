@@ -20,6 +20,7 @@ extends CanvasLayer
 signal closed
 
 const Districts := preload("res://scripts/world/city_districts.gd")
+const GoalsList := preload("res://scripts/ui/goals_list.gd")     ## w144-polish: the GOALS panel's rows (NOW, the board's jobs, the first-hour FIRST STEPS)
 const CityEventsScript := preload("res://scripts/world/city_events.gd")
 
 const CELLS := 52
@@ -140,6 +141,24 @@ var _redraw_wanted := true
 var _redraw_t := 0.0
 var _goal_btn: Button
 var activity := 0                                    ## counts every pan, zoom, tap, waypoint, open and close: the screen watchdog reads it as progress
+# w144-polish GOALS: a button in the right column opens a list of what to do (NOW, the Mission Board's jobs, the first-hour FIRST STEPS); a tap on a row routes the GPS there.
+var goals_open := false
+var goal_rows: Array[Dictionary] = []                ## the rows the panel shows (GoalsList.rows), rebuilt on every open
+var _goals_btn: Button
+var _goals_panel: Panel
+var _goals_title: Label
+var _goal_btns: Array[Button] = []
+var _goals_rect := Rect2()
+var _goal_watch_t := 0.0
+const GOALS_POINTER := "TAP THE MINIMAP, THEN GOALS: YOUR FIRST STEPS"
+const GOALS_POINTER_S := 25.0                        ## seconds of play in a new profile before the pointer line (after the first job's start lines)
+var _goal_play_t := 0.0
+const GOAL_ROW_MIN := 46.0                           ## px: a goal row is never shorter than a finger (touch audit MIN_PX 44)
+var goals_shown := 0                                 ## rows on screen now
+var goals_hint := ""                                 ## the panel title's answer to a tap on a row with no place
+var _goal_prev := -1                                 ## first steps done at the last check (-1: not read yet in this game): a new one is announced
+static var goal_announce := false                    ## the "GOAL DONE ... NEXT ..." line: on in the live game (Main sets it), off under the test runner unless a test sets it
+static var goals_last_said := ""                     ## the last goal line said (tests)
 
 
 func _ready() -> void:
@@ -188,7 +207,11 @@ func _ready() -> void:
 	cls.pressed.connect(close_screen)
 	var mis := _button("MISSIONS", &"Missions")                  # the Mission Board is one tap away from the map (docs/DESIGN.md core loop)
 	mis.pressed.connect(open_board)
-	_side_btns = [cls, mis, _zoom_btn, _route_btn, loc, _goal_btn, clr]
+	_goals_btn = _button("GOALS", &"Goals")                        # w144-polish: last in the column, so the buttons above keep their places
+	_goals_btn.pressed.connect(toggle_goals)
+	_goals_btn.draw.connect(_draw_goals_pulse)
+	_side_btns = [cls, mis, _zoom_btn, _route_btn, loc, _goal_btn, clr, _goals_btn]
+	_build_goals_panel()
 	_layout()
 
 
@@ -266,7 +289,7 @@ func _layout() -> void:
 	var y_top := y
 	for k in KINDS:
 		var b: Button = _btns[k]
-		b.visible = _chip_shown(k)
+		b.visible = _chip_shown(k) and not goals_open             # w144-polish: the GOALS panel stands where the legend is (no chip under a row)
 		if not b.visible:
 			continue
 		b.position = Vector2(x0, y)
@@ -282,6 +305,7 @@ func _layout() -> void:
 		b.size = Vector2(164.0 * s, BTN_H * s)
 		b.add_theme_font_size_override("font_size", int(22.0 * s))
 		ry += (BTN_H + GAP + 2.0) * s
+	_layout_goals(vp, s, x0, rx)
 	_update_rect()
 
 
@@ -305,6 +329,7 @@ func _process(delta: float) -> void:
 	if _t < 0.5:
 		return
 	_t = 0.0
+	_goal_tick()
 	if Game.state == &"play" and is_instance_valid(Game.player):
 		discover(Game.player.global_position, reveal_radius())
 		var gp := Game.player.global_position
@@ -550,6 +575,8 @@ func close_screen() -> void:
 	up = false
 	activity += 1
 	visible = false
+	if goals_open:
+		set_goals_open(false)
 	_touches.clear()
 	_press = Vector2.INF
 	_dragging = false
@@ -1927,6 +1954,9 @@ func reveal_start() -> void:
 
 ## A NEW game starts on a blank map (the persisted discovery file of the last run said "85 % CHARTED" at the first open, director review 4, #9); CONTINUE, a picked chapter and the demo keep theirs.
 func _on_new_game() -> void:
+	_goal_play_t = 0.0
+	_goal_prev = -1                                       # w144-polish: the first steps of the new (or continued) game are read afresh, nothing is announced for the old ones
+	_goal_baseline.call_deferred()
 	_forget_if_new.call_deferred()
 
 
@@ -2015,3 +2045,245 @@ func _load() -> void:
 	var ws: Variant = cf.get_value("map", "world_seen", null)
 	if ws is PackedByteArray and (ws as PackedByteArray).size() == WCELLS * WCELLS:
 		_seen_w = ws
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# w144-polish: GOALS
+# ---------------------------------------------------------------------------------------------------------------------
+
+func _goal_baseline() -> void:
+	if _goal_prev < 0 and Game.progress != null:
+		_goal_prev = GoalsList.done_count(self)
+
+
+## Canvas units per real pixel (the touch audit measures real pixels: the phone canvas can be taller than the 390 px window when the content scale expands).
+func _canvas_per_px() -> float:
+	var w := get_viewport() as Window
+	var vis := get_viewport().get_visible_rect().size
+	if w == null or w.size.y <= 0:
+		return 1.0
+	return maxf(vis.y / float(w.size.y), 1.0)
+
+
+## Share of the city grid charted (0..1): the FIRST STEPS "chart a quarter of the city".
+func charted_fraction() -> float:
+	return float(discovered_count()) / float(CELLS * CELLS)
+
+
+func _build_goals_panel() -> void:
+	_goals_panel = Panel.new()
+	_goals_panel.name = "GoalsPanel"
+	_goals_panel.mouse_filter = Control.MOUSE_FILTER_STOP          # a finger between two rows does not reach the map under the panel (no waypoint by accident)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.01, 0.03, 0.05, 0.95)
+	sb.border_color = Color(UiUtil.AMBER, 0.8)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	_goals_panel.add_theme_stylebox_override("panel", sb)
+	_goals_panel.visible = false
+	_root.add_child(_goals_panel)
+	_goals_title = Label.new()
+	_goals_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goals_title.add_theme_color_override("font_color", UiUtil.AMBER)
+	_goals_title.add_theme_constant_override("outline_size", 4)
+	_goals_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_goals_panel.add_child(_goals_title)
+
+
+func is_goals_open() -> bool:
+	return goals_open
+
+
+func toggle_goals() -> void:
+	set_goals_open(not goals_open)
+
+
+func set_goals_open(on: bool) -> void:
+	if on and not _open:
+		return
+	activity += 1
+	goals_open = on
+	if on:
+		GoalsList.mark(&"goals")                                       # the GOALS button stops pulsing once the list was seen
+		_rebuild_goals()
+		Sfx.play(&"ui_confirm")
+	else:
+		for b in _goal_btns:
+			b.visible = false
+	if _goals_panel != null:
+		_goals_panel.visible = on
+	_layout()
+	if _map != null:
+		_map.queue_redraw()
+	if _goals_btn != null:
+		_goals_btn.text = Tr.t("BACK" if on else "GOALS")
+
+
+## The line the pause screen says now (Hud.pause_goal_line), read from the HUD when there is one.
+func _now_line() -> String:
+	if is_inside_tree():
+		var h := get_tree().get_first_node_in_group(&"hud")
+		if h != null and h.has_method(&"pause_goal_line"):
+			return str(h.call(&"pause_goal_line"))
+	return ""
+
+
+func _rebuild_goals() -> void:
+	goal_rows = GoalsList.rows(self, collect_markers(), _now_line(), MapRoute.goal())
+	while _goal_btns.size() < goal_rows.size():
+		var b := _button("", StringName("Goal_%d" % _goal_btns.size()))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.pressed.connect(_on_goal_row.bind(_goal_btns.size()))
+		b.draw.connect(_draw_goal_row.bind(b, _goal_btns.size()))
+		b.visible = false
+		_goal_btns.append(b)
+	var from: Vector3 = Game.player.global_position if is_instance_valid(Game.player) else Vector3.ZERO
+	for i in _goal_btns.size():
+		var b := _goal_btns[i]
+		if i >= goal_rows.size():
+			b.visible = false
+			continue
+		var r: Dictionary = goal_rows[i]
+		var t := Tr.t(str(r["text"]))
+		var p: Vector3 = r["pos"]
+		if r["done"]:
+			t = Tr.t("DONE") + "  " + t
+		elif p.is_finite():
+			t += "   " + WorldRoute.dist_text(Vector2(p.x - from.x, p.z - from.z).length())
+		if str(r["group"]) == "NOW":
+			t = Tr.t("NOW") + ":  " + t                                # w144 checker: the row says what it is (the frame showed the mission line with no label)
+		elif str(r["group"]) == "JOBS":
+			t = Tr.t("JOB") + ":  " + t
+		b.text = t
+		b.visible = true
+		var col: Color = KIND_COLOR.get(r["kind"], UiUtil.CYAN)
+		for st in ["normal", "hover", "focus", "disabled"]:
+			var sb := _style(Color(0.02, 0.04, 0.06, 0.9) if not r["done"] else Color(0.02, 0.06, 0.03, 0.9), Color(col, 0.75 if not r["done"] else 0.3), 2)
+			sb.content_margin_left = 46.0                            # clear of the ring / tick drawn at the row's left edge
+			b.add_theme_stylebox_override(st, sb)
+		b.add_theme_color_override("font_color", Color(1, 1, 1, 0.97) if not r["done"] else Color(0.6, 0.9, 0.65, 0.85))
+	var n := GoalsList.done_count(self)
+	_goals_title.text = Tr.t("GOALS") + "   " + Tr.t("FIRST STEPS") + "  %d / %d" % [n, GoalsList.FIRST_STEPS.size()]
+
+
+## The rows in two columns inside the panel, filled column by column in list order (NOW, the jobs, the open first steps, the done ones). Every row is at least
+## GOAL_ROW_MIN px tall (the touch audit's finger size: the map's own 64 px buttons are 35 px on a 390 px phone); rows that do not fit drop off the end (done steps first).
+func _layout_goals(vp: Vector2, s: float, x0: float, rx: float) -> void:
+	if _goals_panel == null:
+		return
+	var top := 56.0 * s
+	var bottom := vp.y - UiUtil.insets_v(vp).y - 4.0 * s
+	_goals_rect = Rect2(x0 - 6.0 * s, top, maxf(rx - 18.0 * s - (x0 - 6.0 * s), 200.0 * s), maxf(bottom - top, 120.0 * s))
+	_goals_panel.position = _goals_rect.position
+	_goals_panel.size = _goals_rect.size
+	_goals_title.position = Vector2(12.0 * s, 4.0 * s)
+	_goals_title.add_theme_font_size_override("font_size", int(maxf(22.0 * s, 14.0)))
+	if not goals_open:
+		return
+	var pad := maxf(8.0 * s, 4.0)
+	var col_w := (_goals_rect.size.x - pad * 3.0) * 0.5
+	var row_h := maxf(BTN_H * s, GOAL_ROW_MIN * _canvas_per_px())
+	var step := row_h + maxf(GAP * s, 4.0)
+	var y0 := _goals_rect.position.y + maxf(36.0 * s, 22.0)
+	var rows_fit := maxi(1, int((_goals_rect.end.y - y0 - pad + step - row_h) / step))
+	var order: Array[int] = []
+	for want_done in [false, true]:
+		for i in goal_rows.size():
+			if bool(goal_rows[i]["done"]) == want_done:
+				order.append(i)
+	for b in _goal_btns:
+		b.visible = false
+	goals_shown = 0
+	for k in order.size():
+		var i: int = order[k]
+		if k >= rows_fit * 2 or i >= _goal_btns.size():
+			continue
+		var b := _goal_btns[i]
+		var col := k / rows_fit
+		var slot := k % rows_fit
+		b.visible = true
+		b.position = Vector2(_goals_rect.position.x + pad + (col_w + pad) * float(col), y0 + step * float(slot))
+		b.size = Vector2(col_w, row_h)
+		b.add_theme_font_size_override("font_size", int(maxf(19.0 * s, 13.0)))
+		goals_shown += 1
+
+
+## A tap on a row: its place becomes the GPS goal (the NOW row gives the route back to the mission, a job pin opens that job's route), the panel closes on the framed route.
+## A row with no place (a step done anywhere, such as DROP 10 VAEL) keeps the panel up and says how to do it.
+func _on_goal_row(i: int) -> void:
+	if i >= goal_rows.size():
+		return
+	var r: Dictionary = goal_rows[i]
+	var p: Vector3 = r["pos"]
+	activity += 1
+	if StringName(r["id"]) != &"now" and (r["done"] or not p.is_finite()):
+		Sfx.play(&"ui_tap")
+		_rebuild_goals()
+		_layout()
+		goals_hint = (Tr.t("DONE") + "  " + Tr.t(str(r["text"]))) if r["done"] else (Tr.t(str(r["text"])) + ":  " + Tr.t("ANYWHERE, NO PLACE TO GO"))
+		_goals_title.text = goals_hint                                 # the panel's title line answers the tap (the HUD toast is under the map)
+		return
+	Sfx.play(&"ui_confirm")
+	if StringName(r["id"]) == &"now":
+		clear_waypoint()                                               # your own waypoint gives the route back to the mission
+	else:
+		set_waypoint(p)
+	set_goals_open(false)
+	fit_route()
+
+
+## The ordering ring of a not-yet-done step (amber) on its row's left edge; a done step gets a tick-like bar.
+func _draw_goal_row(b: Button, i: int) -> void:
+	if i >= goal_rows.size():
+		return
+	var r: Dictionary = goal_rows[i]
+	var c := Vector2(22.0, b.size.y * 0.5)
+	var rr := b.size.y * 0.16
+	var col: Color = KIND_COLOR.get(r["kind"], UiUtil.CYAN)
+	if r["done"]:
+		b.draw_line(c + Vector2(-rr, 0), c + Vector2(-rr * 0.2, rr * 0.8), Color(0.5, 1.0, 0.6), 3.0, true)
+		b.draw_line(c + Vector2(-rr * 0.2, rr * 0.8), c + Vector2(rr * 1.1, -rr), Color(0.5, 1.0, 0.6), 3.0, true)
+	else:
+		b.draw_arc(c, rr, 0.0, TAU, 20, col, 3.0, true)
+
+
+## The GOALS button pulses amber until the list has been opened once and while a first step is still open (the first-hour pointer).
+func goals_pulsing() -> bool:
+	var p := Game.progress as Progress
+	return p != null and not p.cine_seen.has(GoalsList.mark_id(&"goals")) and not GoalsList.next_step(self).is_empty()
+
+
+func _draw_goals_pulse() -> void:
+	if not goals_pulsing() or _goals_btn == null:
+		return
+	var a := 0.55 + 0.45 * sin(_anim * 6.0)
+	_goals_btn.draw_rect(Rect2(Vector2.ZERO, _goals_btn.size).grow(-2.0), Color(UiUtil.AMBER, 0.18 + 0.22 * a))      # an amber glow under the word
+	_goals_btn.draw_rect(Rect2(Vector2.ZERO, _goals_btn.size).grow(-2.0), Color(UiUtil.AMBER, a), false, 5.0)
+	_goals_btn.queue_redraw()
+
+
+## Twice a second while the map is closed: the steps that come from play are marked (GoalsList.watch); when a first step becomes done, the HUD says it and names the next one
+## ("GOAL DONE  ENTER A CAR AND DRIVE   NEXT  DROP 10 VAEL") so the first hour always shows one clear next thing to do.
+func _goal_tick() -> void:
+	if Game.state != &"play":
+		return
+	if _goal_prev < 0:
+		_goal_prev = GoalsList.done_count(self)              # the baseline BEFORE this tick's marks: a step done by play in the first tick is still announced
+	GoalsList.watch()
+	_goal_play_t += 0.5
+	if goal_announce and _goal_play_t >= GOALS_POINTER_S and goals_pulsing() and GoalsList.mark(&"pointer"):
+		goals_last_said = Tr.t(GOALS_POINTER)                       # once per profile: where the first steps live (the GOALS button keeps pulsing until it is opened)
+		Game.say(goals_last_said, 4.0)
+	var n := GoalsList.done_count(self)
+	if _goal_prev < 0:
+		_goal_prev = n
+		return
+	if n > _goal_prev:
+		var nx := GoalsList.next_step(self)
+		var line := Tr.t("GOAL DONE") + "  %d / %d" % [n, GoalsList.FIRST_STEPS.size()]
+		line += ("   " + Tr.t("NEXT") + "  " + Tr.t(str(nx["text"]))) if not nx.is_empty() else ("   " + Tr.t("FIRST STEPS COMPLETE"))
+		goals_last_said = line
+		if goal_announce:
+			Game.say(line, 3.5)
+	_goal_prev = n

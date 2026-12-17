@@ -1,0 +1,21 @@
+ok: [#1] the hero carries an active AnimationTree [old fails]
+ok: [#1] the clip library holds run, aim, recoil, hit_l, hit_r, vault (["run", "aim", "recoil", "hit_l", "hit_r", "vault"])
+ok: [#1] the graph blends a BlendSpace1D (rest..run), a Blend2 (aim) and three OneShots (recoil, hit, vault)
+ok: [#2] a finger holds FIRE
+ok: [#2] FIRE by finger plays the recoil clip on the shots (8 clips)
+ok: [#2] each shot throws the head 15.8 cm (>= 6 cm; W143 about 2 cm) [old fails]
+ok: [#2] ... backward, away from the gun (+z body frame 7.3 cm at the kick)
+ok: [#3] the hit plays the hit-react clip
+ok: [#3] the hit knocks the head 30.3 cm (>= 9 cm) [old fails]
+ok: [#3] ... away from the hit, to the hero's left (x -22.9 cm)
+ok: [#3] a 5 hp graze knocks the head 9.6 cm: seen, but under half the 30 hp hit (30.3 cm) [W144_HITSCALE_OLD=1 fails]
+ok: [#5] a finger holds FIRE (on the street FIRE is the aim: auto-aim, wave 119)
+ok: [#5] the aim clip blends in (1.00) and braces the stance on soft knees (0.06 m) [old fails]
+ok: [#4] at a run (9.9 m/s) the run clip carries 1.00 of the blend (>= 0.8) [old fails]
+ok: [#4] the chest leans 0.20 rad further into the run than standing (>= 0.15)
+ok: [#4] the arms pump with the stride (gait_arm 1.00 >= 0.8)
+ok: [#6] a finger presses JUMP
+ok: [#6] the hero vaults the 0.9 m wall
+ok: [#6] the vault clip plays [old fails]
+ok: [#6] the chest dives 0.64 rad over the wall (>= 0.3)
+RESULT: PASS

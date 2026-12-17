@@ -1,0 +1,27 @@
+ok: main.tscn boots as a phone
+ok: the goals list exists (scripts/ui/goals_list.gd) [old fails]
+ok: the map screen is there
+ok: G1 a NEW game: the GOALS button pulses (first-hour pointer) [old fails]
+ok: the minimap is on the play HUD
+ok: G2 a finger on the minimap opens the map
+ok: G2 the map has a GOALS button [old fails]
+ok: G2 a finger on GOALS opens the list
+ok: G1 the pulse stops once the list was opened
+ok: G2 the list: NOW first, then the jobs and the first steps (9 rows)
+ok: G2 the 8 FIRST STEPS are listed (8)
+ok: G2 the first row is labelled NOW on screen ('NOW:  QUANTUM CORES  0 / 6   NEAREST  151 M') [checker: the row had no label]
+ok: G3 at least 7 goal rows are on the phone screen at once (9)
+ok: G3 every goal row is finger size, on screen and overlaps nothing ([])
+ok: G4 VISIT A SHOP has a place on the map ((55.04981, 0.0, -10.7))
+ok: G4 a finger on VISIT A SHOP routes the GPS to the shop (waypoint (55.04981, 0.0, -10.7))
+ok: G4 the list closes on the route
+ok: G4 the route to the shop is drawn
+ok: G4 a finger on DROP 10 VAEL (no place) keeps the list and says it is done anywhere ('DROP 10 VAEL:  ANYWHERE, NO PLACE TO GO')
+ok: G5 a finger on NOW clears the own waypoint (route back to the mission) and closes the list
+ok: a finger on CLOSE closes the map
+ok: G6 a finger on ENTER seats the hero in the car
+ok: G6 ENTER A CAR AND DRIVE is done by play
+ok: G6 the goal line names the next step: 'GOAL DONE  1 / 8   NEXT  FINISH TRAINING: MOVE, LOOK, SHOOT'
+ok: G6 the line is sent to the HUD (["NEON FM · CHROME HORIZON", "RADIO · NEON FM", "GOAL DONE  1 / 8   NEXT  FINISH TRAINING: MOVE, LOOK, SHOOT"])
+ok: G6 the HUD toast shows the goal line (an important toast: never dropped behind the car's own lines) ('GOAL DONE  1 / 8   NEXT  FINISH TRAINING: MOVE, LOOK, SHOOT')
+RESULT: PASS

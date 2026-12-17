@@ -446,9 +446,29 @@ static func blast_layers(pos: Vector3, radius: float, vol: float, pitch := 1.0) 
 		else:
 			Sfx._later(row[0], pos, v, p, d)
 		layers_played += 1
+	var hg := huge_gain_db(radius)
+	if hg > -INF and press > -INF:
+		Sfx.play(&"boom", vol + hg + press, pitch * lerpf(0.78, 0.62, clampf((radius - HUGE_FROM_R) / 12.0, 0.0, 1.0)))     # w144: the BODY of a huge blast, flat and deep (its own family: the bm_ gap keeps the size voice)
+		huge_played += 1
 	if not rec.is_empty():
 		Sfx.combat_surge(clampf(radius / 20.0, 0.2, 1.0))            # the score answers a big blast
 	return rec.size()
+
+
+## w144 (score_w143 gap 2, tests/test_w144_audio_capture.gd): the buses were RECORDED and an aircraft bomb (r 18) peaked only 0.8 dB over a frag grenade (r 9): the size voices
+## are positional (their 3D voice tops out at max_db and rolls off by distance like a pistol) and the w143 shock wave is the same explosion_small thump a grenade gets. A blast of
+## HUGE_FROM_R or more now adds a flat, deep `boom` body that grows with the radius (HUGE_DB_MIN at HUGE_FROM_R up to HUGE_DB_MAX), scaled by the shock-wave distance law above,
+## so a huge blast measures several dB louder than a grenade and rolls on longer. -INF below HUGE_FROM_R (grenades, rockets, tank shells keep their sound).
+const HUGE_FROM_R := 15.0
+const HUGE_DB_MIN := 3.0
+const HUGE_DB_MAX := 5.0
+static var huge_played := 0                  ## flat huge-blast bodies started (tests)
+
+
+static func huge_gain_db(radius: float) -> float:
+	if radius < HUGE_FROM_R:
+		return -INF
+	return lerpf(HUGE_DB_MIN, HUGE_DB_MAX, clampf((radius - HUGE_FROM_R) / 9.0, 0.0, 1.0))
 
 
 ## A material hit by a bullet: wood, dirt, foliage, water, armour and shield have their own impact, the five of Sfx the rest; metal and stone (and glancing concrete) ricochet with their own whine.

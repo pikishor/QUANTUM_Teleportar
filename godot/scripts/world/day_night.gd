@@ -243,6 +243,7 @@ func apply() -> void:
 	var grey := fogc.get_luminance()
 	e.fog_light_color = fogc.lerp(Color(grey, grey, grey * 1.04), oc * 0.45)
 	e.fog_sky_affect = lerpf(0.2, 0.5, oc)
+	WorldMoodW143.apply(e, n, tw, oc, LowPlus.on() and tier == 0)     # w143 / w144: sun scatter, twilight mist, aerial depth (Environment values only, no draws)
 	e.ambient_light_energy = lerpf(_amb_night * 0.85, _amb_night, n)
 	e.set_meta(&"base_exposure", exposure_for(hour, Weather.current) * _exposure_base * float(g["exposure"]))
 	if not ArtDirection.old:

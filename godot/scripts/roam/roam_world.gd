@@ -88,6 +88,13 @@ func _exit_tree() -> void:
 		instance = null
 
 
+## w144-polish: the ring pool joins the tree only when its first ring is shown (RoamMarks.host): a pool that never showed one was an ORPHAN that nothing freed
+## (the 9 orphan nodes of every boot, and 6 meshes, 6 render instances and their materials leaked at exit). It goes with its owner.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		RoamMarks.free_orphan(marks)
+
+
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint() or not Game.is_playing():
 		return

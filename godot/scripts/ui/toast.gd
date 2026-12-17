@@ -13,7 +13,8 @@ const DEDUPE := 3.0                 ## the same text again within this many seco
 const NEVER_EXACT: Array[String] = ["QUANTUM TELEPORT", "ENTANGLE", "WAVEFUNCTION COLLAPSE", "COLLAPSE", "SUPERPOSITION", "PHASE SHIELD", "TIME SLIP", "ARC", "RADIO OFF"]
 const NEVER_PREFIX: Array[String] = ["RADIO", "ALLY FOLLOW", "ALLY HOLD", "ALLY ATTACK", "CONTRACT AVAILABLE", "GLOWING DOORS", "DEMO MODE", "ENTANGLED", "SUPERPOSITION ·", "TELEPORT MARKER"]
 const IMPORTANT: Array[String] = ["+", "CREDIT", "CORE", "COMPLETE", "FAILED", "OBJECTIVE", "SECTOR", "WANTED", "ACHIEVEMENT", "SHARD", "LEVEL", "DOWN", "CHECKPOINT",
-	"VAEL PATROL", "MISSION", "COMMANDEERED", "RESET", "WAVE", "BOSS", "RETRY", "TIME UP", "NEW BEST", "LOST SIGNAL", "RECOVERED", "TAKEN", "GETAWAY", "NEED"]
+	"VAEL PATROL", "MISSION", "COMMANDEERED", "RESET", "WAVE", "BOSS", "RETRY", "TIME UP", "NEW BEST", "LOST SIGNAL", "RECOVERED", "TAKEN", "GETAWAY", "NEED",
+	"GOAL DONE", "FIRST STEPS"]          # w144-polish: the first-hour goal line (MapScreen._goal_tick) is never dropped behind a passing toast
 
 var text := ""                      ## the toast on screen ("" none)
 var left := 0.0

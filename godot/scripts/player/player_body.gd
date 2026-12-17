@@ -156,6 +156,8 @@ var _burst: CPUParticles3D                    ## quantum motes on a hit and on d
 var _quality := 2
 var polish: HeroAnimPolish                ## the animation polish layer (hero_anim_tuning.gd holds its numbers)
 var clips: HeroClips                      ## the captured locomotion (Quaternius Universal Animation Library, retargeted): legs, pelvis and lower spine of the superhero (hero_clips.gd)
+var anim_tree: HeroAnimTree               ## w144: the AnimationTree of the hero's body language (run, aim, recoil, hit react, vault clips blended over the rig inputs; hero_anim_tree.gd)
+var _trav_seen := 0                       ## Traversal.count already answered with a vault clip
 var loco: Locomotion                      ## foot planting, pelvis, weight shifts, cloak springs (the model's gait; see locomotion.gd)
 var _last_pos := Vector3.ZERO
 var _have_last := false
@@ -374,6 +376,13 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 		rig.reload_tilt = (float(WeaponDefs.TILT.get(p.weapon.current, 1.0)) * (HeroAnimTuning.cls("reload_tilt_mul", p.weapon.current) if polish != null else 1.0)) if p.weapon != null else 1.0
 		rig.dead = e
 		rig.head_yaw = 0.0
+		if anim_tree != null and polish != null and not dying and adt > 0.0:     # w144: the blended clips add to what Locomotion / polish / cast wrote this frame
+			if p.traversal != null and p.traversal.count != _trav_seen:
+				_trav_seen = p.traversal.count
+				if p.traversal.last_kind == Traversal.Kind.VAULT:
+					anim_tree.fire(&"vault")
+			anim_tree.step(adt, speed, grounded and p.air_time <= 0.14, p.aiming or _since_fire < 0.8)     # on the street FIRE is the aim (auto-aim)
+			anim_tree.apply_to(rig)
 		rig.apply()
 		sync_muzzle()
 		if hero_mat != null:
@@ -779,6 +788,8 @@ func fire_flash(intensity := 1.0) -> void:
 	_recoil_pitch = minf(_recoil_pitch + 0.04, 0.16)
 	_kick = minf(_kick + 0.55, 1.0)
 	_since_fire = 0.0
+	if anim_tree != null:
+		anim_tree.fire(&"recoil")
 
 
 ## A hit reaction: the torso snaps back for a moment.
@@ -794,6 +805,8 @@ func flinch(strength := 1.0, from_pos := Vector3.ZERO) -> void:
 	_recoil_pitch = minf(_recoil_pitch + 0.1 * strength, 0.25)
 	_recoil_push = minf(_recoil_push + 0.06 * strength, 0.15)
 	_flinch = minf(_flinch + 0.55 * strength, 1.0)
+	if anim_tree != null:
+		anim_tree.fire(&"hit", clampf(_fdir.x * 2.0, -1.0, 1.0) if from_pos != Vector3.ZERO else 0.0, strength)
 	_fire_burst(global_position + Vector3(0.0, 1.3, 0.0), int(HeroPresentation.HIT_MOTES * clampf(strength, 0.4, 1.5)))
 
 
@@ -996,6 +1009,10 @@ func _adopt_model(model: Node3D) -> void:
 					polish.reset()
 		HeroPresentation.hand_mount(rig.skeleton, &"r")
 		HeroPresentation.hand_mount(rig.skeleton, &"l")
+		if hero_mat != null and anim_tree == null and not HeroAnimTree.old():
+			anim_tree = HeroAnimTree.new()
+			anim_tree.build()
+			add_child(anim_tree)
 
 
 func remove_child_safe(n: Node) -> void:
