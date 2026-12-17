@@ -56,6 +56,12 @@ func _init(w: RoamWorld = null) -> void:
 	rng.seed = 77077
 
 
+## w144-polish: an event pool that never showed a ring is not in the tree: it goes with its owner (it was an orphan leaked at exit, see RoamMarks.free_orphan).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		RoamMarks.free_orphan(_marks)
+
+
 func _ready() -> void:
 	_marks = RoamMarks.new(2)
 	_marks.host = self                                       # joins the tree on the first event ring (an idle pool still costs the phone draw calls)

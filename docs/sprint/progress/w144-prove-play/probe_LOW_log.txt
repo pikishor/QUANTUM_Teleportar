@@ -1,0 +1,15 @@
+w143 probe size: window (844, 390), root (844, 390)
+CRITIC places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+CRITIC amp tank: walked to it and a finger on ENTER seated the hero: true (vehicle Car_tank:<CharacterBody3D#1374540539572>)
+CRITIC audio in play: tank_shell  SFX bus peak -11.1 dB, energy 0.123
+CRITIC amp tank: aimed by finger to 2.4 deg, FIRE by finger 1 shell(s), 3 blast(s) (the shell ord_tank_he r 10.5, the latest adhoc), sedan hit true, set alight true, burning husk true, his own fires 3
+CRITIC audio in play: ult  SFX bus peak -11.2 dB, energy 0.172
+CRITIC amp ult: MORE and 'ULT' by finger cast true (ult_mega, quantum), the sedan 10 m away hit true, set alight true, burning husk true, his own fires 2
+CRITIC phase amp done in 78 s wall; mem static 587 MB, video 259 MB, textures 114 MB, buffers 52 MB, objects 15221, nodes 3800, orphans 9
+CRITIC job round 0: started by finger, finished (set-up), the result card opened true, its streak line ''
+CRITIC job round 1: started by finger, finished (set-up), the result card opened true, its streak line 'STREAK x2  NEXT JOB +20% PAY'
+CRITIC job round 2 (in play): the job runs true, its line '1/2  TAKE UP POSITION  77 M', the HUD streak line 'STREAK x2  THIS JOB +20% PAY' (after a walk: 'STREAK x2  THIS JOB +20% PAY')
+CRITIC phase job done in 64 s wall; mem static 589 MB, video 262 MB, textures 115 MB, buffers 54 MB, objects 14957, nodes 3649, orphans 9
+CRITIC all done in 142 s wall
+==== CRITIC136 SUMMARY LOW ====
+RESULT: PASS

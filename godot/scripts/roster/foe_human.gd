@@ -23,10 +23,26 @@ static var _protos := {}                 ## "look/weapon" -> {root, near, mid, f
 static var _pending: Array = []          ## [[key, "mid" | "far", look, variant, weapon], ...]
 static var _pump_frame := -1
 static var builds := 0                   ## full builds (tests: a second enemy of a look must not rebuild)
+static var pack_protos := true           ## w144-polish: each prototype is kept as a PackedScene (no node lives outside the tree); false = the old node cache (fail-first check)
 
 
 static func available() -> bool:
 	return HeroCharacter.available(&"male") and FoeKit.available()
+
+
+## w144-polish: the prototype body as a PackedScene. Kept as a node tree out of the scene tree it was an ORPHAN for the whole session (9 nodes per look: the 126 orphans of
+## the score probe's foes phase) and nothing ever freed it: at quit its skeleton and mesh instance outlived the renderer's material cache, so the engine logged "Parameter
+## material is null" (material_casts_shadows / is_animated / get_instance_shader_parameters / update_dependency) for each and leaked its render instances. A PackedScene holds
+## the same nodes' properties and shares the same meshes, skin and materials; every enemy is instantiated from it instead of duplicated, and no node is left over.
+static func _pack(root: Node) -> PackedScene:
+	if not pack_protos:
+		return null
+	for n in root.find_children("*", "", true, false):
+		n.owner = root
+	var ps := PackedScene.new()
+	if ps.pack(root) != OK:
+		return null
+	return ps
 
 
 ## Nodes held by the prototype cache: every prototype is a body tree that never enters the scene tree (the source of each duplicate), so Performance counts it as orphan nodes (9 per look, 3 variants
@@ -65,11 +81,14 @@ static func build(look: StringName, variant := 0, weapon: StringName = &"") -> D
 		var body0 := r["body"] as MeshInstance3D
 		var near_mesh: Mesh = body0.mesh
 		(r["root"] as Node).name = "FoeProto"
-		_protos[key] = {"root": r["root"], "near": near_mesh, "mid": null, "far": null, "info": r["info"]}
+		var ps := _pack(r["root"] as Node)
+		if ps != null:
+			(r["root"] as Node).free()                          # the packed scene holds it now (no orphan, nothing to leak at quit)
+		_protos[key] = {"root": r["root"] if ps == null else null, "scene": ps, "near": near_mesh, "mid": null, "far": null, "info": r["info"]}
 		_pending.append([key, "mid", look, variant, wid])
 		_pending.append([key, "far", look, variant, wid])
 	var pr: Dictionary = _protos[key]
-	var root := (pr["root"] as Node3D).duplicate() as Node3D
+	var root: Node3D = (pr["scene"] as PackedScene).instantiate() as Node3D if pr.get("scene") != null else (pr["root"] as Node3D).duplicate() as Node3D
 	root.name = "FoeModel"
 	var body := _find_body(root)
 	if body == null:

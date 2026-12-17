@@ -10,7 +10,13 @@ const NEAR_FADE := 20.0
 static var _beam_mats := {}
 
 var slots: Array[Dictionary] = []
-var host: Node                     ## when set, the pool joins the tree only when its first ring is shown (an idle pool of hidden meshes still cost the phone draw calls in the perf gate)
+static var lazy_slots := true      ## w144-polish: false = the old pool (every slot built in _init, out of the tree until the first ring), for the fail-first check
+var _count := 0
+var host: Node:                    ## when set, the pool joins the tree only when its first ring is shown (an idle pool of hidden meshes still cost the phone draw calls in the perf gate)
+	set(v):
+		host = v
+		if lazy_slots and v != null and get_parent() == null:
+			v.add_child(self)              # w144-polish: an EMPTY pool (no slot is built before its first ring) joins its host at once: no draw, and no orphan node
 var _t := 0.0
 
 
@@ -24,10 +30,31 @@ static func _beam_material(c: Color) -> Material:
 	return _beam_mats[key]
 
 
+## w144-polish: frees a pool that is still out of the tree (it never showed a ring, so `host` never adopted it). A pool in the tree is freed with the tree.
+static func free_orphan(m: Variant) -> bool:
+	if m == null or not is_instance_valid(m) or not (m is RoamMarks):        # untyped: the owner may hold a pool that is already gone
+		return false
+	var pool := m as RoamMarks
+	if pool.is_inside_tree() or pool.get_parent() != null:
+		return false
+	pool.free()
+	return true
+
+
 func _init(count := 10) -> void:
 	name = "RoamMarks"
 	top_level = true
-	for i in count:
+	_count = count
+	if not lazy_slots:
+		_ensure_slots()
+
+
+## w144-polish: the slots are built when the first ring is shown (with `host`, that is when the pool joins the tree). Built in _init, a pool that never showed a ring
+## (the world events' two slots in every boot) was 9 orphan nodes for the whole session and 6 meshes, 6 render instances and their materials leaked at exit.
+func _ensure_slots() -> void:
+	if slots.size() >= _count:
+		return
+	for i in range(slots.size(), _count):
 		slots.append(_build(i))
 
 
@@ -76,9 +103,10 @@ func _build(i: int) -> Dictionary:
 
 ## Show slot `i` at `pos` (ground): ring radius `radius`, colour, with or without the column; `pad` draws the lit-pad style (a bright disc with a ripple).
 func show_at(i: int, pos: Vector3, radius: float, color: Color, beam := true, pad := false, inner := 0.9) -> void:
-	if i < 0 or i >= slots.size():
+	if i < 0 or i >= _count:
 		return
-	if host != null and not is_inside_tree():
+	_ensure_slots()
+	if host != null and get_parent() == null:
 		host.add_child(self)
 	var s: Dictionary = slots[i]
 	var node: Node3D = s["node"]

@@ -50,6 +50,20 @@ const BREAK_EXPOSE := 4.0
 const WEAKEN_AFTER := 40.0              ## seconds without the boss losing health before its armour starts to give (found by the mission audit: a verb puzzle nobody solves must not lock the chapter)
 const WEAKEN_RAMP := 40.0               ## ... and this many seconds until the armour is only ARMOR_WEAK
 const ARMOR_WEAK := 0.6
+## w144 QUANTUM AMP CRACK (docs/design/quantum_amped.md, score_w143: the smelter, hound and skimmer lost only 4-6 % of their health to 12 s of carbine fire; "bigger damage needs bigger
+## foes", not walls). The armour still eats a first hit (ARMOR), but every armoured hit CRACKS it: the raw damage it soaks builds amp_crack 0..1 (full after AMP_CRACK_FRAC of the boss's
+## max health was soaked), and the armour lets lerp(ARMOR, AMP_CRACK_ARMOR) through. A cracked plate seals again when the hero stops (AMP_CRACK_DECAY per second after AMP_CRACK_HOLD s).
+## A single HEAVY amped round (a tank shell, a rocket, a quantum blast: AMP_PIERCE_HIT raw or more) punches through at AMP_PIERCE at once. The verb is still the answer: exposed hits land in
+## full (1.0 against AMP_CRACK_ARMOR at most), the phases, the invulnerable beats and the BULWARK's shield are untouched, and the hero's 40 hp per 2 s cap is not part of it.
+const AMP_CRACK_ARMOR := 0.7
+const AMP_CRACK_FRAC := 0.06
+const AMP_CRACK_HOLD := 3.0
+const AMP_CRACK_DECAY := 0.2
+const AMP_PIERCE_HIT := 400.0
+const AMP_PIERCE := 0.5
+var amp_crack := 0.0                    ## w144: 0 sealed .. 1 cracked open
+var amp_cracks := 0                     ## w144: times the plate cracked fully open (tests, the scorer log)
+var _crack_hold := 0.0
 
 var mode: StringName = &"hazard"
 var phase := 1
@@ -107,6 +121,8 @@ func _on_activate() -> void:
 	super._on_activate()
 	_stall_t = 0.0
 	_stall_hp = -1.0
+	amp_crack = 0.0                     # w144: a pooled boss comes back sealed
+	_crack_hold = 0.0
 	phase = 1
 	summoned.clear()
 	hazards.clear()
@@ -260,6 +276,26 @@ func _armor() -> float:
 	return lerpf(ARMOR, ARMOR_WEAK, clampf((_stall_t - WEAKEN_AFTER) / WEAKEN_RAMP, 0.0, 1.0))
 
 
+## w144: the share of an armoured hit of `raw` damage that lands: the old armour (ARMOR, weakening on a stall), opened by the amp crack, and a heavy amped round pierces.
+func amp_armor(raw: float) -> float:
+	var a := maxf(_armor(), lerpf(ARMOR, AMP_CRACK_ARMOR, amp_crack))
+	if raw >= AMP_PIERCE_HIT:
+		a = maxf(a, AMP_PIERCE)
+	return a
+
+
+func _crack(raw: float) -> void:
+	if max_hp <= 0.0 or raw <= 0.0:
+		return
+	var was := amp_crack
+	amp_crack = minf(1.0, amp_crack + raw / (max_hp * AMP_CRACK_FRAC))
+	_crack_hold = AMP_CRACK_HOLD
+	if was < 1.0 and amp_crack >= 1.0:
+		amp_cracks += 1
+		if is_inside_tree():
+			FX.burst(center(), Color(1.0, 0.75, 0.35), 14, 7.0, 0.5, 6.0, 1.4)          # the plate gives: a shower of sparks off the boss
+
+
 func break_left() -> float:
 	return _break_t
 
@@ -297,7 +333,9 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 				_break_shield()
 		return
 	if not exposed():
-		amount *= _armor()
+		var raw := amount
+		amount *= amp_armor(raw)
+		_crack(raw)
 	super.damage(amount, crit, mirrored)
 	if not dead:
 		_bar_t = BAR_SECONDS
@@ -425,6 +463,10 @@ func _fire_cycle(delta: float, d: float, rng: float) -> void:
 
 
 func _tick_boss(delta: float) -> void:
+	if _crack_hold > 0.0:
+		_crack_hold -= delta
+	elif amp_crack > 0.0:
+		amp_crack = maxf(0.0, amp_crack - AMP_CRACK_DECAY * delta)        # w144: the plate seals again once the hero stops
 	if _stall_hp < 0.0 or hp < _stall_hp - max_hp * 0.06:
 		_stall_hp = hp
 		_stall_t = 0.0

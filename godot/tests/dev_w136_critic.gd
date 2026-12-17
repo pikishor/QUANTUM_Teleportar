@@ -13,10 +13,17 @@ extends "res://tests/dev_w135_critic.gd"
 ## w143: the probe no longer forces 1200x540. Under an X screen smaller than that (xvfb -screen 0 844x390, as the wave 142 scorer ran it) the window stayed 844x390 while the
 ## viewport was forced to 1200x540: the HUD drew its buttons for one size and the fingers pressed for the other (score_w142 frames: FIRE, JUMP, SWING mid-screen), so ENTER missed
 ## (drive "not seated"), the minimap tap missed, FIRE and the view swipes landed on SWING / ZIP (em:brute, em:stalker barely hurt). Each frame and each phase now notes a size mismatch.
+## w144 (score_w143 gap 2, tests/w144_play_lib.gd):
+##   amp     the hero ENTERs a tank by finger, swipes onto a sedan up the avenue, FIRE by finger: his shell, his fire, the sedan he set alight (frames amp_tank_*); then on foot MORE and
+##           ULT by finger (the quantum MEGA BLAST): his fire and a burning car (frames amp_ult_*)
+##   job     three Mission Board jobs started by finger (PAUSE, MISSIONS, the card): the result card's STREAK line (frame job_card_1_streak) and the HUD's streak line while the third
+##           job is played (frames job_play_*)
 ##   C_FPS=7: cap the frame rate (headless, the timing of the xvfb runs)
 ##   C_Q=0|1 C_PHASES=walk,drive,fly,bank,slope,map,foes,veh,skiff,stairs C_SHOTS=<dir> C_FOES=... C_VEH=...
 
 const PHONE := Vector2i(844, 390)
+const Play := preload("res://tests/w144_play_lib.gd")
+var play                                              ## w144: the amp / job phases (tests/w144_play_lib.gd), its results in play.r
 var peak := Vector3.ZERO
 var river_i := -1
 var river_at := 0
@@ -55,7 +62,7 @@ func run(h: Node) -> void:
 	b = B.new()
 	b.L = L
 	_find_places()
-	var phases := (OS.get_environment("C_PHASES") if OS.get_environment("C_PHASES") != "" else "walk,drive,fly,bank,slope,map,foes,veh,skiff,stairs").split(",")
+	var phases := (OS.get_environment("C_PHASES") if OS.get_environment("C_PHASES") != "" else "walk,drive,fly,bank,slope,map,foes,veh,skiff,stairs,amp,job").split(",")
 	var t0 := Time.get_ticks_msec()
 	var g0 := Time.get_ticks_msec()
 	for ph in phases:
@@ -73,6 +80,8 @@ func run(h: Node) -> void:
 			"veh": await _veh()
 			"stairs": await _stairs()
 			"air": await _air()
+			"amp": await _amp()                        # w144: the hero's own tank shell and ULT set a car alight (tests/w144_play_lib.gd)
+			"job": await _job()                        # w144: three board jobs by finger, the streak on the card and on the HUD during play
 		note("phase %s done in %.0f s wall; mem static %.0f MB, video %.0f MB, textures %.0f MB, buffers %.0f MB, objects %d, nodes %d, orphans %d" % [ph, (Time.get_ticks_msec() - tp) / 1000.0,
 			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 			Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0,
@@ -386,3 +395,19 @@ func _skiff() -> void:
 	await L.press(&"interact")
 	await L.f(20)
 	vm._release(car)
+
+
+# ---------------------------------------------------------------------------------------------------------------------- w144: prove it in play
+
+func _amp() -> void:
+	_size_ok("amp")
+	if play == null:
+		play = Play.new(self)
+	await play.amp()
+
+
+func _job() -> void:
+	_size_ok("job")
+	if play == null:
+		play = Play.new(self)
+	await play.job()

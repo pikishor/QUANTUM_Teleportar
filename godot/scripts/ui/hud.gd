@@ -3486,6 +3486,10 @@ func _draw_priority(c: Control, vp: Vector2, s: float, font: Font, y: float) -> 
 			_rect(c, bar, Color(0.0, 0.03, 0.05, 0.7))
 			_rect(c, Rect2(bar.position, Vector2(bar.size.x * clampf(pf, 0.0, 1.0), bar.size.y)), Color(UiUtil.CYAN if camp else UiUtil.AMBER, 0.95))
 			end = maxf(end, bar.end.y)                         # (the SKIP plate above may hang lower than the thin bar)
+	var sl := streak_line()
+	if sl != "":                                           # w144: the streak rides under the job's own line DURING play (score_w143: the streak was only on the result card, never seen in a play frame)
+		var stp := _plate_text(c, font, vp.x * 0.5, end + 4.0 * s, sl, int(UiUtil.BAR_LABEL * s), Color(UiUtil.AMBER.lerp(Color.WHITE, 0.25), 1.0), s, Color(UiUtil.AMBER, 0.75), 150.0 * s)
+		end = stp.end.y
 	var boss: Dictionary = k.call(&"boss")
 	if boss.is_empty() and Game.missions is Missions and (Game.missions as Missions).arena != null:
 		boss = (Game.missions as Missions).arena.boss()           # the boss rush / arena boss bar
@@ -3505,6 +3509,17 @@ func _draw_priority(c: Control, vp: Vector2, s: float, font: Font, y: float) -> 
 			var hr := _plate_text(c, font, vp.x * 0.5, end, hint, int(UiUtil.BAR_LABEL * s), Color(UiUtil.CYAN if not now else UiUtil.AMBER, 1.0).lerp(Color.WHITE, 0.35), s, Color(UiUtil.AMBER if now else UiUtil.CYAN, 0.7), 150.0 * s)
 			end = hr.end.y
 	return end
+
+
+## w144: "STREAK x2  THIS JOB +20% PAY" while a Mission Board job runs on top of a streak of finished ones (MissionBoard.streak, the share streak_bonus() adds to THIS job's pay), "" otherwise.
+## Drawn under the job's line by _draw_priority, so the reward for keeping the run going is on screen while the hero plays it, not only on the result card afterwards.
+func streak_line() -> String:
+	if not (Game.missions is Missions):
+		return ""
+	var bd := (Game.missions as Missions).board
+	if bd == null or not (Game.missions as Missions).board_mode or not bd.is_running() or bd.streak < 1:
+		return ""
+	return "STREAK x%d  THIS JOB +%d%% PAY" % [bd.streak, int(round(bd.streak_bonus() * 100.0))]
 
 
 ## "1/3  CROSS THE FLOOR  131 M" -> "1/3  CROSS THE FLOOR": the trailing distance is dropped (a clock or a percentage in the line stays).

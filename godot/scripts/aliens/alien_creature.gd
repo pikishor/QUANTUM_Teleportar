@@ -94,6 +94,8 @@ func setup(sid: StringName, w: AlienWorld) -> bool:
 	id = sid
 	type = sid
 	world = w
+	amp_crack = 0.0                      # w144: a pooled boss comes back sealed
+	_crack_hold = 0.0
 	spec = AlienSpecies.data(sid)
 	if spec.is_empty():
 		return false
@@ -236,6 +238,44 @@ func set_exposed(v: bool) -> void:
 const WET_SHOT: Array[StringName] = [&"reef_lurker", &"kraken_arm"]
 
 
+## w144 QUANTUM AMP CRACK on a boss's shield (the deep kraken's mantle while its arms live, the hive warden's dome): docs/design/quantum_amped.md "bigger damage needs bigger foes", score_w143
+## (the kraken lost 28-49 % of its health to 12 s of carbine fire, a run of 17 % in the w144 boss test). The shield still stops a first hit to SHIELD_PASS, then every round it soaks cracks it:
+## amp_crack builds to 1 after AMP_SHIELD_FRAC of the boss's max health was soaked and lets lerp(SHIELD_PASS, AMP_SHIELD_OPEN) through; a heavy amped round (AMP_PIERCE_HIT raw) punches
+## AMP_PIERCE through at once; it seals again AMP_CRACK_DECAY per second once the hits stop for AMP_CRACK_HOLD s. The arms / relays stay the answer: with them down the body is open in full.
+## Ordinary (non-boss) foes keep the plain SHIELD_PASS.
+const SHIELD_PASS := 0.12
+const AMP_SHIELD_OPEN := 0.5
+const AMP_SHIELD_FRAC := 0.06
+const AMP_CRACK_HOLD := 3.0
+const AMP_CRACK_DECAY := 0.2
+const AMP_PIERCE_HIT := 400.0
+const AMP_PIERCE := 0.4
+var amp_crack := 0.0
+var amp_cracks := 0
+var _crack_hold := 0.0
+
+
+func shield_pass(raw: float) -> float:
+	if family != AlienSpecies.BOSS:
+		return SHIELD_PASS
+	var k := lerpf(SHIELD_PASS, AMP_SHIELD_OPEN, amp_crack)
+	if raw >= AMP_PIERCE_HIT:
+		k = maxf(k, AMP_PIERCE)
+	return k
+
+
+func _shield_crack(raw: float) -> void:
+	if family != AlienSpecies.BOSS or max_hp <= 0.0 or raw <= 0.0:
+		return
+	var was := amp_crack
+	amp_crack = minf(1.0, amp_crack + raw / (max_hp * AMP_SHIELD_FRAC))
+	_crack_hold = AMP_CRACK_HOLD
+	if was < 1.0 and amp_crack >= 1.0:
+		amp_cracks += 1
+		if world != null and world.fx != null:
+			world.fx.spark(center(), Color(1.0, 0.8, 0.4))
+
+
 func _hunted_under() -> bool:
 	if dead or not active or cls != AlienSpecies.WATER:
 		return false
@@ -275,7 +315,9 @@ func damage(amount: float, crit := false, _mirrored := false) -> void:
 			return
 		amount *= 0.6
 	if _shield > 0.0:
-		amount *= 0.12
+		var raw := amount
+		amount *= shield_pass(raw)
+		_shield_crack(raw)
 		Sfx.play_at(&"ricochet", center(), -6.0)
 		if world != null and world.fx != null:
 			world.fx.spark(center(), Color(0.4, 0.9, 1.0))
@@ -483,6 +525,10 @@ func tick(dt: float) -> void:
 		return
 	if not active:
 		return
+	if _crack_hold > 0.0:
+		_crack_hold -= dt
+	elif amp_crack > 0.0:
+		amp_crack = maxf(0.0, amp_crack - AMP_CRACK_DECAY * dt)          # w144: a boss shield seals again once the hits stop
 	st_t += dt
 	cool = maxf(0.0, cool - dt)
 	_pulse = maxf(0.0, _pulse - dt * 5.0)

@@ -98,6 +98,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	AlienSites.shutdown()                                         # w144-polish: no placement search may still run on a worker when the tree goes (quit)
 	if instance == self:
 		instance = null
 		if Sfx.boss_active and not bosses_engaged.is_empty():
