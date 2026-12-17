@@ -1,0 +1,28 @@
+ok: a smelter spawns
+ok: the smelter out of its rings is armoured
+ok: R1 a first armoured hit lands x0.1 (10.0)
+ok: R2 [old fails] 7 carbine-sized hits crack the plate open: 100 now lands 70 (sealed 10, cap 70)
+ok: R2 the crack is counted (1)
+ok: R2 the plate seals again once the shooting stops (crack 0.41)
+ok: R3 [old fails] a heavy amped round pierces a sealed plate (250 of 500)
+ok: R4 exposed by its verb it takes full damage (100), more than the most cracked plate (70)
+  w144 kraken shield: first 100 -> 12.0, after 6 hits the crack is 1 and 100 -> 50.0, a heavy round passes x0.50, 8 s later the crack is 0.00
+ok: R5 the kraken's shield still stops a first round (12.0 of 100)
+ok: R5 [old fails] sustained amped fire cracks the kraken's shield open (100 -> 50.0 after 6 hits)
+ok: R5 the kraken's shield seals again once the hits stop (0.00)
+ok: em:smelter spawns 16 m ahead
+  w144 boss em:smelter         hp 8448 -> 6263 of 8448: lost 26 % in 12.2 s, hurt in 49 of 61 passes, up to 16 m away  (plate cracked open 2 x)
+ok: [old fails] em:smelter takes amped damage by finger: em:smelter         hp 8448 -> 6263 of 8448: lost 26 % in 12.2 s, hurt in 49 of 61 passes, up to 16 m away  (plate cracked open 2 x) (want 15 %)
+ok: em:hound spawns 16 m ahead
+  w144 boss em:hound           hp 6336 -> 4505 of 6336: lost 29 % in 12.2 s, hurt in 36 of 61 passes, up to 16 m away  (plate cracked open 1 x)
+ok: [old fails] em:hound takes amped damage by finger: em:hound           hp 6336 -> 4505 of 6336: lost 29 % in 12.2 s, hurt in 36 of 61 passes, up to 16 m away  (plate cracked open 1 x) (want 15 %)
+ok: em:skimmer spawns 16 m ahead
+  w144 boss em:skimmer         hp 6688 -> 4748 of 6688: lost 29 % in 12.2 s, hurt in 35 of 61 passes, up to 15 m away  (plate cracked open 1 x)
+ok: [old fails] em:skimmer takes amped damage by finger: em:skimmer         hp 6688 -> 4748 of 6688: lost 29 % in 12.2 s, hurt in 35 of 61 passes, up to 15 m away  (plate cracked open 1 x) (want 15 %)
+ok: sea_leviathan spawns 16 m ahead
+  w144 boss sea_leviathan      hp 5760 -> 3442 of 5760: lost 40 % in 12.2 s, hurt in 16 of 61 passes, up to 18 m away
+ok: sea_leviathan takes amped damage by finger: sea_leviathan      hp 5760 -> 3442 of 5760: lost 40 % in 12.2 s, hurt in 16 of 61 passes, up to 18 m away (want 25 %)
+ok: deep_kraken spawns 16 m ahead
+  w144 boss deep_kraken        hp 5120 -> 2665 of 5120: lost 48 % in 12.2 s, hurt in 36 of 61 passes, up to 16 m away
+ok: deep_kraken takes amped damage by finger: deep_kraken        hp 5120 -> 2665 of 5120: lost 48 % in 12.2 s, hurt in 36 of 61 passes, up to 16 m away (want 25 %)
+RESULT: PASS
