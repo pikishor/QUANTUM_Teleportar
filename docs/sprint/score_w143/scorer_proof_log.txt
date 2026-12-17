@@ -1,0 +1,109 @@
+Godot Engine v4.6.1.stable.official.14d19694e - https://godotengine.org
+Vulkan 1.4.318 - Forward Mobile - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5731:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2721:(snd_pcm_open_noupdate) Unknown PCM default
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:90)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio/audio_server.cpp:247)
+
+ok: the phone scene boots
+ok: the window is the 844x390 phone ((844, 390))
+ok: vehicles, blast ops and blast fx are there
+  w143 proof LOW tank_shell: r 10.5 fireball true (26.3 m) flash true shake 0.65 own fire true fires@2s 6 spread +12 car burning true husk true flame tongues +0
+ok: tank_shell: a pooled fireball goes up (tank_shell: r 10.5 fireball true (26.3 m) flash true shake 0.65 own fire true fires@2s 6 spread +12 car burning true husk true flame tongues +0)
+ok: tank_shell: the screen flashes
+ok: tank_shell: the camera shakes (0.65)
+ok: tank_shell: the blast itself leaves a burning field where it went off [old fails for the quantum bomb]
+ok: tank_shell: a burning field is alive 2 s later (6) [old fails for the quantum bomb]
+ok: tank_shell: the fire spreads to the ground next to it (+12)
+ok: tank_shell: the sedan 5 m away burns (true): a flame tongue on it in the fire (+0) or blown up into a burning husk (true)
+  w143 proof LOW bomb: r 18.0 fireball true (26.3 m) flash true shake 0.65 own fire true fires@2s 6 spread +18 car burning true husk true flame tongues +0
+ok: bomb: a pooled fireball goes up (bomb: r 18.0 fireball true (26.3 m) flash true shake 0.65 own fire true fires@2s 6 spread +18 car burning true husk true flame tongues +0)
+ok: bomb: the screen flashes
+ok: bomb: the camera shakes (0.65)
+ok: bomb: the blast itself leaves a burning field where it went off [old fails for the quantum bomb]
+ok: bomb: a burning field is alive 2 s later (6) [old fails for the quantum bomb]
+ok: bomb: the fire spreads to the ground next to it (+18)
+ok: bomb: the sedan 5 m away burns (true): a flame tongue on it in the fire (+0) or blown up into a burning husk (true)
+  w143 proof LOW rocket: r 9.8 fireball true (26.3 m) flash true shake 0.67 own fire true fires@2s 6 spread +19 car burning true husk true flame tongues +0
+ok: rocket: a pooled fireball goes up (rocket: r 9.8 fireball true (26.3 m) flash true shake 0.67 own fire true fires@2s 6 spread +19 car burning true husk true flame tongues +0)
+ok: rocket: the screen flashes
+ok: rocket: the camera shakes (0.67)
+ok: rocket: the blast itself leaves a burning field where it went off [old fails for the quantum bomb]
+ok: rocket: a burning field is alive 2 s later (6) [old fails for the quantum bomb]
+ok: rocket: the fire spreads to the ground next to it (+19)
+ok: rocket: the sedan 5 m away burns (true): a flame tongue on it in the fire (+0) or blown up into a burning husk (true)
+  w143 proof LOW quantum_bomb: r 21.0 fireball true (26.3 m) flash true shake 0.67 own fire true fires@2s 6 spread +16 car burning true husk true flame tongues +0
+ok: quantum_bomb: a pooled fireball goes up (quantum_bomb: r 21.0 fireball true (26.3 m) flash true shake 0.67 own fire true fires@2s 6 spread +16 car burning true husk true flame tongues +0)
+ok: quantum_bomb: the screen flashes
+ok: quantum_bomb: the camera shakes (0.67)
+ok: quantum_bomb: the blast itself leaves a burning field where it went off [old fails for the quantum bomb]
+ok: quantum_bomb: a burning field is alive 2 s later (6) [old fails for the quantum bomb]
+ok: quantum_bomb: the fire spreads to the ground next to it (+16)
+ok: quantum_bomb: the sedan 5 m away burns (true): a flame tongue on it in the fire (+0) or blown up into a burning husk (true)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (servers/rendering/renderer_rd/storage_rd/material_storage.cpp:2404)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (servers/rendering/renderer_rd/storage_rd/material_storage.cpp:2391)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/renderer_rd/storage_rd/material_storage.cpp:2435)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (servers/rendering/renderer_rd/storage_rd/material_storage.cpp:2447)
+RESULT: PASS
+ERROR: 1 RID allocations of type 'P12GodotShape3D' were leaked at exit.
+ERROR: Pages in use exist at exit in PagedAllocator: N33RendererSceneRenderImplementation19RenderForwardMobile32GeometryInstanceSurfaceDataCacheE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:169)
+ERROR: Pages in use exist at exit in PagedAllocator: N33RendererSceneRenderImplementation19RenderForwardMobile29GeometryInstanceForwardMobileE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:169)
+ERROR: 7 shaders of type SceneForwardMobileShaderRD were never freed
+   at: ~ShaderRD (servers/rendering/renderer_rd/shader_rd.cpp:1056)
+ERROR: 6 RID allocations of type 'N10RendererRD11MeshStorage4MeshE' were leaked at exit.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+ERROR: 57 RID allocations of type 'N10RendererRD15MaterialStorage8MaterialE' were leaked at exit.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+     at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+ERROR: 7 RID allocations of type 'N10RendererRD15MaterialStorage6ShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N10RendererRD14TextureStorage7TextureE' were leaked at exit.
+ERROR: 6 RID allocations of type 'N17RendererSceneCull8InstanceE' were leaked at exit.
+WARNING: 57 RIDs of type "UniformBuffer" were leaked.
+     at: _free_rids (servers/rendering/rendering_device.cpp:7295)
+WARNING: 6 RIDs of type "IndexArray" were leaked.
+     at: _free_rids (servers/rendering/rendering_device.cpp:7295)
+WARNING: 6 RIDs of type "IndexBuffer" were leaked.
+     at: _free_rids (servers/rendering/rendering_device.cpp:7295)
+WARNING: 12 RIDs of type "VertexBuffer" were leaked.
+     at: _free_rids (servers/rendering/rendering_device.cpp:7295)
+WARNING: 4 RIDs of type "Texture" were leaked.
+     at: finalize (servers/rendering/rendering_device.cpp:7505)
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2641)
+ERROR: 20 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:810)
+ERROR: Pages in use exist at exit in PagedAllocator: N7Variant5Pools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:169)
