@@ -91,11 +91,10 @@ static func _by_chance(p: StringName, origin: Vector3) -> bool:
 	return false
 
 
-## True for a world or air card whose site is more than AT_SITE metres away: the hero is in its (wide) offer range, not at the place itself.
+## True for a world card whose site is more than AT_SITE metres away: the hero is in its (wide) offer range, not at the place itself. An air card is never given up here: the hero
+## within AirMissions.NEAR of the airport is promised one in turn (tests/test_air_w126_b.gd: with the firestorm waiting for its first job it took the escort card off the board of a
+## hero 400 m from the strip, ten boards in a row); an air card from farther away is already a roll of the dice (_by_chance).
 static func _away_from_site(p: StringName, origin: Vector3) -> bool:
-	if AirMissions.DEFS.has(p):
-		var ap := WorldSites.airport()
-		return not bool(ap["real"]) or AirMissions._h(origin, ap["strip"]) > AT_SITE
 	if WorldMissions.DEFS.has(p):
 		return WorldMissions._h(origin, WorldMissions.site_of(p, origin)) > AT_SITE
 	return false
