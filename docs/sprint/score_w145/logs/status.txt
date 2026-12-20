@@ -3,3 +3,5 @@ city_med done
 hud exit 0
 mission exit 0
 hour exit 0
+wide done
+ALLDONE

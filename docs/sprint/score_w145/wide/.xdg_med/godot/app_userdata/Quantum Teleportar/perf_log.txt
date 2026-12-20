@@ -1,2 +1,0 @@
-[14:28:20] SESSION START 2026-12-20T14:28:20 | GenericDevice | llvmpipe (LLVM 20.1.2, 256 bits) mobile | tier MED
-[14:28:20] STARTUP CHECK device=GenericDevice os=Linux 24.04 gpu=llvmpipe (LLVM 20.1.2, 256 bits) vendor=Unknown renderer=mobile/vulkan touch=true window=(1558, 720) first_launch=true recommended=LOW current=MED
