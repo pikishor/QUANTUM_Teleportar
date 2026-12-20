@@ -1,0 +1,3 @@
+city_low done
+city_med done
+hud exit 0
