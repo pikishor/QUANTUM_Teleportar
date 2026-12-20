@@ -184,6 +184,11 @@ func _exit_tree() -> void:
 		Game.player = null
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and snake != null:        # w145: breaks the snake kit's reference loop (SnakeTraversal.dispose) so it is freed with the hero
+		snake.dispose()
+
+
 func _ensure_children() -> void:
 	if get_node_or_null("Collision") == null:
 		var cs := CollisionShape3D.new()

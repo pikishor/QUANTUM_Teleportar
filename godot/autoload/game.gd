@@ -87,6 +87,7 @@ const ACTION_KEYS := {
 
 func _ready() -> void:
 	_setup_input_map()
+	MatKeep.install(get_tree())                             # w145: no "Parameter material is null" when a freshly dressed mesh node is freed (scripts/common/mat_keep.gd)
 	# Global shader parameters every material may read (declare in a shader as: global uniform float wetness;).
 	# wetness 0..1 = how wet/reflective surfaces look; rain 0..1 = rain intensity. The Atmosphere module drives them.
 	RenderingServer.global_shader_parameter_add(&"wetness", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.8)
@@ -290,3 +291,7 @@ func blast_cover(from: Vector3, to: Vector3) -> float:
 	q.collision_mask = L_WORLD
 	q.collide_with_areas = false
 	return BLAST_COVER if not vp.world_3d.direct_space_state.intersect_ray(q).is_empty() else 1.0
+
+
+func _exit_tree() -> void:
+	MatKeep.clear()                                          # w145: the keeper holds no material past the quit

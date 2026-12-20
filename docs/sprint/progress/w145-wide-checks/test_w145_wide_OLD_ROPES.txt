@@ -1,0 +1,26 @@
+ok: W1 [old fails] the grab poll with no hero yet answers {} and logs nothing ({  }, 0 errors: )
+ok: main.tscn boots as a phone
+ok: the map screen and the minimap are there
+ok: a finger on the minimap opens the map
+ok: W2 the map shows its 8 column buttons and its legend chips (16 controls, 8 chips)
+ok: W2 [old fails] every chip and column button is at least 44 real px tall (lowest 44 px; under: [])
+ok: W2 [old fails] the open map passes the touch audit's geometry: finger size, on screen, no overlap ([])
+ok: W3 a finger on GOALS (the lowest column button) opens the list
+ok: W5 the first screen is the wave 144 list: NOW first and the 8 FIRST STEPS on it (8 of 8, 12 rows on screen)
+ok: W4 [old fails] the list is longer than a phone screen: 15 rows, 6 of them PLACES
+ok: W4 the last row (NEAREST SITE) is below the panel at first
+ok: W4 the open list passes the touch audit's geometry ([])
+ok: W4 [old fails] a finger dragged up the panel scrolls the list to its last row (scroll 2 rows, last row on screen true)
+ok: W4 the drag's release pressed no row (list open true, waypoint (inf, inf, inf))
+ok: W4 the first row has scrolled off the top
+ok: W4 the scrolled list passes the touch audit's geometry ([])
+ok: W4 a finger dragged down scrolls back (0 rows, then 2 again)
+ok: W4 [old fails] a finger on the last row (NEAREST SITE) routes the GPS to it and closes the list (waypoint (-1040.0, 0.0, -510.0), place (-1470.0, 35.89939, -510.0))
+ok: W3 a finger on CLOSE closes the map
+ok: W6 a sedan is a Cars v2 vehicle
+ok: W6 the CarV2 still finds its VehicleVisual
+ok: W8 the hero flies with his two snake wings out (true, 2 wings)
+ok: W6 [old fails] the freed game lets go of the car's VehicleVisual (true), CarV2 (true) and paint material (true)
+FAIL: W7 [old fails] the hero's snake kit is freed with him (traversal false, swing false, static instance true)
+FAIL: W8 [old fails] a hero deleted in flight leaves no snake kit behind (traversal freed false, flight freed false)
+RESULT: FAIL (2 of 25 checks)

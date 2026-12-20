@@ -191,6 +191,7 @@ var _sneak_foes: Array[Drone] = []     ## sneak: the guards
 var ws: WorldSteps                     ## the step kinds of the big world: reach with a vehicle, gates, pursuit (scripts/missions/world_steps.gd)
 var air: AirSteps                      ## w126-air: the air missions' step kind air_task (scripts/missions/air_steps.gd)
 var tank: TankSteps                    ## w127-arms: the tank missions' step kind tank_task (scripts/missions/tank_steps.gd)
+var fire: FirestormSteps               ## w145-missions: the FIRESTORM job: smash with `burn` (fuel trucks), reach with `detonate` (scripts/missions/firestorm_steps.gd)
 
 
 func _ready() -> void:
@@ -199,6 +200,7 @@ func _ready() -> void:
 	ws = WorldSteps.new(self)
 	air = AirSteps.new(self)
 	tank = TankSteps.new(self)
+	fire = FirestormSteps.new(self)
 	enabled = not Game.autostart
 	for i in 5:
 		_markers.append({pos = Vector3.ZERO, color = Color.WHITE, kind = &"", radius = 0.0})
@@ -1516,6 +1518,8 @@ func _begin_survive() -> bool:
 
 ## demolition (Mission Board): break `n` props; any prop in the street counts, the waypoint is the nearest one still standing.
 func _begin_smash() -> bool:
+	if bool(step.get("burn", false)):                       # w145-missions: FIRESTORM: fuel trucks to set alight instead of street props
+		return fire.begin()
 	var b := Breakables.current
 	_smash_base = b.break_total if b != null else 0
 	_smash_pos = _nearest_prop(pos)
@@ -1542,6 +1546,9 @@ func _nearest_prop(from: Vector3) -> Vector3:
 
 
 func _tick_smash(delta: float, p: Vector3) -> void:
+	if bool(step.get("burn", false)):
+		fire.tick(delta, p)
+		return
 	var b := Breakables.current
 	var got := (b.break_total - _smash_base) if b != null else 0
 	progress = clampf(float(got) / float(step["n"]), 0.0, 1.0)
@@ -1590,6 +1597,8 @@ func _begin_sneak() -> bool:
 func _tick_sneak(_delta: float, p: Vector3) -> void:
 	var start_d := maxf(_hdist(_origin, pos), 1.0)
 	progress = clampf(1.0 - _hdist(p, pos) / start_d, 0.0, 1.0) if p.is_finite() else progress
+	if bool(step.get("detonate", false)):                  # w145-missions: FIRESTORM's GET CLEAR: the dump blows once the hero is far enough
+		fire.tick_clear(p)
 	if Game.heat < 0.5:
 		Game.heat = 0.0                                      # a small ambient bump (a bumped car, a stray shot far away) must not make every guard aware at 80 m: the guards' own eyes decide
 	for d: Drone in _sneak_foes:
@@ -1643,6 +1652,8 @@ func _in_ring(p: Vector3, center: Vector3, radius: float) -> bool:
 func _tick_reach(p: Vector3) -> void:
 	var start_d := maxf(_hdist(_origin, pos), 1.0)
 	progress = clampf(1.0 - _hdist(p, pos) / start_d, 0.0, 1.0) if p.is_finite() else progress
+	if bool(step.get("detonate", false)):                  # w145-missions: FIRESTORM's GET CLEAR: the dump blows once the hero is far enough
+		fire.tick_clear(p)
 	if bool(step.get("car", false)):
 		_chase_t += get_physics_process_delta_time()
 	if str(step.get("veh", "")) != "":
@@ -1969,6 +1980,8 @@ func _cleanup(release_foes: bool) -> void:
 		air.clean()
 	if tank != null:
 		tank.clean()
+	if fire != null:
+		fire.clean()
 	if car != null and is_instance_valid(car):
 		car.remove_meta(&"hold")
 		if car.exploded.is_connected(_on_car_exploded):

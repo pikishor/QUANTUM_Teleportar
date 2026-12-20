@@ -141,6 +141,36 @@ func _init() -> void:
 	instance = self
 
 
+## w145 (score_w144: leaks at quit): swing, zip, climb and flight each hold this object and this object holds them, so the five (with their ray queries and the anchor
+## search's sphere shape) were never freed: one set per hero, for good, and a "GodotShape3D leaked at exit" line at every quit. The hero calls this when he is deleted.
+static var dispose_ropes := true            ## false = the ropes keep the kit (tests/test_w145_wide.gd W8 fails on it)
+static var dispose_on_free := true          ## false = the old behaviour (tests/test_w145_wide.gd fails on it)
+
+func dispose() -> void:
+	if not dispose_on_free:
+		return
+	for part: Variant in [swing, zip, climb, flight]:
+		if part != null:
+			part.set(&"st", null)
+	# w145 (the FLY probe's quit: "1 GodotShape3D leaked", 9 resources in use): a rope that is out when the hero goes holds this object too (its origin is a lambda of
+	# back_callable / hand_callable, which captures self), and flight.wings / swing.tendril / zip.tendril / _whiff_tendril hold the rope: a second loop, closed only while he
+	# flies, swings or zips. A hero deleted in the air (quit, NEW GAME, a test's shutdown) left the whole kit behind. The kit lets go of its ropes and its parts here.
+	if dispose_ropes:
+		if flight != null:
+			flight.wings.clear()
+		if swing != null:
+			swing.tendril = null
+		if zip != null:
+			zip.tendril = null
+		_whiff_tendril = null
+		swing = null
+		zip = null
+		climb = null
+		flight = null
+	if instance == self:
+		instance = null
+
+
 func bind(player: Player) -> void:
 	p = player
 	energy = SnakePower.max_energy()

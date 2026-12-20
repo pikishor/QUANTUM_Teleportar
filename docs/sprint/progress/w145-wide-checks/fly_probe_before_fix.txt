@@ -1,0 +1,25 @@
+CRITIC places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+CRITIC air fly_city_h90_150: climbed to 150 m in 14 s
+CRITIC air fly_city_h90_400: climbed to 401 m in 23 s
+CRITIC fly city 9.0 h done: mem static 584 MB, video 258 MB, nodes 3643
+CRITIC air fly_mount_h90_150: climbed to 150 m in 14 s
+CRITIC air fly_mount_h90_400: climbed to 400 m in 23 s
+CRITIC fly mount 9.0 h done: mem static 595 MB, video 267 MB, nodes 4074
+CRITIC air fly_river_h90_150: climbed to 151 m in 13 s
+CRITIC air fly_river_h90_400: climbed to 401 m in 23 s
+CRITIC fly river 9.0 h done: mem static 601 MB, video 280 MB, nodes 4399
+CRITIC air fly_city_h183_150: climbed to 150 m in 14 s
+CRITIC air fly_city_h183_400: climbed to 401 m in 23 s
+CRITIC fly city 18.3 h done: mem static 595 MB, video 289 MB, nodes 4363
+CRITIC air fly_mount_h183_150: climbed to 150 m in 14 s
+CRITIC air fly_mount_h183_400: climbed to 400 m in 23 s
+CRITIC fly mount 18.3 h done: mem static 599 MB, video 287 MB, nodes 4422
+CRITIC air fly_river_h183_150: climbed to 151 m in 13 s
+CRITIC air fly_river_h183_400: climbed to 401 m in 23 s
+CRITIC fly river 18.3 h done: mem static 602 MB, video 289 MB, nodes 4496
+CRITIC phase fly done in 520 s wall; mem static 602 MB, video 289 MB, textures 128 MB, buffers 68 MB, objects 16319, nodes 4496, orphans 0
+CRITIC all done in 520 s wall
+RESULT: PASS
+ERROR: 1 RID allocations of type 'P12GodotShape3D' were leaked at exit.
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+ERROR: 9 resources still in use at exit (run with --verbose for details).

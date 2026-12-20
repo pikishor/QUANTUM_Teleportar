@@ -295,7 +295,7 @@ func _count_fixed() -> void:
 
 ## True for a vehicle that stands outside the cap (_count_fixed counts it in _fixed_n).
 static func outside_cap(v: Vehicle) -> bool:
-	return (v.has_meta(&"hold") and (v.has_meta(&"fixed") or v.has_meta(&"called"))) or v.has_meta(&"air_puppet") or v.has_meta(&"air_target") or v.has_meta(&"enemy_tank") or v.has_meta(&"tank_puppet") or v.has_meta(&"tank_target")       # w127-arms: enemy tank crews, convoy trucks, artillery targets       # w126-air: the bandits, the airliner and the bomb targets of an air mission stand outside the cap too
+	return (v.has_meta(&"hold") and (v.has_meta(&"fixed") or v.has_meta(&"called"))) or v.has_meta(&"air_puppet") or v.has_meta(&"air_target") or v.has_meta(&"enemy_tank") or v.has_meta(&"tank_puppet") or v.has_meta(&"tank_target") or v.has_meta(&"fuel_truck")       # w145-missions: the FIRESTORM job's fuel trucks (FirestormSteps)       # w127-arms: enemy tank crews, convoy trucks, artillery targets       # w126-air: the bandits, the airliner and the bomb targets of an air mission stand outside the cap too
 
 
 ## w130-ci-apk: _release_farthest skips the vehicles outside the cap and the held ones (a mission's ride or target, never streamed away; W130CI_OLD=1: it took them too). Freeing one of those frees no slot (the cap shrinks with

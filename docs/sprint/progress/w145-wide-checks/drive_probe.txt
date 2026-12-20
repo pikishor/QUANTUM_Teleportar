@@ -1,0 +1,5 @@
+CRITIC places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+CRITIC drive sedan: GAS true, 40 s, moved 705 m (straight), top 22 m/s, now at (5.0, 0.0, -411.0)
+CRITIC phase drive done in 91 s wall; mem static 589 MB, video 264 MB, textures 110 MB, buffers 61 MB, objects 15846, nodes 4190, orphans 0
+CRITIC all done in 91 s wall
+RESULT: PASS

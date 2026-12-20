@@ -439,7 +439,8 @@ static func blast_layers(pos: Vector3, radius: float, vol: float, pitch := 1.0) 
 		var v := vol + float(row[1])
 		var p := pitch * float(row[2])
 		if d <= 0.0 and row[0] == &"explosion_small" and press > -INF:
-			Sfx.play(row[0], v + press, p)                                  # the shock wave of an amped blast: felt across the street, not rolled off like a pistol
+			if not _blast_body(row[0], v + press, p):
+				Sfx.play(row[0], v + press, p)                                  # the shock wave of an amped blast: felt across the street, not rolled off like a pistol
 			pressure_played += 1
 		elif d <= 0.0:
 			Sfx.play_at(row[0], pos, v, p)
@@ -448,11 +449,69 @@ static func blast_layers(pos: Vector3, radius: float, vol: float, pitch := 1.0) 
 		layers_played += 1
 	var hg := huge_gain_db(radius)
 	if hg > -INF and press > -INF:
-		Sfx.play(&"boom", vol + hg + press, pitch * lerpf(0.78, 0.62, clampf((radius - HUGE_FROM_R) / 12.0, 0.0, 1.0)))     # w144: the BODY of a huge blast, flat and deep (its own family: the bm_ gap keeps the size voice)
+		var hp := pitch * lerpf(0.78, 0.62, clampf((radius - HUGE_FROM_R) / 12.0, 0.0, 1.0))
+		if not _blast_body(&"boom", vol + hg + press, hp):
+			Sfx.play(&"boom", vol + hg + press, hp)     # w144: the BODY of a huge blast, flat and deep (its own family: the bm_ gap keeps the size voice)
 		huge_played += 1
 	if not rec.is_empty():
 		Sfx.combat_surge(clampf(radius / 20.0, 0.2, 1.0))            # the score answers a big blast
 	return rec.size()
+
+
+## w145 (score_w144 gap 3, tests/test_w145_audio_mix.gd): the whole mix was RECORDED off the Master bus and the hero's own carbine measured LOUDER than a tank shell followed
+## by the quantum air bomb 18 m away (sample peak -4.5 dBFS against -5.6, SFX bus peak -7.4 dB against -10.5): the flat shock wave and the huge body of a blast went through the
+## SFX bus compressor (threshold -12 dB, ratio 2.5), which holds exactly the loudest thing in the game. They now play on their own BLAST bus (straight to Master, where the
+## limiter still stops clipping), BLAST_BODY_DB hotter. The bus follows the SFX volume slider and its ducks. Sfx.mix_w145 = false: the wave 144 path.
+const BLAST_BUS := &"Blast"
+const BLAST_BODY_DB := 2.0
+const BLAST_BODY_GAP := 0.07                 ## seconds between two bodies (a cluster of blasts is one wave, not a stack)
+static var _blast_players: Array[AudioStreamPlayer] = []
+static var _blast_next := 0
+static var _blast_last := -10.0
+static var blast_bodies := 0                 ## bodies started on the BLAST bus (tests)
+
+
+static func _blast_body(nm: StringName, vol: float, pitch: float) -> bool:
+	if not Sfx.mix_w145:
+		return false
+	if Sfx.muted:
+		return true
+	var streams := Sfx.variants_of(nm)
+	if streams.is_empty():
+		return false
+	var bi := AudioServer.get_bus_index(BLAST_BUS)
+	if bi < 0:
+		AudioServer.add_bus()
+		bi = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bi, BLAST_BUS)
+		AudioServer.set_bus_send(bi, &"Master")
+	if _blast_players.is_empty() or not is_instance_valid(_blast_players[0]):
+		_blast_players.clear()
+		var holder := Node.new()
+		holder.name = "BlastBodies"
+		holder.process_mode = Node.PROCESS_MODE_ALWAYS
+		Sfx.add_child(holder)
+		for i in 4:
+			var pl := AudioStreamPlayer.new()
+			pl.bus = BLAST_BUS
+			holder.add_child(pl)
+			_blast_players.append(pl)
+	var now := Time.get_ticks_msec() * 0.001
+	if nm != &"boom" and now - _blast_last < BLAST_BODY_GAP:
+		return true
+	_blast_last = now
+	AudioServer.set_bus_volume_db(bi, maxf(Sfx.effective_bus_db(&"SFX"), -80.0))          # the SFX slider (and the radio's duck of the effects) reaches the bodies too
+	var p := _blast_players[_blast_next % _blast_players.size()]
+	_blast_next += 1
+	p.stream = streams[randi() % streams.size()]
+	p.volume_db = clampf(vol + BLAST_BODY_DB, -40.0, 6.0)
+	p.pitch_scale = pitch * randf_range(0.97, 1.03)
+	p.play()
+	blast_bodies += 1
+	Sfx.last_played = nm                                                                  # what Sfx.play would have noted (tests and the ducks read it)
+	Sfx._started[nm] = int(Sfx._started.get(nm, 0)) + 1
+	Sfx._after_play(nm)
+	return true
 
 
 ## w144 (score_w143 gap 2, tests/test_w144_audio_capture.gd): the buses were RECORDED and an aircraft bomb (r 18) peaked only 0.8 dB over a frag grenade (r 9): the size voices

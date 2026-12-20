@@ -209,4 +209,14 @@ const S := {
 	"CHART A QUARTER OF THE CITY": "शहर का एक चौथाई नक्शा बनाएँ",
 	"OWN A SAFEHOUSE": "एक सेफहाउस लें",
 	"TAP THE MINIMAP, THEN GOALS: YOUR FIRST STEPS": "मिनीमैप पर टैप करें, फिर लक्ष्य: आपके पहले कदम",
+	# w145: the GOALS list's PLACE rows and its scroll hint
+	"NEAREST GARAGE": "सबसे पास का गैराज",
+	"NEAREST WEAPON SHOP": "सबसे पास की हथियार दुकान",
+	"NEAREST SHOP": "सबसे पास की दुकान",
+	"NEAREST TANK OR AIRCRAFT": "सबसे पास का टैंक या विमान",
+	"NEAREST SAFEHOUSE": "सबसे पास का सेफहाउस",
+	"NEAREST INTERIOR": "सबसे पास की इमारत",
+	"NEAREST SITE": "सबसे पास की जगह",
+	"DRAG UP: MORE": "ऊपर खींचें: और",
+	"DRAG DOWN: BACK": "नीचे खींचें: वापस",
 }

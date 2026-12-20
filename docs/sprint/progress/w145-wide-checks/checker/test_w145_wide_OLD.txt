@@ -1,0 +1,34 @@
+Godot Engine v4.6.1.stable.official.14d19694e - https://godotengine.org
+ok: W1 [old fails] the grab poll with no hero yet answers {} and logs nothing ({  }, 0 errors: )
+ok: main.tscn boots as a phone
+ok: the map screen and the minimap are there
+ok: a finger on the minimap opens the map
+ok: W2 the map shows its 8 column buttons and its legend chips (16 controls, 8 chips)
+FAIL: W2 [old fails] every chip and column button is at least 44 real px tall (lowest 35 px; under: ["F_armour 35 px", "F_interior 35 px", "F_job 35 px", "F_shop 35 px", "F_garage 35 px", "F_weapon 35 px", "F_items 35 px", "F_site 35 px", "Zoom 35 px", "RouteMode 35 px", "Locate 35 px", "Goal 35 px", "Clear 35 px", "Close 35 px", "Missions 35 px", "Goals 35 px"])
+FAIL: W2 [old fails] the open map passes the touch audit's geometry: finger size, on screen, no overlap (["map: F_armour \'TANKS + AIR  37\' is 124 x 35 px (under 44)", "map: F_interior \'INTERIORS\' is 115 x 35 px (under 44)", "map: F_job \'JOBS\' is 115 x 35 px (under 44)", "map: F_shop \'SHOPS\' is 115 x 35 px (under 44)", "map: F_garage \'GARAGE\' is 115 x 35 px (under 44)", "map: F_weapon \'WEAPONS\' is 115 x 35 px (under 44)", "map: F_items \'ITEMS\' is 115 x 35 px (under 44)", "map: F_site \'SITES  17\' is 115 x 35 px (under 44)", "map: Zoom \'ZOOM 3X\' is 89 x 35 px (under 44)", "map: RouteMode \'GPS AUTO\' is 89 x 35 px (under 44)", "map: Locate \'YOU\' is 89 x 35 px (under 44)", "map: Goal \'GOAL\' is 89 x 35 px (under 44)", "map: Clear \'CLEAR\' is 89 x 35 px (under 44)", "map: Close \'CLOSE\' is 89 x 35 px (under 44)", "map: Missions \'MISSIONS\' is 89 x 35 px (under 44)", "map: Goals \'GOALS\' is 89 x 35 px (under 44)"])
+ok: W3 a finger on GOALS (the lowest column button) opens the list
+ok: W5 the first screen is the wave 144 list: NOW first and the 8 FIRST STEPS on it (8 of 8, 9 rows on screen)
+FAIL: W4 [old fails] the list is longer than a phone screen: 9 rows, 0 of them PLACES
+FAIL: W4 the last row (OWN A SAFEHOUSE) is below the panel at first
+FAIL: W4 the open list passes the touch audit's geometry (["goals: Zoom \'ZOOM 3X\' is 89 x 35 px (under 44)", "goals: RouteMode \'GPS AUTO\' is 89 x 35 px (under 44)", "goals: Locate \'YOU\' is 89 x 35 px (under 44)", "goals: Goal \'GOAL\' is 89 x 35 px (under 44)", "goals: Clear \'CLEAR\' is 89 x 35 px (under 44)", "goals: Close \'CLOSE\' is 89 x 35 px (under 44)", "goals: Missions \'MISSIONS\' is 89 x 35 px (under 44)", "goals: Goals \'BACK\' is 89 x 35 px (under 44)"])
+FAIL: W4 [old fails] a finger dragged up the panel scrolls the list to its last row (scroll 0 rows, last row on screen true)
+ok: W4 the drag's release pressed no row (list open true, waypoint (inf, inf, inf))
+FAIL: W4 the first row has scrolled off the top
+FAIL: W4 the scrolled list passes the touch audit's geometry (["goals_scrolled: Zoom \'ZOOM 3X\' is 89 x 35 px (under 44)", "goals_scrolled: RouteMode \'GPS AUTO\' is 89 x 35 px (under 44)", "goals_scrolled: Locate \'YOU\' is 89 x 35 px (under 44)", "goals_scrolled: Goal \'GOAL\' is 89 x 35 px (under 44)", "goals_scrolled: Clear \'CLEAR\' is 89 x 35 px (under 44)", "goals_scrolled: Close \'CLOSE\' is 89 x 35 px (under 44)", "goals_scrolled: Missions \'MISSIONS\' is 89 x 35 px (under 44)", "goals_scrolled: Goals \'BACK\' is 89 x 35 px (under 44)"])
+ok: W4 a finger dragged down scrolls back (0 rows, then 0 again)
+ok: W4 [old fails] a finger on the last row (OWN A SAFEHOUSE) routes the GPS to it and closes the list (waypoint (80.0, 0.0, 80.0), place (80.0, 0.0, 80.0))
+ok: W3 a finger on CLOSE closes the map
+ok: W6 a sedan is a Cars v2 vehicle
+ok: W6 the CarV2 still finds its VehicleVisual
+ok: W8 the hero flies with his two snake wings out (true, 2 wings)
+FAIL: W6 [old fails] the freed game lets go of the car's VehicleVisual (false), CarV2 (false) and paint material (false)
+FAIL: W7 [old fails] the hero's snake kit is freed with him (traversal false, swing false, static instance false)
+FAIL: W8 [old fails] a hero deleted in flight leaves no snake kit behind (traversal freed false, flight freed false)
+RESULT: FAIL (11 of 25 checks)
+ERROR: 1 RID allocations of type 'P12GodotShape3D' were leaked at exit.
+ERROR: 3 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 16 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 4 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+ERROR: Pages in use exist at exit in PagedAllocator: N7Variant5Pools12BucketMediumE

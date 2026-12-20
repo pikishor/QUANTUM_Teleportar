@@ -1,0 +1,10 @@
+Godot Engine v4.6.1.stable.official.14d19694e - https://godotengine.org
+ok: N1 [old fails] a mesh node with an override material of its own, made and freed in one frame: no material error (0)
+ok: N2 [old fails] a mesh node with a surface override material of its own, made and freed in one frame: no material error (0)
+ok: N2 [old fails] a mesh node with an overlay material of its own, made and freed in one frame: no material error (0)
+ok: N3 the keeper took the freed node's material in (0)
+ok: N3 and let go of it 3 frames later (nothing else holds it: freed)
+ok: N4 an em:hound spawns
+ERROR: Parameter "material" is null.
+FAIL: N4 boot, the three quality levels, an em:hound made and cleared, the scene freed: no material error (1: ["[scene freed] material_get_instance_shader_parameters"])
+RESULT: FAIL (1 of 7 checks)

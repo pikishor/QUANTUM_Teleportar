@@ -343,6 +343,8 @@ func _look_forward() -> Vector3:
 
 ## The best target in front within grab_range: {node, prop (index or -1), kind, pos}, or {}.
 func find_target() -> Dictionary:
+	if _p == null or not is_instance_valid(_p) or not _p.is_inside_tree() or _p.camera_rig == null:     # w145: the HUD polls this 4 times a second, also in the frames before the hero is set up (was a SCRIPT ERROR on Nil at boot)
+		return {}
 	var o := _p.global_position + Vector3(0.0, 1.0, 0.0)
 	var f := _look_forward()
 	var flat := Vector3(f.x, 0.0, f.z).normalized()

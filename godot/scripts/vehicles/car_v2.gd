@@ -44,7 +44,18 @@ static var _hinges := {}                      ## kind -> Vector2(y, z) of the ho
 static var _flake: Texture2D
 static var _tread: Texture2D
 
-var vis: VehicleVisual
+## w145 (score_w144: leaked RIDs at quit): the VehicleVisual holds this object (v2) and this object held the VehicleVisual: a loop, so neither was ever freed. Every Cars v2
+## vehicle that left the world (traffic despawn, a wreck cleared, NEW GAME) kept its four shader materials and their GPU uniform buffers until the quit ("UniformBuffer leaked").
+## The way back is a weak reference now.
+static var weak_vis := true                       ## false = the old strong reference (tests/test_w145_wide.gd fails on it)
+var _vis_ref: WeakRef
+var _vis_strong: VehicleVisual
+var vis: VehicleVisual:
+	get:
+		return _vis_strong if _vis_strong != null else ((_vis_ref.get_ref() as VehicleVisual) if _vis_ref != null else null)
+	set(v):
+		_vis_ref = weakref(v) if v != null else null
+		_vis_strong = null if weak_vis else v
 var model: Node3D
 var body: MeshInstance3D
 var lod1: MeshInstance3D

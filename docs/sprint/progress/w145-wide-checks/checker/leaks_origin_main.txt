@@ -1,0 +1,7 @@
+BASE test_hero_verbs.gd RESULT: PASS leaks=3 scripterr=0
+BASE test_snake_combat.gd RESULT: PASS leaks=6 scripterr=0
+BASE test_boss.gd RESULT: PASS leaks=3 scripterr=0
+BASE test_verb_bosses.gd RESULT: PASS leaks=3 scripterr=0
+BASE test_w138_integration_radio.gd RESULT: PASS leaks=3 scripterr=0
+BASE test_w137_audio_scene.gd RESULT: PASS leaks=6 scripterr=0
+BASE test_snakes_w139_gate.gd RESULT: PASS leaks=6 scripterr=0

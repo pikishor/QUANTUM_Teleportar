@@ -12,6 +12,11 @@ extends RefCounted
 const PROXY_NAME := "ShadowProxy"
 const NO_SHADOW := [&"Headlights", &"Taillights", &"Underglow", &"Lamps", &"Glow", &"Eye", &"Visor"]
 const SKINNED_LOD_BIAS := 0.25
+## w145-city-world: the skinned bodies carry 6 LOD levels (16.4k triangles down to 86 for the hero), but at bias 0.25 the shadow pass still took fine levels: the six skinned
+## casters of the staged MED view cost about 10k triangles (bot_perf BOT_HIDE="Skeleton3D/ShadowProxy": 283.2k -> 272.9k). A shadow in a 55 m, 1024 px cascade needs only
+## the silhouette, so the proxy asks for a much coarser level. This pays for the SKYWAY set-piece (city_skyway.gd). W145L_OLD=1: the wave 144 bias.
+const SKINNED_LOD_BIAS_W145 := 0.04
+static var lod_w145 := OS.get_environment("W145L_OLD") != "1"
 
 static var _meshes := {}                      ## source mesh key (its resource_path, see _shadow_mesh) -> ArrayMesh of the shadow surfaces (or null when no surface can be dropped)
 
@@ -40,7 +45,9 @@ static func static_proxy(mi: MeshInstance3D) -> MeshInstance3D:
 
 
 ## A coarse-LOD shadow caster that shares the skeleton of the skinned `body` (a sibling of it): the body itself stops casting.
-static func skinned_proxy(body: MeshInstance3D, lod_bias := SKINNED_LOD_BIAS) -> MeshInstance3D:
+static func skinned_proxy(body: MeshInstance3D, lod_bias := -1.0) -> MeshInstance3D:
+	if lod_bias < 0.0:
+		lod_bias = SKINNED_LOD_BIAS_W145 if lod_w145 else SKINNED_LOD_BIAS
 	if body == null or body.mesh == null or body.get_parent() == null or body.skin == null:
 		return null
 	var p := MeshInstance3D.new()

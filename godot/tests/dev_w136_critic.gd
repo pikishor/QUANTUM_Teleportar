@@ -18,12 +18,18 @@ extends "res://tests/dev_w135_critic.gd"
 ##           ULT by finger (the quantum MEGA BLAST): his fire and a burning car (frames amp_ult_*)
 ##   job     three Mission Board jobs started by finger (PAUSE, MISSIONS, the card): the result card's STREAK line (frame job_card_1_streak) and the HUD's streak line while the third
 ##           job is played (frames job_play_*)
+## w145 (score_w144 gap 2, tests/w145_mission_lib.gd):
+##   mission two whole Mission Board jobs fought through by finger, nothing finished by set-up: KILL PATROL (walk to each patrol by the stick, FIRE held, the view swiped onto each
+##           enemy), its result card and NEXT by finger, then the new FIRESTORM job on the streak (torch the fuel trucks, fight the guards, get clear, turn and watch the dump blow),
+##           its card with STREAK x2 (frames m1_*, m2_*). Not in the default phase list (about 4 minutes of play): C_PHASES=mission
 ##   C_FPS=7: cap the frame rate (headless, the timing of the xvfb runs)
 ##   C_Q=0|1 C_PHASES=walk,drive,fly,bank,slope,map,foes,veh,skiff,stairs C_SHOTS=<dir> C_FOES=... C_VEH=...
 
 const PHONE := Vector2i(844, 390)
 const Play := preload("res://tests/w144_play_lib.gd")
 var play                                              ## w144: the amp / job phases (tests/w144_play_lib.gd), its results in play.r
+const MissionPlay := preload("res://tests/w145_mission_lib.gd")
+var mplay                                             ## w145: the mission phase (tests/w145_mission_lib.gd), its results in mplay.r
 var peak := Vector3.ZERO
 var river_i := -1
 var river_at := 0
@@ -82,6 +88,7 @@ func run(h: Node) -> void:
 			"air": await _air()
 			"amp": await _amp()                        # w144: the hero's own tank shell and ULT set a car alight (tests/w144_play_lib.gd)
 			"job": await _job()                        # w144: three board jobs by finger, the streak on the card and on the HUD during play
+			"mission": await _mission()                # w145: two whole board jobs FOUGHT THROUGH by finger (KILL PATROL, then the new FIRESTORM on the streak)
 		note("phase %s done in %.0f s wall; mem static %.0f MB, video %.0f MB, textures %.0f MB, buffers %.0f MB, objects %d, nodes %d, orphans %d" % [ph, (Time.get_ticks_msec() - tp) / 1000.0,
 			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 			Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0,
@@ -115,6 +122,18 @@ func _foes() -> void:
 	_size_ok("foes")
 	AlienWorld.instance.enabled = true
 	await super._foes()
+
+
+## w145: C_PART="from:to" runs a slice of the foe list (HIGH on lavapipe needs more than the 3200 s of one run for all 79: tools/w145_wide_checks.sh runs it in parts).
+func _foe_ids() -> Array:
+	var ids: Array = super._foe_ids()
+	var part := OS.get_environment("C_PART")        # (C_FOES is the wave 135 probe's list of names, C_FROM its start index)
+	if part == "" or not part.contains(":"):
+		return ids
+	var a := clampi(int(part.get_slice(":", 0)), 0, ids.size())
+	var b := clampi(int(part.get_slice(":", 1)), a, ids.size())
+	note("foes slice %d:%d of %d" % [a, b, ids.size()])
+	return ids.slice(a, b)
 
 
 func _find_places() -> void:
@@ -205,8 +224,8 @@ func _drive() -> void:
 			note("drive: the sedan was destroyed at %.1f s" % t)
 			L.fg.up_all()
 			return
-		top = maxf(top, car.velocity.length())
-		if car.velocity.length() < 1.0 and t > 3.0:
+		top = maxf(top, car.vel.length())                      # w145: Vehicle.vel is the car's world velocity (CharacterBody3D.velocity is never written by a vehicle: the probe read 0, thought the car stuck every 2 s and backed off)
+		if car.vel.length() < 1.0 and t > 3.0:
 			stuck += 0.25
 			if stuck > 2.0:                   # blocked: back off and turn by the stick
 				L.fg.up(5)
@@ -411,3 +430,12 @@ func _job() -> void:
 	if play == null:
 		play = Play.new(self)
 	await play.job()
+
+
+# ---------------------------------------------------------------------------------------------------------------------- w145: a mission fought through
+
+func _mission() -> void:
+	_size_ok("mission")
+	if mplay == null:
+		mplay = MissionPlay.new(self)
+	await mplay.mission()

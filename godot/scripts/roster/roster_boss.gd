@@ -12,6 +12,12 @@ extends AlienBoss
 ##              crash-lands and stays grounded (open x1.8); the tail rotor on its back takes x2.2.
 
 const ARMOUR_K := 0.45
+const AIR_AMP_ARMOUR := 0.85                    ## w145: what a fully cracked gunship hull lets through (see damage())
+const AIR_LOS_EVERY := 0.25                     ## w145: seconds between the gunship's sight checks to the hero
+const AIR_HUNT_HOLD := 5.0                      ## seconds the gunship keeps hunting between buildings after it last lost sight of the hero
+const AIR_HUNT_SLOW := 0.12                     ## its orbit speed while it SEES him in that time (it hangs there and lines him up: a target a thumb can follow)
+const AIR_HUNT_RUSH := 2.6                      ## and while a building hides him (it hurries round to where it can see)
+static var air_amp := true                    ## w145: the aim assist follows a flying enemy across the sky while the trigger is held (AimAssist._track_air); false = wave 144 (tests/test_w145_gunship.gd)
 const ROCK := Color(0.62, 0.56, 0.5)
 const STEEL := Color(1.0, 0.55, 0.15)
 
@@ -77,7 +83,13 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 		if world != null and world.fx != null:
 			world.fx.spark(global_position + _to_world((wk.defs[wi] as Dictionary)["pos"] as Vector3), Color(1.0, 1.0, 0.6))
 	elif _armoured():
-		amt *= ARMOUR_K
+		if air_amp and cls == AlienSpecies.AIR:
+			# w145: the gunship's hull cracks open under sustained amped fire like the w144 bosses' plates (amp_crack, AlienCreature): ARMOUR_K up to AIR_AMP_ARMOUR,
+			# sealed again once the shooting stops. The engines stay the answer: with them gone the hull takes everything.
+			amt *= lerpf(ARMOUR_K, AIR_AMP_ARMOUR, amp_crack)
+			_shield_crack(amount)
+		else:
+			amt *= ARMOUR_K
 	super.damage(amt, crit, mirrored)
 
 
@@ -471,6 +483,39 @@ func _tick_leviathan2(dt: float, d: float) -> void:
 
 # --- AIR GUNSHIP ------------------------------------------------------------------------------------------------------------------------------------------
 
+## w145 (score_w144: "air_gunship 5440 -> 5062 (-7 %)"; measured in the probe's street: a building stood between the hero and the gunship in 100 of 183 samples). A gunship
+## that orbits 34 m out over a city spends most of its circle behind the towers: it cannot shoot and cannot be shot. Once it has lost sight of the hero it HUNTS for
+## AIR_HUNT_HOLD s: it rushes through the arc where a building hides him and slows to line him up where it sees him. Over open ground (never out of sight) nothing changes.
+var _los_t := 0.0
+var _los_ok := true
+var _hunt_t := 0.0
+var hunt_rushes := 0.0                          ## seconds spent rushing / lining up (tests)
+var hunt_lines := 0.0
+
+
+func _air_hunt_k(dt: float) -> float:
+	if not air_amp or world == null or not is_inside_tree():
+		return 1.0
+	_los_t -= dt
+	if _los_t <= 0.0:
+		_los_t = AIR_LOS_EVERY
+		var h := hero_pos() + Vector3(0.0, 1.4, 0.0)
+		if not h.is_finite():
+			return 1.0
+		var q := PhysicsRayQueryParameters3D.create(center(), h, Game.L_WORLD)
+		_los_ok = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+		if not _los_ok:
+			_hunt_t = AIR_HUNT_HOLD
+	_hunt_t = maxf(0.0, _hunt_t - dt)
+	if not _los_ok:
+		hunt_rushes += dt
+		return AIR_HUNT_RUSH
+	if _hunt_t > 0.0:
+		hunt_lines += dt
+		return AIR_HUNT_SLOW
+	return 1.0
+
+
 func _tick_gunship(dt: float, d: float) -> void:
 	_strike_t -= dt
 	_msl_cd -= dt
@@ -488,7 +533,7 @@ func _tick_gunship(dt: float, d: float) -> void:
 	match state:
 		&"idle", &"orbit":
 			state = &"orbit"
-			_orbit_a += dt * 0.5 * sk * (1.0 if phase_i < 3 else 1.4)
+			_orbit_a += dt * 0.5 * sk * (1.0 if phase_i < 3 else 1.4) * _air_hunt_k(dt)
 			var h := hero_pos()
 			var want := Vector2(h.x + cos(_orbit_a) * 34.0, h.z + sin(_orbit_a) * 34.0)
 			var dir := want - Vector2(position.x, position.z)

@@ -1,0 +1,22 @@
+CRITIC places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+CRITIC air fly_city_h90_150: climbed to 150 m in 14 s
+CRITIC air fly_city_h90_400: climbed to 401 m in 23 s
+CRITIC fly city 9.0 h done: mem static 584 MB, video 255 MB, nodes 3651
+CRITIC air fly_mount_h90_150: climbed to 150 m in 14 s
+CRITIC air fly_mount_h90_400: climbed to 400 m in 23 s
+CRITIC fly mount 9.0 h done: mem static 595 MB, video 263 MB, nodes 4082
+CRITIC air fly_river_h90_150: climbed to 151 m in 13 s
+CRITIC air fly_river_h90_400: climbed to 401 m in 23 s
+CRITIC fly river 9.0 h done: mem static 600 MB, video 276 MB, nodes 4408
+CRITIC air fly_city_h183_150: climbed to 150 m in 14 s
+CRITIC air fly_city_h183_400: climbed to 401 m in 23 s
+CRITIC fly city 18.3 h done: mem static 595 MB, video 278 MB, nodes 4347
+CRITIC air fly_mount_h183_150: climbed to 150 m in 14 s
+CRITIC air fly_mount_h183_400: climbed to 400 m in 23 s
+CRITIC fly mount 18.3 h done: mem static 600 MB, video 276 MB, nodes 4410
+CRITIC air fly_river_h183_150: climbed to 151 m in 13 s
+CRITIC air fly_river_h183_400: climbed to 401 m in 23 s
+CRITIC fly river 18.3 h done: mem static 602 MB, video 278 MB, nodes 4475
+CRITIC phase fly done in 529 s wall; mem static 602 MB, video 278 MB, textures 120 MB, buffers 65 MB, objects 16288, nodes 4475, orphans 0
+CRITIC all done in 529 s wall
+RESULT: PASS

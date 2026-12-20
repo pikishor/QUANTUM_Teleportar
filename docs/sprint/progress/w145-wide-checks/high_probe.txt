@@ -1,0 +1,184 @@
+CRITIC places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+CRITIC walk street: reached true, dist left 1.2, blocks 0
+CRITIC phase walk done in 115 s wall; mem static 587 MB, video 381 MB, textures 226 MB, buffers 62 MB, objects 14569, nodes 3575, orphans 0
+CRITIC map: a finger on the minimap opened it: true
+CRITIC map: ZOOM by finger -> zoom 1.00
+CRITIC map: ZOOM by finger -> zoom 2.00
+CRITIC map: ZOOM by finger -> zoom 4.00
+CRITIC map: CLOSE by finger closed it: true
+CRITIC phase map done in 86 s wall; mem static 590 MB, video 388 MB, textures 230 MB, buffers 64 MB, objects 14765, nodes 3614, orphans 0
+CRITIC foes slice 0:27 of 79
+CRITIC mem 591 MB static, 3622 nodes
+CRITIC foe em:sentinel            DROPPED in  0.2 s (hp 192 -> -32), hero lost     0 hp (worst   0 in 2 game s, 0.7 game s), foe moved  1.0 m, under ground 0.00, above 0.2
+CRITIC mem 591 MB static, 3622 nodes
+CRITIC foe em:striker             DROPPED in  0.2 s (hp 109 -> -3), hero lost     0 hp (worst   0 in 2 game s, 0.7 game s), foe moved  2.5 m, under ground 0.00, above 0.4
+CRITIC mem 593 MB static, 3636 nodes
+CRITIC foe em:heavy               DROPPED in  1.8 s (hp 736 -> -56), hero lost     9 hp (worst   9 in 2 game s, 3.5 game s), foe moved  4.5 m, under ground 0.02, above 0.2
+CRITIC mem 593 MB static, 3636 nodes
+CRITIC foe em:operative           DROPPED in  2.0 s (hp 256 -> -96), hero lost     0 hp (worst   0 in 2 game s, 2.4 game s), foe moved  3.3 m, under ground 0.00, above 0.0
+CRITIC mem 593 MB static, 3652 nodes
+CRITIC foe em:shield              DROPPED in  4.4 s (hp 480 -> -15), hero lost     0 hp (worst   0 in 2 game s, 7.2 game s), foe moved  1.4 m, under ground 0.00, above 0.0
+CRITIC mem 594 MB static, 3703 nodes
+CRITIC foe em:flanker             DROPPED in  2.8 s (hp 176 -> -4), hero lost     0 hp (worst   0 in 2 game s, 11.6 game s), foe moved 16.6 m, under ground 0.00, above 1.3
+CRITIC mem 595 MB static, 3720 nodes
+CRITIC foe em:sniper              DROPPED in  0.4 s (hp 160 -> -64), hero lost     0 hp (worst   0 in 2 game s, 1.2 game s), foe moved  0.9 m, under ground 0.00, above 0.0
+CRITIC mem 595 MB static, 3730 nodes
+CRITIC foe em:brute               DROPPED in  1.8 s (hp 1216 -> -55), hero lost    12 hp (worst  12 in 2 game s, 4.8 game s), foe moved 10.0 m, under ground 0.00, above 0.0
+CRITIC mem 595 MB static, 3737 nodes
+CRITIC foe em:stalker             DROPPED in  1.6 s (hp 192 -> -7), hero lost     0 hp (worst   0 in 2 game s, 3.1 game s), foe moved  7.7 m, under ground 0.00, above 0.0
+CRITIC mem 595 MB static, 3754 nodes
+CRITIC foe em:carrier             DROPPED in  1.2 s (hp 384 -> -47), hero lost     0 hp (worst   0 in 2 game s, 4.6 game s), foe moved  2.1 m, under ground 0.00, above 0.0
+CRITIC mem 595 MB static, 3763 nodes
+CRITIC foe em:walker              DROPPED in  2.4 s (hp 672 -> -45), hero lost     0 hp (worst   0 in 2 game s, 2.7 game s), foe moved  1.9 m, under ground 0.00, above 0.0
+CRITIC mem 595 MB static, 3771 nodes
+CRITIC foe em:swarmer             DROPPED in  0.2 s (hp 32 -> 0), hero lost     6 hp (worst   6 in 2 game s, 0.7 game s), foe moved  7.1 m, under ground 0.00, above 0.2
+CRITIC mem 595 MB static, 3780 nodes
+CRITIC foe em:pouncer             DROPPED in  1.6 s (hp 224 -> -112), hero lost     0 hp (worst   0 in 2 game s, 2.1 game s), foe moved  6.0 m, under ground 0.00, above 0.0
+CRITIC mem 596 MB static, 3789 nodes
+CRITIC foe em:mender              DROPPED in  3.4 s (hp 288 -> 0), hero lost     0 hp (worst   0 in 2 game s, 3.9 game s), foe moved  1.1 m, under ground 0.00, above 0.0
+CRITIC mem 596 MB static, 3797 nodes
+CRITIC foe em:wisp                DROPPED in  0.6 s (hp 96 -> -24), hero lost     4 hp (worst   4 in 2 game s, 2.7 game s), foe moved  3.5 m, under ground 0.00, above 3.5
+CRITIC mem 596 MB static, 3810 nodes
+CRITIC foe em:warden              DROPPED in  6.0 s (hp 2240 -> -3), hero lost     3 hp (worst  12 in 2 game s, 12.7 game s), foe moved 29.1 m, under ground 0.00, above 0.0
+CRITIC mem 597 MB static, 3806 nodes
+CRITIC foe em:hunter              DROPPED in  2.2 s (hp 384 -> -47), hero lost     5 hp (worst   5 in 2 game s, 2.8 game s), foe moved  1.0 m, under ground 0.00, above 0.0
+CRITIC mem 597 MB static, 3832 nodes
+CRITIC foe em:hivemother          DROPPED in  9.8 s (hp 1920 -> -22), hero lost    44 hp (worst  20 in 2 game s, 12.6 game s), foe moved  3.8 m, under ground 0.00, above 0.0
+CRITIC mem 597 MB static, 3850 nodes
+CRITIC foe em:overseer            ALIVE   in 12.2 s (hp 5280 -> 1702), hero lost    51 hp (worst  37 in 2 game s, 13.8 game s), foe moved  1.1 m, under ground 0.00, above 0.0
+CRITIC mem 597 MB static, 3861 nodes
+CRITIC foe em:smelter             ALIVE   in 12.2 s (hp 8448 -> 6191), hero lost    49 hp (worst  14 in 2 game s, 10.6 game s), foe moved  1.3 m, under ground 0.00, above 0.0
+CRITIC mem 597 MB static, 3871 nodes
+CRITIC foe em:bulwark             ALIVE   in 12.2 s (hp 7040 -> 4932), hero lost    28 hp (worst  14 in 2 game s, 11.5 game s), foe moved  1.1 m, under ground 0.00, above 0.0
+CRITIC mem 598 MB static, 3879 nodes
+CRITIC foe em:hound               ALIVE   in 12.2 s (hp 6336 -> 4169), hero lost     6 hp (worst   6 in 2 game s, 12.6 game s), foe moved  1.9 m, under ground 0.00, above 0.0
+CRITIC mem 598 MB static, 3891 nodes
+CRITIC foe em:skimmer             ALIVE   in 12.2 s (hp 6688 -> 2475), hero lost   110 hp (worst  40 in 2 game s, 29.3 game s), foe moved 20.7 m, under ground 0.00, above 1.1
+CRITIC mem 598 MB static, 3897 nodes
+CRITIC foe em:phasewright         ALIVE   in 12.2 s (hp 5632 -> 2355), hero lost    60 hp (worst  20 in 2 game s, 23.0 game s), foe moved 22.8 m, under ground 0.00, above 0.0
+CRITIC mem 599 MB static, 3917 nodes
+CRITIC foe hiveling               DROPPED in  3.4 s (hp 45 -> -17), hero lost     4 hp (worst   5 in 2 game s, 17.3 game s), foe moved 19.5 m, under ground 0.00, above 0.8
+CRITIC mem 599 MB static, 3928 nodes
+CRITIC foe shield_bearer          DROPPED in  3.0 s (hp 416 -> -54), hero lost    16 hp (worst  16 in 2 game s, 3.1 game s), foe moved  1.1 m, under ground 0.00, above 0.0
+CRITIC mem 599 MB static, 3927 nodes
+CRITIC foe jet_elite              DROPPED in  1.0 s (hp 320 -> -16), hero lost    14 hp (worst  14 in 2 game s, 1.6 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC foes: { "dropped": 21, "alive": 6, "nospawn": 0 }
+CRITIC phase foes done in 1604 s wall; mem static 599 MB, video 439 MB, textures 267 MB, buffers 77 MB, objects 15504, nodes 3927, orphans 0
+CRITIC all done in 1805 s wall
+RESULT: PASS
+CRITIC places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+CRITIC foes slice 27:54 of 79
+CRITIC mem 582 MB static, 3470 nodes
+CRITIC foe veil_stalker           DROPPED in  0.2 s (hp 224 -> 0), hero lost     0 hp (worst   0 in 2 game s, 0.7 game s), foe moved  1.1 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3539 nodes
+CRITIC foe plate_brute            DROPPED in  1.2 s (hp 768 -> -303), hero lost     0 hp (worst   0 in 2 game s, 3.6 game s), foe moved 10.6 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3575 nodes
+CRITIC foe beam_sniper            DROPPED in  0.6 s (hp 186 -> -16), hero lost     0 hp (worst   0 in 2 game s, 2.1 game s), foe moved  0.7 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3584 nodes
+CRITIC foe strider                DROPPED in  2.2 s (hp 1152 -> -52), hero lost     8 hp (worst   8 in 2 game s, 3.6 game s), foe moved  1.5 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3584 nodes
+CRITIC foe crawler                DROPPED in  1.0 s (hp 608 -> -8), hero lost    24 hp (worst  24 in 2 game s, 1.6 game s), foe moved  0.6 m, under ground 0.00, above 0.0
+CRITIC mem 586 MB static, 3587 nodes
+CRITIC foe wasp_drone             DROPPED in  1.2 s (hp 96 -> -16), hero lost    28 hp (worst  16 in 2 game s, 7.6 game s), foe moved 19.8 m, under ground 0.00, above 8.3
+CRITIC mem 586 MB static, 3587 nodes
+CRITIC foe auto_turret            DROPPED in  1.4 s (hp 352 -> -40), hero lost    15 hp (worst  15 in 2 game s, 1.9 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC mem 586 MB static, 3594 nodes
+CRITIC foe merc_rifle             DROPPED in  2.6 s (hp 224 -> 0), hero lost     0 hp (worst   0 in 2 game s, 7.5 game s), foe moved 18.5 m, under ground 0.00, above 0.0
+CRITIC mem 586 MB static, 3594 nodes
+CRITIC foe merc_rocket            DROPPED in  2.2 s (hp 250 -> -8), hero lost    18 hp (worst  18 in 2 game s, 3.9 game s), foe moved  4.0 m, under ground 0.00, above 0.0
+CRITIC mem 586 MB static, 3594 nodes
+CRITIC foe merc_shotgun           DROPPED in  0.6 s (hp 304 -> -32), hero lost     9 hp (worst   9 in 2 game s, 1.6 game s), foe moved  1.3 m, under ground 0.00, above 0.0
+CRITIC mem 587 MB static, 3661 nodes
+CRITIC foe merc_sniper            DROPPED in  2.8 s (hp 176 -> -0), hero lost     0 hp (worst   0 in 2 game s, 6.9 game s), foe moved  9.8 m, under ground 0.00, above 0.3
+CRITIC mem 587 MB static, 3659 nodes
+CRITIC foe merc_medic             DROPPED in  1.0 s (hp 198 -> -50), hero lost     6 hp (worst   6 in 2 game s, 1.6 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3729 nodes
+CRITIC foe mountain_titan         DROPPED in  7.2 s (hp 6080 -> -66), hero lost   164 hp (worst  40 in 2 game s, 25.2 game s), foe moved 15.8 m, under ground 0.00, above 0.0
+CRITIC mem 588 MB static, 3651 nodes
+CRITIC foe mech_colossus          ALIVE   in 12.2 s (hp 6400 -> 4485), hero lost    21 hp (worst  16 in 2 game s, 10.8 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC mem 588 MB static, 3650 nodes
+CRITIC foe sea_leviathan          ALIVE   in 12.2 s (hp 5760 -> 2520), hero lost   104 hp (worst  39 in 2 game s, 16.7 game s), foe moved  9.0 m, under ground 9.00, above 0.0
+CRITIC mem 589 MB static, 3666 nodes
+CRITIC foe air_gunship            ALIVE   in 12.2 s (hp 5440 -> 3480), hero lost   126 hp (worst  40 in 2 game s, 29.6 game s), foe moved 49.8 m, under ground 0.00, above 23.8
+CRITIC mem 589 MB static, 3661 nodes
+CRITIC foe merc_officer           DROPPED in  2.2 s (hp 352 -> -27), hero lost     0 hp (worst   0 in 2 game s, 7.2 game s), foe moved 18.1 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3661 nodes
+CRITIC foe auth_rifle             DROPPED in  2.2 s (hp 288 -> -48), hero lost     0 hp (worst   0 in 2 game s, 6.0 game s), foe moved 18.8 m, under ground 0.00, above 0.0
+CRITIC mem 588 MB static, 3645 nodes
+CRITIC foe auth_riot              DROPPED in  2.4 s (hp 416 -> 0), hero lost     0 hp (worst   5 in 2 game s, 7.3 game s), foe moved  2.1 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3660 nodes
+CRITIC foe auth_heavy             DROPPED in  2.4 s (hp 832 -> -8), hero lost    14 hp (worst  14 in 2 game s, 2.7 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3647 nodes
+CRITIC foe auth_breacher          DROPPED in  1.6 s (hp 352 -> 0), hero lost    26 hp (worst  13 in 2 game s, 11.5 game s), foe moved 16.3 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3662 nodes
+CRITIC foe auth_ghost             DROPPED in  1.4 s (hp 192 -> -32), hero lost     0 hp (worst   0 in 2 game s, 3.8 game s), foe moved  4.1 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3676 nodes
+CRITIC foe auth_drone             DROPPED in  3.2 s (hp 256 -> -24), hero lost    28 hp (worst  28 in 2 game s, 4.6 game s), foe moved  3.6 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3647 nodes
+CRITIC foe auth_engineer          DROPPED in  0.6 s (hp 320 -> 0), hero lost     0 hp (worst   0 in 2 game s, 5.2 game s), foe moved  0.8 m, under ground 0.00, above 0.0
+CRITIC mem 591 MB static, 3654 nodes
+CRITIC foe vael_grunt             DROPPED in  0.4 s (hp 198 -> -26), hero lost     0 hp (worst   0 in 2 game s, 0.9 game s), foe moved  1.1 m, under ground 0.00, above 0.0
+CRITIC mem 590 MB static, 3654 nodes
+CRITIC foe vael_jackal            DROPPED in  0.2 s (hp 141 -> -27), hero lost     0 hp (worst   0 in 2 game s, 0.7 game s), foe moved  1.9 m, under ground 0.00, above 0.0
+CRITIC mem 590 MB static, 3647 nodes
+CRITIC foe vael_brute             DROPPED in  0.2 s (hp 960 -> 0), hero lost     0 hp (worst   0 in 2 game s, 3.5 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC foes: { "dropped": 24, "alive": 3, "nospawn": 0 }
+CRITIC phase foes done in 1371 s wall; mem static 590 MB, video 421 MB, textures 235 MB, buffers 90 MB, objects 15019, nodes 3647, orphans 0
+CRITIC all done in 1371 s wall
+RESULT: PASS
+CRITIC places: peak (-180.0, 560.0, -2940.0), river 0 (HIGHLINE RIVER) at point 179 half width 10.0
+CRITIC foes slice 54:79 of 79
+CRITIC mem 584 MB static, 3547 nodes
+CRITIC foe vael_hunter            DROPPED in  1.2 s (hp 272 -> -8), hero lost    12 hp (worst  12 in 2 game s, 6.5 game s), foe moved  9.9 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3597 nodes
+CRITIC foe vael_elite             DROPPED in  2.8 s (hp 480 -> -69), hero lost    24 hp (worst  24 in 2 game s, 3.2 game s), foe moved  1.4 m, under ground 0.00, above 0.0
+CRITIC mem 586 MB static, 3605 nodes
+CRITIC foe vael_stalker           DROPPED in  0.4 s (hp 218 -> -6), hero lost     0 hp (worst   0 in 2 game s, 1.2 game s), foe moved  1.1 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3605 nodes
+CRITIC foe vael_bloater           DROPPED in  0.6 s (hp 154 -> 0), hero lost    28 hp (worst  28 in 2 game s, 3.5 game s), foe moved 10.3 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3608 nodes
+CRITIC foe grid_walker            DROPPED in  2.4 s (hp 672 -> 0), hero lost     0 hp (worst   0 in 2 game s, 3.5 game s), foe moved  0.4 m, under ground 0.00, above 0.0
+CRITIC mem 585 MB static, 3608 nodes
+CRITIC foe grid_heavy             DROPPED in  4.4 s (hp 1792 -> -28), hero lost     0 hp (worst   0 in 2 game s, 4.7 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC mem 587 MB static, 3609 nodes
+CRITIC foe skitter                DROPPED in  0.4 s (hp 147 -> -21), hero lost     0 hp (worst   0 in 2 game s, 0.7 game s), foe moved  0.2 m, under ground 0.00, above 0.0
+CRITIC mem 586 MB static, 3608 nodes
+CRITIC foe popper                 DROPPED in  0.6 s (hp 109 -> 0), hero lost    28 hp (worst  28 in 2 game s, 3.5 game s), foe moved 10.7 m, under ground 0.00, above 0.0
+CRITIC mem 586 MB static, 3609 nodes
+CRITIC foe swarmer                DROPPED in  0.6 s (hp 58 -> -54), hero lost    10 hp (worst   5 in 2 game s, 4.0 game s), foe moved 16.5 m, under ground 0.00, above 5.6
+CRITIC mem 586 MB static, 3604 nodes
+CRITIC foe dune_maw               DROPPED in  1.0 s (hp 1344 -> 0), hero lost    23 hp (worst  30 in 2 game s, 6.4 game s), foe moved 19.0 m, under ground 0.37, above 0.0
+CRITIC mem 586 MB static, 3602 nodes
+CRITIC foe reef_lurker            DROPPED in  6.6 s (hp 704 -> -2), hero lost     0 hp (worst   0 in 2 game s, 6.0 game s), foe moved  2.3 m, under ground 8.12, above 0.0
+CRITIC mem 586 MB static, 3608 nodes
+CRITIC foe drift_ray              DROPPED in  0.2 s (hp 166 -> -2), hero lost     0 hp (worst   0 in 2 game s, 1.2 game s), foe moved  0.9 m, under ground 0.00, above 4.8
+CRITIC mem 587 MB static, 3608 nodes
+CRITIC foe hive_grunt             DROPPED in  0.6 s (hp 288 -> -48), hero lost     0 hp (worst   0 in 2 game s, 1.1 game s), foe moved  2.7 m, under ground 0.00, above 0.0
+CRITIC mem 588 MB static, 3608 nodes
+CRITIC foe acid_spitter           DROPPED in  1.4 s (hp 224 -> -8), hero lost    10 hp (worst  10 in 2 game s, 3.2 game s), foe moved  2.3 m, under ground 0.00, above 0.0
+CRITIC mem 588 MB static, 3608 nodes
+CRITIC foe crag_brute             DROPPED in  1.8 s (hp 1152 -> -24), hero lost     0 hp (worst   0 in 2 game s, 4.3 game s), foe moved  8.0 m, under ground 0.00, above 0.0
+CRITIC mem 588 MB static, 3608 nodes
+CRITIC foe shade_stalker          DROPPED in  0.2 s (hp 205 -> -19), hero lost     0 hp (worst   0 in 2 game s, 0.7 game s), foe moved  1.4 m, under ground 0.00, above 0.0
+CRITIC mem 588 MB static, 3602 nodes
+CRITIC foe spore_sentry           DROPPED in  2.0 s (hp 384 -> -8), hero lost    18 hp (worst  18 in 2 game s, 2.4 game s), foe moved  0.0 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3641 nodes
+CRITIC foe hive_heart             DROPPED in  3.6 s (hp 1024 -> -40), hero lost    52 hp (worst  40 in 2 game s, 4.4 game s), foe moved  0.1 m, under ground 0.07, above 0.0
+CRITIC mem 589 MB static, 3601 nodes
+CRITIC foe relay_pod              DROPPED in  0.4 s (hp 448 -> 0), hero lost     0 hp (worst   0 in 2 game s, 1.5 game s), foe moved  0.0 m, under ground 0.01, above 0.0
+CRITIC mem 590 MB static, 3660 nodes
+CRITIC foe broodmother            DROPPED in  2.0 s (hp 4800 -> -16), hero lost   162 hp (worst  47 in 2 game s, 12.8 game s), foe moved  9.6 m, under ground 0.00, above 0.0
+CRITIC mem 589 MB static, 3622 nodes
+CRITIC foe storm_drake            DROPPED in  7.6 s (hp 4160 -> -48), hero lost   142 hp (worst  40 in 2 game s, 22.5 game s), foe moved 49.9 m, under ground 0.00, above 27.5
+CRITIC mem 590 MB static, 3654 nodes
+CRITIC foe sand_leviathan         DROPPED in  6.6 s (hp 5440 -> 0), hero lost   453 hp (worst  40 in 2 game s, 38.7 game s), foe moved 28.3 m, under ground 20.90, above 0.0
+CRITIC mem 590 MB static, 3666 nodes
+CRITIC foe deep_kraken            DROPPED in  9.8 s (hp 5120 -> -17), hero lost     7 hp (worst   7 in 2 game s, 20.3 game s), foe moved  0.1 m, under ground 0.12, above 0.0
+CRITIC mem 590 MB static, 3658 nodes
+CRITIC foe kraken_arm             DROPPED in  6.2 s (hp 832 -> -8), hero lost     0 hp (worst   0 in 2 game s, 6.0 game s), foe moved  0.0 m, under ground 11.03, above 0.0
+CRITIC mem 590 MB static, 3696 nodes
+CRITIC foe hive_warden            ALIVE   in 12.2 s (hp 4480 -> 1400), hero lost    88 hp (worst  40 in 2 game s, 18.3 game s), foe moved 39.1 m, under ground 0.00, above 9.6
+CRITIC foes: { "dropped": 24, "alive": 1, "nospawn": 0 }
+CRITIC phase foes done in 1391 s wall; mem static 590 MB, video 414 MB, textures 250 MB, buffers 68 MB, objects 15008, nodes 3696, orphans 0
+CRITIC all done in 1391 s wall
+RESULT: PASS

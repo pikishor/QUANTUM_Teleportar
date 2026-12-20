@@ -1,0 +1,2 @@
+FAIL: W1 [old fails] the grab poll with no hero yet answers {} and logs nothing ({  }, 1 errors: HeroVerbs.find_target Invalid access to property or key 'global_position' on a base object of type 'Nil'. )
+RESULT: FAIL (1 of 25 checks)

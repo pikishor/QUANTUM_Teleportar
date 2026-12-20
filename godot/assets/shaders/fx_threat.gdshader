@@ -20,7 +20,8 @@ void vertex() {
 void fragment() {
 	vec3 col = vec3(0.0);
 	float a = 0.0;
-	if (v_data.w > 2.5) {
+	if (v_data.w > 2.5 && v_data.w < 3.5) {
+		// (w145: mode 3 ONLY. It read `w > 2.5`, which also caught the alert pip's mode 4: every '?' / '!' above an enemy was drawn as a filled white bar plate.)
 		// health bar: a dark plate with a fill in the hostile colour (normal alpha blend, premultiplied below)
 		vec2 u = UV;
 		float hp = v_data.x;
