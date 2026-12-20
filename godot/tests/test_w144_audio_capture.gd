@@ -111,7 +111,9 @@ func _quiet(bus: int) -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 4000:
 		await A.frames(1)
-		if maxf(AudioServer.get_bus_peak_volume_left_db(bus, 0), AudioServer.get_bus_peak_volume_right_db(bus, 0)) < -60.0:
+		var bb := AudioServer.get_bus_index(&"Blast")       # w145: the BLAST bus has rung out too
+		var bq := bb < 0 or maxf(AudioServer.get_bus_peak_volume_left_db(bb, 0), AudioServer.get_bus_peak_volume_right_db(bb, 0)) < -60.0
+		if bq and maxf(AudioServer.get_bus_peak_volume_left_db(bus, 0), AudioServer.get_bus_peak_volume_right_db(bus, 0)) < -60.0:
 			return
 
 
@@ -132,6 +134,11 @@ func _record(id: StringName, spot: Vector3, sfx_bus: int, master: int, p: Player
 		var dt := float(now - last) / 1.0e6
 		last = now
 		var s := maxf(AudioServer.get_bus_peak_volume_left_db(sfx_bus, 0), AudioServer.get_bus_peak_volume_right_db(sfx_bus, 0))
+		# w145: the body of a huge blast plays on the BLAST bus now (scripts/audio/weapon_audio.gd: straight to Master, past the SFX compressor), so the effects reading is the
+		# louder of the two effect buses. Same bars as before (HUGE_DB_OVER, HUGE_ENERGY_X); without this the test heard a bomb without its body.
+		var blast_bus := AudioServer.get_bus_index(&"Blast")
+		if blast_bus >= 0:
+			s = maxf(s, maxf(AudioServer.get_bus_peak_volume_left_db(blast_bus, 0), AudioServer.get_bus_peak_volume_right_db(blast_bus, 0)))
 		var m := maxf(AudioServer.get_bus_peak_volume_left_db(master, 0), AudioServer.get_bus_peak_volume_right_db(master, 0))
 		sfx_db = maxf(sfx_db, s)
 		master_db = maxf(master_db, m)

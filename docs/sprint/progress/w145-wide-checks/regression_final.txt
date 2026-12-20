@@ -1,0 +1,19 @@
+test_w144_audio_capture rc=0 0 fails 0 scripterr 0 leaks | 
+test_w145_audio_mix rc=0 0 fails 0 scripterr 0 leaks | 
+test_snake_traversal rc=0 0 fails 0 scripterr 0 leaks | 
+test_w144_hero_anim rc=0 0 fails 0 scripterr 0 leaks | 
+test_verb_bosses rc=0 0 fails 0 scripterr 2 leaks | 
+test_flight_cost_w116 rc=0 0 fails 0 scripterr 0 leaks | 
+test_world rc=0 0 fails 0 scripterr 0 leaks | 
+test_integration rc=0 0 fails 0 scripterr 0 leaks | 
+test_smoke rc=0 0 fails 0 scripterr 0 leaks | 
+test_w144_prove_play rc=0 0 fails 0 scripterr 2 leaks | 
+test_touch_audit rc=0 0 fails 0 scripterr 0 leaks | 
+test_touch_audit_menus rc=0 0 fails 0 scripterr 0 leaks | 
+test_touch_audit_screens rc=0 0 fails 0 scripterr 0 leaks | 
+test_w137_touch_layout rc=0 0 fails 0 scripterr 0 leaks | 
+test_w144_goals_touch rc=0 0 fails 0 scripterr 0 leaks | 
+test_map_screen rc=0 0 fails 0 scripterr 0 leaks | 
+test_snake_traversal rc=0 0 fails 0 scripterr 0 leaks | 
+test_w144_hero_anim rc=1 1 fails 0 scripterr 0 leaks | FAIL: [#2] ... backward, away from the gun (+z body frame 2.1 cm at the kick);
+REGDONE

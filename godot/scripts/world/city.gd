@@ -34,6 +34,7 @@ const KitWindow := preload("res://scripts/world/city_kit_window.gd")
 const Landmarks := preload("res://scripts/world/city_landmarks.gd")
 const KIT_SHADER := preload("res://assets/shaders/prop_kit.gdshader")
 const Chunks := preload("res://scripts/world/city_chunks.gd")
+const Skyway := preload("res://scripts/world/city_skyway.gd")
 
 ## Half extent of the bounding boxes of the whole-city MultiMeshes (the walkable square plus a margin).
 const AABB_R := CityLayout.HALF + 100.0
@@ -99,6 +100,7 @@ var lamp_cones: MeshInstance3D          ## one merged additive mesh of street-la
 var _tiered: Array = []            ## [GeometryInstance3D, min quality] pairs: families that only exist from a given tier up
 var _kit_window := KitWindow.new() ## the street kit: one merged mesh of the props around the camera (city_kit_window.gd)
 var _landmarks := Landmarks.new()  ## the four district landmarks (city_landmarks.gd)
+var _skyway := Skyway.new()        ## w145: the SKYWAY bridges over the core streets (city_skyway.gd), merged into the street-kit window
 var vegetation: VegetationWorld    ## forests, shrubs, grass and rocks of the outskirts (scripts/terrain/vegetation_world.gd, wave 105)
 var wildlife: Node                 ## deer, wolves, goats, birds, fish, dolphins ... (WildlifeWorld, scripts/wildlife/wildlife_world.gd, wave 107)
 var aliens: Node                   ## the alien world: fauna, camps, nests, crash sites, boss lairs (AlienWorld, scripts/aliens/alien_world.gd, wave 107b)
@@ -714,10 +716,14 @@ func _build_kit() -> void:
 	var mat := _shader_mat(KIT_SHADER)
 	_prop_mats.append(mat)
 	_kit_window.setup(_real_root, _props.kit, mat)
+	var sd: StreetDetail = null
 	if StreetDetail.on:
-		StreetDetail.attach(self, _real_root, mat)        # w1242-street: street signs, trees, meters, storefront depth, town clutter (one more merged mesh)
+		sd = StreetDetail.attach(self, _real_root, mat)        # w1242-street: street signs, trees, meters, storefront depth, town clutter (one more merged mesh)
 	_landmarks.build(layout)
 	_kit_window.landmarks = _landmarks.items
+	if sd != null:                                        # w145: the SKYWAY bridges ride in the street-detail mesh (no draw call of their own): no layer, no bridges
+		_skyway.build(layout, building_data)
+		sd.setpieces = _skyway.items
 
 
 ## The street kit builder (placements per kind and district, geometry cache): for tests and gameplay queries.
@@ -733,6 +739,11 @@ func kit_window() -> RefCounted:
 ## The four district landmarks (city_landmarks.gd).
 func landmarks() -> RefCounted:
 	return _landmarks
+
+
+## w145: the SKYWAY set-piece (city_skyway.gd): its bridges, their collision boxes.
+func skyway() -> RefCounted:
+	return _skyway
 
 
 func _build_collision() -> void:
@@ -757,6 +768,8 @@ func _build_collision() -> void:
 	_chunks.refill(fp if fp != Vector3.INF else Game.SPAWN)
 	# the district landmarks: a solid core column each (the crowns are overhead)
 	for box: Array in _landmarks.collision_boxes():
+		_add_box(box[0], box[1], box[2])
+	for box: Array in _skyway.collision_boxes():         # w145: the sky bridges are solid (deck to roof)
 		_add_box(box[0], box[1], box[2])
 	# invisible walls at the edge of the 6 km world (the city's border walls are gone: the highways lead out of the city)
 	var e := CityLayout.PLAY_HALF

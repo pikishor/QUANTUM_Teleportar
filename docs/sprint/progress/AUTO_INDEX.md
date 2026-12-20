@@ -1,17 +1,6 @@
 # Sprint agents (automatic digest)
 
-Written by godot/tools/sprint_digest.py at 2026-12-18 04:26Z. Status 'running' means no final report had been written when the digest was made.
-
-## workflow run wf_658cea5d-f5c
-
-- build:hero-city [Build] done: 310 events, 13:49:45 -> 08:26:45
-- build:prove-play [Build] done: 415 events, 13:49:45 -> 09:23:31
-- build:polish [Build] done: 846 events, 13:49:45 -> 12:01:29
-- check:hero-city [Check] done: 57 events, 13:49:45 -> 09:44:45
-- check:prove-play [Check] done: 150 events, 13:49:45 -> 11:46:16
-- check:polish [Check] done: 107 events, 13:49:45 -> 13:16:27
-- w144-integrator [Integrate] done: 173 events, 13:49:45 -> 17:06:25
-- w144-ci [CI and APK] done: 114 events, 13:49:45 -> 19:09:39
+Written by godot/tools/sprint_digest.py at 2026-12-20 15:14Z. Status 'running' means no final report had been written when the digest was made.
 
 ## workflow run wf_3716f4f9-f2f
 
@@ -22,4 +11,12 @@ Written by godot/tools/sprint_digest.py at 2026-12-18 04:26Z. Status 'running' m
 - build:missions [Build] running: 178 events, 06:45:21 -> 04:26:40
 - build:wide-checks [Build] running: 470 events, 06:45:21 -> 04:26:40
 - ? [] running: 0 events,  -> 
+- build:city-world [Build] done: 198 events, 16:04:41 -> 22:34:58
+- build:missions [Build] done: 56 events, 16:04:41 -> 21:38:04
+- build:wide-checks [Build] done: 415 events, 16:04:41 -> 04:30:54
+- check:missions [Check] done: 195 events, 16:04:41 -> 01:30:05
+- check:city-world [Check] done: 188 events, 16:04:41 -> 04:08:03
+- check:wide-checks [Check] done: 314 events, 16:04:41 -> 05:56:32
+- w145-integrator [Integrate] done: 207 events, 16:04:41 -> 09:57:30
+- w145-ci [CI and APK] done: 372 events, 19:00:46 -> 13:50:15
 

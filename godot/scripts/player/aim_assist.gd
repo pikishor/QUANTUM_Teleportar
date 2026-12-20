@@ -128,6 +128,7 @@ func _process(dt: float) -> void:
 	var aim := _p.get_aim()
 	var f := find(aim["origin"], aim["dir"], aim["start"])
 	if f.is_empty():
+		_trk = null
 		return
 	target = f["node"]
 	var zh := HitZones.of(target, aim["start"], aim["dir"])               # exactly the test a shot makes (zero spread): the real body shape, the world in the way
@@ -135,6 +136,7 @@ func _process(dt: float) -> void:
 	if on_target:
 		aim_zone = zh["zone"]
 	if not enabled:
+		_trk = null
 		return
 	var rad_ang: float = f["rad_ang"]
 	var pad := ControllerInput.stick_aim
@@ -143,6 +145,44 @@ func _process(dt: float) -> void:
 		# yaw_err is the 2D (x,z) angle, which runs opposite to the Node3D yaw
 		rig.yaw -= pull(f["yaw_err"], f["ang"], rad_ang, dt, pad)
 		rig.pitch = clampf(rig.pitch + pull(f["pitch_err"], f["ang"], rad_ang, dt, pad), CameraRig.PITCH_MIN, CameraRig.PITCH_MAX)
+		_track_air(rig, aim["origin"], dt)
+	else:
+		_trk = null
+
+
+## w145 AIR TRACKING (score_w144: "air_gunship 5440 -> 5062 (-7 %)"; measured: the hero's rounds hurt it in 8 of 61 aim passes). A flying target crosses the view at about
+## 0.45 rad/s (the gunship orbits 34 m out at 17 m/s) and the magnetism above closes only a share of the ERROR each second: it never leads, so a thumb that was on the gunship
+## was 3 m behind it 0.2 s later. While the trigger (or ADS) is held on a flying enemy inside the cone, the view now also FOLLOWS the target's own motion across the sky:
+## TRACK_K of the change of its bearing since the last frame, at most TRACK_MAX rad/s. The thumb still has to find it and to correct; ground enemies are as before.
+const TRACK_K := 0.9
+const TRACK_MAX := 1.4
+var _trk: Node3D
+var _trk_yaw := 0.0
+var _trk_pitch := 0.0
+var tracked := 0.0                  ## radians the view was carried so far (tests)
+
+
+func _track_air(rig: CameraRig, origin: Vector3, dt: float) -> void:
+	if not RosterBoss.air_amp or target == null or target.get(&"cls") != AlienSpecies.AIR:
+		_trk = null
+		return
+	var to: Vector3 = (target.call(&"center") as Vector3) - origin
+	var d := to.length()
+	if d < 1.0:
+		_trk = null
+		return
+	var yaw := Vector2(to.x, to.z).angle()
+	var pitch := asin(clampf(to.y / d, -1.0, 1.0))
+	if _trk == target and dt > 0.0:
+		var cap := TRACK_MAX * dt
+		var dy := clampf(wrapf(yaw - _trk_yaw, -PI, PI) * TRACK_K, -cap, cap)
+		var dp := clampf((pitch - _trk_pitch) * TRACK_K, -cap, cap)
+		rig.yaw -= dy                                           # the 2D (x,z) angle runs opposite to the Node3D yaw, as above
+		rig.pitch = clampf(rig.pitch + dp, CameraRig.PITCH_MIN, CameraRig.PITCH_MAX)
+		tracked += absf(dy) + absf(dp)
+	_trk = target
+	_trk_yaw = yaw
+	_trk_pitch = pitch
 
 
 ## True when auto-fire should hold the trigger this frame. w137-combat, by the kind of the weapon in hand (it held the trigger only while on target, whatever the weapon):

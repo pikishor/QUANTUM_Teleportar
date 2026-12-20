@@ -148,7 +148,22 @@ const WHEEL_HOLD := 0.4             ## seconds SWAP is held before the wheel ope
 const ERROR_ROWS := 9               ## newest error lines shown in the panel
 
 var horns := 0                      ## times the HORN button sounded (tests)
-var more_open := false              ## the collapsed secondary cluster (ALT, MELEE, THROW, CROUCH, GADGET, CALL CAR, ally orders) is shown
+var more_open := false:             ## the collapsed secondary cluster (ALT, MELEE, THROW, CROUCH, GADGET, CALL CAR, ally orders) is shown
+	set(v):
+		if v != more_open:
+			_more_idle = 0.0                       # w145: a tray that opens (or closes) starts its idle clock again
+			_more_fold_t = -1.0
+		more_open = v
+## w145-city-world (score_w144: "the ULT frame shows about 16 buttons"): the MORE tray folds itself away so a fight is not watched through a 3 x 3 grid of discs.
+## (1) A finger that lets go of a CAST button of the tray (ULT, C4, THROW, GADGET) folds it MORE_CAST_FOLD s later: the blast is seen, not the tray.
+## (2) A tray nobody touches for MORE_IDLE_FOLD s folds by itself. Nothing is removed: one tap on MORE brings every button back. W145H_OLD=1: the tray stays open.
+static var W145H := OS.get_environment("W145H_OLD") != "1"
+const MORE_CAST_FOLD := 0.35
+const MORE_IDLE_FOLD := 8.0
+const MORE_CASTS: Array[StringName] = [&"ultimate", &"charge_place", &"throw_item", &"gadget"]
+var _more_idle := 0.0
+var _more_fold_t := -1.0
+var more_folds := 0                 ## times the tray folded itself (tests)
 var wheel := RadialWheel.new()      ## the ABILITY / WEAPON radial wheel
 const SCRIM := 0.62                                 ## alpha of the dark scrim behind an open wheel ...
 const SCRIM_WEAPON := 0.86                          ## ... and behind the weapon wheel, whose title box cuts the objective line in half (wave 114 critic): the line is all but gone
@@ -338,6 +353,8 @@ func _process(delta: float) -> void:
 	if drv != _was_driving:                          # getting in or out starts with the secondary cluster closed
 		_was_driving = drv
 		more_open = false
+	if W145H and more_open:
+		_more_tick(delta)
 	_grab_t -= delta
 	if _grab_t <= 0.0:
 		_grab_t = 0.25
@@ -435,6 +452,8 @@ func _forget(id: int) -> void:
 	_blast_from.erase(id)
 	_blast_at.erase(id)
 	if _held.has(id):
+		if W145H and more_open and more_cast(_held[id] as Dictionary):
+			_more_fold_t = MORE_CAST_FOLD                 # w145: the cast is away, the tray folds
 		var act: StringName = (_held[id] as Dictionary)["action"]
 		_held.erase(id)
 		_press_at.erase(id)
@@ -576,7 +595,41 @@ func button_under(pos: Vector2) -> Dictionary:
 	return best
 
 
+## w145: the MORE tray's own clock (see MORE_CAST_FOLD / MORE_IDLE_FOLD). A finger on MORE or on a tray button keeps it open.
+func _more_tick(delta: float) -> void:
+	if not Game.is_playing():
+		return
+	var touched := false
+	for hid: int in _held:
+		if String((_held[hid] as Dictionary).get("need", &"")).begins_with("more"):
+			touched = true
+	if touched:
+		_more_idle = 0.0
+	else:
+		_more_idle += delta / maxf(Engine.time_scale, 0.05)
+	if _more_fold_t > 0.0:
+		_more_fold_t -= delta / maxf(Engine.time_scale, 0.05)
+		if _more_fold_t <= 0.0 and not touched:
+			more_open = false
+			more_folds += 1
+			if _canvas != null:
+				_canvas.queue_redraw()
+			return
+	if _more_idle >= MORE_IDLE_FOLD:
+		more_open = false
+		more_folds += 1
+		if _canvas != null:
+			_canvas.queue_redraw()
+
+
+## True when the button is one of the tray's CAST buttons (ULT, C4, THROW, GADGET): letting go of it folds the tray.
+static func more_cast(b: Dictionary) -> bool:
+	return String(b.get("need", &"")).begins_with("more") and MORE_CASTS.has(b.get("action", &""))
+
+
 func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
+	if String(b.get("need", &"")).begins_with("more") or b.get("fn", &"") == &"more":
+		_more_idle = 0.0
 	if b.get("action", &"") != &"fire":                        # w137-audio A14: a glass button has no travel: a very short tick says the press landed (FIRE kicks with every shot already)
 		press_ticks += 1
 		UiSettings.buzz(PRESS_TICK_MS)
@@ -704,6 +757,8 @@ func touch_up(id: int, keep_fast := false) -> void:
 	_blast_from.erase(id)
 	_blast_at.erase(id)
 	if _held.has(id):
+		if W145H and more_open and more_cast(_held[id] as Dictionary):
+			_more_fold_t = MORE_CAST_FOLD                 # w145: the cast is away, the tray folds
 		var act: StringName = (_held[id] as Dictionary)["action"]
 		var at: Array = _press_at.get(id, [-1, -1])
 		_held.erase(id)

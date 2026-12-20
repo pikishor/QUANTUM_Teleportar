@@ -9,6 +9,10 @@ extends RefCounted
 ## Progress of steps that the save has no field for (drove a car, opened the goals) is kept as Progress.cine_seen marks ("goal_<id>"), saved with the rest.
 
 const MAX_JOBS := 3
+## w145: PLACE rows, the nearest map marker of each kind (a tap routes the GPS there). The list was cut at 12 rows on a phone; it scrolls by a finger now (MapScreen.goals_scroll).
+const PLACES: Array[Array] = [[&"garage", "NEAREST GARAGE"], [&"weapon", "NEAREST WEAPON SHOP"], [&"shop", "NEAREST SHOP"], [&"armour", "NEAREST TANK OR AIRCRAFT"], [&"home", "NEAREST SAFEHOUSE"],
+	[&"interior", "NEAREST INTERIOR"], [&"site", "NEAREST SITE"]]
+static var places_on := true                ## false = the wave 144 list (tests/test_w145_wide.gd)
 const FIRST_STEPS: Array[Dictionary] = [
 	{"id": &"training", "text": "FINISH TRAINING: MOVE, LOOK, SHOOT", "kind": &"mission"},
 	{"id": &"job", "text": "TAKE A JOB FROM THE MISSION BOARD", "kind": &"side"},
@@ -151,6 +155,11 @@ static func rows(map: Object, markers: Array[Dictionary], now_line: String, goal
 				&"drive": r["pos"] = nearest(markers, &"garage", from)
 				&"safehouse": r["pos"] = _safehouse_pos(from)
 		out.append(r)
+	if places_on:                                             # w145: the list scrolls now, so it can also say where the nearest place of each kind is (after the first steps: they keep their rows)
+		for pk: Array in PLACES:
+			var pp := nearest(markers, pk[0], from)
+			if pp.is_finite():
+				out.append({"id": StringName("place_%s" % pk[0]), "group": "PLACES", "text": str(pk[1]), "done": false, "pos": pp, "kind": pk[0]})
 	return out
 
 

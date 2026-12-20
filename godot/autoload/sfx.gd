@@ -188,6 +188,9 @@ var _airship_poll := 0.0
 var _airship = null
 var _gust := 0.5
 
+## w145: the mix balance found by the recorded mix (tests/test_w145_audio_mix.gd); false = the wave 144 mix.
+var mix_w145 := true
+
 ## Mutes everything, music included (the settings screen toggles it).
 var muted := false:
 	set(v):

@@ -1,0 +1,3 @@
+FAIL: W7 [old fails] the hero's snake kit is freed with him (traversal false, swing false, static instance true)
+FAIL: W8 [old fails] a hero deleted in flight leaves no snake kit behind (traversal freed false, flight freed false)
+RESULT: FAIL (2 of 25 checks)

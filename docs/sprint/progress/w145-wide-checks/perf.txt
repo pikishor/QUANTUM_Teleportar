@@ -1,0 +1,7 @@
+PERF RESULT tier=0 label=LOW renderer=mobile touch=0 draws=81 prims=144426 total_draws=97 total_prims=145446 nodes=3202 tex_mb=124 lights=3 hud_draws=15 death_draws=106 death_prims=151028 enemies=4 roster=3 verdict=OK 
+PERF RESULT tier=1 label=MED renderer=mobile touch=0 draws=99 prims=246399 total_draws=125 total_prims=278153 nodes=3351 tex_mb=155 lights=9 hud_draws=13 death_draws=139 death_prims=278011 enemies=4 roster=3 verdict=OK 
+PERF RESULT tier=2 label=HIGH renderer=mobile touch=0 draws=113 prims=335320 total_draws=143 total_prims=387592 nodes=3481 tex_mb=221 lights=9 hud_draws=17 death_draws=155 death_prims=385913 enemies=4 roster=3 verdict=OK 
+PERF AIR tier 0: RESULT: PASS
+PERF AIR tier 1: RESULT: PASS
+PERF AIR tier 2: RESULT: PASS
+PERF AIR tier 2: RESULT: PASS

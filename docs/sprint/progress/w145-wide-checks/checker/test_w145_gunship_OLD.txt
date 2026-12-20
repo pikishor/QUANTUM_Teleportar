@@ -1,0 +1,8 @@
+Godot Engine v4.6.1.stable.official.14d19694e - https://godotengine.org
+ok: air_gunship spawns 16 m ahead
+FAIL: air_gunship takes amped damage by finger: air_gunship        hp 5440 -> 5272 of 5440: lost 3 % in 12.2 s, hurt in 5 of 61 passes, up to 42 m away (want 20 %)
+ok: mountain_titan spawns 16 m ahead
+ok: mountain_titan takes amped damage by finger: mountain_titan     hp 6080 -> 3991 of 6080: lost 34 % in 12.2 s, hurt in 36 of 61 passes, up to 15 m away (want 15 %)
+ok: mech_colossus spawns 16 m ahead
+ok: mech_colossus takes amped damage by finger: mech_colossus      hp 6400 -> 4737 of 6400: lost 26 % in 12.2 s, hurt in 47 of 61 passes, up to 16 m away (want 15 %)
+RESULT: FAIL (1 of 6 checks)

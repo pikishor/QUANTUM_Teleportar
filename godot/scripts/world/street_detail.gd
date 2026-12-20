@@ -16,6 +16,7 @@ extends Node3D
 ## Switch: `on` (env W1242_STREET_OLD=1 = the wave 124 street: no layer, no tower glass, the old shop sign height, the old accident cars, the old bus stop test).
 
 const MB := preload("res://scripts/world/mesh_builder.gd")
+const Skyway := preload("res://scripts/world/city_skyway.gd")
 const Kit := preload("res://scripts/world/city_kit.gd")
 const Districts := preload("res://scripts/world/city_districts.gd")
 
@@ -77,6 +78,10 @@ var node: MeshInstance3D
 var q_scale := 1.0
 var triangles := 0
 var near_props := 0
+## w145-city-world: the SKYWAY bridges (city_skyway.gd items), set by City: they ride in this one mesh with their own distance levels (no node, no draw call of their own).
+var setpieces: Array = []
+var setpiece_tris := 0
+var setpiece_levels := [0, 0, 0]          ## bridges in the window at [full, body, silhouette]
 var rebuilds := 0
 var _built_at := Vector2(1.0e9, 1.0e9)
 var _sig := -1
@@ -511,6 +516,8 @@ func update(cam: Vector2, force := false) -> void:
 			elif dd <= rf:
 				sel_far.append(k)
 				s = s * 1000003 + k * 2
+	for it: Dictionary in setpieces:
+		s = s * 1000003 + Skyway.level_at(it, cam) + 17
 	if s == _sig and not force:
 		return
 	_sig = s
@@ -519,6 +526,7 @@ func update(cam: Vector2, force := false) -> void:
 
 ## Every placement at full detail (tests).
 func show_all() -> void:
+	_built_at = Vector2(1.0e9, 1.0e9)                  # w145: no camera: every sky bridge at full detail
 	var all: Array[int] = []
 	for k: int in cells.keys():
 		all.append(k)
@@ -558,6 +566,9 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 				sd.append_array(seeds)
 				if level == 0:
 					near_props += 1
+	var spr := Skyway.append(setpieces, _built_at, _built_at.x > 1.0e8, v, nr, uv, uv2, col, sd)       # w145: show_all (no camera) holds every bridge at full detail
+	setpiece_tris = int(spr[0])
+	setpiece_levels = [int(spr[1]), int(spr[2]), int(spr[3])]
 	_fill_solids(sel_near)
 	mesh.clear_surfaces()
 	triangles = v.size() / 3

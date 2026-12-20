@@ -72,6 +72,7 @@ const CLUSTER_PX := 50.0
 const COL_W := 212.0                                 ## base px: the legend column (left) and the button column (right)
 const BTN_H := 64.0
 const GAP := 6.0
+static var map_btn_min := 44.0                       ## w145: real px a chip / column button is at least tall (0 = the old 64 base px only: 35 px on a 390 px phone; tests/test_w145_wide.gd)
 
 var tower_floor := ""                  ## wave 121 (w121-lifts): the floor drawn under YOU on the map ("" outside a tall building; tests read it)
 var waypoint := Vector3.INF
@@ -154,6 +155,15 @@ const GOALS_POINTER := "TAP THE MINIMAP, THEN GOALS: YOUR FIRST STEPS"
 const GOALS_POINTER_S := 25.0                        ## seconds of play in a new profile before the pointer line (after the first job's start lines)
 var _goal_play_t := 0.0
 const GOAL_ROW_MIN := 46.0                           ## px: a goal row is never shorter than a finger (touch audit MIN_PX 44)
+var goals_scroll := 0                                ## w145: rows the list is scrolled down by (a finger drag over the panel)
+var goals_rows_fit := 0                              ## rows of the two-column list that fit the panel
+var goals_rows_all := 0                              ## rows the whole list has
+static var goals_scrolls := true                     ## false = the wave 144 list: what does not fit is not shown (tests/test_w145_wide.gd)
+var _goals_step := 64.0
+var _gs_finger := -1
+var _gs_acc := 0.0
+var _gs_moved := false
+var _gs_swallow := -1
 var goals_shown := 0                                 ## rows on screen now
 var goals_hint := ""                                 ## the panel title's answer to a tap on a row with no place
 var _goal_prev := -1                                 ## first steps done at the last check (-1: not read yet in this game): a new one is announced
@@ -271,7 +281,7 @@ func _chip(k: StringName) -> Button:
 		b.add_theme_stylebox_override(st, _style(Color(col.r * 0.22, col.g * 0.22, col.b * 0.22, 0.95), col, 2))
 	b.pressed.connect(_on_filter.bind(k))
 	b.draw.connect(func() -> void:
-		var ir := b.size.y * 0.30                                           # the icon sits left of the text (content margin 54 px): its edge is 2 r + 8 = 46 px at 64 px tall
+		var ir := minf(b.size.y * 0.30, 19.5)                                           # the icon sits left of the text (content margin 54 px): its edge is 2 r + 8 = 46 px at 64 px tall
 		MapIcons.draw(b, k, Vector2(ir + 8.0, b.size.y * 0.5), ir, col if b.button_pressed else Color(col, 0.4)))
 	return b
 
@@ -287,24 +297,46 @@ func _layout() -> void:
 	_x0 = x0
 	var y := 62.0 * s
 	var y_top := y
+	# w145 (score_w144: "the map's own column buttons are 35 real px"): every chip and column button is at least map_btn_min real px tall (44: the touch audit's finger size).
+	# On a tall window nothing changes (64 base px is already more); on the 390 px phone the gaps close up first, and chips that still do not fit go to a second column.
+	var bot := vp.y - UiUtil.insets_v(vp).y - 2.0 * s
+	var bh := maxf(BTN_H * s, map_btn_min * _canvas_per_px())
+	var chips: Array[Button] = []
 	for k in KINDS:
 		var b: Button = _btns[k]
 		b.visible = _chip_shown(k) and not goals_open             # w144-polish: the GOALS panel stands where the legend is (no chip under a row)
-		if not b.visible:
-			continue
-		b.position = Vector2(x0, y)
-		b.size = Vector2(COL_W * s, BTN_H * s)
+		if b.visible:
+			chips.append(b)
+	var cgap := 2.0 * s
+	var ccols := 1
+	var crows := maxi(chips.size(), 1)
+	if chips.size() > 1 and y_top + bh * float(chips.size()) + cgap * float(chips.size() - 1) > bot:
+		cgap = (bot - y_top - bh * float(chips.size())) / float(chips.size() - 1)
+		if cgap < 0.0:                                         # not even edge to edge: two columns
+			cgap = 2.0 * s
+			ccols = 2
+			crows = int(ceil(float(chips.size()) / 2.0))
+	for i in chips.size():
+		var b := chips[i]
+		@warning_ignore("integer_division")
+		var col := i / crows
+		b.position = Vector2(x0 + (COL_W + 4.0) * s * float(col), y_top + (bh + cgap) * float(i % crows))
+		b.size = Vector2(COL_W * s, bh)
 		b.add_theme_font_size_override("font_size", int(22.0 * s))
-		y += (BTN_H + 2.0) * s
-	_legend_rect = Rect2(x0 - 6.0 * s, y_top - 6.0 * s, COL_W * s + 12.0 * s, y - y_top + 10.0 * s)
+	y = y_top + (bh + cgap) * float(mini(chips.size(), crows))
+	_legend_rect = Rect2(x0 - 6.0 * s, y_top - 6.0 * s, (COL_W * float(ccols) + 4.0 * float(ccols - 1)) * s + 12.0 * s, minf(y - y_top + 10.0 * s, vp.y - y_top + 6.0 * s))
 	var rx := vp.x - ins.y - 12.0 * s - 164.0 * s
 	var ry := 8.0 * s
-	_right_rect = Rect2(rx - 6.0 * s, 0.0, 164.0 * s + 12.0 * s + ins.y + 6.0 * s, (BTN_H + GAP + 2.0) * s * float(_side_btns.size()) + 14.0 * s)
+	var n_side := _side_btns.size()
+	var sgap := (GAP + 2.0) * s
+	if n_side > 1:
+		sgap = clampf((bot - ry - bh * float(n_side)) / float(n_side - 1), 0.0, sgap)
+	_right_rect = Rect2(rx - 6.0 * s, 0.0, 164.0 * s + 12.0 * s + ins.y + 6.0 * s, minf(ry + (bh + sgap) * float(n_side) + 6.0 * s, vp.y))
 	for b: Button in _side_btns:
 		b.position = Vector2(rx, ry)
-		b.size = Vector2(164.0 * s, BTN_H * s)
+		b.size = Vector2(164.0 * s, bh)
 		b.add_theme_font_size_override("font_size", int(22.0 * s))
-		ry += (BTN_H + GAP + 2.0) * s
+		ry += bh + sgap
 	_layout_goals(vp, s, x0, rx)
 	_update_rect()
 
@@ -350,6 +382,7 @@ func on_mission_started() -> void:
 func _input(event: InputEvent) -> void:
 	if not _open:
 		return
+	_goals_scroll_input(event)
 	if (event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"))) \
 			or (event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B):
 		close_screen()
@@ -1441,9 +1474,12 @@ func _draw_world_labels(font: Font, s: float) -> void:
 func _draw_biome_key(font: Font, s: float) -> void:
 	var y := _legend_rect.end.y + 14.0 * s
 	var row := 24.0 * s
-	if y + row * TerrainMap.BIOME_KEY.size() > _map.size.y - 8.0 * s:
-		return
 	var x := _legend_rect.position.x
+	if y + row * TerrainMap.BIOME_KEY.size() > _map.size.y - 8.0 * s:
+		x = _legend_rect.end.x + 8.0 * s                      # w145: the taller chips leave no room under the legend on a phone: the key stands beside it, at the bottom
+		y = _map.size.y - 12.0 * s - row * TerrainMap.BIOME_KEY.size()
+		if y < 60.0 * s:
+			return
 	_map.draw_rect(Rect2(x, y - 6.0 * s, _legend_rect.size.x, row * TerrainMap.BIOME_KEY.size() + 10.0 * s), Color(0.0, 0.015, 0.03, 0.9))
 	for e: Array in TerrainMap.BIOME_KEY:
 		_map.draw_rect(Rect2(x + 10.0 * s, y + 3.0 * s, 26.0 * s, 14.0 * s), e[1])
@@ -1808,12 +1844,15 @@ func _draw_map() -> void:
 	_label_out(font, nc + Vector2(0.0, 18.0 * s), "N", int(18.0 * s), Color(1, 1, 1, 0.95))
 	var bar_m := 200.0 if zoom_f < 2.0 else (100.0 if zoom_f < 5.0 else 50.0)
 	var bar_px := bar_m * pm
-	var bx0 := rx + 82.0 * s - bar_px * 0.5
+	var bcx := rx + 82.0 * s
 	var by0 := sz.y - 22.0 * s
+	if _right_rect.end.y > by0 - 34.0 * s:                    # w145: the 44 px column reaches the bottom on a phone: the scale bar stands left of it
+		bcx = _right_rect.position.x - 20.0 * s - maxf(bar_px * 0.5, 40.0 * s)
+	var bx0 := bcx - bar_px * 0.5
 	_map.draw_line(Vector2(bx0, by0), Vector2(bx0 + bar_px, by0), Color(1, 1, 1, 0.85), 3.0 * s)
 	_map.draw_line(Vector2(bx0, by0 - 6.0 * s), Vector2(bx0, by0 + 6.0 * s), Color(1, 1, 1, 0.85), 3.0 * s)
 	_map.draw_line(Vector2(bx0 + bar_px, by0 - 6.0 * s), Vector2(bx0 + bar_px, by0 + 6.0 * s), Color(1, 1, 1, 0.85), 3.0 * s)
-	_label_out(font, Vector2(rx + 82.0 * s, by0 - 12.0 * s), "%d M" % int(bar_m), int(16.0 * s), Color(1, 1, 1, 0.9))
+	_label_out(font, Vector2(bcx, by0 - 12.0 * s), "%d M" % int(bar_m), int(16.0 * s), Color(1, 1, 1, 0.9))
 	var hint := "TAP A MARKER OR THE MAP: ROUTE.  PINCH: ZOOM" if not has_waypoint() else "TAP THE WAYPOINT TO REMOVE IT.  PINCH: ZOOM"
 	_title_row(font, s)
 	if _open_age < HINT_SECONDS or selected.has("pos"):                  # the hint leaves after a few seconds: it sat on top of the names and the route
@@ -2062,7 +2101,11 @@ func _canvas_per_px() -> float:
 	var vis := get_viewport().get_visible_rect().size
 	if w == null or w.size.y <= 0:
 		return 1.0
-	return maxf(vis.y / float(w.size.y), 1.0)
+	# A window under 200 px is no screen a finger uses (the headless test window is 64 x 64 over a 1280 px canvas: the factor was 20, every column button 880 units tall and
+	# CLOSE covered the whole right edge: tests/test_map_no_freeze.gd). The factor is also held to 4: no phone canvas is more than 4 times its window.
+	if w.size.y < 200:
+		return 1.0
+	return clampf(vis.y / float(w.size.y), 1.0, 4.0)
 
 
 ## Share of the city grid charted (0..1): the FIRST STEPS "chart a quarter of the city".
@@ -2088,6 +2131,7 @@ func _build_goals_panel() -> void:
 	_goals_title.add_theme_constant_override("outline_size", 4)
 	_goals_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_goals_panel.add_child(_goals_title)
+	_goals_panel.draw.connect(_draw_goals_scroll)
 
 
 func is_goals_open() -> bool:
@@ -2104,6 +2148,7 @@ func set_goals_open(on: bool) -> void:
 	activity += 1
 	goals_open = on
 	if on:
+		goals_scroll = 0
 		GoalsList.mark(&"goals")                                       # the GOALS button stops pulsing once the list was seen
 		_rebuild_goals()
 		Sfx.play(&"ui_confirm")
@@ -2195,24 +2240,90 @@ func _layout_goals(vp: Vector2, s: float, x0: float, rx: float) -> void:
 	for b in _goal_btns:
 		b.visible = false
 	goals_shown = 0
+	# w145: two columns read left to right, top to bottom; rows past the panel are reached by a finger drag (goals_scroll, in rows). Before, they dropped off the end.
+	_goals_step = step
+	goals_rows_fit = rows_fit
+	goals_rows_all = int(ceil(float(order.size()) / 2.0))
+	goals_scroll = clampi(goals_scroll, 0, maxi(goals_rows_all - rows_fit, 0)) if goals_scrolls else 0
 	for k in order.size():
 		var i: int = order[k]
-		if k >= rows_fit * 2 or i >= _goal_btns.size():
+		@warning_ignore("integer_division")
+		var slot := k / 2 - goals_scroll
+		if slot < 0 or slot >= rows_fit or i >= _goal_btns.size():
 			continue
 		var b := _goal_btns[i]
-		var col := k / rows_fit
-		var slot := k % rows_fit
 		b.visible = true
-		b.position = Vector2(_goals_rect.position.x + pad + (col_w + pad) * float(col), y0 + step * float(slot))
+		b.position = Vector2(_goals_rect.position.x + pad + (col_w + pad) * float(k % 2), y0 + step * float(slot))
 		b.size = Vector2(col_w, row_h)
 		b.add_theme_font_size_override("font_size", int(maxf(19.0 * s, 13.0)))
 		goals_shown += 1
+	_goals_panel.queue_redraw()
+
+
+## w145: the scroll bar at the panel's right edge and the arrows that say there is more above / below (drawn only when the list is longer than the panel).
+func _draw_goals_scroll() -> void:
+	if not goals_open or goals_rows_all <= goals_rows_fit:
+		return
+	var s := UiUtil.menu_scale(get_viewport().get_visible_rect().size)
+	var w := maxf(5.0 * s, 4.0)
+	var top := maxf(36.0 * s, 22.0)
+	var h := _goals_panel.size.y - top - 6.0 * s
+	var x := _goals_panel.size.x - w - 2.0 * s
+	_goals_panel.draw_rect(Rect2(x, top, w, h), Color(UiUtil.CYAN, 0.18))
+	var k := float(goals_rows_fit) / float(goals_rows_all)
+	var at := float(goals_scroll) / float(goals_rows_all)
+	_goals_panel.draw_rect(Rect2(x, top + h * at, w, h * k), Color(UiUtil.AMBER, 0.95))
+	var font := ThemeDB.fallback_font
+	var fs := int(maxf(18.0 * s, 13.0))
+	var more := goals_rows_all - goals_rows_fit - goals_scroll
+	var txt := ""
+	if more > 0:
+		txt = Tr.t("DRAG UP: MORE") + "  %d" % mini(more * 2, goal_rows.size())
+	elif goals_scroll > 0:
+		txt = Tr.t("DRAG DOWN: BACK")
+	if txt != "":
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_goals_panel.draw_string(font, Vector2(x - tw - 10.0 * s, top - 8.0 * s), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiUtil.AMBER)
+
+
+## w145: a finger dragged up or down over the open GOALS panel scrolls the list by rows; the release of that finger presses no row.
+func _goals_scroll_input(event: InputEvent) -> void:
+	if not goals_open or not goals_scrolls:
+		_gs_finger = -1
+		return
+	if event is InputEventScreenTouch:
+		var te := event as InputEventScreenTouch
+		if te.pressed:
+			if _gs_finger < 0 and _goals_rect.has_point(te.position):
+				_gs_finger = te.index
+				_gs_acc = 0.0
+				_gs_moved = false
+		elif te.index == _gs_finger:
+			if _gs_moved:
+				_gs_swallow = Engine.get_process_frames()      # the row under the lifted finger is not pressed (its button may hear of the release before or after this)
+			_gs_finger = -1
+			_gs_moved = false
+	elif event is InputEventScreenDrag and (event as InputEventScreenDrag).index == _gs_finger:
+		_gs_acc -= (event as InputEventScreenDrag).relative.y
+		var rows := int(_gs_acc / maxf(_goals_step, 1.0))
+		if absf(_gs_acc) > maxf(_goals_step * 0.25, 6.0):
+			_gs_moved = true                                       # a drag, not a tap: the row under the finger is not pressed on release
+		if rows != 0:
+			_gs_acc -= float(rows) * _goals_step
+			var was := goals_scroll
+			goals_scroll = clampi(goals_scroll + rows, 0, maxi(goals_rows_all - goals_rows_fit, 0))
+			if goals_scroll != was:
+				activity += 1
+				Sfx.play(&"ui_tap")
+				_layout()
 
 
 ## A tap on a row: its place becomes the GPS goal (the NOW row gives the route back to the mission, a job pin opens that job's route), the panel closes on the framed route.
 ## A row with no place (a step done anywhere, such as DROP 10 VAEL) keeps the panel up and says how to do it.
 func _on_goal_row(i: int) -> void:
 	if i >= goal_rows.size():
+		return
+	if (_gs_finger >= 0 and _gs_moved) or Engine.get_process_frames() == _gs_swallow:      # w145: this finger scrolled the list
 		return
 	var r: Dictionary = goal_rows[i]
 	var p: Vector3 = r["pos"]

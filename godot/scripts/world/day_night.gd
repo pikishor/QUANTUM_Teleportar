@@ -245,6 +245,7 @@ func apply() -> void:
 	e.fog_sky_affect = lerpf(0.2, 0.5, oc)
 	WorldMoodW143.apply(e, n, tw, oc, LowPlus.on() and tier == 0)     # w143 / w144: sun scatter, twilight mist, aerial depth (Environment values only, no draws)
 	e.ambient_light_energy = lerpf(_amb_night * 0.85, _amb_night, n)
+	WorldMoodW145.apply(e, sun, n, oc, LowPlus.on() and tier == 0)        # w145: by day the sun is the key and the sky the fill (no draws)
 	e.set_meta(&"base_exposure", exposure_for(hour, Weather.current) * _exposure_base * float(g["exposure"]))
 	if not ArtDirection.old:
 		e.adjustment_saturation = float(e.get_meta(&"sat_base", 1.0)) * float(g["sat"])

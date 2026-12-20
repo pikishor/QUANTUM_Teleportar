@@ -1,0 +1,19 @@
+Godot Engine v4.6.1.stable.official.14d19694e - https://godotengine.org
+ok: the Master, SFX and Music buses exist
+ok: the score is playing
+ok: M6 the Master bus was recorded (3080192 bytes)
+ok: M1 the score is heard on the Music bus (-21.1 dB)
+ok: M1 steps is heard on the SFX bus (-18.1 dB)
+ok: M1 gun is heard on the SFX bus (-8.2 dB)
+ok: M1 blast is heard on the SFX bus (-10.3 dB)
+FAIL: M7 [old fails] a tank shell and the quantum air bomb measure louder than the hero's carbine: effect buses +-2.0 dB (want +1.0), recorded sample peak -2.5 dB (want 0 or more)
+ok: M2 the footsteps are not buried under the score: SFX peak -18.1 dB against a Music mean of -22.8 dB (the steps are +4.7 dB over it, at least -6.0)
+ok: M3 the blasts are the loudest part: recorded RMS -16.9 dBFS against -26.0 for the score alone (want +6.0)
+ok: M3 the score ducks under a blast (Music bus down to -36.1 dB, mean -24.3 before)
+ok: M4 music does not clip: sample peak -12.47 dBFS (at most -0.3), Master bus peak -12.2 dB
+ok: M4 steps does not clip: sample peak -9.66 dBFS (at most -0.3), Master bus peak -10.0 dB
+ok: M4 gun does not clip: sample peak -3.39 dBFS (at most -0.3), Master bus peak -3.2 dB
+ok: M4 blast does not clip: sample peak -5.87 dBFS (at most -0.3), Master bus peak -7.0 dB
+ok: M5 the score is not a whisper next to the blasts (9.1 dB apart, at most 30.0)
+ok: M6 the recording is real: 17.5 s, peak -3.4 dBFS
+RESULT: FAIL (1 of 17 checks)

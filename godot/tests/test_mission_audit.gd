@@ -12,6 +12,7 @@ const TICK := 8.0                       ## physics ticks per game second (the st
 
 
 func run(host: Node) -> void:
+	var t0 := Time.get_ticks_msec()
 	Engine.time_scale = K
 	Engine.physics_ticks_per_second = int(TICK) * K
 	Engine.max_physics_steps_per_frame = 64
@@ -22,7 +23,9 @@ func run(host: Node) -> void:
 		_restore()
 		return
 	a.max_game_seconds = 6000.0
-	a.max_real_seconds = 118.0                             # a slow machine stops the bot here instead of hitting the runner's limit (then two chapters are enough)
+	# The runner's watchdog (140 s) counts from the start of the process, so the bot's budget is what is left of 112 s after the scene setup: on a slow CI runner the setup alone took 20 s and
+	# a flat 118 s budget on top of it ended exactly at the limit (wave 145 CI). A slow machine stops the bot here instead of hitting the limit (then two chapters are enough).
+	a.max_real_seconds = maxf(60.0, 112.0 - float(Time.get_ticks_msec() - t0) / 1000.0)
 	a.verbose = OS.get_environment("AUDIT_VERBOSE") != ""
 	if OS.get_environment("AUDIT_REAL") != "":
 		a.max_real_seconds = float(OS.get_environment("AUDIT_REAL"))

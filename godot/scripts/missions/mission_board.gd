@@ -235,6 +235,7 @@ func generate(origin := Vector3.INF, types: Array = []) -> Array[Dictionary]:
 			picks = SnakeWarMissions.inject(picks, rng)
 			picks = AirMissions.inject(picks, origin, rng)            # w126-air: the six air missions (near the airport one for sure)
 			picks = TankMissions.inject(picks, origin, rng)           # w127-arms: the three tank missions (in the ARMY YARD one for sure)
+			picks = QuantumJobs.inject(picks, rng, done_count == 1 and not types_done.has(&"firestorm"), _recent, origin)       # w145-missions: the FIRESTORM job (for sure on the board after the first finished job)
 	for t: StringName in picks:
 		var o := build(t, origin)
 		if not o.is_empty():
@@ -261,6 +262,8 @@ func build(t: StringName, origin: Vector3, first := false) -> Dictionary:
 		return _build_world(t, origin)
 	if AirMissions.DEFS.has(t):
 		return _build_air(t, origin)                              # w126-air: DOGFIGHT, AIRLINER ESCORT, BOMB RUN, CARGO DROP, HELI RESCUE, SKY RINGS (scripts/missions/air_missions.gd)
+	if QuantumJobs.DEFS.has(t):
+		return _build_quantum(t, origin)                          # w145-missions: FIRESTORM (scripts/missions/quantum_jobs.gd)
 	if TankMissions.DEFS.has(t):
 		return _build_tank(t, origin)                             # w127-arms: TANK BATTLE, CONVOY ESCORT, ARTILLERY STRIKE (scripts/missions/tank_missions.gd)
 	if SnakeMissions.DEFS.has(t):
@@ -373,6 +376,41 @@ func _build_tank(t: StringName, origin: Vector3) -> Dictionary:
 		"id": _serial, "type": t, "title": str(rec["title"]), "brief": brief, "gift": gift, "glyph": rec["glyph"], "steps": steps, "route_m": float(rec["route_m"]), "reward": reward,
 		"pos": rec["pos"], "tier": tr, "story": false, "world": true, "tank": true,
 		"chapter": {"id": "board_%d" % _serial, "title": str(rec["title"]), "clears_sector": false, "steps": steps},
+	}
+
+
+## w145-missions: a QUANTUM JOB (QuantumJobs: FIRESTORM): a city offer (street goals near the hero, paid by its route like the sixteen types) with its own hook and outcome.
+func _build_quantum(t: StringName, origin: Vector3) -> Dictionary:
+	if not QuantumJobs.eligible(t):
+		return {}
+	var tr := tier()
+	_serial += 1
+	var seed_val := hash("%s|%d|%d" % [t, _serial, rng.randi()])
+	var steps := QuantumJobs.steps(t, tr)
+	var k := _campaign()
+	var route := 0.0
+	var cur := origin
+	var saved_state := 0
+	if k != null:
+		saved_state = k.rng.state
+		k.rng.seed = seed_val
+	var st0: Dictionary = steps[0]
+	var rg: Array = st0["range"]
+	var p := _street_point(k, cur, float(rg[0]), float(rg[1]))
+	st0["pos"] = p                                              # the dump: a street junction near the hero
+	steps[1]["pos"] = p                                         # the trucks stand just beyond it (FirestormSteps.begin), the GET CLEAR ring back down the street
+	route = absf(p.x - cur.x) + absf(p.z - cur.z) + float(QuantumJobs.CLEAR_RANGE[1])
+	if k != null:
+		k.rng.state = saved_state
+	var def: Dictionary = QuantumJobs.DEFS[t]
+	var reward := pay_for(float(def["base"]), route, tr)
+	var gift := MissionRewards.gift_text()
+	var hook := str(QuantumJobs.HOOKS.get(t, ""))
+	var brief := (hook + "  " if hook != "" else "") + str(def["brief"]) + ("  PAYS CREDITS + %s" % gift if gift != "" else "")
+	return {
+		"id": _serial, "type": t, "title": str(def["title"]), "brief": brief, "gift": gift, "glyph": def["glyph"], "hook": hook, "outcome": str(QuantumJobs.OUTCOMES.get(t, "")),
+		"steps": steps, "route_m": route, "reward": reward, "pos": p, "tier": tr, "story": false, "quantum": true,
+		"chapter": {"id": "board_%d" % _serial, "title": str(def["title"]), "clears_sector": false, "steps": steps},
 	}
 
 
@@ -703,7 +741,7 @@ func _end(ok: bool, reason: String) -> void:
 		failed_count += 1
 		streak = 0
 	last_result = {"title": str(o.get("title", "")), "ok": ok, "reward": pay, "reason": reason, "type": o.get("type", &""),
-		"outcome": str(OUTCOMES.get(o.get("type", &""), "")) if ok else "", "streak": streak if ok else 0}
+		"outcome": str(o.get("outcome", OUTCOMES.get(o.get("type", &""), ""))) if ok else "", "streak": streak if ok else 0}
 	state = &"idle"
 	active = {}
 	var k := _campaign()
