@@ -64,6 +64,17 @@ const AMP_PIERCE := 0.5
 var amp_crack := 0.0                    ## w144: 0 sealed .. 1 cracked open
 var amp_cracks := 0                     ## w144: times the plate cracked fully open (tests, the scorer log)
 var _crack_hold := 0.0
+## w146-more-fights (score_w145: "smelter / colossus are still the soft spots (-24 / -25 %)" against 34 to 67 % for the other bosses in the critic probe's 12 s): the SMELTER is a
+## furnace. Every round its plate soaks heats it (`heat`; an open plate twice as fast as a sealed one); at OVERHEAT_FRAC of its max health soaked that way it OVERHEATS: its core vents for
+## OVERHEAT_TIME s and it is exposed (every shot lands in full, the boss bar says SHOOT IT NOW), then it cools and the heat starts again. The vents and ENTANGLE stay the fast answer
+## (exposed in an armed ring, no soak needed); the sealed plate, the crack cap (AMP_CRACK_ARMOR) and the pierce are untouched. W146B_OLD=1 (hazard_amp = false): wave 145.
+static var hazard_amp := OS.get_environment("W146B_OLD") != "1"
+const OVERHEAT_FRAC := 0.04
+const OVERHEAT_TIME := 3.5
+const OVERHEAT_MULT := 1.4               ## a vented core is the soft spot: rounds into it land x this while it is exposed only by the overheat (not by a vent ring)
+var heat := 0.0                          ## raw damage soaked by the open plate since the last overheat
+var overheat_t := 0.0                    ## seconds the vented core stays exposed
+var overheats := 0                       ## times it overheated (tests, the scorer log)
 
 var mode: StringName = &"hazard"
 var phase := 1
@@ -123,6 +134,8 @@ func _on_activate() -> void:
 	_stall_hp = -1.0
 	amp_crack = 0.0                     # w144: a pooled boss comes back sealed
 	_crack_hold = 0.0
+	heat = 0.0
+	overheat_t = 0.0
 	phase = 1
 	summoned.clear()
 	hazards.clear()
@@ -238,7 +251,7 @@ func in_hazard(pos: Vector3) -> bool:
 func exposed() -> bool:
 	match mode:
 		&"hazard":
-			return hazard_armed() and in_hazard(global_position)
+			return (hazard_armed() and in_hazard(global_position)) or overheat_t > 0.0
 		&"shield":
 			return not shield_is_up
 		&"hunter":
@@ -288,6 +301,15 @@ func _crack(raw: float) -> void:
 	if max_hp <= 0.0 or raw <= 0.0:
 		return
 	var was := amp_crack
+	if hazard_amp and mode == &"hazard":
+		heat += raw * (1.0 if was >= 1.0 else 0.5)      # w146: every soaked round heats the furnace (an open plate twice as fast) until it vents
+		if heat >= max_hp * OVERHEAT_FRAC:
+			heat = 0.0
+			overheat_t = OVERHEAT_TIME
+			overheats += 1
+			if is_inside_tree():
+				FX.burst(center(), Color(1.0, 0.45, 0.15), 22, 9.0, 0.6, 7.0, 1.8)      # the core vents: a gout of fire off the boss
+				Sfx.play_at(&"boom", global_position + Vector3(0.0, 2.0, 0.0), -8.0, 1.3)
 	amp_crack = minf(1.0, amp_crack + raw / (max_hp * AMP_CRACK_FRAC))
 	_crack_hold = AMP_CRACK_HOLD
 	if was < 1.0 and amp_crack >= 1.0:
@@ -336,6 +358,8 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 		var raw := amount
 		amount *= amp_armor(raw)
 		_crack(raw)
+	elif hazard_amp and mode == &"hazard" and overheat_t > 0.0 and not (hazard_armed() and in_hazard(global_position)):
+		amount *= OVERHEAT_MULT                                 # w146: shots into the vented core
 	super.damage(amount, crit, mirrored)
 	if not dead:
 		_bar_t = BAR_SECONDS
@@ -463,6 +487,8 @@ func _fire_cycle(delta: float, d: float, rng: float) -> void:
 
 
 func _tick_boss(delta: float) -> void:
+	if overheat_t > 0.0:
+		overheat_t = maxf(0.0, overheat_t - delta)
 	if _crack_hold > 0.0:
 		_crack_hold -= delta
 	elif amp_crack > 0.0:

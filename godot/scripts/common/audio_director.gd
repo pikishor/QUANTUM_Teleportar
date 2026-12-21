@@ -61,6 +61,104 @@ const ENGINE_VARIANTS: Array[StringName] = [&"bike", &"hover", &"heavy", &"rotor
 const CARPET_ROOMS: Array[StringName] = [&"bar", &"club", &"lobby", &"apartment", &"clinic", &"med_bay"]
 
 
+# ---- wave 146: variety by district and by vehicle (score_w145 gap 2) -------------------------------------------------------------------------------------------------
+## One ambience bed per district, in the order of Sfx.DISTRICTS (market, foundry, slums, towers). Synthesised by tools/audio/make_w146.py (our own work, CC0).
+const DISTRICT_BEDS: Array[StringName] = [&"amb_market", &"amb_foundry", &"amb_slums", &"amb_towers"]
+const DISTRICT_BLEND := 45.0          ## metres either side of a district line over which two beds cross
+const DISTRICT_BED_GAIN := 0.8
+## How a district sounds by the hour: [day, night]. The market sleeps, the back streets wake up, the works never stop.
+const DISTRICT_HOURS := [[1.0, 0.3], [1.0, 0.85], [0.7, 1.0], [0.9, 0.6]]
+
+## Arrangements ("moods") of the calm score: the explore track played `semi` semitones up or down (tape style: the tempo moves with it, 96 BPM at 0) with its own stem mix
+## (pad, pulse, bass, perc, lead in dB; null = the row of Sfx.MUSIC_STATES). On foot the score rotates through FOOT_MOODS every MOOD_ROTATE_SEC; a vehicle brings its own.
+const MOODS := {
+	&"street": {"semi": 0.0, "stems": null},                                    # the score as it always was
+	&"drift": {"semi": -2.0, "stems": [0.0, -60.0, -10.0, -60.0, -9.0]},        # slower and darker: pad, a soft bass and the flute
+	&"stride": {"semi": 1.0, "stems": [-3.0, -5.0, -12.0, -16.0, -60.0]},       # a step brighter: the piano arpeggio leads over a light beat
+	&"cruise": {"semi": 2.0, "stems": null},                                    # a car: the driving mix, a tone up (108 BPM)
+	&"rush": {"semi": 3.0, "stems": [-10.0, -3.0, -2.0, -1.0, -60.0]},          # a bike: drums and bass in front
+	&"haul": {"semi": -3.0, "stems": [-6.0, -8.0, -1.0, -5.0, -60.0]},          # a truck or a bus: low and heavy
+	&"grind": {"semi": -4.0, "stems": [-9.0, -60.0, 0.0, -1.0, -60.0]},         # a tank: bass and drums only, the lowest key
+	&"hover": {"semi": -1.0, "stems": [-2.0, -6.0, -8.0, -60.0, -3.0]},         # a helicopter: pad, arpeggio and the flute over the rotor, no drums
+	&"soar": {"semi": 4.0, "stems": [0.0, -12.0, -60.0, -60.0, -2.0]},          # a plane: the highest key, pad and melody, open air
+	&"swell": {"semi": -2.0, "stems": [-1.0, -12.0, -5.0, -60.0, -60.0]},       # a boat: pad and a rolling bass
+	&"glide": {"semi": 1.0, "stems": [-2.0, -2.0, -10.0, -60.0, -6.0]},         # a hover craft: arpeggio and a quiet lead
+}
+const FOOT_MOODS: Array[StringName] = [&"street", &"drift", &"stride"]
+const MOOD_ROTATE_SEC := 150.0
+const MOOD_GLIDE := 5.0               ## semitones a second the score glides between two moods
+
+## The mix by what the hero rides: dB on the Music and Ambient buses, how far the cabin closes the street's ambience (low-pass Hz, 20500 = open) and the score's mood.
+const VEHICLE_MIX := {
+	&"foot": {"music": 0.0, "ambient": 0.0, "cabin_hz": 20500.0, "mood": &""},
+	&"car": {"music": 0.0, "ambient": -5.0, "cabin_hz": 3500.0, "mood": &"cruise"},          # a closed cabin: the street is outside
+	&"bike": {"music": -1.0, "ambient": -1.0, "cabin_hz": 20500.0, "mood": &"rush"},         # in the open: the street stays, the wind is loud
+	&"heavy": {"music": -1.5, "ambient": -7.0, "cabin_hz": 2600.0, "mood": &"haul"},
+	&"tank": {"music": -2.0, "ambient": -10.0, "cabin_hz": 1700.0, "mood": &"grind"},        # behind armour: little of the street, room for the gun
+	&"rotor": {"music": -2.5, "ambient": -8.0, "cabin_hz": 2400.0, "mood": &"hover"},
+	&"plane": {"music": -2.0, "ambient": -11.0, "cabin_hz": 2200.0, "mood": &"soar"},
+	&"boat": {"music": -1.0, "ambient": -2.0, "cabin_hz": 20500.0, "mood": &"swell"},
+	&"hover": {"music": -0.5, "ambient": -3.0, "cabin_hz": 9000.0, "mood": &"glide"},
+}
+
+
+## How much of each district's bed a listener at (x, z) hears: four weights that sum to 1 and cross over DISTRICT_BLEND metres at the two district lines (x = 0, z = 0).
+static func district_weights(x: float, z: float) -> PackedFloat32Array:
+	var ex := smoothstep(-DISTRICT_BLEND, DISTRICT_BLEND, x)
+	var sz := smoothstep(-DISTRICT_BLEND, DISTRICT_BLEND, z)
+	return PackedFloat32Array([(1.0 - ex) * (1.0 - sz), ex * (1.0 - sz), (1.0 - ex) * sz, ex * sz])
+
+
+## The day / night factor of district `i`'s bed (night 0..1).
+static func district_hour_gain(i: int, night: float) -> float:
+	var row: Array = DISTRICT_HOURS[clampi(i, 0, 3)]
+	return lerpf(float(row[0]), float(row[1]), clampf(night, 0.0, 1.0))
+
+
+## Which mix family a vehicle kind belongs to (a key of VEHICLE_MIX); &"foot" for no vehicle.
+static func vehicle_family(kind, cls = null) -> StringName:
+	if kind == null:
+		return &"foot"
+	if is_boat(cls, kind):
+		return &"boat"
+	if is_tank(kind):
+		return &"tank"
+	match StringName(engine_for(StringName(kind))[0]):
+		&"bike":
+			return &"bike"
+		&"hover":
+			return &"hover"
+		&"heavy":
+			return &"heavy"
+		&"rotor":
+			return &"rotor"
+		&"jet", &"prop":
+			return &"plane"
+	return &"car"
+
+
+static func vehicle_mix(family: StringName) -> Dictionary:
+	return VEHICLE_MIX.get(family, VEHICLE_MIX[&"foot"])
+
+
+## The mood of the calm score: the vehicle's own, or on foot the one whose turn it is after `calm_seconds` of play.
+static func mood_for(family: StringName, calm_seconds: float) -> StringName:
+	var m: StringName = vehicle_mix(family)["mood"]
+	if m != &"":
+		return m
+	return FOOT_MOODS[int(maxf(calm_seconds, 0.0) / MOOD_ROTATE_SEC) % FOOT_MOODS.size()]
+
+
+static func mood_semitones(mood: StringName) -> float:
+	return float((MOODS.get(mood, MOODS[&"street"]) as Dictionary)["semi"])
+
+
+## The stem row a mood plays for a calm state; `base` when the mood has none of its own.
+static func mood_stems(mood: StringName, base: Array) -> Array:
+	var st = (MOODS.get(mood, MOODS[&"street"]) as Dictionary)["stems"]
+	return st if st != null else base
+
+
 static func _zero() -> Array:
 	return [0.0, 0.0, 0.0, 0.0, 0.0]
 

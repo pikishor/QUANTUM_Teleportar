@@ -32,6 +32,15 @@ const BURST_SPEED := 27.0
 const BURST_COST := 14.0
 const BURST_MIN_AIR := 0.18
 const BURST_LIFT := 4.5
+## w146-more-fights (score_w145: "FIRESTORM is the existing fight plus a timed fuse ... no new verb for the player"): HURL. A FIRESTORM fuel truck (FirestormSteps, meta
+## `fuel_truck`) can always be WARP GRABBED (whatever the difficulty's `cars` says, from FUEL_GRAB_SHOW m: TouchControls shows GRAB for it) and thrown: where it lands it bursts into
+## flame (its own fuse) and sets every other fuel truck within HURL_TORCH m of the impact alight, staggered by distance. One hurled truck can torch the line without a shot.
+## W146F_OLD=1 (fuel_hurl = false): wave 145 (a fuel truck is a car like any other; its impact only bruises).
+static var fuel_hurl := OS.get_environment("W146F_OLD") != "1"
+const HURL_TORCH := 11.0
+const HURL_FUSE := 0.9
+static var hurls_total := 0                  ## fuel trucks hurled (tests, FirestormSteps, the probe)
+static var hurl_ignited_total := 0           ## fuel trucks set alight by a hurled one's impact, the hurled one included
 const GRAB_DRAIN := 0.5                      ## energy per second while holding, times the (difficulty scaled) grab cost
 
 var wall_running := false
@@ -358,17 +367,18 @@ func find_target() -> Dictionary:
 		var dot := Vector3(d.x, 0.0, d.z).normalized().dot(flat)
 		if dot < 0.55:
 			return
-		var score := dist * (2.0 - dot) - (3.0 if kind == &"enemy" else 0.0)
+		var score := dist * (2.0 - dot) - (3.0 if kind == &"enemy" else 0.0) - (5.0 if is_fuel_truck(node) else 0.0)       # w146: the job's fuel truck first
 		if score < float(st["score"]):
 			st["score"] = score
 			st["best"] = {"node": node, "prop": idx, "kind": kind, "pos": pos}
 	for e: Node in _p.get_tree().get_nodes_in_group(&"enemy"):
 		if e is Node3D and not _flag(e, "dead") and not ("active" in e and not _flag(e, "active")):
 			consider.call(e, -1, &"enemy", (e as Node3D).global_position + Vector3(0.0, 0.8, 0.0))
-	if cars_ok():
-		for v: Node in _p.get_tree().get_nodes_in_group(&"vehicle"):
-			if v is Node3D and v != _p.vehicle and not _flag(v, "dead") and not ("active" in v and not _flag(v, "active")):
-				consider.call(v, -1, &"vehicle", (v as Node3D).global_position + Vector3(0.0, 0.7, 0.0))
+	var cars := cars_ok()
+	for v: Node in _p.get_tree().get_nodes_in_group(&"vehicle"):
+		var fuel := is_fuel_truck(v)
+		if (cars or fuel) and v is Node3D and v != _p.vehicle and not _flag(v, "dead") and not ("active" in v and not _flag(v, "active")):
+			consider.call(v, -1, &"vehicle", (v as Node3D).global_position + Vector3(0.0, 0.7, 0.0))
 	var bk := Breakables.current
 	if bk != null:
 		for i in bk.positions.size():
@@ -378,6 +388,14 @@ func find_target() -> Dictionary:
 					continue                                     # poles, fences and windows stay put
 				consider.call(null, i, &"prop", bk.positions[i])
 	return st["best"]
+
+
+## w146: a FIRESTORM fuel truck that can still be hurled (sound: not burning, not a wreck).
+static func is_fuel_truck(n: Variant) -> bool:
+	if not fuel_hurl or not (n is Vehicle) or not is_instance_valid(n):
+		return false
+	var v := n as Vehicle
+	return v.has_meta(&"fuel_truck") and not v.dead and not v.wreck and v.fuse < 0.0 and v.dmg_state < 2
 
 
 func _try_grab() -> bool:
@@ -562,11 +580,34 @@ func _impact(f: Dictionary) -> void:
 		else:
 			node.call(&"damage", base * 0.5)
 	impacts += 1
+	if kind == &"vehicle" and fuel_hurl and is_instance_valid(node) and node.has_meta(&"fuel_truck"):
+		_hurl_fire(node as Vehicle, pos)
 	FX.blast(pos, 1.6, Color(0.45, 0.95, 1.0), 0.35)
 	FX.burst(pos, Color(0.6, 1.0, 1.0), 14, 7.0, 0.45, 5.0)
 	FX.shake(0.4)
 	_land_node(f)
 	Sfx.play_at(&"explosion_small", pos, -12.0)
+
+
+## w146 HURL: a thrown fuel truck bursts into flame where it lands and lights every fuel truck within HURL_TORCH m (see fuel_hurl).
+func _hurl_fire(truck: Vehicle, pos: Vector3) -> void:
+	hurls_total += 1
+	var lit := 0
+	if not truck.dead and truck.active:
+		truck.ignite(HURL_FUSE)
+		lit += 1
+	for v: Node in _p.get_tree().get_nodes_in_group(&"vehicle"):
+		if v == truck or not is_fuel_truck(v):
+			continue
+		var d := Vector2((v as Node3D).global_position.x - pos.x, (v as Node3D).global_position.z - pos.z).length()
+		if d <= HURL_TORCH:
+			(v as Vehicle).ignite(HURL_FUSE + 0.12 * d)
+			lit += 1
+	hurl_ignited_total += lit
+	FX.blast(pos + Vector3(0.0, 0.6, 0.0), 4.5, Color(1.0, 0.5, 0.12), 0.5)        # the spilled fuel goes up: an orange sheet of flame over the impact
+	FX.burst(pos + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.6, 0.2), 24, 9.0, 0.6, 6.0, 2.0)
+	FX.shake(0.6)
+	Sfx.play_at(&"boom", pos, -4.0, 0.85)
 
 
 func _land_node(f: Dictionary) -> void:

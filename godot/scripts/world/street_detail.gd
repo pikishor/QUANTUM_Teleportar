@@ -17,6 +17,7 @@ extends Node3D
 
 const MB := preload("res://scripts/world/mesh_builder.gd")
 const Skyway := preload("res://scripts/world/city_skyway.gd")
+const LanternRow := preload("res://scripts/world/city_lantern_row.gd")
 const Kit := preload("res://scripts/world/city_kit.gd")
 const Districts := preload("res://scripts/world/city_districts.gd")
 
@@ -37,10 +38,18 @@ const DOOR_FRAME := 9
 const DISPLAY := 10
 const SHUTTER := 11
 const CLUTTER := 12
-const KIND_COUNT := 13
-const KIND_NAMES: Array[String] = ["NewsBox", "BikeRack", "Meter", "StreetTree", "TrafficSign", "NameSign", "Billboard", "ShopSign", "Awning", "DoorFrame", "Display", "Shutter", "Clutter"]
-const KIND_R: Array[float] = [0.4, 0.95, 0.2, 0.65, 0.25, 0.25, 2.8, 0.55, 1.4, 1.5, 0.9, 1.2, 0.7]   ## footprint radius (m) for spacing and the door-lane test
-const GROUND: Array[int] = [NEWS_BOX, BIKE_RACK, METER, TREE, TRAFFIC_SIGN, NAME_SIGN, CLUTTER]     ## the kinds that stand on the sidewalk (the lane test)
+const TERRACE := 13                    ## w146-world-hero: a cafe terrace set (round table, two chairs, a fabric parasol) on the wide sidewalks; people sit at it (TerraceLife)
+const KIND_COUNT := 14
+const KIND_NAMES: Array[String] = ["NewsBox", "BikeRack", "Meter", "StreetTree", "TrafficSign", "NameSign", "Billboard", "ShopSign", "Awning", "DoorFrame", "Display", "Shutter", "Clutter",
+	"Terrace"]
+const KIND_R: Array[float] = [0.4, 0.95, 0.2, 0.65, 0.25, 0.25, 2.8, 0.55, 1.4, 1.5, 0.9, 1.2, 0.7, 1.3]   ## footprint radius (m) for spacing and the door-lane test
+const GROUND: Array[int] = [NEWS_BOX, BIKE_RACK, METER, TREE, TRAFFIC_SIGN, NAME_SIGN, CLUTTER, TERRACE]     ## the kinds that stand on the sidewalk (the lane test)
+## w146-world-hero: cafe terraces. W146T_OLD=1: none (the wave 145 sidewalk).
+static var terrace_on: bool = OS.get_environment("W146T_OLD") != "1"
+const TERRACE_U := 27.0                ## m from the block centre (15 m from the road centre: beyond the walkers' line at 11.3 and its dodge band, and 1 m clear of the 12 m line a tank or a bike takes along the sidewalk edge)
+const TERRACE_STEP := 6.5              ## m between two terraces along a face
+const TERRACE_CHANCE := 0.42           ## share of the core block faces that carry terraces (every face along a LANTERN ROW does)
+const SEAT_X := 0.8                    ## m from the table centre to a chair (local x, along the facade)
 
 const CELL := 40.0
 const STEP := 8.0
@@ -82,6 +91,10 @@ var near_props := 0
 var setpieces: Array = []
 var setpiece_tris := 0
 var setpiece_levels := [0, 0, 0]          ## bridges in the window at [full, body, silhouette]
+## w146-world-hero: the LANTERN ROW night-market streets (city_lantern_row.gd items), set by City: they ride in this one mesh too (no node, no draw call of their own).
+var lanterns: Array = []
+var lantern_tris := 0
+var lantern_levels := [0, 0]              ## rows in the window at [full, body]
 var rebuilds := 0
 var _built_at := Vector2(1.0e9, 1.0e9)
 var _sig := -1
@@ -95,6 +108,8 @@ static var solid_on: bool = OS.get_environment("W1242C_OLD") != "1"   ## w1242-c
 var _body := RID()                      ## one static body: the near window's solid props (no nodes)
 var _shapes := {}                       ## kind*4+variant -> [shape RID, local Transform3D]
 var solids := 0
+## w146: the chairs of the cafe terraces as [x, z, axis, face] (AmbientCrowd.pin_sitter: axis 0 faces +-z, axis 1 faces +-x): TerraceLife seats people on them.
+var terrace_seats: Array[Vector4] = []
 
 
 ## The shared window glass (tower and lobby window holes): light blue, see-through, both faces.
@@ -204,6 +219,71 @@ func build() -> void:
 	_kerb(layout)
 	_billboards(layout)
 	_outskirts()
+	_terraces(layout)                                                   # w146: last, so no placement above moves
+
+
+## w146-world-hero: cafe terraces on the wide sidewalks of the core (score_w145 gap 1: "denser sidewalk life"). A set stands TERRACE_U m from the block centre, where the
+## building face is at least 1.6 m behind it (the 18 m lots), never in a door lane, a bench or bus stop, a kit prop or another layer prop, never on the walkers' line.
+func _terraces(layout: CityLayout) -> void:
+	terrace_seats.clear()
+	if not terrace_on:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 146046
+	var rows := {}
+	if _city != null and _city.has_method(&"lantern_row") and _city.lantern_row() != null:
+		for it: Dictionary in _city.lantern_row().items:
+			rows["%d_%d" % [int(it["a"]), int(it["road"])] + "_%d" % int(it["span"])] = true
+	var c0 := CityLayout.CORE0
+	for i in range(c0, c0 + CityLayout.CORE_N):
+		for j in range(c0, c0 + CityLayout.CORE_N):
+			var bx := -CityLayout.HALF + (float(i) + 0.5) * CityLayout.PITCH
+			var bz := -CityLayout.HALF + (float(j) + 0.5) * CityLayout.PITCH
+			for face in 4:
+				var nrm := Vector2(1, 0) if face == 0 else (Vector2(-1, 0) if face == 1 else (Vector2(0, 1) if face == 2 else Vector2(0, -1)))
+				var tan_v := Vector2(-nrm.y, nrm.x)
+				var yaw := atan2(nrm.x, nrm.y)
+				# the road this face looks onto: faces 0 / 1 look onto a road along z (a = 1, x = road), faces 2 / 3 onto a road along x (a = 0, z = road)
+				var a := 1 if face < 2 else 0
+				var k := (i + 1 if face == 0 else i) if a == 1 else (j + 1 if face == 2 else j)
+				var span := j if a == 1 else i
+				var lit := rows.has("%d_%d_%d" % [a, k, span])
+				if rng.randf() >= TERRACE_CHANCE and not lit:
+					continue
+				var v := -22.0 + rng.randf_range(0.0, 3.0)
+				while v < 22.0:
+					var q := Vector2(bx, bz) + nrm * TERRACE_U + tan_v * v
+					if _terrace_ok(layout, q.x, q.y):
+						var p := Vector3(q.x, 0.0, q.y)
+						_add(TERRACE, p, yaw, rng.randi() % 4)
+						for sg in [-1.0, 1.0]:
+							var sp: Vector2 = q + tan_v * sg * SEAT_X
+							var ax := 1 if absf(tan_v.x) > 0.5 else 0            # the chair faces the table along the tangent
+							var toward: float = -sg * (tan_v.x if ax == 1 else tan_v.y)
+							terrace_seats.append(Vector4(sp.x, sp.y, float(ax), 1.0 if toward > 0.0 else -1.0))
+					v += TERRACE_STEP + rng.randf_range(0.0, 2.5)
+
+
+func _terrace_ok(layout: CityLayout, x: float, z: float) -> bool:
+	var r := KIND_R[TERRACE]
+	if CityLayout.on_road(x, z, 0.1 - r):
+		return false
+	if layout.lot_at(x, z, r + 0.3) != null:
+		return false
+	if StreetClutter.blocks_lane(lanes, x, z, r):
+		return false
+	if ArmourSites.keeps_clear(x, z):
+		return false
+	var kit = _city.call(&"street_kit") if _city.has_method(&"street_kit") else null
+	if kit != null and not kit._free(x, z, r):
+		return false
+	var gk := Vector2i(floori(x / 8.0), floori(z / 8.0))
+	for ix in range(gk.x - 1, gk.x + 2):
+		for iz in range(gk.y - 1, gk.y + 2):
+			for o: Vector3 in _seat_grid.get(Vector2i(ix, iz), []):
+				if Vector2(o.x - x, o.y - z).length() < r + o.z:
+					return false
+	return _space_free(x, z, r)
 
 
 func _key(x: float, z: float) -> int:
@@ -518,6 +598,8 @@ func update(cam: Vector2, force := false) -> void:
 				s = s * 1000003 + k * 2
 	for it: Dictionary in setpieces:
 		s = s * 1000003 + Skyway.level_at(it, cam) + 17
+	for it: Dictionary in lanterns:
+		s = s * 1000003 + LanternRow.level_at(it, cam) + 29
 	if s == _sig and not force:
 		return
 	_sig = s
@@ -569,6 +651,9 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 	var spr := Skyway.append(setpieces, _built_at, _built_at.x > 1.0e8, v, nr, uv, uv2, col, sd)       # w145: show_all (no camera) holds every bridge at full detail
 	setpiece_tris = int(spr[0])
 	setpiece_levels = [int(spr[1]), int(spr[2]), int(spr[3])]
+	var lr := LanternRow.append(lanterns, _built_at, _built_at.x > 1.0e8, v, nr, uv, uv2, col, sd)       # w146: show_all holds every lantern row at full detail
+	lantern_tris = int(lr[0])
+	lantern_levels = [int(lr[1]), int(lr[2])]
 	_fill_solids(sel_near)
 	mesh.clear_surfaces()
 	triangles = v.size() / 3
@@ -601,6 +686,10 @@ func _solid_shape(kind: int, variant: int) -> Array:
 			var b := PhysicsServer3D.box_shape_create()
 			PhysicsServer3D.shape_set_data(b, Vector3(0.28, 0.5, 0.23))
 			e = [b, Transform3D(Basis(), Vector3(0, 0.5, 0))]
+		TERRACE:
+			var bt := PhysicsServer3D.box_shape_create()
+			PhysicsServer3D.shape_set_data(bt, Vector3(0.44, 0.38, 0.44))       # the table (the chairs are for the sitters; the hero passes the parasol's rim)
+			e = [bt, Transform3D(Basis(), Vector3(0, 0.38, 0))]
 		CLUTTER:
 			var b2 := PhysicsServer3D.box_shape_create()
 			var he := Vector3(0.12, 0.65, 0.25) if variant % 4 == 2 else (Vector3(0.7, 0.5, 0.4) if variant % 4 == 0 else Vector3(0.6, 0.5, 0.5))
@@ -625,7 +714,7 @@ func _fill_solids(sel_near: Array[int]) -> void:
 		var arr: PackedFloat32Array = cells[k]
 		for o in range(0, arr.size(), 8):
 			var kind := int(arr[o])
-			if kind != TREE and kind != NEWS_BOX and kind != CLUTTER:
+			if kind != TREE and kind != NEWS_BOX and kind != CLUTTER and kind != TERRACE:
 				continue
 			var e := _solid_shape(kind, int(arr[o + 6]))
 			if e.is_empty():
@@ -675,7 +764,59 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 			_shutter(b, p, variant)
 		CLUTTER:
 			_clutter(b, p, variant)
+		TERRACE:
+			_terrace(b, p, variant)
 	return Kit._flat(b)
+
+
+## w146: a cafe terrace set (local +Z towards the street, x along the facade): a round table on a pedestal, two chairs facing each other across it, a fabric parasol.
+static func _terrace(b: MB, p: Kit.Pal, variant: int) -> void:
+	var metal := p.t(Color(0.06, 0.06, 0.065))
+	var wood: Color = [Color(0.22, 0.14, 0.08, 0.0), Color(0.12, 0.12, 0.13, 0.0), Color(0.26, 0.2, 0.12, 0.0), Color(0.08, 0.09, 0.1, 0.0)][variant % 4]
+	b.uv2 = Vector2(0.7, 0.4)
+	b.cylinder(Vector3(0, 0.0, 0), 0.24, 0.04, 8, metal, -1.0, true)          # the foot
+	b.box(Vector3(0, 0.37, 0), Vector3(0.07, 0.7, 0.07), metal, false)
+	b.uv2 = Vector2(0.3, 0.6)
+	b.cylinder(Vector3(0, 0.72, 0), 0.42, 0.04, 10, wood, -1.0, true)          # the round top
+	for sg in [-1.0, 1.0]:                                                     # the chairs
+		var cx: float = sg * SEAT_X
+		b.uv2 = Vector2(0.3, 0.6)
+		b.box(Vector3(cx, 0.45, 0), Vector3(0.42, 0.05, 0.42), wood, true)
+		b.box(Vector3(cx + sg * 0.2, 0.72, 0), Vector3(0.04, 0.5, 0.4), wood, false)
+		b.uv2 = Vector2(0.7, 0.4)
+		for dz in [-0.17, 0.17]:
+			b.box(Vector3(cx, 0.21, dz), Vector3(0.36, 0.42, 0.03), metal, false, b.uv2, MB.F_TOP | MB.F_BOTTOM)
+	# the parasol: a pole and an eight-panel canopy in the district fabric (both faces), a finial
+	b.uv2 = Vector2(0.7, 0.4)
+	b.box(Vector3(0, 1.55, 0), Vector3(0.04, 1.65, 0.04), metal, false)
+	var fab: Color = p.cloth()
+	var fab2 := Color(minf(fab.r * 1.6 + 0.12, 1.0), minf(fab.g * 1.6 + 0.12, 1.0), minf(fab.b * 1.6 + 0.12, 1.0), 0.0)
+	b.uv2 = Vector2(0.0, 0.8)
+	var apex := Vector3(0, 2.62, 0)
+	for k in 8:
+		var a0 := TAU * float(k) / 8.0
+		var a1 := TAU * float(k + 1) / 8.0
+		var e0 := Vector3(cos(a0) * 1.25, 2.2, sin(a0) * 1.25)
+		var e1 := Vector3(cos(a1) * 1.25, 2.2, sin(a1) * 1.25)
+		var col := fab if k % 2 == 0 else fab2
+		var n := (e1 - apex).cross(e0 - apex).normalized()
+		if n.y < 0.0:
+			n = -n
+		var i0 := b.vertex(apex, n, col)
+		var i1 := b.vertex(e0, n, col)
+		var i2 := b.vertex(e1, n, col)
+		if (e0 - apex).cross(e1 - apex).dot(n) > 0.0:
+			b.tri(i0, i2, i1)
+		else:
+			b.tri(i0, i1, i2)
+		var j0 := b.vertex(apex, -n, col * 0.6)
+		var j1 := b.vertex(e0, -n, col * 0.6)
+		var j2 := b.vertex(e1, -n, col * 0.6)
+		if (e0 - apex).cross(e1 - apex).dot(-n) > 0.0:
+			b.tri(j0, j2, j1)
+		else:
+			b.tri(j0, j1, j2)
+	b.box(Vector3(0, 2.68, 0), Vector3(0.07, 0.1, 0.07), metal, false)
 
 
 static func _glow(c: Color, k := 1.0) -> Color:

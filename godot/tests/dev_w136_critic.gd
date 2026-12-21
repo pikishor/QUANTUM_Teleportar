@@ -24,12 +24,17 @@ extends "res://tests/dev_w135_critic.gd"
 ##           its card with STREAK x2 (frames m1_*, m2_*). Not in the default phase list (about 4 minutes of play): C_PHASES=mission
 ##   C_FPS=7: cap the frame rate (headless, the timing of the xvfb runs)
 ##   C_Q=0|1 C_PHASES=walk,drive,fly,bank,slope,map,foes,veh,skiff,stairs C_SHOTS=<dir> C_FOES=... C_VEH=...
+## w146 (score_w145 gap 3, tests/w146_jobs_lib.gd):
+##   jobs    three more board jobs played to their end by finger: HIJACK AND DELIVER driven by GAS / BRAKE / stick (frames d_*), HELI RESCUE flown by the stick and UP / DOWN from the
+##           airport pad to the climbers and the hospital (frames a_*), FIRESTORM with its HURL verb (a finger holds GRAB on a fuel truck and throws it; frames f_*). C_PHASES=jobs
 
 const PHONE := Vector2i(844, 390)
 const Play := preload("res://tests/w144_play_lib.gd")
 var play                                              ## w144: the amp / job phases (tests/w144_play_lib.gd), its results in play.r
 const MissionPlay := preload("res://tests/w145_mission_lib.gd")
 var mplay                                             ## w145: the mission phase (tests/w145_mission_lib.gd), its results in mplay.r
+const JobsPlay := preload("res://tests/w146_jobs_lib.gd")
+var jplay                                             ## w146: the jobs phase (tests/w146_jobs_lib.gd), its results in jplay.r
 var peak := Vector3.ZERO
 var river_i := -1
 var river_at := 0
@@ -89,6 +94,7 @@ func run(h: Node) -> void:
 			"amp": await _amp()                        # w144: the hero's own tank shell and ULT set a car alight (tests/w144_play_lib.gd)
 			"job": await _job()                        # w144: three board jobs by finger, the streak on the card and on the HUD during play
 			"mission": await _mission()                # w145: two whole board jobs FOUGHT THROUGH by finger (KILL PATROL, then the new FIRESTORM on the streak)
+			"jobs": await _jobs()                      # w146: a DRIVING job (HIJACK), an AIR job (HELI RESCUE) and FIRESTORM with its HURL verb, all by finger
 		note("phase %s done in %.0f s wall; mem static %.0f MB, video %.0f MB, textures %.0f MB, buffers %.0f MB, objects %d, nodes %d, orphans %d" % [ph, (Time.get_ticks_msec() - tp) / 1000.0,
 			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 			Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0,
@@ -433,6 +439,13 @@ func _job() -> void:
 
 
 # ---------------------------------------------------------------------------------------------------------------------- w145: a mission fought through
+
+func _jobs() -> void:
+	_size_ok("jobs")
+	if jplay == null:
+		jplay = JobsPlay.new(self)
+	await jplay.jobs()
+
 
 func _mission() -> void:
 	_size_ok("mission")

@@ -388,6 +388,37 @@ static func respawn_point(d: Vector3, prog: Progress) -> Vector3:
 
 
 ## Instantly move to a world position (blink, scripted moves): velocity is cleared and neither the body nor the camera streaks there.
+## w146: never pinched. The stick is pushed, the hero has not moved 12 cm in PINCH_TIME seconds and no direction is open to him (PlayerUtil.pinched: a slot between two
+## colliders he was put into, e.g. stepping out of a car beside a wall): he is set on the nearest open spot (PlayerUtil.pinch_exit: never through a wall). Against a plain
+## wall the directions away from it are open, so nothing happens. W146P_OLD=1 = no guard.
+static var PINCH_W146 := OS.get_environment("W146P_OLD") != "1"
+## w146: damage() reads the hull's place before the hit is passed on (the hit can wreck the car and throw the hero out). W146H_OLD=1 = read after it (the script error).
+static var HULL_W146 := OS.get_environment("W146H_OLD") != "1"
+const PINCH_TIME := 1.0
+var pinch_releases := 0              ## times the guard freed the hero (tests, the first-hour timeline)
+var _pinch_t := 0.0
+var _pinch_from := Vector3.ZERO
+
+
+func _pinch_step(dt: float, wish: Vector3) -> void:
+	if wish.length_squared() < 0.09 or scrambling or vehicle != null or global_position.distance_squared_to(_pinch_from) > 0.0144:
+		_pinch_t = 0.0
+		_pinch_from = global_position
+		return
+	_pinch_t += dt
+	if _pinch_t < PINCH_TIME:
+		return
+	_pinch_t = 0.0
+	if not PlayerUtil.pinched(self):
+		return
+	var out := PlayerUtil.pinch_exit(self)
+	if out.is_finite():
+		global_position = out
+		velocity = Vector3.ZERO
+		_pinch_from = out
+		pinch_releases += 1
+
+
 func teleport_to(pos: Vector3) -> void:
 	pos = PlayerUtil.safe_spot(pos, Game.world if is_instance_valid(Game.world) else null, get_world_3d().direct_space_state if is_inside_tree() else null)   # never outside the city walls, below the floor or inside a building
 	traversal.cancel()
@@ -562,14 +593,15 @@ func damage(amount: float, from_pos := Vector3.ZERO) -> void:
 		return
 	if _vehicle_alive():
 		var share := amount * VEHICLE_DAMAGE_SHARE
+		var hull_at := (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0)      # w146: read BEFORE the hit: a blast that wrecks the car throws the hero out (_vehicle is null after it; found by the first hour)
 		if _vehicle.has_method(&"damage"):
 			_vehicle.call(&"damage", share)
 		if PlayerUtil.now() - _vehicle_hurt_t >= VEHICLE_HURT_GAP:        # the hull takes it: heard, seen and felt (throttled, automatic fire would drown everything)
 			_vehicle_hurt_t = PlayerUtil.now()
 			var heavy := amount >= 25.0
-			Sfx.play_at(&"impact_metal", (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0), -1.0 if heavy else -4.0)
+			Sfx.play_at(&"impact_metal", hull_at if HULL_W146 else (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0), -1.0 if heavy else -4.0)
 			if heavy:
-				Sfx.play_at(&"impact_armor", (_vehicle as Node3D).global_position + Vector3(0.0, 0.8, 0.0), -3.0)
+				Sfx.play_at(&"impact_armor", hull_at, -3.0)
 			GameFeel.fire(&"vehicle_heavy_hurt" if heavy else &"vehicle_hurt")
 		last_hurt_time = PlayerUtil.now()                # the HUD vignette and attacker arc also show hits taken while driving
 		last_hurt_from = from_pos
@@ -891,6 +923,8 @@ func _foot_tick(dt: float) -> void:
 	move_and_slide()
 	_ground_known = true
 	_hit_wall = is_on_wall()
+	if PINCH_W146:
+		_pinch_step(dt, wish)
 	if PlayerSwim.reach_on:
 		_reach_after_slide()
 	var landed := is_on_floor()

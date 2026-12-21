@@ -1,22 +1,18 @@
 # Sprint agents (automatic digest)
 
-Written by godot/tools/sprint_digest.py at 2026-12-20 15:14Z. Status 'running' means no final report had been written when the digest was made.
+Written by godot/tools/sprint_digest.py at 2026-12-21 19:49Z. Status 'running' means no final report had been written when the digest was made.
 
-## workflow run wf_3716f4f9-f2f
+## workflow run wf_20ff7b92-c62
 
-- build:city-world [Build] running: 473 events, 21:44:45 -> 23:21:00
-- build:missions [Build] running: 429 events, 21:44:46 -> 23:13:38
-- build:wide-checks [Build] running: 13 events, 23:13:40 -> 23:13:40
-- build:city-world [Build] done: 39 events, 06:45:21 -> 02:37:21
-- build:missions [Build] running: 178 events, 06:45:21 -> 04:26:40
-- build:wide-checks [Build] running: 470 events, 06:45:21 -> 04:26:40
-- ? [] running: 0 events,  -> 
-- build:city-world [Build] done: 198 events, 16:04:41 -> 22:34:58
-- build:missions [Build] done: 56 events, 16:04:41 -> 21:38:04
-- build:wide-checks [Build] done: 415 events, 16:04:41 -> 04:30:54
-- check:missions [Check] done: 195 events, 16:04:41 -> 01:30:05
-- check:city-world [Check] done: 188 events, 16:04:41 -> 04:08:03
-- check:wide-checks [Check] done: 314 events, 16:04:41 -> 05:56:32
-- w145-integrator [Integrate] done: 207 events, 16:04:41 -> 09:57:30
-- w145-ci [CI and APK] done: 372 events, 19:00:46 -> 13:50:15
+- build:world-hero [Build] done: 523 events, 21:25:02 -> 19:09:19
+- build:audio-store [Build] running: 458 events, 21:25:02 -> 19:45:47
+- build:more-fights [Build] running: 295 events, 21:44:24 -> 19:46:38
+- check:world-hero [Check] running: 23 events, 21:44:24 -> 19:45:47
+- check:world-hero [Check] done: 138 events, 22:31:18 -> 03:08:32
+- build:audio-store [Build] done: 243 events, 22:31:18 -> 04:41:37
+- build:more-fights [Build] done: 344 events, 22:31:18 -> 06:10:02
+- check:audio-store [Check] done: 75 events, 22:31:18 -> 04:58:58
+- check:more-fights [Check] done: 70 events, 22:31:18 -> 06:24:02
+- w146-integrator [Integrate] done: 353 events, 22:31:18 -> 10:50:06
+- w146-ci [CI and APK] done: 500 events, 22:31:18 -> 18:01:37
 

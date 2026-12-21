@@ -27,6 +27,7 @@ Pipeline: `tools/audio/real_clips.py` cuts the clips (kept in `art_sources/audio
 | Engine start, horn, car door | car engine start recordings, car sound effects pack, MedicineStorm's car door |
 | UI cues `ui_*` | Kenney Interface Sounds, gopherapps UI SFX, number99 terminal beeps |
 | Beds `rain_*`, `traffic_far`, `wind`, `city_hum` | Snabisch rain and traffic, a windy ambience, the 2DPIXX sci-fi city loop, crossfaded to 24 s seamless loops |
+| District beds `amb_market`, `amb_foundry`, `amb_slums`, `amb_towers` (wave 146) | No source: synthesised by `godot/tools/audio/make_w146.py` (numpy only), our own work, CC0 1.0 (`art_sources/audio_w146/LICENSE.txt`, `SOURCE.md`). 12 s seamless mono loops, 0.14 MB together |
 
 Still synthesised (no suitable CC0 source found or fetched): tyre squeal (`tyre_squeal`), `engine_hover_*`, the quantum ability sounds (blink, link, superposition, collapse: these are the game's own identity), voices (troopers, aliens, hero, radio babble), stings, heartbeat and breath, sirens, pickups.
 

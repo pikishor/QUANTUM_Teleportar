@@ -40,7 +40,13 @@ func run(h: Node) -> void:
 		await TestLib.frames(host, 2)
 		(Game.enemies as EnemyManager).list.duplicate().map(func(d: Drone) -> void: if is_instance_valid(d): d.damage(TestMode.KILL, true))
 	TestLib.check(Weather.current == &"fog", "weather was set (last entry wins: fog)")
-	TestLib.check(Game.heat > 4.5, "heat level set (%.2f: the Watch's heat decays a little while nobody is aware, the last launch action set 5)" % Game.heat)
+	# w146 CI: the entry before the heat ones, GO TO THE TEST GROUNDS, leaves the hero on the island, where TestArea clears any heat every 0.2 s of game time (no wanted level on the
+	# grounds); 2 frames of a slower runner reach that tick, and the heat the launch action set was gone (0.00). The action is checked at the moment it runs.
+	for e in ents:
+		if e.has("fn") and str(e["label"]) == "HEAT 5":
+			(e["fn"] as Callable).call()
+			break
+	TestLib.check(Game.heat > 4.5, "heat level set (%.2f: the Watch's heat decays a little while nobody is aware, the launch action of HEAT 5 set 5)" % Game.heat)
 	DemoMenu.full_hero_kit()
 	for id: StringName in WeaponDefs.IDS:
 		TestLib.check(WeaponDefs.is_unlocked(id), "full kit unlocks %s" % id)

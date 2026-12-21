@@ -1,4 +1,4 @@
-# Store kit (waves 138 and 140)
+# Store kit (waves 138, 140 and 146)
 
 What is here, what the build already carries, and what only the owner can do. Release steps and signing: `docs/RELEASE.md`. No secret, keystore or password belongs in this folder or anywhere in the repository.
 
@@ -11,6 +11,9 @@ What is here, what the build already carries, and what only the owner can do. Re
 | `art/feature_1024x500.png` | Google Play feature graphic; a placeholder made from the icon until key art exists |
 | `../PRIVACY_POLICY.md` | The privacy policy; the same text is in the game (EXTRAS, ABOUT, PRIVACY POLICY) |
 | `../privacy/index.html` | The policy as a web page for GitHub Pages, built from the file above by `godot/tools/release/make_privacy_page.py`. URL: https://pikishor.github.io/QUANTUM_Teleportar/privacy/ (also behind the PRIVACY POLICY button in ABOUT) |
+| `art/icon_1024.png` | App Store icon (1024 x 1024, opaque), the game's own launcher icon (wave 146) |
+| `art/keyframe_1920x1080.png` | A real frame of the game (the wave 145 SKYWAY at dusk, HIGH tier, HUD off) made by `godot/tools/release/store_shots_w146.sh`; `make_store_art.py` builds the feature graphic from it (wave 146: no longer a flat placeholder) |
+| `screenshots/play_phone/09_...12_*.png` | Four more Play phone frames of the current city (skyway noon and dusk, the avenue, the street at dusk), 1920 x 1080, HUD off, from `store_shots_w146.sh`. Play takes 2 to 8 shots: pick from the 12 |
 | `screenshots/<set>/` | Store screenshots, made by `godot/tools/release/store_shots.sh` at the stores' sizes (`play_phone` is committed; the larger sets are made on demand) |
 
 Art is rebuilt with `python3 -I godot/tools/release/make_store_art.py`.
@@ -41,3 +44,13 @@ Art is rebuilt with `python3 -I godot/tools/release/make_store_art.py`.
 - Package size: `export_android.sh aab` now splits the game into install-time asset packs and checks the bundle against Play's limits (`docs/RELEASE.md` section 11). No bundle could be built in the sandbox: the first CI release build and an install from the internal testing track are the proof.
 - A closed test on real phones, including a check that the haptics are felt.
 - iOS: the team id in the preset is a placeholder; CI writes the real one from a secret.
+
+## Wave 146: proof a reviewer can read
+| What | Where | How to repeat |
+|---|---|---|
+| Short description (80 characters at most) | `LISTING.md`, "Short description" | length checked by `godot/tests/test_w138_store.gd` and `test_w146_store.gd` |
+| Icon, feature graphic from a real frame, 12 Play phone screenshots | `art/`, `screenshots/play_phone/` | `godot/tools/release/store_shots.sh play_phone`, `godot/tools/release/store_shots_w146.sh` |
+| Low-end perf gate (LOW+ and LOW at 844x390 with the touch layout, the Compatibility renderer, the CPU frame of a 12-enemy fight) | `docs/sprint/progress/w146-audio-store/lowend/lowend_gate.txt` | `godot/tools/w146_lowend_gate.sh <out_dir>` |
+| A true 60-minute first hour of a fresh profile by finger | `docs/sprint/progress/w146-audio-store/hour/hour_timeline.txt`, `hour_summary.txt` | `godot/tools/w146_first_hour.sh <out_dir>` (about 25 minutes headless) |
+
+The gate and the hour run on a software renderer / headless in the sandbox. They do not replace a closed test on real low-end phones (still open above).

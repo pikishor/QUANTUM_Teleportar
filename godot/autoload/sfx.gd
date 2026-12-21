@@ -190,6 +190,16 @@ var _gust := 0.5
 
 ## w145: the mix balance found by the recorded mix (tests/test_w145_audio_mix.gd); false = the wave 144 mix.
 var mix_w145 := true
+## wave 146 variety (score_w145 gap 2): a bed per district, moods of the calm score (on foot they rotate, a vehicle brings its own) and a bus mix per vehicle family.
+## false = the w145 sound (tests show the old behaviour with it).
+var variety_w146 := true
+var music_mood: StringName = &"street"       ## a key of AudioDirector.MOODS
+var vehicle_family: StringName = &"foot"     ## a key of AudioDirector.VEHICLE_MIX: what the hero rides, as the mix sees it
+var _mood_semi := 0.0                        ## the pitch of the score right now, in semitones (glides to the mood's)
+var _mood_clock := 0.0                       ## seconds of calm play on foot: the rotation of AudioDirector.FOOT_MOODS runs on it
+var _veh_db := {&"Music": 0.0, &"Ambient": 0.0}
+var _cabin_hz := 20500.0
+var _district_w := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 
 ## Mutes everything, music included (the settings screen toggles it).
 var muted := false:
@@ -812,7 +822,48 @@ func volumes() -> Dictionary:
 
 ## The dB a bus is set to right now (the player's volume plus the ducks); -1000 when there is no such bus.
 func effective_bus_db(bus: StringName) -> float:
-	return float(_user_db.get(bus, 0.0)) + _duck_db(bus)
+	return float(_user_db.get(bus, 0.0)) + _duck_db(bus) + float(_veh_db.get(bus, 0.0))
+
+
+## w146: the dB the vehicle mix takes off a bus right now (0 on foot).
+func vehicle_mix_db(bus: StringName) -> float:
+	return float(_veh_db.get(bus, 0.0))
+
+
+## The semitones the calm score is played up or down right now (the mood's pitch, gliding).
+func music_pitch_semitones() -> float:
+	return _mood_semi
+
+
+## w146, every frame: what the hero rides decides the bus mix and the cabin; the mood's pitch glides. Dead, in the menu or with the variety off: the plain mix.
+func _step_variety(delta: float) -> void:
+	var fam: StringName = &"foot"
+	if variety_w146 and _driven != null and is_instance_valid(_driven) and Game.is_playing():
+		fam = AudioDirector.vehicle_family(_driven.get(&"kind"), _driven.get(&"cls"))
+	vehicle_family = fam
+	var mixrow := AudioDirector.vehicle_mix(fam)
+	_veh_db[&"Music"] = move_toward(float(_veh_db[&"Music"]), float(mixrow["music"]), delta * 8.0)
+	_veh_db[&"Ambient"] = move_toward(float(_veh_db[&"Ambient"]), float(mixrow["ambient"]), delta * 12.0)
+	var hz := float(mixrow["cabin_hz"])
+	_cabin_hz = hz if absf(_cabin_hz - hz) < 50.0 else lerpf(_cabin_hz, hz, 1.0 - exp(-delta * 4.0))
+	var calm := music_state == &"explore" or music_state == &"driving"
+	if calm and fam == &"foot" and Game.is_playing():
+		_mood_clock += delta
+	var semi := AudioDirector.mood_semitones(music_mood) if (variety_w146 and calm and music_track == &"explore" and not _legacy_music) else 0.0
+	if _mood_semi != semi or _music.pitch_scale != pow(2.0, _mood_semi / 12.0):
+		_mood_semi = move_toward(_mood_semi, semi, delta * AudioDirector.MOOD_GLIDE)
+		var ps := pow(2.0, _mood_semi / 12.0)
+		_music.pitch_scale = ps
+		_music_alt.pitch_scale = ps
+		for lp in _layers:
+			lp.pitch_scale = ps                                      # the theme layer stays on the stems' grid
+
+
+## The mood the calm score should play now (AudioDirector.MOODS); the plain one outside the calm states.
+func wanted_mood() -> StringName:
+	if not variety_w146:
+		return &"street"
+	return AudioDirector.mood_for(vehicle_family, _mood_clock)
 
 
 func _duck_db(bus: StringName) -> float:
@@ -920,7 +971,7 @@ func music_cutoff_hz() -> float:
 
 
 func ambient_cutoff_hz() -> float:
-	return minf(lerpf(20500.0, 900.0, _muffle), lerpf(20500.0, INSIDE_AMBIENT_HZ, _inside))
+	return minf(minf(lerpf(20500.0, 900.0, _muffle), lerpf(20500.0, INSIDE_AMBIENT_HZ, _inside)), _cabin_hz)       # w146: a cabin closes the street's ambience too
 
 
 func _set_muffle(_amount: float) -> void:
@@ -1249,6 +1300,7 @@ func _poll_music_state() -> void:
 	if Game.state == &"paused":
 		return
 	var want := wanted_music_state()
+	music_mood = wanted_mood()                                # w146: before the stems are aimed (a state change and a mood change land together)
 	if want != music_state:
 		set_music_state(want)
 	else:
@@ -1277,6 +1329,8 @@ func director_context() -> Dictionary:
 
 func director_targets(state: StringName) -> PackedFloat32Array:
 	var base: Array = MUSIC_STATES[state]
+	if variety_w146 and (state == &"explore" or state == &"driving") and music_track == &"explore":
+		base = AudioDirector.mood_stems(music_mood, base)        # w146: the mood's own arrangement of the calm score
 	if not director_on:
 		return PackedFloat32Array([float(base[0]), float(base[1]), float(base[2]), float(base[3]), float(base[4])])
 	return AudioDirector.stem_targets(base, state, director_context())
@@ -1475,6 +1529,7 @@ func ui(kind: StringName, volume_db := -4.0) -> void:
 const BEDS := {
 	&"rain_asphalt": -3.0, &"rain_metal": -3.0, &"rain_awning": -4.0, &"traffic_far": -2.0, &"wind": -3.0, &"city_hum": 0.0, &"wind_howl": -5.0,
 	&"night_insects": -9.0, &"dawn_chirps": -8.0, &"nature_leaves": -6.0,
+	&"amb_market": -1.0, &"amb_foundry": -2.0, &"amb_slums": 0.0, &"amb_towers": -1.0,      # w146: one bed per district (AudioDirector.DISTRICT_BEDS), played only where it is heard
 }
 
 
@@ -1515,6 +1570,8 @@ func start_ambience() -> void:
 	var any := false
 	for bed: StringName in _amb:
 		var p: AudioStreamPlayer = _amb[bed]
+		if bed in AudioDirector.DISTRICT_BEDS:
+			continue                                                # a district bed starts when the listener comes into its district (_step_ambience)
 		if p.stream == null:
 			p.stream = _loop_stream(bed)
 		if p.stream != null:
@@ -1617,10 +1674,21 @@ func _step_ambience(delta: float) -> void:
 					goal = night_weight() * (1.0 - clampf(rain * 1.4, 0.0, 1.0)) * 0.7 * open_air
 				&"dawn_chirps":
 					goal = dawn_weight() * (1.0 - clampf(rain * 1.2, 0.0, 1.0)) * 0.8 * open_air
+				&"amb_market", &"amb_foundry", &"amb_slums", &"amb_towers":
+					goal = _district_goal(bed, rain, open_air)
 				_:
 					goal = 0.6 * city_k                          # city_hum
 		var v: float = lerpf(float(_amb_vol[bed]), goal, k)
 		_amb_vol[bed] = v
+		if bed in AudioDirector.DISTRICT_BEDS:
+			var dp: AudioStreamPlayer = _amb[bed]
+			if v >= 0.003 and not dp.playing:
+				if dp.stream == null:
+					dp.stream = _loop_stream(bed)
+				if dp.stream != null:
+					dp.play(fposmod(_state_clock, 12.0))
+			elif v < 0.003 and goal <= 0.0 and dp.playing:
+				dp.stop()
 		(_amb[bed] as AudioStreamPlayer).volume_db = OFF_DB if v < 0.003 else float(BEDS[bed]) + linear_to_db(v)
 	if not Game.is_playing():
 		return
@@ -1637,13 +1705,37 @@ func _step_ambience(delta: float) -> void:
 		_play_oneshot(&"distant_gunfire" if randf() < 0.6 else &"distant_boom", -10.0)
 
 
+## w146: how loud district bed `bed` should be (linear 0..1): the listener's share of that district, the city around him, the hour, the rain (a wet market empties) and a
+## slow swell of its own so a 12 s loop never sits still.
+func _district_goal(bed: StringName, rain: float, open_air: float) -> float:
+	if not variety_w146:
+		return 0.0
+	var i := AudioDirector.DISTRICT_BEDS.find(bed)
+	var swell := 0.82 + 0.18 * sin(_state_clock * (0.19 + 0.05 * float(i)) + 1.7 * float(i))
+	var wet := 1.0 - (0.5 if i == 0 else 0.2) * clampf(rain, 0.0, 1.0)
+	return AudioDirector.DISTRICT_BED_GAIN * _district_w[i] * city_k * open_air * AudioDirector.district_hour_gain(i, night_weight()) * wet * swell
+
+
+## The share (0..1) of each district's bed at the listener, in the order of DISTRICTS; all 0 in the menu.
+func district_mix() -> PackedFloat32Array:
+	return _district_w
+
+
+func district_bed_db(i: int) -> float:
+	var bed: StringName = AudioDirector.DISTRICT_BEDS[i]
+	var v := float(_amb_vol.get(bed, 0.0))
+	return OFF_DB if v < 0.003 else float(BEDS[bed]) + linear_to_db(v)
+
+
 ## Where the listener is for the ambience: how much city he hears (`city_k`) and what the land around him is made of (`_nature`).
 func _listen_place() -> void:
 	var p: Node3D = Game.player as Node3D if is_instance_valid(Game.player) else null
 	if p == null or Game.state == &"menu":
 		city_k = 1.0
+		_district_w = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 		return
 	var pos := p.global_position
+	_district_w = AudioDirector.district_weights(pos.x, pos.z)
 	var out := TerrainHeight.city_distance(pos.x, pos.z)
 	city_k = AudioDirector.city_presence(out, pos.y)
 	if out > 0.0:
@@ -2319,11 +2411,12 @@ func _process(delta: float) -> void:
 	_step_radio(delta)
 	_step_ambience(delta)
 	_step_vehicle(delta)
+	_step_variety(delta)
 	_step_quantum(delta)
 	_step_hero(delta)
 	_muffle = lerpf(_muffle, _muffle_target, 1.0 - exp(-delta * 2.5))
 	_step_indoors(delta)
-	var cut_key := music_cutoff_hz() + ambient_cutoff_hz() * 0.001
+	var cut_key := music_cutoff_hz() + ambient_cutoff_hz() * 0.5       # w146: 0.5 (was 0.001): a cabin change of a few hundred Hz on the Ambient bus is applied too
 	if absf(cut_key - float(_bus_db_applied.get(&"_muffle", -1.0))) > 1.0:
 		_bus_db_applied[&"_muffle"] = cut_key
 		_set_muffle(_muffle)
@@ -2408,5 +2501,7 @@ func reset_world() -> void:
 	_stealth_suspicious = 999.0
 	_chapter_seen = -1
 	boss_phase = 1
+	_mood_clock = 0.0
+	music_mood = &"street"
 	if auto_music and is_music_playing():
 		set_music_state(&"explore" if Game.state != &"menu" else &"menu")

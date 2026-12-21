@@ -32,6 +32,10 @@ var _back := Vector3.INF             ## where the GET CLEAR ring goes
 var _ends: Array[Vector3] = []       ## where the first and the last truck stood (the chain blasts)
 var chain_blasts := 0                ## chain blasts set off this session (tests)
 var _heat0 := -1.0                   ## the wanted heat when the burn step began (-1: no job)
+## w146-more-fights: the job's own verb, HURL (HeroVerbs.fuel_hurl): WARP GRAB a fuel truck and throw it into the line; where it lands the spilled fuel lights every truck near it.
+const HURL_SAY := "TORCH THE TRUCKS: SHOOT ONE, OR HOLD GRAB ON ONE AND HURL IT"
+var hurled := 0                      ## fuel trucks hurled during this job's burn steps (tests, the probe)
+var _hurls0 := -1
 
 
 func _init(runner: CampaignRunner) -> void:
@@ -101,6 +105,9 @@ func begin() -> bool:
 	r.visuals.show_marker(0, r._smash_pos, 3.0, ContractTypes.RED, -1.0, true)
 	Game.add_heat(0.3)
 	_heat0 = Game.heat
+	_hurls0 = HeroVerbs.hurls_total
+	if HeroVerbs.fuel_hurl:
+		Game.say(HURL_SAY, 3.2)
 	return true
 
 
@@ -121,6 +128,10 @@ func torched_count() -> int:
 
 func tick(_delta: float, p: Vector3) -> void:
 	_cap_heat()
+	if _hurls0 >= 0 and HeroVerbs.hurls_total > _hurls0:
+		hurled += HeroVerbs.hurls_total - _hurls0
+		_hurls0 = HeroVerbs.hurls_total
+		Game.say("FUEL TRUCK HURLED  THE LINE CATCHES", SAY_TIME)
 	if trucks.is_empty():                                   # a world without vehicles: be there
 		r._complete_step(Vector3(p.x, 0.0, p.z) if p.is_finite() else r.pos)
 		return
@@ -215,6 +226,7 @@ func clean() -> void:
 		vm._count_fixed()
 	trucks.clear()
 	torched.clear()
+	_hurls0 = -1
 
 
 ## A new chapter or an abort: nothing of the last job is left to blow.

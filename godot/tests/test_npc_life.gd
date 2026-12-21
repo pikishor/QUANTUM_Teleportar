@@ -363,10 +363,11 @@ func _test_budget(c: RefCounted, n: RefCounted, amb: Node3D) -> void:
 
 ## The crowd sends the shader its states: cower = negative amplitude, a standing chat group = flag bit 1 (w >= 2), a walker neither.
 func _test_shader_states(c: RefCounted, player: Node3D) -> void:
+	# w146: the flag bits are w % 8; the dissolve share of a person near the camera sits above them (w133-critic), so the check reads the bits only
 	c._look.fill(0)
 	var i := -1
 	for j in c.count:
-		if c._alive[j] != 0:
+		if c._alive[j] != 0 and c._sit[j] == 0 and c._pin[j] == 0:   # w146: a walker, not a person the bench / terrace life seated
 			i = j
 			break
 	TestLib.check(i >= 0, "a live person exists for the shader-state check")
@@ -376,11 +377,11 @@ func _test_shader_states(c: RefCounted, player: Node3D) -> void:
 	c._gkind[i] = 0
 	c._idle[i] = 0.0
 	c._fill(c._buf, i * c.STRIDE, i, 1.0)
-	TestLib.check(c._buf[i * c.STRIDE + 18] >= 0.0 and c._buf[i * c.STRIDE + 19] < 2.0, "a walker sends a positive amplitude and no talk flag")
+	TestLib.check(c._buf[i * c.STRIDE + 18] >= 0.0 and fmod(c._buf[i * c.STRIDE + 19], 8.0) < 2.0, "a walker sends a positive amplitude and no talk flag")
 	c._idle[i] = 10.0
 	c._fill(c._buf, i * c.STRIDE, i, 1.0)
-	TestLib.check(c._buf[i * c.STRIDE + 18] == 0.0 and c._buf[i * c.STRIDE + 19] >= 2.0, "a standing chat sends amplitude 0 and the talk flag")
+	TestLib.check(c._buf[i * c.STRIDE + 18] == 0.0 and fmod(c._buf[i * c.STRIDE + 19], 8.0) >= 2.0, "a standing chat sends amplitude 0 and the talk flag")
 	c.cower_person(i, 5.0)
 	c._fill(c._buf, i * c.STRIDE, i, 1.0)
-	TestLib.check(c._buf[i * c.STRIDE + 18] < 0.0 and c._buf[i * c.STRIDE + 19] < 2.0, "a cowering person sends a negative amplitude and no talk flag")
+	TestLib.check(c._buf[i * c.STRIDE + 18] < 0.0 and fmod(c._buf[i * c.STRIDE + 19], 8.0) < 2.0, "a cowering person sends a negative amplitude and no talk flag")
 	c._cower[i] = 0.0

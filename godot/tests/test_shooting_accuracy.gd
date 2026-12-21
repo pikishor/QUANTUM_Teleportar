@@ -395,6 +395,19 @@ func _test_projectiles(host: Node) -> void:
 
 # --- zones: head, body, legs ------------------------------------------------------------------------------------------------
 
+## w146 CI: aim_at() aims from the camera's REST position, but a pooled street prop beside the lens (the lantern row, PROP_CLEAR) slides it away and up by a few decimetres, so
+## the crosshair ray left the point by 0.01 rad: 15 m away that is 0.2 m, the whole head. The shot of a zone check is aimed from the lens that really is there: the view is
+## turned until the camera's own forward vector points at the point (the lens moves with the pitch, so a few passes).
+func _aim_true(point: Vector3) -> void:
+	var cr = _p.camera_rig
+	cr.aim_at(point)
+	for i in 8:
+		var yp := PlayerUtil.yaw_pitch_of(point - cr.camera.global_position)
+		cr.yaw = yp.x
+		cr.pitch = clampf(yp.y, cr.PITCH_MIN, cr.PITCH_MAX)
+		cr._update_view(0.0)
+
+
 func _test_zones(host: Node) -> void:
 	if _spots.is_empty():
 		return
@@ -407,7 +420,7 @@ func _test_zones(host: Node) -> void:
 	await TestLib.frames(host, 1)
 	var zones := {}
 	for pair: Array in [[0.15, &"legs"], [1.1, &"body"], [1.66, &"head"]]:
-		_p.camera_rig.aim_at(d.global_position + Vector3(0.0, float(pair[0]), 0.0))
+		_aim_true(d.global_position + Vector3(0.0, float(pair[0]), 0.0))
 		var hp0 := d.hp
 		_fire_once()
 		var ls := _w.last_shot

@@ -79,6 +79,11 @@ func _race() -> void:
 	var side := (Vector3(0.0, 0.0, signf(lane)) if axis == 0 else Vector3(signf(lane), 0.0, 0.0)) * 3.2
 	vm._fixed_n += 1
 	var car := vm.spawn_parked(&"sport", seat, VehicleSpecs.heading_for(axis, dir))
+	if car != null:
+		# w146 CI: a car of a fixed place wears both metas (ArmourSites, Helipads); without them _count_fixed() below counted 0, the cap fell back to the tier's and the next stream pass
+		# trimmed the farthest free car of the list to it: on a slow runner that was this one, standing at the hero's feet, and the ENTER prompt never came
+		car.set_meta(&"fixed", true)
+		car.set_meta(&"hold", true)
 	vm._count_fixed()
 	TestLib.check(car != null, "a sports car stands in the start ring")
 	if car == null:

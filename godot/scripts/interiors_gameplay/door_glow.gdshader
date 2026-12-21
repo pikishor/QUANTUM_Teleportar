@@ -5,6 +5,9 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform float strength = 1.6;
 uniform vec2 door_size = vec2(2.4, 3.2);
 uniform vec2 pad_size = vec2(3.0, 2.2);
+// w146 (checker): view distance (m) where a marker has faded to nothing (0 = never: the wave 145 marker, the towns' doors). The door-marker window (door_markers.gd) stops
+// drawing doors beyond its radius; the fade ends inside it, so no glow pops in or out at the window's edge. A hinted door (alpha >= 0.9) never fades.
+uniform float far_fade = 0.0;
 varying vec4 vc;
 varying float ph;
 
@@ -34,6 +37,9 @@ void fragment() {
 		a = line * 2.0 + glow;
 	}
 	float near = smoothstep(0.8, 3.5, length(VERTEX));      // standing in the doorway: the frame and pad fade instead of blowing the view out white
+	if (far_fade > 0.0) {
+		near *= mix(smoothstep(far_fade, far_fade * 0.8, length(VERTEX)), 1.0, step(0.9, vc.a));
+	}
 	ALBEDO = min(vc.rgb * a * pulse * strength * (1.0 + vc.a), vec3(1.2)) * near;
 	ALPHA = clamp(a * pulse, 0.0, 1.0) * near;
 }

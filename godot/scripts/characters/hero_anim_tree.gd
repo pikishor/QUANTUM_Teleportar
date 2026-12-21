@@ -15,6 +15,13 @@ extends Node
 const LIB := &"hero"
 const RUN_LO := 2.4            ## m/s where the run pose starts to blend in ...
 const RUN_HI := 5.5            ## ... and is full
+## w146-world-hero (score_w145: "smoother gait"): the run and aim weights glide instead of snapping. The aim stance (knees 6 cm lower, hips back) came in and out in ONE frame
+## at every FIRE press / release, and the run pose (chest 0.2 rad forward) vanished in one frame at every take-off at a run and came back in one frame at the landing.
+## Now the aim weight eases in over AIM_IN s (out over AIM_OUT s) and the run weight follows the speed at most RUN_RATE per second (a jump fades it, the landing brings it back),
+## both through a smoothstep, so no channel jumps between two frames. W146G_OLD=1: the wave 145 snap.
+const AIM_IN := 0.2
+const AIM_OUT := 0.26
+const RUN_RATE := 3.2          ## blend units per second (0 -> 1 in about 0.3 s)
 
 # --- channels (animated by the tree, read by apply_to)
 var torso_pitch := 0.0         ## + bends the chest forward (radians)
@@ -30,7 +37,13 @@ var crouch := 0.0              ## metres lower on bent knees (CharacterRig.crouc
 var player: AnimationPlayer
 var tree: AnimationTree
 var shots := {}                ## one-shot name -> times fired (tests)
+var aim_w := 0.0               ## w146: the gliding weights (before their smoothstep)
+var run_w := 0.0
 var _hit_side := 0.5
+
+
+static func glide_old() -> bool:
+	return OS.get_environment("W146G_OLD") == "1"
 
 
 static func old() -> bool:
@@ -202,8 +215,15 @@ func step(dt: float, speed: float, grounded: bool, aiming: bool) -> void:
 	if tree == null or dt <= 0.0:
 		return
 	var run_k := clampf((speed - RUN_LO) / (RUN_HI - RUN_LO), 0.0, 1.0) if grounded else 0.0
-	tree.set(&"parameters/loco/blend_position", run_k)
-	tree.set(&"parameters/aim/blend_amount", 1.0 if aiming else 0.0)
+	if glide_old():
+		tree.set(&"parameters/loco/blend_position", run_k)
+		tree.set(&"parameters/aim/blend_amount", 1.0 if aiming else 0.0)
+		tree.advance(dt)
+		return
+	run_w = move_toward(run_w, run_k, RUN_RATE * dt)
+	aim_w = move_toward(aim_w, 1.0 if aiming else 0.0, dt / (AIM_IN if aiming else AIM_OUT))
+	tree.set(&"parameters/loco/blend_position", smoothstep(0.0, 1.0, run_w))
+	tree.set(&"parameters/aim/blend_amount", smoothstep(0.0, 1.0, aim_w))
 	tree.advance(dt)
 
 

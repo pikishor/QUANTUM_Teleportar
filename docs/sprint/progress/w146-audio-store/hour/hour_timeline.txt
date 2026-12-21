@@ -1,0 +1,76 @@
+[   27 game s |    29 wall s] the first job done true; the round begins
+[   77 game s |    51 wall s] j02 firestorm DONE in 43 game s: 3 steps, 10 dropped, 207 shots, 159 m; card true, pay 790, STREAK x2  NEXT JOB +20% PAY
+[  123 game s |    71 wall s] drive compact: ENTER by finger, GAS 22 game s, 64 m, EXIT by finger true
+[  124 game s |    71 wall s] goals by finger: 5 of 8 FIRST STEPS done by play
+[  219 game s |   120 wall s] j03 arena DONE in 89 game s: 2 steps, 37 dropped, 520 shots, 165 m; card true, pay 1305, STREAK x3  NEXT JOB +30% PAY
+[  281 game s |   151 wall s] drive taxi: ENTER by finger, GAS 42 game s, 304 m, EXIT by finger true
+[  285 game s |   152 wall s] j04: the board offers nothing the walking fingers play (["air_dogfight", "swing_city", "plane_delivery"])
+[  300 game s |   160 wall s] STAMP  5 min: at (157.0, 0.0, 233.0) (towers), credits 3135, jobs done 3 dropped 0, deaths 0, pinch releases 0, walked 1278 m, driven 375 m (this window 1653 m), memory 707.0 MB, nodes 4031, orphans 0, objects 16311
+[  370 game s |   195 wall s] drive suv: ENTER by finger, GAS 42 game s, 206 m, EXIT by finger true
+[  457 game s |   245 wall s] j04 firestorm DONE in 82 game s: 3 steps, 19 dropped, 455 shots, 272 m; card true, pay 1009, STREAK x4  NEXT JOB +40% PAY
+[  542 game s |   287 wall s] drive delivery: ENTER by finger, GAS 43 game s, 25 m, EXIT by finger true
+[  543 game s |   287 wall s] goals by finger: 6 of 8 FIRST STEPS done by play
+[  600 game s |   320 wall s] STAMP 10 min: at (-156.0, 0.0, -123.0) (market), credits 5240, jobs done 4 dropped 0, deaths 0, pinch releases 0, walked 2730 m, driven 646 m (this window 1723 m), memory 717.5 MB, nodes 4062, orphans 0, objects 16469
+[  603 game s |   322 wall s] j05 firestorm DONE in 53 game s: 3 steps, 8 dropped, 275 shots, 195 m; card true, pay 970, STREAK x5  NEXT JOB +50% PAY
+[  674 game s |   353 wall s] drive compact: ENTER by finger, GAS 42 game s, 187 m, EXIT by finger true
+[  731 game s |   383 wall s] j06 defend DONE in 52 game s: 2 steps, 17 dropped, 144 shots, 424 m; card true, pay 982, STREAK x6  NEXT JOB +50% PAY
+[  757 game s |   396 wall s] drive: ENTER by finger did not seat the hero at the taxi (parked at the kerb) (button '' before the press, 3.3 m from its place (151.8, 0.0, 124.3), hero at (148.9, 0.0, 122.8); reach query {  }; interior false, lift '', heat 0.6)
+[  757 game s |   396 wall s] drive: the car pool at that press: 6 of cap 6: ["sport starter 205m", "tank hold 61m", "compact ride 198m", "tank hold 90m", "heli hold fixed 107m", "interceptor police 38m"]
+[  900 game s |   471 wall s] STAMP 15 min: at (960.0, 4.0, 1097.0) (towers), credits 6419, jobs done 6 dropped 0, deaths 0, pinch releases 0, walked 5728 m, driven 843 m (this window 3194 m), memory 744.1 MB, nodes 4723, orphans 0, objects 17963
+[ 1001 game s |   519 wall s] j07 airport_heist NOT finished by the fingers in 241 game s (steps 0, fails [], running true): ABANDON by finger
+[ 1104 game s |   569 wall s] drive sedan: ENTER by finger, GAS 24 game s, 337 m, EXIT by finger true
+[ 1105 game s |   570 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 1163 game s |   597 wall s] j08 at the wheel (reach): 57 game s, 116 m by GAS and the stick, steps done 0, seated false, job done false
+[ 1200 game s |   614 wall s] STAMP 20 min: at (708.0, 0.0, 159.0) (towers), credits 6510, jobs done 6 dropped 1, deaths 0, pinch releases 0, walked 7023 m, driven 1534 m (this window 1986 m), memory 749.6 MB, nodes 5032, orphans 0, objects 18811
+[ 1206 game s |   617 wall s] j08 at the wheel (reach): 42 game s, 336 m by GAS and the stick, steps done 0, seated false, job done false
+[ 1263 game s |   642 wall s] j08 at the wheel (reach): 57 game s, 442 m by GAS and the stick, steps done 0, seated false, job done false
+[ 1306 game s |   663 wall s] j08 at the wheel (reach): 44 game s, 99 m by GAS and the stick, steps done 0, seated false, job done false
+[ 1336 game s |   680 wall s] j08 at the wheel (reach): 30 game s, 27 m by GAS and the stick, steps done 0, seated false, job done false
+[ 1336 game s |   680 wall s] j08 story NOT finished by the fingers in 230 game s (steps 0, fails [], running true): ABANDON by finger
+[ 1409 game s |   721 wall s] drive: no standing car within 90 m of (14.0, 0.0, 477.0)
+[ 1413 game s |   722 wall s] j09: the board offers nothing the walking fingers play (["air_cargo", "swing_city", "plane_delivery"])
+[ 1500 game s |   765 wall s] STAMP 25 min: at (316.0, 0.0, -144.0) (foundry), credits 7032, jobs done 6 dropped 2, deaths 0, pinch releases 0, walked 8961 m, driven 2458 m (this window 2862 m), memory 761.3 MB, nodes 5280, orphans 0, objects 19397
+[ 1501 game s |   766 wall s] drive compact: ENTER by finger, GAS 29 game s, 224 m, EXIT by finger true
+[ 1550 game s |   790 wall s] j09 stealth NOT finished by the fingers in 47 game s (steps 1, fails ["1 sneak SPOTTED", "1 sneak SPOTTED", "1 sneak SPOTTED", "1 sneak SPOTTED", "1 sneak SPOTTED"], running false): ABANDON by finger
+[ 1629 game s |   825 wall s] drive taxi: ENTER by finger, GAS 42 game s, 316 m, EXIT by finger true
+[ 1630 game s |   826 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 1634 game s |   827 wall s] j10: the board offers nothing the walking fingers play (["air_rescue", "swing_city", "plane_delivery"])
+[ 1703 game s |   858 wall s] drive sedan: ENTER by finger, GAS 42 game s, 179 m, EXIT by finger true
+[ 1741 game s |   877 wall s] j10 firestorm DONE in 33 game s: 3 steps, 4 dropped, 106 shots, 182 m; card true, pay 846, 
+[ 1800 game s |   901 wall s] STAMP 30 min: at (-137.0, 0.0, -167.0) (market), credits 8063, jobs done 7 dropped 3, deaths 0, pinch releases 0, walked 10652 m, driven 3069 m (this window 2303 m), memory 760.9 MB, nodes 5068, orphans 0, objects 18994
+[ 1801 game s |   902 wall s] drive delivery: ENTER by finger, GAS 42 game s, 89 m, EXIT by finger true
+[ 1829 game s |   915 wall s] j11 patrol DONE in 22 game s: 2 steps, 5 dropped, 36 shots, 222 m; card true, pay 515, STREAK x2  NEXT JOB +20% PAY
+[ 1896 game s |   943 wall s] drive taxi: ENTER by finger, GAS 34 game s, 302 m, EXIT by finger true
+[ 1897 game s |   943 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 1924 game s |   956 wall s] j12 bounty DONE in 21 game s: 2 steps, 1 dropped, 25 shots, 225 m; card true, pay 646, STREAK x3  NEXT JOB +30% PAY
+[ 2018 game s |   998 wall s] drive taxi: ENTER by finger, GAS 42 game s, 257 m, EXIT by finger true
+[ 2021 game s |   999 wall s] j13: the board offers nothing the walking fingers play (["air_dogfight", "swing_city", "plane_delivery"])
+[ 2100 game s |  1035 wall s] STAMP 35 min: at (-89.0, 0.0, 213.0) (slums), credits 9357, jobs done 9 dropped 3, deaths 0, pinch releases 0, walked 12774 m, driven 3759 m (this window 2811 m), memory 761.7 MB, nodes 5076, orphans 0, objects 19024
+[ 2103 game s |  1036 wall s] drive suv: ENTER by finger, GAS 43 game s, 115 m, EXIT by finger true
+[ 2343 game s |  1155 wall s] j13 escort NOT finished by the fingers in 238 game s (steps 1, fails ["1 escort ESCORT LOST", "1 escort ESCORT LOST"], running false): ABANDON by finger
+[ 2400 game s |  1180 wall s] STAMP 40 min: at (-118.0, 0.0, -199.0) (market), credits 9357, jobs done 9 dropped 4, deaths 0, pinch releases 0, walked 16357 m, driven 3892 m (this window 3715 m), memory 766.4 MB, nodes 5249, orphans 0, objects 19408
+[ 2417 game s |  1187 wall s] drive delivery: ENTER by finger, GAS 42 game s, 148 m, EXIT by finger true
+[ 2418 game s |  1188 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 2492 game s |  1226 wall s] j14 firestorm DONE in 67 game s: 3 steps, 9 dropped, 314 shots, 304 m; card true, pay 1339, 
+[ 2563 game s |  1258 wall s] drive truck: ENTER by finger, GAS 42 game s, 176 m, EXIT by finger true
+[ 2700 game s |  1331 wall s] STAMP 45 min: at (4.0, 0.0, -76.0) (foundry), credits 10980, jobs done 10 dropped 4, deaths 0, pinch releases 0, walked 18749 m, driven 4093 m (this window 2593 m), memory 766.4 MB, nodes 4980, orphans 0, objects 18861
+[ 2807 game s |  1396 wall s] j15 rescue NOT finished by the fingers in 240 game s (steps 1, fails ["1 escort ESCORT LOST"], running true): ABANDON by finger
+[ 2881 game s |  1430 wall s] drive taxi: ENTER by finger, GAS 43 game s, 174 m, EXIT by finger true
+[ 2885 game s |  1431 wall s] j16: the board offers nothing the walking fingers play (["air_bomb", "swing_city", "plane_delivery"])
+[ 2960 game s |  1465 wall s] drive sedan: ENTER by finger, GAS 42 game s, 152 m, EXIT by finger true
+[ 2961 game s |  1466 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 2965 game s |  1467 wall s] j16: the board offers nothing the walking fingers play (["air_escort", "swing_city", "plane_delivery"])
+[ 3000 game s |  1486 wall s] STAMP 50 min: at (-152.0, 0.0, -123.0) (market), credits 11123, jobs done 10 dropped 5, deaths 0, pinch releases 0, walked 21408 m, driven 4464 m (this window 3031 m), memory 765.6 MB, nodes 4941, orphans 0, objects 18852
+[ 3040 game s |  1502 wall s] drive delivery: ENTER by finger, GAS 42 game s, 91 m, EXIT by finger true
+[ 3284 game s |  1631 wall s] j16 firestorm NOT finished by the fingers in 240 game s (steps 1, fails [], running true): ABANDON by finger
+[ 3300 game s |  1640 wall s] STAMP 55 min: at (-60.0, 0.0, -163.0) (market), credits 12708, jobs done 10 dropped 6, deaths 0, pinch releases 0, walked 22241 m, driven 4552 m (this window 921 m), memory 767.2 MB, nodes 5089, orphans 0, objects 19138
+[ 3344 game s |  1661 wall s] drive compact: ENTER by finger, GAS 27 game s, 98 m, EXIT by finger true
+[ 3442 game s |  1718 wall s] j17 arena DONE in 93 game s: 2 steps, 27 dropped, 296 shots, 219 m; card true, pay 1063, 
+[ 3494 game s |  1747 wall s] drive taxi: ENTER by finger, GAS 10 game s, 98 m, EXIT by finger true
+[ 3495 game s |  1747 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 3499 game s |  1749 wall s] j18: the board offers nothing the walking fingers play (["air_bomb", "swing_city", "plane_delivery"])
+[ 3558 game s |  1784 wall s] drive sedan: ENTER by finger, GAS 27 game s, 67 m, EXIT by finger true
+[ 3561 game s |  1786 wall s] j18: the board offers nothing the walking fingers play (["air_escort", "firestorm", "swing_city"])
+[ 3600 game s |  1809 wall s] STAMP 60 min: at (-145.0, 0.0, -132.0) (market), credits 14020, jobs done 11 dropped 6, deaths 0, pinch releases 0, walked 23949 m, driven 4859 m (this window 2015 m), memory 768.1 MB, nodes 4962, orphans 0, objects 18907
+[ 3631 game s |  1824 wall s] drive delivery: ENTER by finger, GAS 43 game s, 37 m, EXIT by finger true
+[ 3632 game s |  1824 wall s] STAMP 61 min: at (-149.0, 0.0, -128.0) (market), credits 14020, jobs done 11 dropped 6, deaths 0, pinch releases 0, walked 23954 m, driven 4879 m (this window 25 m), memory 768.0 MB, nodes 4958, orphans 0, objects 18901
