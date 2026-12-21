@@ -246,6 +246,7 @@ func run(host: Node) -> void:
 		if _p.is_on_floor():
 			break
 	if _p.is_on_floor():
+		await TestLib.frames(host, 30)       # w146 CI: the loop above stops on the first frame on the plate, the gait still reads AIR (support 0 on both soles, pitch 0.09): the sole pitch is measured once he stands
 		_pol.reset()
 		_b.loco.speed = 0.0
 		for i in 60:
