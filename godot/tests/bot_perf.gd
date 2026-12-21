@@ -125,6 +125,30 @@ func _dump_casters() -> void:
 	print("PERF casters (triangles, one pass) ", tri)
 
 
+## w146: env BOT_TRIS=1 lists the triangles of EVERY visible geometry (the city included, MultiMesh instances counted) by node family, biggest first: where the triangles come from.
+func _tri_census() -> void:
+	var tri := {}
+	var stack: Array = [_p.get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is GeometryInstance3D and (n as GeometryInstance3D).is_visible_in_tree() and (n as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			var t := 0
+			if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+				t = PerfProbe.mesh_triangles((n as MeshInstance3D).mesh)
+			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null and (n as MultiMeshInstance3D).multimesh.mesh != null:
+				var mm := (n as MultiMeshInstance3D).multimesh
+				t = PerfProbe.mesh_triangles(mm.mesh) * (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count)
+			var key := "%s/%s" % [str(n.get_parent().name).rstrip("0123456789"), str(n.name).rstrip("0123456789")]
+			tri[key] = int(tri.get(key, 0)) + t
+	var keys := tri.keys()
+	keys.sort_custom(func(x, y) -> bool: return int(tri[x]) > int(tri[y]))
+	var out: Array = []
+	for k in keys.slice(0, 40):
+		out.append("%s=%d" % [k, tri[k]])
+	print("PERF tris by family (mesh triangles, LOD and culling not applied) ", ", ".join(out))
+
+
 ## Visible dynamic geometry (not the city and its mirror) grouped by node family, with the draw surfaces each family costs: where the draws of a frame come from.
 func _census(label: String) -> void:
 	var agg := {}
@@ -189,6 +213,8 @@ func step(_t: float, _delta: float) -> bool:
 	if _frame == SETTLE and OS.get_environment("BOT_DUMP") != "":
 		_dump_casters()
 		_census("staged")
+		if OS.get_environment("BOT_TRIS") != "":
+			_tri_census()
 	if _frame == SETTLE:
 		PerfTimers.reset()                          # the per-system CPU table covers the staged frames only
 	if _frame >= SETTLE and _frame < STAGE_END:

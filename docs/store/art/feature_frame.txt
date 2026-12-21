@@ -1,0 +1,1 @@
+feature_1024x500.png is made from keyframe_1920x1080.png, a real frame of the game (HUD off) rendered by godot/tools/release/store_shots_w146.sh.

@@ -17,6 +17,12 @@ const AIR_LOS_EVERY := 0.25                     ## w145: seconds between the gun
 const AIR_HUNT_HOLD := 5.0                      ## seconds the gunship keeps hunting between buildings after it last lost sight of the hero
 const AIR_HUNT_SLOW := 0.12                     ## its orbit speed while it SEES him in that time (it hangs there and lines him up: a target a thumb can follow)
 const AIR_HUNT_RUSH := 2.6                      ## and while a building hides him (it hurries round to where it can see)
+## w146-more-fights (score_w145: "smelter / colossus are still the soft spots (-24 / -25 %)"): the MECH COLOSSUS hull cracks open under sustained amped fire the way the
+## gunship's does (ARMOUR_K up to GROUND_AMP_ARMOUR, sealed again once the shooting stops). The KNEES and the REACTOR stay the answer: with both knees gone it kneels open in full.
+## W146B_OLD=1 (ground_amp = false): wave 145.
+static var ground_amp := OS.get_environment("W146B_OLD") != "1"
+const GROUND_AMP_IDS: Array[StringName] = [&"mech_colossus"]
+const GROUND_AMP_ARMOUR := 0.9
 static var air_amp := true                    ## w145: the aim assist follows a flying enemy across the sky while the trigger is held (AimAssist._track_air); false = wave 144 (tests/test_w145_gunship.gd)
 const ROCK := Color(0.62, 0.56, 0.5)
 const STEEL := Color(1.0, 0.55, 0.15)
@@ -87,6 +93,9 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 			# w145: the gunship's hull cracks open under sustained amped fire like the w144 bosses' plates (amp_crack, AlienCreature): ARMOUR_K up to AIR_AMP_ARMOUR,
 			# sealed again once the shooting stops. The engines stay the answer: with them gone the hull takes everything.
 			amt *= lerpf(ARMOUR_K, AIR_AMP_ARMOUR, amp_crack)
+			_shield_crack(amount)
+		elif ground_amp and GROUND_AMP_IDS.has(id):
+			amt *= lerpf(ARMOUR_K, GROUND_AMP_ARMOUR, amp_crack)
 			_shield_crack(amount)
 		else:
 			amt *= ARMOUR_K

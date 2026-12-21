@@ -143,6 +143,7 @@ const RESUME_ACTIONS: Array[StringName] = [&"fire", &"move_forward", &"move_back
 const WHEEL_BLINK := {"action": &"blink", "need": &"wheel_hold", "r": 42.0, "dx": 0.0, "dy": 0.0, "label": "TELEPORT"}
 const GRAB_SHOW := 6.0              ## metres: an enemy or a car this close in front shows GRAB
 const GRAB_SHOW_PROP := 3.5
+const FUEL_GRAB_SHOW := 13.0        ## w146: metres a FIRESTORM fuel truck shows GRAB from (HeroVerbs.fuel_hurl)
 const PULSE := 0.14                ## seconds a wheel pick holds its action
 const WHEEL_HOLD := 0.4             ## seconds SWAP is held before the wheel opens (a short tap cycles the weapon)
 const ERROR_ROWS := 9               ## newest error lines shown in the panel
@@ -163,6 +164,16 @@ const MORE_IDLE_FOLD := 8.0
 const MORE_CASTS: Array[StringName] = [&"ultimate", &"charge_place", &"throw_item", &"gadget"]
 var _more_idle := 0.0
 var _more_fold_t := -1.0
+## w146-more-fights (score_w145: "the heli / plane and tank HUDs still show 8 to 10 discs"): the vehicle HUD gets the on-foot tray's rule. A tank, a helicopter or a plane shows its
+## rare extras (VIEW, ARMS, SHELL: VEH_EXTRAS) for VEH_EXTRAS_SHOW s after the hero boards it, so they are seen and learned, then they fold into MORE. A finger on MORE brings every
+## one of them back (and the tray folds itself again after MORE_IDLE_FOLD s untouched, as on foot); a finger on one of them starts its clock again. FIRE, the second arm, UP / DOWN
+## or BRAKE, EXIT and the FLARE / SMOKE defence never fold: nothing a fight needs is behind MORE. A car and a boat keep their set (the owner's seven circles). W146V_OLD=1: wave 145.
+static var W146V := OS.get_environment("W146V_OLD") != "1"
+const VEH_EXTRAS_SHOW := 12.0
+const VEH_EXTRAS: Array[StringName] = [&"view_ground", &"view_air", &"shell", &"arms_cycle", &"tank_arms"]
+var _veh_extra_t := 0.0
+var _veh_was: Object = null
+var veh_folds := 0                  ## times the vehicle extras folded into MORE (tests)
 var more_folds := 0                 ## times the tray folded itself (tests)
 var wheel := RadialWheel.new()      ## the ABILITY / WEAPON radial wheel
 const SCRIM := 0.62                                 ## alpha of the dark scrim behind an open wheel ...
@@ -355,6 +366,7 @@ func _process(delta: float) -> void:
 		more_open = false
 	if W145H and more_open:
 		_more_tick(delta)
+	_veh_tick(delta)
 	_grab_t -= delta
 	if _grab_t <= 0.0:
 		_grab_t = 0.25
@@ -622,6 +634,30 @@ func _more_tick(delta: float) -> void:
 			_canvas.queue_redraw()
 
 
+## w146: the vehicle extras' clock (see VEH_EXTRAS_SHOW): it starts when the hero boards a craft.
+func _veh_tick(delta: float) -> void:
+	var v: Object = Game.player.get("vehicle") if is_instance_valid(Game.player) else null
+	if v != _veh_was:
+		_veh_was = v
+		_veh_extra_t = 0.0
+		return
+	if v == null or not Game.is_playing():
+		return
+	var was := veh_extras_shown()
+	_veh_extra_t += delta / maxf(Engine.time_scale, 0.05)
+	if was and not veh_extras_shown():
+		veh_folds += 1
+		if _canvas != null:
+			_canvas.queue_redraw()
+
+
+## w146: a tank, a helicopter or a plane shows its rare extras (VIEW, ARMS, SHELL) now: for VEH_EXTRAS_SHOW s after boarding or after a finger on one of them, and while MORE is open.
+func veh_extras_shown() -> bool:
+	if not W146V or more_open or _veh_extra_t < VEH_EXTRAS_SHOW:
+		return true
+	return not (_craft_class() in [&"heli", &"plane", &"tank"])
+
+
 ## True when the button is one of the tray's CAST buttons (ULT, C4, THROW, GADGET): letting go of it folds the tray.
 static func more_cast(b: Dictionary) -> bool:
 	return String(b.get("need", &"")).begins_with("more") and MORE_CASTS.has(b.get("action", &""))
@@ -630,6 +666,10 @@ static func more_cast(b: Dictionary) -> bool:
 func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
 	if String(b.get("need", &"")).begins_with("more") or b.get("fn", &"") == &"more":
 		_more_idle = 0.0
+	if VEH_EXTRAS.has(b.get("need", &"")):
+		_more_idle = 0.0                                       # w146: a finger on a vehicle extra keeps it (and an open tray) up
+		if not more_open:
+			_veh_extra_t = 0.0
 	if b.get("action", &"") != &"fire":                        # w137-audio A14: a glass button has no travel: a very short tick says the press landed (FIRE kicks with every shot already)
 		press_ticks += 1
 		UiSettings.buzz(PRESS_TICK_MS)
@@ -870,9 +910,9 @@ func button_visible(b: Dictionary) -> bool:
 		&"driving":
 			return is_instance_valid(Game.vehicles) and _driving()
 		&"view_ground":
-			return is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane"])
+			return is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane"]) and veh_extras_shown()
 		&"view_air":
-			return is_instance_valid(Game.vehicles) and _driving() and _craft_class() in [&"heli", &"plane"]
+			return is_instance_valid(Game.vehicles) and _driving() and _craft_class() in [&"heli", &"plane"] and veh_extras_shown()
 		&"pedals":           # GAS and BRAKE: everything with wheels or a hull (a tank and the aircraft are driven by the stick alone)
 			return is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane", &"tank"])
 		&"handbrake":
@@ -882,7 +922,7 @@ func button_visible(b: Dictionary) -> bool:
 		&"jump":             # the LOW slot: JUMP on foot, UP in the air, BRAKE in a tank
 			return not _driving() or _craft_class() in [&"heli", &"plane", &"tank"]
 		&"shell":
-			return _driving() and _car_armed() and BlastOps.is_shell_gun(Game.player.get("vehicle").get("kind")) and InputMap.has_action(&"ammo_type")
+			return _driving() and _car_armed() and BlastOps.is_shell_gun(Game.player.get("vehicle").get("kind")) and InputMap.has_action(&"ammo_type") and veh_extras_shown()
 		&"arms2":            # the driven craft carries rockets, missiles or a second gun
 			var dv: Object = Game.player.get("vehicle") if is_instance_valid(Game.player) else null
 			return dv != null and dv.get("weapons") != null and bool(dv.get("weapons").call(&"has_alt")) and _craft_class() in [&"heli", &"plane", &"tank"]
@@ -890,12 +930,12 @@ func button_visible(b: Dictionary) -> bool:
 			var fa := _air_arms()
 			if fa == null:
 				return false
-			return fa.has_flare if b["need"] == &"flare" else fa.list.size() > 1
+			return fa.has_flare if b["need"] == &"flare" else (fa.list.size() > 1 and veh_extras_shown())
 		&"tank_arms", &"smoke":        # w127-arms: a military vehicle's smoke launchers / more than one arm to pick from
 			var ta := _tank_arms()
 			if ta == null:
 				return false
-			return ta.has_smoke if b["need"] == &"smoke" else ta.list.size() > 1
+			return ta.has_smoke if b["need"] == &"smoke" else (ta.list.size() > 1 and veh_extras_shown())
 		&"down":             # helicopter, plane, snake flight: the second vertical button
 			return (is_instance_valid(Game.vehicles) and _driving() and _craft_class() in [&"heli", &"plane"]) or _flying()
 		&"drive_more":       # the driving extras behind MORE: BACK, RADIO, GARAGE
@@ -1085,6 +1125,8 @@ func _grab_in_front() -> bool:
 	if t.is_empty():
 		return false
 	var d := ((t["pos"] as Vector3) - (Game.player as Node3D).global_position).length()
+	if HeroVerbs.is_fuel_truck(t.get("node")):
+		return d <= FUEL_GRAB_SHOW                                  # w146 HURL: a FIRESTORM fuel truck shows GRAB from farther (it is about to burn: a finger keeps its distance)
 	return d <= (GRAB_SHOW if t["kind"] != &"prop" else GRAB_SHOW_PROP)           # a prop has to be close: the button must not sit on screen all the time
 
 

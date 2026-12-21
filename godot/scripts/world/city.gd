@@ -35,6 +35,7 @@ const Landmarks := preload("res://scripts/world/city_landmarks.gd")
 const KIT_SHADER := preload("res://assets/shaders/prop_kit.gdshader")
 const Chunks := preload("res://scripts/world/city_chunks.gd")
 const Skyway := preload("res://scripts/world/city_skyway.gd")
+const LanternRow := preload("res://scripts/world/city_lantern_row.gd")
 
 ## Half extent of the bounding boxes of the whole-city MultiMeshes (the walkable square plus a margin).
 const AABB_R := CityLayout.HALF + 100.0
@@ -101,6 +102,7 @@ var _tiered: Array = []            ## [GeometryInstance3D, min quality] pairs: f
 var _kit_window := KitWindow.new() ## the street kit: one merged mesh of the props around the camera (city_kit_window.gd)
 var _landmarks := Landmarks.new()  ## the four district landmarks (city_landmarks.gd)
 var _skyway := Skyway.new()        ## w145: the SKYWAY bridges over the core streets (city_skyway.gd), merged into the street-kit window
+var _lantern_row := LanternRow.new()   ## w146: the LANTERN ROW night-market streets (city_lantern_row.gd), merged into the same window
 var vegetation: VegetationWorld    ## forests, shrubs, grass and rocks of the outskirts (scripts/terrain/vegetation_world.gd, wave 105)
 var wildlife: Node                 ## deer, wolves, goats, birds, fish, dolphins ... (WildlifeWorld, scripts/wildlife/wildlife_world.gd, wave 107)
 var aliens: Node                   ## the alien world: fauna, camps, nests, crash sites, boss lairs (AlienWorld, scripts/aliens/alien_world.gd, wave 107b)
@@ -724,6 +726,8 @@ func _build_kit() -> void:
 	if sd != null:                                        # w145: the SKYWAY bridges ride in the street-detail mesh (no draw call of their own): no layer, no bridges
 		_skyway.build(layout, building_data)
 		sd.setpieces = _skyway.items
+		_lantern_row.build(layout, building_data)                # w146: lantern rows over the market streets (W146L_OLD=1: none)
+		sd.lanterns = _lantern_row.items
 
 
 ## The street kit builder (placements per kind and district, geometry cache): for tests and gameplay queries.
@@ -739,6 +743,11 @@ func kit_window() -> RefCounted:
 ## The four district landmarks (city_landmarks.gd).
 func landmarks() -> RefCounted:
 	return _landmarks
+
+
+## w146: the LANTERN ROW set-piece (city_lantern_row.gd): its rows of lantern strings.
+func lantern_row() -> RefCounted:
+	return _lantern_row
 
 
 ## w145: the SKYWAY set-piece (city_skyway.gd): its bridges, their collision boxes.

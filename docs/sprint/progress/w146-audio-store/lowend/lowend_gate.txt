@@ -1,0 +1,5 @@
+LOWEND lowplus PASS: PERF RESULT tier=0 label=LOW+ renderer=mobile touch=1 draws=71 prims=125375 total_draws=89 total_prims=126359 nodes=3172 tex_mb=115 lights=3 hud_draws=8 death_draws=102 death_prims=134543 enemies=4 roster=2 verdict=OK 
+LOWEND low PASS: PERF RESULT tier=0 label=LOW renderer=mobile touch=1 draws=78 prims=131798 total_draws=96 total_prims=132788 nodes=3204 tex_mb=117 lights=3 hud_draws=7 death_draws=109 death_prims=143858 enemies=4 roster=3 verdict=OK 
+LOWEND compat PASS: PERF RESULT tier=0 label=LOW+ renderer=gl_compatibility touch=1 draws=71 prims=132407 total_draws=89 total_prims=133389 nodes=3208 tex_mb=120 lights=3 hud_draws=12 death_draws=99 death_prims=129259 enemies=4 roster=2 verdict=OK 
+LOWEND cpu PASS: avg 10.75 ms (ceiling 13.0), p95 16.27 ms (ceiling 21.0), nodes 3189 (limit 7000). Estimate only: a core 2x slower 22 / 33 ms, 4x slower 43 / 65 ms (avg / p95; a 30 fps frame is 33.3 ms)
+LOWEND GATE PASS (steps: lowplus low compat cpu)

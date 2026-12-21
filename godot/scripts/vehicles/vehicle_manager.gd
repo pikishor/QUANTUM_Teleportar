@@ -90,7 +90,7 @@ func _exit_tree() -> void:
 # --- API ----------------------------------------------------------------------------------------------------------------
 
 func cap() -> int:
-	return VehicleSpecs.cap_for(Game.quality) + _fixed_n       # wave 118: the vehicles of the fixed places (ArmourSites) and a called-in one stand outside the cap
+	return VehicleSpecs.cap_for(Game.quality) + _fixed_n + _enter_extra       # wave 118: the vehicles of the fixed places (ArmourSites) and a called-in one stand outside the cap
 
 
 var _fixed_n := 0                    ## live vehicles that wear the `fixed` meta (waiting on a fixed place, or called in and not yet driven)
@@ -334,14 +334,62 @@ func reach_car(pos: Vector3) -> Vehicle:
 	if q["car"] != null:
 		return q["car"] as Vehicle
 	_ride_gives_way()
+	if W146 and list.size() >= cap() and not _enter_makes_room() and _near_count(pos, ENTER_OVER_R) < VehicleSpecs.cap_for(Game.quality):
+		_enter_extra = 1                           # every slot is a held car that stands far off: the car he takes goes one over the cap (see _enter_makes_room)
+		enter_over_cap += 1
+	var got: Vehicle = null
 	match StringName(q["src"]):
 		&"near":
-			return NearTraffic.instance.promote(int(q["i"])) if NearTraffic.instance != null else null
+			got = NearTraffic.instance.promote(int(q["i"])) if NearTraffic.instance != null else null
 		&"road":
-			return RoadTraffic.instance.promote(int(q["i"])) if RoadTraffic.instance != null else null
+			got = RoadTraffic.instance.promote(int(q["i"])) if RoadTraffic.instance != null else null
 		&"parked":
-			return ParkedCars.instance.promote(int(q["i"])) if ParkedCars.instance != null else null
-	return null
+			got = ParkedCars.instance.promote(int(q["i"])) if ParkedCars.instance != null else null
+	_enter_extra = 0
+	return got
+
+
+## w146 (found by the 60-minute first hour, tests/test_w146_first_hour.gd): WANTED on a weak phone, every slot of the car cap (LOW: a handful) is a police car. _free_slot never
+## takes a patrol, so the kerb car under a button that says ENTER could not become real and the press did nothing: the hero could not take a getaway car exactly when he needed
+## one. The press now wins: with no ordinary car to recycle, the police car farthest from him (one that is not chasing first) gives its slot. W146E_OLD=1 = the old refusal.
+## Second case, same hour (minute 40, LOW, cap 3): the slots were the starter and two cars HELD by a street event 270 m away (and three fixed-place tanks, which stand
+## outside the cap). Nothing may recycle a held car, so again ENTER did nothing. A held car is somebody's set-piece; the hero's car is one more vehicle: it is let in ONE
+## over the cap, and only while fewer vehicles than the tier's cap stand within ENTER_OVER_R of him, so what is drawn around him never passes the cap the perf budget
+## was measured with (the held cars are far off and culled). When he leaves it, it is an ordinary car again and the cap trims as before.
+static var W146 := OS.get_environment("W146E_OLD") != "1"
+const ENTER_OVER_R := 120.0
+var enter_made_room := 0             ## times a police car gave its slot to the car the hero pressed ENTER at (tests)
+var enter_over_cap := 0              ## times the car he pressed ENTER at went one over the cap because every slot was held (tests)
+var _enter_extra := 0                ## 1 only inside reach_car's promote call
+
+
+## Vehicles of the cap's own count within `r` metres of `pos`.
+func _near_count(pos: Vector3, r: float) -> int:
+	var n := 0
+	for v in list:
+		if v.active and not v.has_meta(&"fixed") and Vector2(v.global_position.x - pos.x, v.global_position.z - pos.z).length() <= r:
+			n += 1                                   # (a fixed-place vehicle of ArmourSites stands outside the cap already: cap() adds _fixed_n)
+	return n
+
+
+func _enter_makes_room() -> bool:
+	if _free_slot():
+		return true
+	var ppos := _player_pos()
+	var far: Vehicle = null
+	var far_s := -1.0
+	for v in list:
+		if not v.patrol or v == starter or v.driver_is_player or v.has_meta(&"hold") or keeps(v):
+			continue
+		var d := (_dist(v, ppos) if ppos.is_finite() else 0.0) + (0.0 if v.chasing else 10000.0)      # a patrol that is not on him goes before any that is
+		if d > far_s:
+			far_s = d
+			far = v
+	if far == null:
+		return false
+	_release(far)
+	enter_made_room += 1
+	return true
 
 
 var ride_gave_way := 0               ## times the hero's parked ride or garage car gave its slot to the street car he pressed ENTER at (tests)

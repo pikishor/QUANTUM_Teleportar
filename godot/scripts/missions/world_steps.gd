@@ -20,6 +20,9 @@ const NEED_TEXT := {
 }
 const LAND_SPEED := 5.0
 const LAND_AGL := 2.5
+## w146-more-fights: a helicopter set down on the climbers' ledge read 8 m AGL (the ray sees the world layer only) and the HELI RESCUE step said LAND IT until it timed out
+## (tests/test_w146_more_jobs.gd J5, tests/test_w146_landed.gd). W146L_OLD=1: wave 145 (the AGL must also be under LAND_AGL).
+static var land_on_any_floor := OS.get_environment("W146L_OLD") != "1"
 
 var r: CampaignRunner
 var gates: Array[Vector3] = []
@@ -77,6 +80,8 @@ static func need_text(need: StringName) -> String:
 static func landed(v: Vehicle) -> bool:
 	if v == null or v.craft == null:
 		return false
+	if land_on_any_floor and not v.craft.airborne and absf(v.speed) < LAND_SPEED:
+		return true                 # w146: it rests on a floor (move_and_collide found one): a rock ledge or a prop roof the AGL ray (world layer only) does not see is a landing too
 	return not v.craft.airborne and v.craft.agl < LAND_AGL and absf(v.speed) < LAND_SPEED
 
 

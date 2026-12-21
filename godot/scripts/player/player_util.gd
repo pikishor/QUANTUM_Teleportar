@@ -124,3 +124,49 @@ static func safe_spot(p: Vector3, world: Node = null, space: PhysicsDirectSpaceS
 		q.y = floor_y
 	q.y = minf(q.y, floor_y + MAX_AIR)                        # a blink into the sky ends a few metres up at most, never 900 m in the air
 	return q
+
+
+# ---- wave 146: never pinched (found by the 60-minute first hour: the hero stepped out of a car into a 0.7 m slot between a tower wall and a kerb prop and could not move again) ----
+const PINCH_DIRS := 8
+const PINCH_PROBE := 0.3             ## metres a free hero can be moved in at least one direction
+const PINCH_RINGS: Array[float] = [0.9, 1.5, 2.2, 3.0, 4.0]
+
+
+## How many of the 8 compass directions the body could move PINCH_PROBE metres in from `at` (its own shape, its own mask).
+static func free_dirs(body: CharacterBody3D, at: Vector3) -> int:
+	var n := 0
+	var tf := Transform3D(body.global_transform.basis, at)
+	for k in PINCH_DIRS:
+		var a := TAU * float(k) / float(PINCH_DIRS)
+		if not body.test_move(tf, Vector3(sin(a), 0.0, cos(a)) * PINCH_PROBE):
+			n += 1
+	return n
+
+
+## True when the body is held from every side: no direction it could move in.
+static func pinched(body: CharacterBody3D) -> bool:
+	return body.is_inside_tree() and free_dirs(body, body.global_position) == 0
+
+
+## The nearest spot a pinched body can be put: in a direction a ray from its chest finds open (never through a wall), on a floor, where it can move in three directions or
+## more. Vector3.INF when there is none within 4 m.
+static func pinch_exit(body: CharacterBody3D) -> Vector3:
+	var space := body.get_world_3d().direct_space_state
+	var pos := body.global_position
+	var chest := pos + Vector3(0.0, 0.9, 0.0)
+	for r: float in PINCH_RINGS:
+		for k in PINCH_DIRS:
+			var a := TAU * float(k) / float(PINCH_DIRS)
+			var dir := Vector3(sin(a), 0.0, cos(a))
+			var rq := PhysicsRayQueryParameters3D.create(chest, chest + dir * (r + 0.45), Game.L_WORLD)
+			if not space.intersect_ray(rq).is_empty():
+				continue
+			var c := pos + dir * r
+			var fq := PhysicsRayQueryParameters3D.create(c + Vector3(0.0, 1.0, 0.0), c + Vector3(0.0, -3.0, 0.0), Game.L_WORLD)
+			var fl := space.intersect_ray(fq)
+			if fl.is_empty():
+				continue
+			c.y = (fl["position"] as Vector3).y + 0.05
+			if free_dirs(body, c) >= 3:
+				return c
+	return Vector3.INF
