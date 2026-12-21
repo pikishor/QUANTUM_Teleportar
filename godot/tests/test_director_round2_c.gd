@@ -400,11 +400,16 @@ func _engine_sound() -> void:
 	var spread := func() -> float:
 		var lo := 99.0
 		var hi := -99.0
-		for i in 40:
+		# the wobble runs on the wall clock (a 146 ms beat under a 556 ms swell): 40 frames of a fast runner are 100 ms, a window that can sit in a calm part of the swell (w146 CI: 0.007 and
+		# 0.009 against 0.012). The window is one second of wall time at least, whatever the frame rate.
+		var t0 := Time.get_ticks_msec()
+		var n := 0
+		while n < 40 or (Time.get_ticks_msec() - t0 < 1200 and n < 2000):
 			await TestLib.frames(host, 1)
 			Sfx._step_vehicle(0.05)
 			lo = minf(lo, low.pitch_scale)
 			hi = maxf(hi, low.pitch_scale)
+			n += 1
 		return hi - lo
 	v.hp = v.max_hp
 	var healthy: float = await spread.call()
