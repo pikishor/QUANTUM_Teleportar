@@ -114,4 +114,8 @@ func run(h: Node) -> void:
 	rig.apply()
 	ok(f0.distance_to(rig.sole_now(0)) < 0.001, "#6 the seated foot stays on its pedal (%.4f m)" % f0.distance_to(rig.sole_now(0)))
 	rig.seat = 0.0
+	# --- the denser armour does not eat the hair (the first fit left him bald: 3 levels off the largest hair piece)
+	for set_id: StringName in HeroSuit.SETS:
+		var info: Dictionary = HeroCharacter.build({"body": &"male", "skin": &"dark", "hair": &"parted", "beard": false, "suit": set_id, "gear": true})["info"]
+		ok(int(info.get("hair_tris", 0)) >= 600 and int(info["tris"]) <= HeroCharacter.BUDGET, "#7 %s: %d triangles of hair and brows in a hero of %d" % [set_id, int(info.get("hair_tris", 0)), int(info["tris"])])
 	await L.finish()

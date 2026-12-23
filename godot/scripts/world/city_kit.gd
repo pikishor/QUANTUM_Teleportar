@@ -536,7 +536,9 @@ static func _lantern(b: MB, p: Pal) -> void:
 
 
 ## Hand an existing family (its mesh and [Transform3D, Color(seed, ...)] items) over to the merged window instead of drawing it as a MultiMesh of its own.
-func fold_family(kind: int, mesh: ArrayMesh, items: Array) -> void:
+func fold_family(kind: int, mesh: ArrayMesh, items: Array, far_mesh: ArrayMesh = null) -> void:
+	if far_mesh != null:
+		_folded_geo[-kind] = geo_from_mesh(far_mesh)
 	_folded_geo[kind] = geo_from_mesh(mesh)
 	_folded.append([kind, items])
 
@@ -963,8 +965,8 @@ func _add_glow(props: RefCounted) -> void:
 
 ## Cached geometry of (kind, level, district, variant); {} when the kind has no far level.
 func geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
-	if kind == PLAZA:                                     # one mesh at every distance, as the family drew it
-		return _folded_geo.get(kind, {})
+	if kind == PLAZA:                                     # the far cells keep a simple one
+		return _folded_geo.get(kind if near else -kind, {})
 	if kind >= KC_FIRST:
 		if not near:
 			var fkey := ((kind * 4 + d) * 4 + (variant & 3)) + 200000
