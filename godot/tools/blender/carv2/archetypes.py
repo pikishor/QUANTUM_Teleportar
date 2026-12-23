@@ -34,7 +34,7 @@ def modern_face(det):
     a wide low intake with corner ducts, a chin; at the back a light bar from corner to corner, a dark diffuser with the plate, exhaust tips. Heights are metres above the ground."""
     d = det.d
     f = d["fx"]["face"]
-    n = 9 if det.lod == 0 else (5 if det.lod == 1 else 3)
+    n = 7 if det.lod == 0 else (5 if det.lod == 1 else 3)
     low = det.lod >= 1
     dark, black = (0.006, 0.006, 0.008), (0.016, 0.016, 0.018)
     hz0, hz1 = f["head"]
@@ -45,18 +45,15 @@ def modern_face(det):
     zhi = lambda p: hz1 + rise * span(p)
     for pl in ("fr", "fl"):
         phis = _lin(p0, p1, n)
-        if not low:
-            wide = _lin(p0 - 1.5, p1 + 1.5, n)
-            clampf = lambda p: min(max(p, p0), p1)
-            det.band(pl, wide, lambda p: zlo(clampf(p)) - 0.012, lambda p: zhi(clampf(p)) + 0.010, kit.D_PLASTIC, dark, offset=0.005, rows=1)
-        det.band(pl, phis, zlo, zhi, kit.D_HEAD, (0.82, 0.86, 0.95), offset=0.009)
-        if not low:
-            mid = lambda p: zlo(p) + (zhi(p) - zlo(p)) * 0.62
-            det.band(pl, _lin(p0 + 2, p1 - 6, n), lambda p: zlo(p) + 0.006, mid, kit.D_PLASTIC, dark, offset=0.018)
-            for k in range(3):
-                c = p0 + (p1 - p0) * (0.16 + 0.22 * k)
-                w = 3.4
-                det.band(pl, [c - w, c + w], lambda p: zlo(p) + 0.014, lambda p: zlo(p) + (zhi(p) - zlo(p)) * 0.52, kit.D_WHITE_LAMP, (0.85, 0.9, 1.0), offset=0.027)
+        if low:
+            det.band(pl, phis, zlo, zhi, kit.D_HEAD, (0.82, 0.86, 0.95), offset=0.009)
+        else:                                        # a dark bezel, the projector chamber, the light guide over it, the bezel's upper lip: one patch
+            white = (0.82, 0.86, 0.95)
+            at = det.stack(pl, phis, [(lambda p: zlo(p) - 0.012, 0, None), (lambda p: zlo(p) + (zhi(p) - zlo(p)) * 0.58, kit.D_PLASTIC, dark), (zhi, kit.D_HEAD, white),
+                                      (lambda p: zhi(p) + 0.010, kit.D_PLASTIC, dark)])
+            if at is not None:
+                for k in range(3):
+                    at(k + 1, 1, 0.24, 0.88, kit.D_WHITE_LAMP, (0.85, 0.9, 1.0))
         duct = f.get("duct")
         if duct and det.lod < 2:
             det.band(pl, _lin(duct[0], duct[1], 6 if not low else 2), duct[2], duct[3], kit.D_PLASTIC, dark, offset=0.016 if not low else 0.02, rows=2 if not low else 1)
@@ -80,9 +77,9 @@ def modern_face(det):
     if not low:
         for k in range(3):
             zz = i0 + (i1 - i0) * (k + 1) / 4.0
-            det.band("front", _lin(-ix * 0.96, ix * 0.96, 7), zz - 0.004, zz + 0.004, D_PLASTIC, black, offset=0.011)
+            det.band("front", _lin(-ix * 0.96, ix * 0.96, 5), zz - 0.004, zz + 0.004, D_PLASTIC, black, offset=0.011)
         for pl, u0, u1 in (("front", -ix - 0.08, ix + 0.08), ("fr", 8.0, 60.0), ("fl", 8.0, 60.0)):      # the chin: a black lip along the bottom edge, round the corners
-            det.band(pl, _lin(u0, u1, 7), f["chin"] - 0.03, f["chin"] + 0.02, D_PLASTIC, black, offset=0.020)
+            det.band(pl, _lin(u0, u1, 5), f["chin"] - 0.03, f["chin"] + 0.02, D_PLASTIC, black, offset=0.020)
     # ---- the back
     t0, t1 = f["tail"]
     q0, q1 = f.get("tail_phi", (2.0, 62.0))
@@ -90,13 +87,17 @@ def modern_face(det):
     tlo = lambda p: t0 + (t1 - t0) * 0.45 * max(0.0, tspan(p) - 0.4) / 0.6
     thi = lambda p: t1
     for pl in ("rr", "rl"):
-        if not low:
-            det.band(pl, _lin(q0 - 1.5, q1 + 1.5, n), lambda p: tlo(min(max(p, q0), q1)) - 0.012, t1 + 0.010, D_PLASTIC, dark, offset=0.005)
-        det.band(pl, _lin(q0, q1, n), tlo, thi, kit.D_TAIL, (0.55, 0.015, 0.02), offset=0.010)
-        if not low:
-            det.band(pl, _lin(q0 + 3, q1 - 8, n), lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.30, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.62, kit.D_TAIL, (0.16, 0.003, 0.005), offset=0.016)
-            det.band(pl, _lin(q0 + 4, q0 + 16, 3), lambda p: tlo(p) + 0.012, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.26, kit.D_REV, (0.8, 0.8, 0.85), offset=0.018)
-            det.band(pl, _lin(q0 + 20, q1 - 16, 3), lambda p: tlo(p) + 0.012, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.26, kit.D_IND, (0.9, 0.38, 0.03), offset=0.018)
+        red, deep = (0.55, 0.015, 0.02), (0.16, 0.003, 0.005)
+        if low:
+            det.band(pl, _lin(q0, q1, n), tlo, thi, kit.D_TAIL, red, offset=0.010)
+        else:
+            tz = lambda t: (lambda p: tlo(p) + (thi(p) - tlo(p)) * t)
+            at = det.stack(pl, _lin(q0, q1, n), [(lambda p: tlo(p) - 0.012, 0, None), (tlo, kit.D_PLASTIC, dark), (tz(0.32), kit.D_TAIL, red), (tz(0.64), kit.D_TAIL, deep), (thi, kit.D_TAIL, red),
+                                                 (lambda p: thi(p) + 0.010, kit.D_PLASTIC, dark)])
+            if at is not None:
+                at(0, 2, 0.12, 0.88, kit.D_REV, (0.8, 0.8, 0.85), 0.1)
+                at(2, 2, 0.12, 0.88, kit.D_IND, (0.9, 0.38, 0.03), 0.1)
+                at(3, 2, 0.12, 0.88, kit.D_IND, (0.9, 0.38, 0.03), 0.1)
     bx = f.get("bar", 0.0)
     if bx > 0.0:
         b0, b1 = t0 + (t1 - t0) * 0.62, t1

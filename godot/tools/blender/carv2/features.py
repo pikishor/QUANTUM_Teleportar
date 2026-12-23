@@ -125,6 +125,14 @@ class Detailer:
                 col.append(h[0] + (n * 0.4 + self._out(plane, u) * 0.6) * offset)
                 nc.append(n)
             if len(col) == rows + 1:
+                sink = 0.0                                   # the skin may bulge between two rows (a crease under a lamp): lift the whole column clear of it
+                for r in range(rows):
+                    for t in (0.25, 0.5, 0.75):
+                        h = self._ray(plane, float(u), float(f0(u) + (f1(u) - f0(u)) * (r + t) / rows))
+                        if h is not None:
+                            sink = max(sink, float(np.dot(h[0] - (col[r] * (1.0 - t) + col[r + 1] * t), self._out(plane, u))) + offset * 0.7)
+                if 0.0 < sink < 0.05:
+                    col = [c + self._out(plane, u) * sink for c in col]
                 G.append(col)
                 N.append(nc)
         if len(G) < 2:
@@ -139,6 +147,62 @@ class Detailer:
         Fm[flip] = Fm[flip][:, ::-1]
         self.mesh.add_mesh(Mesh().add(Pm, Fm, "Details", col=m.C, uv=m.U))
         return m
+
+    def stack(self, plane, us, rows, offset=0.010):
+        """w148: a lamp as one conforming patch: `rows` = [(top(u) or None for the first line, code, colour)], bottom to top; neighbours share their edge, so nothing overlaps and no
+        colour pokes through another. Every column is lifted as a whole until the skin is under all of it. Returns at(ku, z0, z1, code, colour, lift): a small tile on cell ku."""
+        lines = [r[0] if callable(r[0]) else (lambda _u, v=r[0]: v) for r in rows]
+        cols, nrm = [], []
+        for u in us:
+            hs = [self._ray(plane, float(u), float(l(u))) for l in lines]
+            if any(h is None for h in hs):
+                return None
+            o = self._out(plane, u)
+            pts = [h[0] + o * offset for h in hs]
+            sink = 0.0
+            for r in range(len(lines) - 1):
+                for t in (0.25, 0.5, 0.75):
+                    h = self._ray(plane, float(u), float(lines[r](u) + (lines[r + 1](u) - lines[r](u)) * t))
+                    if h is not None:
+                        sink = max(sink, float(np.dot(h[0] - (pts[r] * (1.0 - t) + pts[r + 1] * t), o)) + offset * 0.6)
+            sink = min(max(sink, 0.0), 0.05)
+            cols.append([q + o * sink for q in pts])
+            nrm.append(o)
+        for k in list(range(len(cols) - 1)) * 2:             # the same between two columns: both are lifted
+            sink = 0.0
+            for s in (0.25, 0.5, 0.75):
+                u = us[k] + (us[k + 1] - us[k]) * s
+                o = self._out(plane, u)
+                for r in range(len(lines) - 1):
+                    for t in (0.05, 0.3, 0.55, 0.8, 0.95):
+                        h = self._ray(plane, float(u), float(lines[r](u) + (lines[r + 1](u) - lines[r](u)) * t))
+                        if h is not None:
+                            lo = cols[k][r] * (1.0 - s) + cols[k + 1][r] * s
+                            hi = cols[k][r + 1] * (1.0 - s) + cols[k + 1][r + 1] * s
+                            sink = max(sink, float(np.dot(h[0] - (lo * (1.0 - t) + hi * t), o)) + offset * 0.6)
+            sink = min(sink, 0.06)
+            for c in (k, k + 1):
+                cols[c] = [q + nrm[c] * sink for q in cols[c]]
+
+        def emit(G, o, code, color):
+            G = np.array(G)
+            m = Mesh().add_grid(G, "Details", col=(*color, 1.0), uv=np.tile([code, 0.0], (G.shape[0] * G.shape[1], 1)).reshape(G.shape[0], G.shape[1], 2))
+            F = m.F.copy()
+            A, B, C = m.P[F[:, 0]], m.P[F[:, 1]], m.P[F[:, 2]]
+            fl = (np.cross(B - A, C - A) * np.array(o)).sum(axis=1) < 0
+            F[fl] = F[fl][:, ::-1]
+            self.mesh.add_mesh(Mesh().add(m.P, F, "Details", col=m.C, uv=m.U))
+
+        mid = nrm[len(nrm) // 2]
+        for r in range(1, len(rows)):
+            emit([[c[r - 1], c[r]] for c in cols], mid, rows[r][1], rows[r][2])
+
+        def at(ku, row, z0, z1, code, color, inset=0.16, lift=0.006):
+            a, b = cols[ku], cols[ku + 1]
+            def pt(s, t):
+                return (a[row - 1] * (1 - t) + a[row] * t) * (1 - s) + (b[row - 1] * (1 - t) + b[row] * t) * s + (nrm[ku] + nrm[ku + 1]) * 0.5 * lift
+            emit([[pt(inset, z0), pt(inset, z1)], [pt(1 - inset, z0), pt(1 - inset, z1)]], mid, code, color)
+        return at
 
     def _out(self, plane, u):
         if plane in ("front", "rear"):

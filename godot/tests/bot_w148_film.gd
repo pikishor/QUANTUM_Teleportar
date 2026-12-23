@@ -38,7 +38,7 @@ func _begin() -> void:
 	var w: String = VIEWS[_i]
 	p.teleport_to(Vector3(12.5, 0.5, 84.0) if w not in ["corner", "brake", "crash"] else Vector3(5.0, 0.5, 100.0))
 	if w == "traffic":
-		p.teleport_to(Vector3(12.5, 0.5, 44.0))
+		p.teleport_to(Vector3(12.5, 0.5, 50.0))
 	if w in ["corner", "brake", "crash"]:
 		vm._fixed_n += 1
 		_car = vm.spawn_parked(&"sedan", Vector3(3.0, 0.5, 94.0), 0.0)
@@ -70,16 +70,16 @@ func step(t: float, d: float) -> bool:
 		var o: Vector3 = {"front": f * 2.6 + r * 0.9, "back": -f * 2.6 - r * 0.9, "side": r * 2.7 + f * 0.4}[v]
 		_look(p, b.global_position + o + Vector3(0.0, 1.25, 0.0), b.global_position + Vector3(0.0, 0.92, 0.0), 44.0)
 	elif v in ["stop", "turn", "land", "hit"]:
-		if v in ["stop", "turn"] and _f == 8:
-			Input.action_press(&"move_forward", 1.0)
-		if v == "stop" and rel == 6:
-			Input.action_release(&"move_forward")
-		if v == "turn" and rel == 6:
-			Input.action_release(&"move_forward")
+		if v in ["stop", "turn"] and _f == 8:              # the stick is camera-relative: right = across the picture
 			Input.action_press(&"move_right", 1.0)
-		if v == "turn" and rel == 20:
+		if v == "stop" and rel == 6:
 			Input.action_release(&"move_right")
-			Input.action_press(&"move_back", 1.0)
+		if v == "turn" and rel == 4:
+			Input.action_press(&"move_forward", 1.0)
+		if v == "turn" and rel == 14:
+			Input.action_release(&"move_right")
+			Input.action_release(&"move_forward")
+			Input.action_press(&"move_left", 1.0)
 		if v == "land" and rel == -14:
 			p.global_position.y += 4.0
 		if v == "hit" and rel == 3:
@@ -87,6 +87,9 @@ func step(t: float, d: float) -> bool:
 		var e := p.global_position + Vector3(-3.6, 1.0, -0.6)
 		_look(p, e, p.global_position + Vector3(0.0, 0.85, 0.0), 46.0)
 	elif v in ["corner", "brake"]:
+		for q: Vehicle in (Game.vehicles as VehicleManager).list.duplicate():      # nobody parks in the take
+			if q != _car and q != (Game.vehicles as VehicleManager).starter:
+				(Game.vehicles as VehicleManager)._release(q)
 		if _f == 30:
 			(Game.vehicles as VehicleManager).enter(_car)
 		if rel == -2:
