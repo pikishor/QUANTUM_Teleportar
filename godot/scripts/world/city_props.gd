@@ -335,25 +335,25 @@ static func vent_mesh() -> ArrayMesh:
 
 
 ## Plaza furniture set: bollards with light rings around the plaza, two benches, a planter and a lit column.
-## `far` (w148-look): the same set for the far cells of the merged window: posts as square studs with their light, the seats and backs, a box planter, the lit column.
+## `far` (w148-look): the same set for the far cells of the merged window: no posts (their light sprites stay), the seats, a box planter, the lit column.
 static func plaza_mesh(far := false) -> ArrayMesh:
 	var b := _mb(0.5, 0.5)
 	for k in 8:
 		var a := TAU * float(k) / 8.0
 		var p := Vector3(cos(a), 0.0, sin(a)) * 11.0
-		if far:
-			b.quad(p + Vector3(-0.12, 0.9, 0.12), p + Vector3(0.12, 0.9, 0.12), p + Vector3(0.12, 0.9, -0.12), p + Vector3(-0.12, 0.9, -0.12), Vector3.UP, Color(0.3, 0.95, 1.0, EM_GLOW), Vector2.ZERO, Vector2.ZERO)
+		if far:                                                      # 24 cm posts are under two pixels out there: their light sprites stay
 			continue
 		b.cylinder(p, 0.12, 0.9, 5, Color(0.07, 0.075, 0.08, 0.0), -1.0, false)
 		b.uv2 = Vector2(0.0, 0.3)
-		b.cylinder(p + Vector3(0, 0.9, 0), 0.115, 0.001, 5, Color(0.3, 0.95, 1.0, EM_GLOW), -1.0, true)      # flat light disc on top
+		b._cap(p + Vector3(0, 0.901, 0), 0.115, 5, Color(0.3, 0.95, 1.0, EM_GLOW), true)      # flat light disc on top (its 1 mm rim is not drawn)
 		b.uv2 = Vector2(0.5, 0.5)
 	for sgn in [-1.0, 1.0]:
 		var c := Vector3(sgn * 4.5, 0.0, 0.0)
+		if far:
+			b.quad(c + Vector3(-0.25, 0.49, 1.3), c + Vector3(0.25, 0.49, 1.3), c + Vector3(0.25, 0.49, -1.3), c + Vector3(-0.25, 0.49, -1.3), Vector3.UP, Color(0.12, 0.10, 0.08, 0.0))
+			continue
 		b.box(c + Vector3(0, 0.45, 0), Vector3(0.5, 0.08, 2.6), Color(0.12, 0.10, 0.08, 0.0), false)
 		b.box(c + Vector3(-0.22, 0.75, 0), Vector3(0.08, 0.5, 2.6), Color(0.12, 0.10, 0.08, 0.0), false)
-		if far:
-			continue
 		b.box(c + Vector3(0, 0.2, 1.1), Vector3(0.4, 0.4, 0.1), Color(0.05, 0.05, 0.05, 0.0), false)
 		b.box(c + Vector3(0, 0.2, -1.1), Vector3(0.4, 0.4, 0.1), Color(0.05, 0.05, 0.05, 0.0), false)
 	b.box(Vector3(0, 0.4, 5.5), Vector3(3.0, 0.8, 1.4), Color(0.1, 0.1, 0.105, 0.0), false)
