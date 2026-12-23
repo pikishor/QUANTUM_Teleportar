@@ -422,7 +422,10 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 			hold = false
 		if hold and p.snake != null and (rig.air > 0.35 or absf(rotation.x) > 0.1 or absf(rotation.z) > 0.1):
 			hold = false
-		foot_lock.update(adt, hold, loco.speed, view_pos.y + (polish.foot_off_l if polish != null else 0.0), view_pos.y + (polish.foot_off_r if polish != null else 0.0))
+		# where the IK gait carries the legs (aim walk, strafe, the walk / jog gap) it knows which foot swings: a swinging foot that skims the street is not a contact
+		var ik := (clips == null or not clips.enabled or rig.clip_w < 0.02) and (loco.speed > 0.4 or absf(loco.yaw_rate) > 0.7)
+		foot_lock.update(adt, hold, loco.speed, view_pos.y + (polish.foot_off_l if polish != null else 0.0), view_pos.y + (polish.foot_off_r if polish != null else 0.0),
+				0.0 if ik and loco.stance_progress(0) < 0.0 else 1.0, 0.0 if ik and loco.stance_progress(1) < 0.0 else 1.0)
 
 	# --- rim and glow: subtle at rest, brighter on a hit, while aiming and while a quantum power is active (no allocation: a few property writes on shared materials)
 	var q = p.quantum

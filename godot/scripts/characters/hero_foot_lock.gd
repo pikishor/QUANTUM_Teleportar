@@ -69,7 +69,8 @@ func reset() -> void:
 
 
 ## One frame, after the pose and the placement. `active` false (air, swimming, seat, climbing, death): the legs are left alone. `floor_l` / `floor_r` = world height of the floor under each foot.
-func update(dt: float, active: bool, speed: float, floor_l: float, floor_r: float) -> void:
+## `grip_l` / `grip_r`: how much of this foot's contact the gait allows (0: the IK gait has it in the air, so however low it swings it is not held).
+func update(dt: float, active: bool, speed: float, floor_l: float, floor_r: float, grip_l := 1.0, grip_r := 1.0) -> void:
 	if not on or not usable():
 		return
 	if not active or dt <= 0.0:
@@ -93,6 +94,7 @@ func update(dt: float, active: bool, speed: float, floor_l: float, floor_r: floa
 		var fast := smoothstep(WALK_V, WALK_V + 2.0, speed)
 		var pull := false
 		var c := 1.0 - clampf((_pts[low].y - fy - HOLD_Y - FAST_Y * fast) / (FREE_Y - HOLD_Y), 0.0, 1.0)
+		c *= grip_l if k == 0 else grip_r
 		var pv: Array = _prev[k]
 		if _have:
 			var mv: Vector3 = _pts[low] - (pv[low] as Vector3)
@@ -118,6 +120,8 @@ func update(dt: float, active: bool, speed: float, floor_l: float, floor_r: floa
 				o.y = 0.0
 				off[k] = o.limit_length(REACH if speed < WALK_V else reach_fast)
 				off[k].y = clampf(fy - _pts[low].y, -FREE_Y, 0.05) * smoothstep(0.85, 1.0, c) * fast      # the sprint clip lands 1 to 3.5 cm over the street: the sole comes down on it
+				if (grip_l if k == 0 else grip_r) <= 0.0:          # the IK gait's swing dips through the street: the sole is carried over it
+					off[k].y = maxf(fy + CLEAR - _pts[low].y, 0.0)
 				pull = speed < WALK_V and c > 0.5 and o.length() > REACH + DRAG          # the clip jumped (a hard stop): this foot is picked up in this very frame
 				if speed < WALK_V and c > 0.5 and o.length() > LEASH and (_step[1 - k] < 0.0 or (_step[1 - k] > 0.25 and o.length() > REACH * 0.7)):         # the clip has left this foot too far behind: a quick step instead of a slide
 					_step[k] = 0.0
