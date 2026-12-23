@@ -15,6 +15,8 @@ uniform float hood_pop = 0.0;           // 0 .. 1: the hood lifted on its hinge 
 uniform vec4 hood_hinge = vec4(0.0, 0.95, -0.45, 0.0);   // y and z of the hinge line (model space, the rear edge of the hood), w unused
 uniform float part_lost = 0.0;          // bit k set = body part k is gone (1 front bumper, 2 rear bumper, 3 hood, 4 trunk, 5 door FL, 6 door FR, 7 door RL, 8 door RR)
 
+uniform float crumple = 0.0;            // w148: 1 = a deep dent folds the sheet metal (creases) and scrapes the paint to primer and steel; 0 = the smooth bowl of wave 147
+
 varying vec3 v_obj;                     // model space position (after the dents)
 varying vec3 v_nobj;                    // model space normal
 varying float v_dent;                   // 0 .. 1 how much a dent pushed this vertex
@@ -34,6 +36,15 @@ float car_vertex(inout vec3 vtx, inout vec3 nrm, float part_id) {
 			float face = smoothstep(-0.15, 0.45, -dot(nrm, d));
 			float w = (1.0 - q) * (1.0 - q) * face;
 			vtx += d * (dent_b[i].w * w);
+			if (crumple > 0.5 && dent_b[i].w > 0.09) {
+				// folds: the panel buckles into ridges round the point of impact, sharper towards its middle
+				vec3 rr = rel - d * dot(rel, d);
+				float ph = length(rr) * 17.0 + rel.y * 9.0 + sin(rel.x * 13.0 + rel.z * 11.0) * 1.7;
+				float am = (dent_b[i].w - 0.06) * 0.30 * w * 1.6;
+				vtx -= d * (abs(sin(ph)) * 2.0 - 1.0) * am;
+				vtx += vec3(sin(rel.y * 21.0), sin(rel.z * 19.0 + rel.x * 15.0) * 0.8, 0.0) * am * 0.6;
+				nrm = normalize(nrm + normalize(rr + vec3(0.001)) * cos(ph) * sign(sin(ph)) * 0.9 * w);
+			}
 			vec3 radial = rel - d * dot(rel, d);
 			nrm = normalize(nrm - radial * (dent_b[i].w * 4.0 * (1.0 - q) * face / (r * r)));
 			dent = max(dent, w);
@@ -55,6 +66,21 @@ float car_vertex(inout vec3 vtx, inout vec3 nrm, float part_id) {
 		}
 	}
 	return dent;
+}
+
+
+// w148: the paint of a crumpled panel: x = bare steel (scratches along the slide, the ridges of the folds), y = grey primer round it, z = dark soot in the folds.
+vec3 scrape_mask(vec3 p, float dent) {
+	if (crumple < 0.5 || dent < 0.02) {
+		return vec3(0.0);
+	}
+	float a = sin(p.y * 61.0 + sin(p.z * 3.1 + p.x * 2.3) * 2.6) * 0.5 + 0.5;
+	float b = sin(p.y * 143.0 + p.z * 9.0 + p.x * 7.0) * 0.5 + 0.5;
+	float c = sin(p.x * 11.0 + p.y * 5.0) * sin(p.z * 9.0 - p.y * 7.0) * 0.5 + 0.5;
+	float k = dent * 1.25 + (a * 0.45 + b * 0.25 + c * 0.45 - 0.62) * smoothstep(0.02, 0.25, dent);
+	float steel = smoothstep(0.62, 0.78, k);
+	float primer = smoothstep(0.42, 0.55, k) * (1.0 - steel);
+	return vec3(steel, primer, smoothstep(0.55, 1.0, dent) * (1.0 - a) * 0.7);
 }
 
 

@@ -118,6 +118,7 @@ var grip_off_l := Vector3.ZERO           ## where the held weapon is gripped rel
 var grip_off_r := Vector3.ZERO
 var hand_off_l := Vector3.ZERO
 var hand_off_r := Vector3.ZERO
+var weight_hips := Vector3.ZERO          ## w148-look: a pelvis offset the LEGS answer (model axes, metres): the feet stay where the gait put them, the knees bend (HeroWeight)
 var pose_hips := Vector3.ZERO            ## extra pelvis offset (model axes, metres) for crouches, landings and vaults
 var sec_pitch := PackedFloat32Array([0.0, 0.0, 0.0])
 var sec_side := PackedFloat32Array([0.0, 0.0, 0.0])
@@ -539,10 +540,14 @@ func apply() -> void:
 		fl_roll = flinch * 0.2 * fdir.x
 		fl_yaw = -flinch * 0.3 * fdir.x
 	var breath_y := breathe * 0.2 - 0.12 * d
-	hips_pos.y += breath_y
-	hips_pos += pose_hips
+	hips_pos.y += breath_y * (1.0 - sw)                   # w148-look: seated, the pelvis rests on the seat: the breath and the crouches above the legs' solve moved the feet on the pedals
+	hips_pos += pose_hips * (1.0 - sw)
 	hips_pos.z += recoil * 0.012
-	_pose(HIPS, hips_basis, hips_pos)
+	var wh := weight_hips * (1.0 - d) * (1.0 - sw)
+	if ik and wh.length_squared() > 0.000004:
+		_weight_legs(hips_basis, hips_pos, wh)
+	else:
+		_pose(HIPS, hips_basis, hips_pos)
 	var lean_eff := lean * (1.0 - cw)
 	var tp := aim_pitch * 0.55 + lean_eff + breathe + recoil * 0.05 + fl_pitch + extra_torso.x + 0.05 * tw
 	var net_yaw := twist * 1.7 + extra_torso.y + fl_yaw
@@ -799,6 +804,63 @@ func _legs_ik(d: float, hb: Basis) -> Vector3:
 			_pose(SHIN_R, b_shin)
 			_pose(FOOT_R, b_foot)
 	return hips_off
+
+
+## w148-look: the pelvis moves by `w` and both feet stay: every leg is solved again between the moved hip joint and the ankle the gait (captured clip or IK) had given it. The knee keeps the
+## side it bent to, the sole its angle. A leg that would be stretched beyond its length lets the pelvis down.
+func _weight_legs(hb: Basis, hpos: Vector3, w: Vector3) -> void:
+	_pose(HIPS, hb, hpos)
+	var g := []
+	for i: int in [THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R]:
+		g.append(skeleton.get_bone_global_pose(_idx[i]))
+	var fwd := (_to_model.basis.inverse() * Vector3.FORWARD).normalized()
+	var off := (_to_model.basis.inverse()) * w
+	for k in 2:                                            # how far can the pelvis go before a leg is straight
+		var j0: Vector3 = (g[k * 3] as Transform3D).origin
+		var a0: Vector3 = (g[k * 3 + 2] as Transform3D).origin
+		var full := (j0 - (g[k * 3 + 1] as Transform3D).origin).length() + ((g[k * 3 + 1] as Transform3D).origin - a0).length()
+		var now := maxf((j0 - a0).length(), full * 0.995)
+		var d1 := (j0 + off - a0).length()
+		if d1 > now:                                        # a planted-out leg (a long stride): only the part of the offset it can follow
+			var lo := 0.0
+			var hi := 1.0
+			for n in 6:
+				var m := (lo + hi) * 0.5
+				if (j0 + off * m - a0).length() > now:
+					hi = m
+				else:
+					lo = m
+			off *= lo
+	_pose(HIPS, hb, hpos + _to_model.basis * off)
+	var hips_g := skeleton.get_bone_global_pose(_idx[HIPS])
+	for k in 2:
+		var gt: Transform3D = g[k * 3]
+		var gs: Transform3D = g[k * 3 + 1]
+		var gf: Transform3D = g[k * 3 + 2]
+		var a := gf.origin
+		var j := gt.origin + off
+		var l1 := (gs.origin - gt.origin).length()
+		var l2 := (gf.origin - gs.origin).length()
+		var line := a - j
+		var dist := clampf(line.length(), absf(l1 - l2) + 0.001, (l1 + l2) * 0.9995)
+		var u := line.normalized()
+		var old_u := (a - gt.origin).normalized()
+		var bend := (gs.origin - gt.origin) - old_u * (gs.origin - gt.origin).dot(old_u)
+		bend = bend + fwd * l1 * 0.02                          # (a straight leg bends forward)
+		bend = (bend - u * bend.dot(u)).normalized()
+		var aa := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+		var knee := j + u * aa + bend * sqrt(maxf(l1 * l1 - aa * aa, 0.0))
+		var ank := j + u * dist
+		var rt := Basis(Quaternion((gs.origin - gt.origin).normalized(), (knee - j).normalized())) * gt.basis
+		var rs := Basis(Quaternion((gf.origin - gs.origin).normalized(), (ank - knee).normalized())) * gs.basis
+		var it: int = _idx[THIGH_L if k == 0 else THIGH_R]
+		var is2: int = _idx[SHIN_L if k == 0 else SHIN_R]
+		var ift: int = _idx[FOOT_L if k == 0 else FOOT_R]
+		var pt := skeleton.get_bone_parent(it)
+		var pg := hips_g if pt == _idx[HIPS] else skeleton.get_bone_global_pose(pt)
+		skeleton.set_bone_pose_rotation(it, (pg.basis.inverse() * rt).get_rotation_quaternion())
+		skeleton.set_bone_pose_rotation(is2, (rt.inverse() * rs).get_rotation_quaternion())
+		skeleton.set_bone_pose_rotation(ift, (rs.inverse() * gf.basis).get_rotation_quaternion())
 
 
 ## w128-anim: the seated legs. The pelvis is at `hips_off` (from its rest height) with basis `hb`; each leg reaches from its hock (the walk pose of _legs_ik, or the rest stance) to the seat's

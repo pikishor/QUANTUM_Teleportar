@@ -60,6 +60,7 @@ var model: Node3D
 var body: MeshInstance3D
 var lod1: MeshInstance3D
 var lod2: MeshInstance3D
+var bends := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])      ## w148-look: camber and toe of a bent wheel
 var wheel_centres: Array[Vector3] = []            ## the four wheel centres (model space; the wheel nodes' positions), the pivots of the wheel vertices in the Details shader
 var wheels_lost := 0                              ## bit k = wheel k has flown off
 var anchors := {}                                 ## name -> Vector3 (model space)
@@ -379,6 +380,19 @@ func set_wheel_pose(roll: float, steer: float) -> void:
 	details_mat.set_shader_parameter(&"wheel_steer", steer)
 
 
+## w148-look: how far each hub stands above its rest place in the body (metres, FL FR RL RR).
+func set_suspension(off: PackedFloat32Array) -> void:
+	details_mat.set_shader_parameter(&"wheel_sus", Vector4(off[0], off[1], off[2], off[3]))
+
+
+## w148-look: a crash into a corner of the car bends that wheel: `k` 0 .. 3, camber and toe in radians (it stands crooked and wobbles as it rolls). repair() straightens it.
+func bend_wheel(k: int, camber: float, toe: float) -> void:
+	if k < 0 or k > 3:
+		return
+	bends[k] = Vector4(clampf(bends[k].x + camber, -0.3, 0.3), clampf(bends[k].y + toe, -0.3, 0.3), 0.0, 0.0)
+	details_mat.set_shader_parameter(&"wheel_bend", bends)
+
+
 ## A wheel (0 .. 3 in the order FL, FR, RL, RR) flies off, or comes back (repair): its vertices collapse into the hub.
 func set_wheel_lost(k: int, lost: bool) -> void:
 	if k < 0 or k > 3:
@@ -460,6 +474,15 @@ func add_dent(at: Vector3, dir: Vector3, frac: float) -> void:
 		if dents.size() >= MAX_DENTS:
 			dents.remove_at(0)
 		dents.append({"at": at, "dir": dir, "r": radius, "d": depth})
+	if new_shapes():
+		for m in _body_mats():
+			m.set_shader_parameter(&"crumple", 1.0)                            # w148-look: folded metal and bare steel in a deep dent, not a smooth bowl
+		if frac > 0.14:
+			for k in wheel_centres.size():
+				var c := wheel_centres[k]
+				if Vector2(c.x - at.x, c.z - at.z).length() < 0.85 + radius * 0.35:
+					var sx := 1.0 if c.x > 0.0 else -1.0
+					bend_wheel(k, sx * (0.06 + frac * 0.2), (dir.z * sx) * (0.04 + frac * 0.2))
 	_push_dents()
 
 
@@ -658,6 +681,8 @@ func repair() -> void:
 		m.set_shader_parameter(&"hood_pop", 0.0)
 	wheels_flat = 0
 	details_mat.set_shader_parameter(&"wheel_flat", 0.0)
+	bends = PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	details_mat.set_shader_parameter(&"wheel_bend", bends)
 	cracks = 0.0
 	glass_mat.set_shader_parameter(&"crack", 0.0)
 	if glass_shattered:

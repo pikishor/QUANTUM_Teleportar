@@ -93,7 +93,11 @@ void fragment() {
 	vec3 dcol = vec3(0.11, 0.095, 0.08);
 	base = mix(base, dcol, dmask * 0.8);
 	float sc = clamp(scuff + v_dent * 0.9, 0.0, 1.0);
-	base = mix(base, base * 0.35 + vec3(0.03), sc * 0.65);
+	vec3 scr = scrape_mask(v_obj, v_dent);
+	base = mix(base, base * 0.35 + vec3(0.03), (crumple > 0.5 ? clamp(scuff + v_dent * 0.35, 0.0, 1.0) : sc) * 0.65);
+	base = mix(base, vec3(0.30, 0.29, 0.28), scr.y * 0.85);
+	base = mix(base, vec3(0.50, 0.51, 0.54), scr.x * 0.9);
+	base *= 1.0 - scr.z * 0.6;
 	vec3 hm = hole_mask(v_obj, v_nobj);
 	base = mix(base, base * 0.3 + vec3(0.01), hm.z * 0.6 * (1.0 - hm.x));           // a soot halo round every hole
 	base = mix(base, vec3(0.52, 0.54, 0.58), hm.y * 0.55);                           // the torn edge: bare grey metal, not white
@@ -101,7 +105,7 @@ void fragment() {
 	float spark = pow(max(fn.z * 2.0 - 1.0, 0.0), 8.0) * (1.0 - smoothstep(2.0, 9.0, dist));                    // rare bright flakes, only close up
 	base *= mix(0.80, 1.0, smoothstep(0.22, 0.95, v_obj.y));                           // a lighter shoulder and a darker sill: the body has a form, not a flat colour
 	ALBEDO = base * ao;
-	METALLIC = clamp(metal * (1.0 - dmask) + flake * 0.1 * spark, 0.0, 1.0);
+	METALLIC = clamp(metal * (1.0 - dmask) + flake * 0.1 * spark + scr.x * 0.5, 0.0, 1.0);
 	ROUGHNESS = clamp(mix(rough, 0.8, dmask) + sc * 0.4 - wet * 0.14 + v_dent * 0.25 + hm.z * 0.3, 0.08, 1.0);
 	SPECULAR = spec;
 	RIM = rim;

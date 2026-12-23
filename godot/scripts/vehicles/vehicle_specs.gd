@@ -515,6 +515,13 @@ const ALT_WEAPONS := {
 const WEAPON_LOCK_RESUME := 0.4        ## an overheated weapon fires again below this heat
 
 # --- nitro (E4): sprint while driving ---
+## w148-look: the body leans and dives half as much again now that the wheels stay on the road under it (Vehicle._sync_wheels): the old share above looked like a tilting toy.
+const BODY_PITCH_148 := 0.0062
+const BODY_ROLL_148 := 0.0085
+const BODY_PITCH_MAX_148 := 0.09
+const BODY_ROLL_MAX_148 := 0.11
+const WHEEL_DROOP := 0.14             ## m a wheel hangs below its rest place when the body lifts, WHEEL_BUMP it goes up into the arch
+const WHEEL_BUMP := 0.085
 const ROAD_KICK := 0.7                ## m/s of heave velocity a road seam gives the body at 20 m/s (Vehicle._sync_body: the suspension bounces over the street)
 const NITRO_SPEED := 1.3               ## top speed factor
 const NITRO_ACC := 1.9                 ## acceleration factor

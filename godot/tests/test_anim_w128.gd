@@ -26,7 +26,36 @@ func _f(n: int) -> void:
 signal _flushed
 
 
+## w148-look: THE CAUSE OF THE RANDOM "feet slip from the pedals". SceneTree emits process_frame and flushes the deferred queue BEFORE the nodes' _process, so the old _late() read the
+## machine of THIS frame (its physics ticks have moved it) with the pilot of the LAST one: 1 tick apart on a quiet machine (under 0.05 m), 3 or 4 ticks apart on a loaded one (0.1 m). No
+## drawn frame ever showed it. This node runs after everything (PlayerBody re-places the hero at priority 1000), so what is read is what is drawn. The limit is the same 0.05 m.
+## ANIM_SAMPLE_OLD=1: the old sampling; ANIM_LOAD=ms: each rendered frame of the drift check takes that long (3 to 4 physics ticks), which makes the old sampling fail every time.
+class LateTick extends Node:
+	signal ticked
+
+	func _init() -> void:
+		process_priority = 100000
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _process(_dt: float) -> void:
+		ticked.emit()
+
+
+var _tick: LateTick
+var _load_ms := maxi(int(OS.get_environment("ANIM_LOAD")), 0)
+
+
 func _late() -> void:
+	if OS.get_environment("ANIM_SAMPLE_OLD") != "1":
+		if _load_ms > 0:
+			OS.delay_msec(_load_ms)
+		if _tick == null:
+			_tick = LateTick.new()
+			host.add_child(_tick)
+		await _tick.ticked
+		return
+	if _load_ms > 0:
+		OS.delay_msec(_load_ms)
 	await host.get_tree().process_frame
 	_flushed.emit.call_deferred()                          # the deferred queue is flushed after every node's _process of the frame
 	await _flushed
@@ -92,6 +121,8 @@ func run(h: Node) -> void:
 	Game.state = &"menu"
 	Game.force_touch = false
 	main.queue_free()
+	if _tick != null:
+		_tick.queue_free()
 	await _f(2)
 
 

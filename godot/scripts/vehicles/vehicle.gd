@@ -1993,9 +1993,45 @@ func _sync_body(dt: float, yaw_est: float) -> void:
 		lat = lat_acc
 	var tp := clampf(acc * VehicleSpecs.BODY_PITCH, -VehicleSpecs.BODY_PITCH_MAX, VehicleSpecs.BODY_PITCH_MAX)
 	var tr := clampf(-lat * VehicleSpecs.BODY_ROLL, -VehicleSpecs.BODY_ROLL_MAX, VehicleSpecs.BODY_ROLL_MAX)
+	if sus148:
+		var kr := 1.0 if visual.wheels.size() == 4 else 0.65                    # (a body without wheels of its own leans as before)
+		tp = clampf(acc * VehicleSpecs.BODY_PITCH_148 * kr, -VehicleSpecs.BODY_PITCH_MAX_148, VehicleSpecs.BODY_PITCH_MAX_148)
+		tr = clampf(-lat * VehicleSpecs.BODY_ROLL_148 * kr, -VehicleSpecs.BODY_ROLL_MAX_148, VehicleSpecs.BODY_ROLL_MAX_148)
 	body_spring(dt, tp, tr, cls == &"car")
 	visual.model.rotation = Vector3(_pitch + ground_pitch, 0.0, _roll - 0.02 * visual.deform + ground_roll)
 	visual.model.position = Vector3(0.0, _heave - 0.05 * visual.deform, 0.0)
+	if sus148:
+		_sync_wheels(dt)
+
+
+## w148-look: the wheels stand on the road while the body moves over them. They were part of the body: in a corner the inner wheels lifted off the asphalt and the outer ones sank into it,
+## and under the brake the rear pair hung in the air. Each hub is now moved against the body's roll, dive and heave (as far as its spring goes), and a road seam lifts the front axle first
+## and the rear axle a wheelbase later. W148_OLD=1: as before.
+static var sus148 := OS.get_environment("W148_OLD") != "1"
+var _axle := [0.0, 0.0]                  ## m the front / rear axle rides over a seam now
+var _axle_v := [0.0, 0.0]
+var _axle_wait := [-1.0, -1.0]           ## s until the seam reaches the axle
+var _seam_h := 0.0
+
+
+func _sync_wheels(dt: float) -> void:
+	if visual.wheels.size() != 4:
+		return
+	var h := minf(dt, 0.033)
+	for a in 2:
+		if _axle_wait[a] >= 0.0:
+			_axle_wait[a] -= dt
+			if _axle_wait[a] < 0.0:
+				_axle_v[a] += _seam_h
+		_axle_v[a] += (-900.0 * _axle[a] - 34.0 * _axle_v[a]) * h                # an axle is light and its spring is stiff: a quick knock
+		_axle[a] = clampf(_axle[a] + _axle_v[a] * h, -0.02, 0.06)
+	var b := Basis.from_euler(Vector3(_pitch, 0.0, _roll - 0.02 * visual.deform))
+	var y := _heave - 0.05 * visual.deform
+	var off := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	for i in 4:
+		var c := visual.wheel_home(i)
+		off[i] = clampf(c.y - (b * c).y - y + float(_axle[0 if i < 2 else 1]), -VehicleSpecs.WHEEL_DROOP, VehicleSpecs.WHEEL_BUMP)
+	visual.set_suspension(off)
 
 
 ## The body on its springs, one tick: pitch and roll chase tp / tr (rad), the heave settles to 0; crash() and the road seams (`road`) kick the rates. Cars, bikes and tanks.
@@ -2006,6 +2042,10 @@ func body_spring(dt: float, tp: float, tr: float, road: bool) -> void:
 			_road_t = randf_range(2.0, 6.0) / maxf(absf(speed), 4.0)
 			_heave_v += randf_range(-1.0, 1.0) * VehicleSpecs.ROAD_KICK * clampf(absf(speed) / 20.0, 0.2, 1.4)
 			_pitch_v += randf_range(-1.0, 1.0) * VehicleSpecs.ROAD_KICK * 0.25
+			if sus148 and _axle_wait[1] < 0.0:
+				_seam_h = randf_range(0.35, 1.5) * clampf(absf(speed) / 14.0, 0.3, 1.0)
+				_axle_wait[0] = 0.0
+				_axle_wait[1] = float(VehicleSpecs.wheelbase(kind)) / maxf(absf(speed), 4.0)
 	var left := minf(dt, 0.05)
 	while left > 0.0:
 		var h := minf(left, 0.012)
@@ -2063,6 +2103,8 @@ func _sync_hover(dt: float) -> void:
 ## Finish and tyre smoke, only for cars near the player: thin-film / flicker shimmer, wet gloss, drift smoke from the rear tyres.
 func _finish_fx(dt: float) -> void:
 	_fin_t += dt
+	if SkidMarks.on and cls == &"car" and (driver_is_player or _dist < 45.0):
+		_mark_road(dt)
 	if _dist < 60.0 or driver_is_player:
 		_fin_acc += dt
 		if _fin_acc > 0.1:
@@ -2079,6 +2121,42 @@ func _finish_fx(dt: float) -> void:
 				var c := Color(0.8, 0.82, 0.86, 0.55)
 				FX.burst(global_position + back + side + Vector3(0.0, 0.2, 0.0), c, 2, 1.2, 0.8, -1.0, 2.2)
 				FX.burst(global_position + back - side + Vector3(0.0, 0.2, 0.0), c, 2, 1.2, 0.8, -1.0, 2.2)
+
+
+## w148-look: rubber on the road under the tyres that slide, and smoke from the ones that lock or spin (only a sideways slide smoked before).
+var _was_marking := false
+var _lock_t := 0.0
+
+
+func _mark_road(dt: float) -> void:
+	var k := skid
+	if not driver_is_player:
+		k = clampf((absf(slip) - 2.5) / 5.0, 0.0, 1.0)                      # traffic and patrol cars: their side slip
+		if braking and speed > 9.0 and long_acc < -7.0:
+			k = maxf(k, 0.6)                                                 # an emergency stop
+	var laying := k > SkidMarks.SKID_MIN and (absf(speed) > 1.5 or wheelspin > 0.4)
+	if not laying and not _was_marking:
+		return
+	_was_marking = laying
+	var pts := PackedVector3Array()
+	var st := PackedFloat32Array()
+	var s := clampf((k - SkidMarks.SKID_MIN) / 0.4, 0.0, 1.0) * 0.65 + 0.35 if laying else 0.0
+	var front := s * (0.8 if braking and wheelspin < 0.3 else (0.55 if absf(slip) > 4.5 else 0.0))
+	var hw := float(spec["wid"]) * 0.42
+	var hb := float(VehicleSpecs.wheelbase(kind)) * 0.5
+	var f := forward()
+	var r := right()
+	for i in 4:
+		var c := visual.wheel_home(i) if visual.wheels.size() == 4 else Vector3(hw * (-1.0 if i % 2 == 0 else 1.0), 0.0, hb * (-1.0 if i < 2 else 1.0))
+		pts.append(global_transform * (visual.position + Basis.from_euler(Vector3(ground_pitch, 0.0, ground_roll)) * Vector3(c.x, 0.0, c.z)))
+		st.append(front if i < 2 else s)
+	SkidMarks.of(get_parent()).track(get_instance_id(), pts, st, r, 0.24)
+	if laying and not drifting and k > 0.5 and (driver_is_player or _dist < 25.0):
+		_lock_t -= dt
+		if _lock_t <= 0.0:
+			_lock_t = VehicleSpecs.TYRE_SMOKE_EVERY * 1.5
+			for i: int in [2, 3]:
+				FX.burst(pts[i] + Vector3(0.0, 0.2, 0.0) - f * 0.3, Color(0.8, 0.82, 0.86, 0.45), 2, 1.0, 0.7, -1.0, 1.9)
 
 
 ## Lights follow the state: parked cars glow faintly, moving ones show full headlights, brake lights flare.
