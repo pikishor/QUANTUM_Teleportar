@@ -37,6 +37,11 @@ func _f(n: int) -> void:
 		await tree.process_frame
 
 
+## w148: one tier a file (the run of both took 128 s of the 140 s limit on CI): LOW here, MED in tests/test_critic_w133_med.gd, the same walks, thresholds and checks.
+func tiers() -> Array:
+	return [0]
+
+
 func run(h: Node) -> void:
 	tree = h.get_tree()
 	for f in ["user://progress.cfg", "user://save.cfg", "user://save.cfg.bak", "user://map.cfg", "user://settings.cfg"]:
@@ -66,7 +71,7 @@ func run(h: Node) -> void:
 	TestLib.check(crowd != null and nt != null, "set-up: the street crowd and the near traffic exist")
 	if crowd == null or nt == null:
 		return
-	for q in [0, 1]:
+	for q: int in tiers():
 		Game.set_quality(q)
 		var at := Vector3(CityLayout.road_center(12) + 7.0, 0.0, 300.0)       # set-up: the hero on a core street sidewalk, facing north along it
 		at.y = TerrainHeight.height_at(at.x, at.z) + 1.0
@@ -83,7 +88,7 @@ func run(h: Node) -> void:
 			wf += 1                                                       # were 0.6 to 1.2 s on the fast CI runner (CI 46470448916: "Q0 36 m fresh 1.5", both attempts), 3 s and more here
 		await _walk(crowd, nt, 26.0 if q == 0 else 20.0, q)
 		fg.up_all()
-	var tag := "LOW+MED, %d frames of people sampled" % ppl_n
+	var tag := "tier " + str(tiers()) + ", %d frames of people sampled" % ppl_n
 	TestLib.check(crowd_born_in_view.is_empty(), "[old fails] no pedestrian is born in view within the crowd ring (%d: %s; %d far stall / bench / stop fills judged on their first drawn frame)" % [crowd_born_in_view.size(), str(crowd_born_in_view.slice(0, 5)), pin_judged])
 	TestLib.check(ppl_edge_seen >= 5 and ppl_edge_solid.is_empty(), "[old fails] people in the last metre of the crowd ring are at least half dissolved, not cut in one frame (%d seen, %d solid: %s)" % [ppl_edge_seen, ppl_edge_solid.size(), str(ppl_edge_solid.slice(0, 4))])
 	TestLib.check(cars_born_in_view.is_empty(), "[old fails] no near street car is born in view within its draw radius (%d: %s)" % [cars_born_in_view.size(), str(cars_born_in_view.slice(0, 5))])
