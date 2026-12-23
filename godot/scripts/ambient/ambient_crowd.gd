@@ -323,6 +323,10 @@ func clip_for(i: int) -> int:
 	if _sit[i] == 1:                                             # a table or a bench: talk, a coffee, the phone, just sit; everybody changes now and then
 		var k := (int(_time / 9.0 + h5 * 7.0) + int(h4 * 11.0)) % 6
 		return [C_SIT_TALK, C_SIT_DRINK, C_SIT, C_SIT_TALK, C_SIT_PHONE, C_SIT_DRINK][k]
+	if _sit[i] == 3 and a != 11:                                 # w148: two people talking: one speaks, the other nods, they change every few seconds
+		return C_TALK if (int(_time / 4.0) + (0 if _look[i] == LOOK_LAT_POS else 1)) % 2 == 0 else C_NOD
+	if _sit[i] == 4 and a != 11:                                 # w148: a shop keeper: busy at the counter, a word to the street, a pause
+		return [C_TRAY, C_TALK, C_IDLE, C_FOLD][(int(_time / 7.0) + int(h4 * 8.0)) % 4]
 	var umb := _umb[i] > 0.5 and a <= 5
 	if _idle[i] > 0.0 or _pin[i] != 0:
 		if a == 9:
@@ -688,12 +692,18 @@ func is_sitting(i: int) -> bool:
 
 
 ## w123-life: pin slot `i` at (x, z) facing +lat (face 1) or -lat (face -1) of a line along `axis`, keeping its own look: `kind` 1 seated on a bench, 2 standing at a bus stop.
+## w148: 3 stands and talks to whoever is opposite, 4 keeps a shop (scripts/ambient/district_life.gd).
 func pin_sitter(i: int, x: float, z: float, face: int, axis := 0, kind := 1) -> void:
 	if axis == 0:
 		pin_vendor(i, 0, z, x, 0.0, face, _seed0[i])
 	else:
 		pin_vendor(i, 1, x, z, 0.0, face, _seed0[i])
 	_sit[i] = kind
+
+
+## w148: person `i` holds a place of `kind` (pin_sitter) and is alive and calm.
+func is_seated(i: int, kind: int) -> bool:
+	return i >= 0 and i < count and _sit[i] == kind and _alive[i] != 0 and _flee[i] <= 0.0
 
 
 ## w123-critic: a bench sitter stands up and walks on: back on the nearest sidewalk line, eased over from the seat by the side-step (no walk along the building fronts).
@@ -828,7 +838,7 @@ func pin_vendor(i: int, axis: int, lat: float, u: float, off: float, face: int, 
 
 
 func _unpin(i: int) -> void:
-	var was_sit := _sit[i] == 1
+	var was_sit := _sit[i] == 1 or _sit[i] >= 3
 	_sit[i] = 0
 	if _pin[i] != 0:
 		_pin[i] = 0

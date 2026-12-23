@@ -13,12 +13,14 @@ const Patrol := preload("res://scripts/ambient/ambient_sky.gd")
 const Fauna := preload("res://scripts/ambient/ambient_fauna.gd")
 const NpcLife := preload("res://scripts/npc/npc_life.gd")
 const TerraceLifeScript := preload("res://scripts/ambient/terrace_life.gd")
+const DistrictLife := preload("res://scripts/ambient/district_life.gd")
 const CitizenActors := preload("res://scripts/npc/citizen_actors.gd")
 
 var traffic := Traffic.new()
 var beats := StreetBeats.new()          ## street vignettes around the hero: an argument, a street show, a runner, a horn (street_beats.gd)
 var vendors := StreetVendors.new()      ## the people behind the market stalls near the hero (street_vendors.gd)
 var life := StreetLife.new()            ## w123-life: people sitting on the street benches (street_life.gd)
+var rows: Array = [DistrictLife.new(DistrictLife.SIT), DistrictLife.new(DistrictLife.TALK), DistrictLife.new(DistrictLife.KEEP)]       ## w148: the people of the district rows
 var terraces := TerraceLifeScript.new()       ## w146-world-hero: people sitting at the cafe terraces (terrace_life.gd)
 var field_folk := LifeW130.new()        ## w130-life: ground crew, travellers and soldiers at the airport and the army base (life_w130.gd)
 var near_traffic := NearTraffic.new()    ## cars of the street around the hero: ONE MultiMesh, CPU lanes, stop for lights and people (near_traffic.gd)
@@ -66,6 +68,8 @@ func setup(city: Node3D, light_map: Texture2D) -> void:
 	citizens.setup(crowd, npc)
 	vendors.setup(crowd)
 	life.setup(crowd)                                          # w123-life: people on the benches
+	for r in rows:
+		r.setup(crowd)
 	terraces.setup(crowd)                                      # w146: people at the cafe terraces
 	field_folk.setup(crowd)                                    # w130-life
 	beats.setup(crowd, near_traffic)
@@ -117,6 +121,8 @@ func set_quality(level: int) -> void:
 	citizens.set_tier(quality)
 	vendors.set_tier(quality)
 	life.set_tier(quality)
+	for r in rows:
+		r.set_tier(quality)
 	terraces.set_tier(quality)
 	field_folk.set_tier(quality)
 
@@ -145,6 +151,8 @@ func reset() -> void:
 	crowd.reset()
 	vendors.reset()
 	life.reset()
+	for r in rows:
+		r.reset()
 	terraces.reset()
 	field_folk.reset()
 	beats.reset()
@@ -187,6 +195,8 @@ func _process(delta: float) -> void:
 			vendors.step(sd, p)
 			life.step(sd, p)
 			terraces.step(sd, p)
+			for r in rows:
+				r.step(sd, p)
 			field_folk.step(sd, p)
 			_crowd_box(p)
 			beats.step(sd, p)
