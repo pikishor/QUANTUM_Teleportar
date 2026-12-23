@@ -1,0 +1,320 @@
+class_name Pulse
+extends Node
+## w148-play (score_w146 gap 6: "a second weapon verb beyond shoot / hurl"): the QUANTUM PULSE, a child of the Player (`player.pulse`). Action `pulse`, one disc beside FIRE that shows
+## while there is something to use it on (a Vael near, a job's lock) and always in the MORE tray. It is one verb in every place the hero is:
+##   on foot, indoors, on the snakes   a shockwave cone RANGE m ahead (he turns to the best target): every Vael in it is stopped, thrown and hurt; a PHASE WARD (Drone.ward) and a shield
+##                                     collapse; bolts in the air are wiped; cars are shoved
+##   at the wheel (car, boat, tank)    a ring VEH_RANGE m round the vehicle, the same effects
+##   in a helicopter or a plane        WARP: the craft jumps WARP_DIST m ahead in WARP_TIME s (over a gate, past a missile, up to a rescue)
+## The warded troopers are what forces the change of tactics: a gun cannot hurt them until the ward is down (about WARD_HP of fire), a pulse takes it down at once but only from close.
+## Draws: one flat ring while it expands (nothing otherwise). Numbers are constants here. W148P_OLD=1: no pulse, no wards (the wave 147 game).
+
+signal pulsed(at: Vector3, forward: Vector3, radius: float)
+
+const RANGE := 15.0
+const CONE := 0.25                     ## dot with the hero's facing: about 150 degrees
+const VEH_RANGE := 17.0
+const COOL := 4.0
+const WARP_COOL := 5.0
+const WARP_DIST := 130.0
+const WARP_TIME := 0.5
+const ENERGY := 10.0
+const DMG := 40.0
+const THROW_UP := 6.0
+const CAR_DMG := 80.0
+const CAR_SHOVE := 14.0
+const RING_TIME := 0.4
+const NEAR_R := 24.0                   ## m: a Vael this close puts the disc on screen
+
+static var on := OS.get_environment("W148P_OLD") != "1"
+
+var casts := 0
+var hits := 0
+var wards_broken := 0
+var warps := 0
+var cool := 0.0
+
+var _p: Player
+var _near := false
+var _near_t := 0.0
+var _down := false
+var _ring: MeshInstance3D
+var _ring_mat: StandardMaterial3D
+var _ring_t := 0.0
+var _ring_r := RANGE
+var _warp_t := 0.0
+var _warp_v: Vehicle
+var _warp_dir := Vector3.ZERO
+
+
+func _ready() -> void:
+	_p = get_parent() as Player
+	if not InputMap.has_action(&"pulse"):
+		InputMap.add_action(&"pulse")
+
+
+static func of_hero() -> Pulse:
+	var p := Game.player as Player
+	return p.pulse if p != null and is_instance_valid(p) else null
+
+
+func _craft() -> Vehicle:
+	var v := _p.vehicle as Vehicle
+	return v if v != null and is_instance_valid(v) and v.craft != null else null
+
+
+## The disc's word: WARP in the air, PULSE elsewhere, the seconds while it charges.
+func label() -> String:
+	var w := "WARP" if _craft() != null else "PULSE"
+	return "%s %ds" % [w, ceili(cool)] if cool > 0.0 else w
+
+
+## Something to use it on is near (polled 5 times a second): the disc shows.
+func near() -> bool:
+	return on and _near
+
+
+func _physics_process(delta: float) -> void:
+	if not on or _p == null:
+		return
+	_tick_ring(delta)
+	if not Game.is_playing():
+		return
+	cool = maxf(0.0, cool - delta)
+	_tick_warp(delta)
+	_near_t -= delta
+	if _near_t <= 0.0:
+		_near_t = 0.2
+		_near = _scan()
+	var want := Input.is_action_pressed(&"pulse")
+	if want and not _down:
+		cast()
+	_down = want
+
+
+func _scan() -> bool:
+	if _craft() != null:
+		var b: Variant = (Game.missions as Missions).board if is_instance_valid(Game.missions) else null
+		return b != null and b.is_running() and bool(b.active.get("air", false))
+	var at := _origin()
+	for n in get_tree().get_nodes_in_group(&"enemy"):
+		var e := n as Drone
+		if e != null and not e.dead and e.active and (e.aware or e.ward_hp > 0.0) and e.global_position.distance_to(at) < (NEAR_R * 1.5 if e.ward_hp > 0.0 else NEAR_R):
+			return true
+	for n in get_tree().get_nodes_in_group(&"pulse_target"):
+		var t := n as Node3D
+		if t != null and t.is_visible_in_tree() and t.global_position.distance_to(at) < NEAR_R:
+			return true
+	return false
+
+
+func _origin() -> Vector3:
+	var v := _p.vehicle as Node3D
+	return v.global_position if v != null and is_instance_valid(v) else _p.global_position
+
+
+## One cast. False while it charges or without the energy.
+func cast() -> bool:
+	if not on or cool > 0.0 or not Game.is_playing():
+		return false
+	var cost := HeroPower.cost(ENERGY)
+	if _p.energy < cost:
+		Game.say("NOT ENOUGH ENERGY", 1.2)
+		return false
+	_p.energy -= cost
+	casts += 1
+	if _craft() != null:
+		_warp()
+		return true
+	cool = COOL
+	var veh := _p.vehicle as Vehicle
+	var at := _origin()
+	var fwd := Vector3(-sin(_p.yaw), 0.0, -cos(_p.yaw))
+	var r := RANGE
+	var cone := CONE
+	if veh != null and is_instance_valid(veh):
+		r = VEH_RANGE
+		cone = -2.0
+		fwd = veh.forward()
+	else:
+		var best := _best_target(at, fwd)
+		if best != null:
+			var to := best.global_position - at
+			to.y = 0.0
+			if to.length() > 0.3:
+				fwd = to.normalized()
+				_p.yaw = PlayerUtil.yaw_of(fwd)
+	_hit_enemies(at, fwd, r, cone)
+	_hit_bolts(at, fwd, r, cone)
+	_shove_cars(at, fwd, r, cone, veh)
+	_show_ring(at, r)
+	FX.shake(0.45)
+	FX.burst(at + fwd * 3.0 + Vector3(0.0, 1.2, 0.0), Color(0.55, 0.95, 1.0), 30, 16.0, 0.45, 0.0, 0.4)
+	Sfx.play(&"melee_blade", 0.0, 0.6)
+	Sfx.play_at(&"boom", at, -6.0, 1.6)
+	pulsed.emit(at, fwd, r)
+	return true
+
+
+## A warded Vael first, then the nearest one, within reach and in front or beside.
+func _best_target(at: Vector3, fwd: Vector3) -> Drone:
+	var best: Drone = null
+	var bs := INF
+	for n in get_tree().get_nodes_in_group(&"enemy"):
+		var e := n as Drone
+		if e == null or e.dead or not e.active or e.friendly:
+			continue
+		var to := e.global_position - at
+		to.y = 0.0
+		var d := to.length()
+		if d > RANGE or (d > 0.5 and fwd.dot(to / d) < -0.4):
+			continue
+		var s := d - (100.0 if e.ward_hp > 0.0 else 0.0)
+		if s < bs:
+			bs = s
+			best = e
+	return best
+
+
+func _in_wave(at: Vector3, fwd: Vector3, r: float, cone: float, p: Vector3) -> bool:
+	var to := p - at
+	if absf(to.y) > 6.0:
+		return false
+	to.y = 0.0
+	var d := to.length()
+	return d <= r and (d < 2.5 or fwd.dot(to / d) >= cone)
+
+
+func _hit_enemies(at: Vector3, fwd: Vector3, r: float, cone: float) -> void:
+	var all: Array = get_tree().get_nodes_in_group(&"enemy").duplicate()
+	for n in all:
+		var e := n as Drone
+		if e == null or e.dead or not e.active or e.friendly or not _in_wave(at, fwd, r, cone, e.global_position):
+			continue
+		if _p.vehicle == null and not PlayerWeapon.melee_reach_clear(_p, e, e.center()):
+			continue
+		hits += 1
+		if e.ward_hp > 0.0:
+			e.break_ward()
+			wards_broken += 1
+		if e.has_method(&"break_shield"):
+			e.call(&"break_shield")
+		var boss := bool(e.cfg.get("boss", false))
+		var before := e.hp
+		var c := e.center()
+		e.damage(TestMode.damage(DMG) * HeroPower.f("dmg"), true)
+		BlastCredit.dealt(e, maxf(0.0, before - e.hp), c)
+		if e.dead:
+			continue
+		e.stagger(1.5)
+		if boss:
+			continue
+		e.disable(1.2)
+		var away := e.global_position - at
+		away.y = 0.0
+		if _p.melee != null:
+			_p.melee.launch(e, away.normalized() if away.length() > 0.3 else fwd, THROW_UP)
+
+
+func _hit_bolts(at: Vector3, fwd: Vector3, r: float, cone: float) -> void:
+	var em := Game.enemies as EnemyManager
+	if em != null:
+		em.wipe_bolts(func(p: Vector3) -> bool: return _in_wave(at, fwd, r, cone, p))
+
+
+func _shove_cars(at: Vector3, fwd: Vector3, r: float, cone: float, own: Vehicle) -> void:
+	var vm := Game.vehicles as VehicleManager
+	if vm == null:
+		return
+	for v: Vehicle in vm.list.duplicate():
+		if not is_instance_valid(v) or v == own or not v.active or v.dead or v.craft != null or not _in_wave(at, fwd, r, cone, v.global_position):
+			continue
+		if v.has_meta(&"hold"):                        # a job's own car (the courier's, the hijack's prize) is not wrecked by the wave
+			continue
+		var away := v.global_position - at
+		away.y = 0.0
+		v.vel += away.normalized() * CAR_SHOVE
+		if v.ai or v.chasing or v.patrol:
+			v.ai_stun = maxf(v.ai_stun, 1.5)
+			v.damage(CAR_DMG)
+
+
+func _warp() -> void:
+	var v := _craft()
+	cool = WARP_COOL
+	warps += 1
+	_warp_v = v
+	_warp_dir = v.forward()
+	_warp_dir.y = 0.0
+	_warp_dir = _warp_dir.normalized()
+	_warp_t = WARP_TIME
+	_show_ring(v.global_position, 9.0)
+	FX.burst(v.global_position, Color(0.55, 0.95, 1.0), 40, 20.0, 0.6, 0.0, 0.8)
+	Sfx.play(&"melee_blade", 0.0, 0.45)
+	Game.say("WARP!", 0.8)
+
+
+func _tick_warp(delta: float) -> void:
+	if _warp_t <= 0.0:
+		return
+	_warp_t -= delta
+	var v := _warp_v
+	if v == null or not is_instance_valid(v) or _p.vehicle != v:
+		_warp_t = 0.0
+		return
+	var np := v.global_position + _warp_dir * (WARP_DIST / WARP_TIME) * minf(delta, _warp_t + delta)
+	var city := Game.world as City
+	if city != null and (city.is_inside_building(np) or city.is_inside_building(np + _warp_dir * 8.0)):
+		_warp_t = 0.0                                   # a wall ahead ends the jump short of it
+		return
+	np.y = maxf(np.y, Hunters.ground_at(np.x, np.z) + 4.0) if v.craft.airborne else np.y
+	v.global_position = np
+	if _warp_t <= 0.0:
+		_show_ring(np, 9.0)
+
+
+func _show_ring(at: Vector3, r: float) -> void:
+	if _ring == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 32:
+			var a0 := TAU * float(i) / 32.0
+			var a1 := TAU * float(i + 1) / 32.0
+			var i0 := Vector3(cos(a0), 0.0, sin(a0))
+			var i1 := Vector3(cos(a1), 0.0, sin(a1))
+			var quads := [[i0 * 0.82, i0, i1, i1 * 0.82, 1.0], [i0, i0 + Vector3(0.0, 0.14, 0.0), i1 + Vector3(0.0, 0.14, 0.0), i1, 0.6]]
+			for q: Array in quads:
+				for k: int in [0, 1, 2, 0, 2, 3]:
+					st.set_color(Color(1, 1, 1, float(q[4])))
+					st.add_vertex(q[k])
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.vertex_color_use_as_albedo = true
+		st.set_material(m)
+		_ring_mat = m
+		_ring = MeshInstance3D.new()
+		_ring.mesh = st.commit()
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ring.top_level = true
+		add_child(_ring)
+	_ring_r = r
+	_ring_t = RING_TIME
+	_ring.global_position = at + Vector3(0.0, 0.35, 0.0)
+	_ring.visible = true
+	_tick_ring(0.0)
+
+
+func _tick_ring(delta: float) -> void:
+	if _ring == null or not _ring.visible:
+		return
+	_ring_t -= delta
+	if _ring_t <= 0.0:
+		_ring.visible = false
+		return
+	var k := 1.0 - _ring_t / RING_TIME
+	var s := lerpf(2.0, _ring_r, sqrt(k))
+	_ring.scale = Vector3(s, 4.0 + s * 0.4, s)
+	_ring_mat.albedo_color = Color(0.45, 0.95, 1.0, 1.0 - k * k)

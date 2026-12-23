@@ -43,6 +43,10 @@ const FX_CAPACITY := [3.0, 4.0, 8.0]
 const DEATH_BLASTS := [1, 1, 1]                ## w120-integrator: HIGH 2 -> 1 (the 4-death spike was 176 of 170 draws; the dissolve dust carries the second body)
 const DEATH_BLAST_LIFE := 0.9
 
+const WARD_HEAT := 2.0
+const WARD_EVERY := 3
+const WARD_CAPS: Array[int] = [1, 2, 3]
+var _ward_n := 0
 var list: Array[Drone] = []          ## every active enemy, corpses included until they are released
 
 var _pool := {}                      ## type -> Array[Drone] (inactive)
@@ -323,6 +327,37 @@ func bolt(from: Vector3, to: Vector3, type: StringName, delay := 0.0) -> void:
 		_mm.set_instance_transform(slot, _hidden_xform)
 
 
+## w148 PULSE: every bolt in the air for which `inside` is true is gone.
+func wipe_bolts(inside: Callable) -> int:
+	var n := 0
+	for i in BOLT_POOL:
+		if _b_life[i] > 0.0 and bool(inside.call(_b_pos[i])):
+			_kill_bolt(i)
+			n += 1
+	return n
+
+
+## w148: troopers with a PHASE WARD up or coming back (Drone.give_ward), alive.
+func warded_count() -> int:
+	var n := 0
+	for e in list:
+		if e.active and not e.dead and e.ward_max > 0.0:
+			n += 1
+	return n
+
+
+## w148 (score_w146: "no new enemy behaviour; still the shoot-and-run loop"): from heat WARD_HEAT every WARD_EVERY-th plain trooper of a wanted response comes with a PHASE WARD:
+## a gun cannot hurt him, he walks in, and only the PULSE (from close) or a long stream of fire opens him. At most WARD_CAPS alive by tier (a ward is one draw).
+func maybe_ward(d: Drone, heat: float) -> bool:
+	if not Pulse.on or d == null or d.type != &"operative" or heat < WARD_HEAT or warded_count() >= WARD_CAPS[clampi(Game.quality, 0, 2)]:
+		return false
+	_ward_n += 1
+	if _ward_n % WARD_EVERY != 1:
+		return false
+	d.give_ward()
+	return true
+
+
 func active_bolts() -> int:
 	var n := 0
 	for i in BOLT_POOL:
@@ -576,6 +611,7 @@ func _tick_reinforcements(delta: float, ppos: Vector3) -> void:
 		d.heat_scale = REINFORCE_HEAT_SHARE                       # a fight that goes on must not push the wanted level to the top by itself
 		if d is Operative:
 			(d as Operative).rush = true                          # reinforcements come in, they do not sit behind a car
+		maybe_ward(d, heat)
 		FX.burst(pt + Vector3(0.0, 1.0, 0.0), d.cfg["color"], 25, 6.0, 0.6, 0.0)
 
 
