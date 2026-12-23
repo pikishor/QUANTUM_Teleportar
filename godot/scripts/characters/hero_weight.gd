@@ -37,6 +37,7 @@ var _vel := Vector2.ZERO
 var _have := false
 var _air := false
 var _fall := 0.0
+var _since_land := 0.0
 var _side := 1.0
 
 
@@ -83,13 +84,19 @@ func update(dt: float, rig: CharacterRig, vel: Vector2, yaw_rate: float, grounde
 		dv = Vector2.ZERO
 	if not grounded:
 		_air = true
+		_since_land = 0.0
 		_fall = maxf(_fall, -vy)
 	elif _air:
-		_air = false
-		if _fall > LAND_MIN and free:
+		_since_land += dt
+		if not free and _since_land < 0.35:                  # the fall pose still owns the body for a few frames after the soles touch: the knees take the fall as soon as it lets go
+			pass
+		else:
+			_air = false
+		if not _air and _fall > LAND_MIN and free:
 			landings += 1
 			_dip_v += clampf((_fall - LAND_MIN * 0.5) / LAND_REF, 0.12, 1.0) * LAND_W * 2.1
-		_fall = 0.0
+		if not _air:
+			_fall = 0.0
 	if grounded and free:
 		_sway_v += dv / DV * SWAY_W * 1.75
 	bank = lerpf(bank, clampf(yaw_rate * vel.length() / 22.0, -1.0, 1.0) if grounded else 0.0, 1.0 - exp(-7.0 * dt))

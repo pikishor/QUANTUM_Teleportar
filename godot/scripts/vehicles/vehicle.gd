@@ -2043,7 +2043,7 @@ func body_spring(dt: float, tp: float, tr: float, road: bool) -> void:
 			_heave_v += randf_range(-1.0, 1.0) * VehicleSpecs.ROAD_KICK * clampf(absf(speed) / 20.0, 0.2, 1.4)
 			_pitch_v += randf_range(-1.0, 1.0) * VehicleSpecs.ROAD_KICK * 0.25
 			if sus148 and _axle_wait[1] < 0.0:
-				_seam_h = randf_range(0.35, 1.5) * clampf(absf(speed) / 14.0, 0.3, 1.0)
+				_seam_h = randf_range(0.6, 1.5) * clampf(absf(speed) / 14.0, 0.3, 1.0)
 				_axle_wait[0] = 0.0
 				_axle_wait[1] = float(VehicleSpecs.wheelbase(kind)) / maxf(absf(speed), 4.0)
 	var left := minf(dt, 0.05)
@@ -2148,7 +2148,7 @@ func _mark_road(dt: float) -> void:
 	var r := right()
 	for i in 4:
 		var c := visual.wheel_home(i) if visual.wheels.size() == 4 else Vector3(hw * (-1.0 if i % 2 == 0 else 1.0), 0.0, hb * (-1.0 if i < 2 else 1.0))
-		pts.append(global_transform * (visual.position + Basis.from_euler(Vector3(ground_pitch, 0.0, ground_roll)) * Vector3(c.x, 0.0, c.z)))
+		pts.append(global_transform * (Basis.from_euler(Vector3(ground_pitch, 0.0, ground_roll)) * Vector3(c.x, 0.0, c.z)))
 		st.append(front if i < 2 else s)
 	SkidMarks.of(get_parent()).track(get_instance_id(), pts, st, r, 0.24)
 	if laying and not drifting and k > 0.5 and (driver_is_player or _dist < 25.0):

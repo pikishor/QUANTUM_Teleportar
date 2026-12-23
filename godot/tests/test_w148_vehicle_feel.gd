@@ -93,6 +93,7 @@ func _seam() -> void:
 	var r_at := -1
 	car.speed = 12.0
 	car._road_t = 0.0
+	seed(11)                                                # the seam heights are random (0.6 to 1.5): the same one every run
 	for i in 60:
 		if i > 0:
 			car._road_t = 5.0                                  # one seam only

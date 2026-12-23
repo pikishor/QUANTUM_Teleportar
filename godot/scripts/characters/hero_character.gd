@@ -73,6 +73,9 @@ static func _scheduled_lods(im: ImporterMesh, total: int) -> Dictionary:
 		var idx := im.get_surface_lod_indices(0, l)
 		if idx.size() == 0:
 			continue
+		var share := float(idx.size() / 3) / float(maxi(total, 1))
+		if share > 0.12 and share < 0.15 and l + 1 < im.get_surface_lod_count(0):
+			continue                                 # w148-look: the denser suit halves to 12.4 %, just over the budget of the third level: the level before it is shown a little longer instead
 		var size := maxf(_lod_size(float(idx.size() / 3) / float(maxi(total, 1))), last + 0.001)
 		out[size] = idx
 		last = size
