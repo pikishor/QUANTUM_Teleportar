@@ -824,8 +824,13 @@ func spawn_promoted_path(kind: StringName, pos: Vector3, heading: float, road: i
 
 
 ## A traffic car on road `road_i` (0..N) along `axis` (0 = X, 1 = Z) heading `dir` (+1 / -1), at coordinate `along` of that road.
-func spawn_traffic(kind: StringName, axis: int, road_i: int, dir: int, along: float) -> Vehicle:
-	if list.size() >= cap():
+## w147: `over` = a mission target that found no room even after a car was freed (every live car is the hero's own or held): it stands outside the cap, and the
+## streaming rules trim the pool again once the step lets its hold go. Without it the chase failed with AREA CROWDED over and over. W147A_OLD=1: no.
+static var mission_room := OS.get_environment("W147A_OLD") != "1"
+
+
+func spawn_traffic(kind: StringName, axis: int, road_i: int, dir: int, along: float, over := false) -> Vehicle:
+	if list.size() >= cap() and not (over and mission_room):
 		return null
 	var line := VehicleSpecs.road_center(road_i) + VehicleSpecs.lane_offset(axis, dir, Game.LANE)
 	var pos := Vector3(along, 0.0, line) if axis == 0 else Vector3(line, 0.0, along)

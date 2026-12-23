@@ -20,7 +20,7 @@ func run(h: Node) -> void:
 		return
 	var pick := OS.get_environment("JOBS").split(",", false)
 	if pick.is_empty():
-		pick = PackedStringArray(["courier", "hijack", "chase", "convoy", "vehicle"])
+		pick = PackedStringArray(["courier", "hijack"])        # chase: _b, convoy and vehicle: _c (all five did not fit the 140 s of one file)
 	var board := (Game.missions as Missions).board
 	var prog := Game.progress as Progress
 	for name in pick:

@@ -16,7 +16,7 @@ func run(h: Node) -> void:
 	var L = w.pr.L
 	var pick := OS.get_environment("JOBS").split(",", false)
 	if pick.is_empty():
-		pick = PackedStringArray(["air_race", "heli_extract"])
+		pick = PackedStringArray(["air_race"])        # heli_extract: _b
 	var prog := Game.progress as Progress
 	var board := (Game.missions as Missions).board
 	board.world_offers = true

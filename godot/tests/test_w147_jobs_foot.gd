@@ -15,7 +15,7 @@ func run(h: Node) -> void:
 		return
 	var pick := OS.get_environment("JOBS").split(",", false)
 	if pick.is_empty():
-		pick = PackedStringArray(["patrol", "hack", "defend", "arena", "bounty", "boss"])
+		pick = PackedStringArray(["patrol", "hack", "defend"])      # arena, bounty, boss: _b (six did not fit the 140 s of one file with room)
 	var prog := Game.progress as Progress
 	for name in pick:
 		var t := StringName(name)
