@@ -10,8 +10,10 @@ extends StaticBody3D
 
 signal died(drone: Drone)
 
-## w148 PHASE WARD (give_ward): a shell round the body that takes the damage in his place. A PULSE collapses it; WARD_HP of fire wears it down; WARD_BACK s later it closes again.
+## w148 PHASE WARD (give_ward): a shell round the body that takes the damage in his place. A PULSE collapses it; fire only leaks WARD_LEAK of its damage into it (WARD_HP, so an amped
+## carbine needs about ten seconds); WARD_BACK s after it fell it closes again.
 const WARD_HP := 600.0
+const WARD_LEAK := 0.1
 const WARD_BACK := 8.0
 var ward_hp := 0.0
 var ward_max := 0.0
@@ -359,7 +361,7 @@ func disable(seconds: float) -> void:
 
 ## w148: this body gets a phase ward (EnemyManager.maybe_ward, the jobs' lock guards).
 func give_ward() -> void:
-	ward_max = WARD_HP * Difficulty.mult("hp")
+	ward_max = WARD_HP
 	ward_hp = ward_max
 	_ward_back = 0.0
 	if _ward_node == null:
@@ -403,7 +405,7 @@ func _ward_absorb(amount: float) -> void:
 	aware = true
 	friendly = false
 	_bar_t = BAR_SECONDS
-	ward_hp -= amount
+	ward_hp -= amount * WARD_LEAK
 	if _ward_node != null:
 		_ward_node.scale = Vector3(1.1, 1.5, 1.1)
 	Sfx.play_at(&"hit", center(), -4.0, 1.8)
