@@ -149,6 +149,12 @@ static func shore_map() -> ImageTexture:
 	if _shore_tex != null:
 		return _shore_tex
 	var t0 := Time.get_ticks_msec()
+	var stored := WorldBake.image("shore")                         # w148: sampled once, by tools/bake_world.sh
+	if stored != null:
+		stored.convert(Image.FORMAT_R8)
+		_shore_tex = ImageTexture.create_from_image(stored)
+		_shore_stats = {"ms": Time.get_ticks_msec() - t0, "refined_cells": int(WorldBake.get_value("shore_refined")), "size": stored.get_width()}
+		return _shore_tex
 	TerrainHeight.warm()
 	var size := MAP_HALF * 2.0
 	var cell := size / float(MAP_CELLS)
@@ -179,6 +185,8 @@ static func shore_map() -> ImageTexture:
 					var x := -MAP_HALF + (float(px) + 0.5) * fine
 					var z := -MAP_HALF + (float(py) + 0.5) * fine
 					coarse.set_pixel(px, py, Color(_encode(TerrainHeight.SEA_LEVEL - TerrainHeight.height_at(x, z)), 0.0, 0.0, 1.0))
+	WorldBake.keep_image("shore", coarse)
+	WorldBake.keep("shore_refined", refined)
 	_shore_tex = ImageTexture.create_from_image(coarse)
 	_shore_stats = {"ms": Time.get_ticks_msec() - t0, "refined_cells": refined, "size": n}
 	return _shore_tex

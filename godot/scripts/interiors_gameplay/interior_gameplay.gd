@@ -289,10 +289,42 @@ func doors_of(type: StringName, from := Vector3.ZERO) -> Array[Dictionary]:
 	return out
 
 
+## w148: the doors by 16 m cells. The street scan (10 a second) measured the way to all 2431 doors of the city and the towns to find one within 3 m. The cells are built with the list and again
+## when the doors move (redo_markers). W148P_OLD=1: the whole list.
+static var by_cell := OS.get_environment("W148P_OLD") != "1"
+var looked := 0                             ## tests: doors measured
+var _dcells := {}
+var _dcells_src: Array[Dictionary] = []
+var _dcells_n := -1
+const DCELL := 16.0
+
+func _doors_near(pos: Vector3, r: float) -> Array:
+	var all := doors()
+	if not by_cell or r > DCELL * 2.0:
+		looked += all.size()
+		return all
+	if _dcells_n != all.size() or not is_same(all, _dcells_src):
+		_dcells_src = all
+		_dcells_n = all.size()
+		_dcells.clear()
+		for d in all:
+			var p: Vector3 = d["pos"]
+			var c := Vector2i(floori(p.x / DCELL), floori(p.z / DCELL))
+			if not _dcells.has(c):
+				_dcells[c] = []
+			(_dcells[c] as Array).append(d)
+	var out: Array = []
+	for cx in range(floori((pos.x - r) / DCELL), floori((pos.x + r) / DCELL) + 1):
+		for cz in range(floori((pos.z - r) / DCELL), floori((pos.z + r) / DCELL) + 1):
+			out.append_array(_dcells.get(Vector2i(cx, cz), []))
+	looked += out.size()
+	return out
+
+
 func nearest_door(pos: Vector3, max_dist := REACH_DOOR) -> Dictionary:
 	var best := {}
 	var bd := max_dist
-	for d in doors():
+	for d: Dictionary in _doors_near(pos, max_dist):
 		if d.get("walk_in", false) and (ShopFronts.enabled or d.get("tower", false)):
 			continue                                     # wave 122 (w122-shops): a walk-in street shop (ShopFronts): no USE door, the hero walks in; w134: a walk-in building too
 		var p: Vector3 = d["pos"]
@@ -324,6 +356,7 @@ func _sync_doors() -> void:
 ## w134: the doors moved (TowerFloors._claim_doors): build the glowing markers again.
 func redo_markers() -> void:
 	_doors_key = -1
+	_dcells_n = -1
 
 
 func _refresh_markers() -> void:

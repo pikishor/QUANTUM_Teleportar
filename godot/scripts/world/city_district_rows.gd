@@ -157,16 +157,16 @@ func _facade_at(a: int, line: float, u: float, sg: float) -> float:
 func _room_ok(it: Dictionary, u: float, sg: float, f: float, sd: Node3D) -> bool:
 	var a: int = it["a"]
 	var line: float = it["line"]
-	for e: float in [-1.0, -0.5, 0.5, 1.0]:                              # the wall runs on behind the whole front, bottom and top
-		var uu := u + e * (ROOM_W * 0.5 + 0.15)
-		if absf(_facade_at(a, line, uu, sg) - f) > 0.03 or not _solid(world(a, line, uu, sg * (f + 0.3), ROOM_H + 0.5)):
-			return false
 	var c := world(a, line, u, sg * (f - 0.1))
 	if sd.door_near(c, 6.4):
 		return false
 	for e: float in [-2.0, 0.0, 2.0]:
 		var q := world(a, line, u + e, sg * (f - ROOM_D * 0.5))
 		if not sd.front_free(q.x, q.z, 0.95):
+			return false
+	for e: float in [-1.0, -0.5, 0.5, 1.0]:                              # the wall runs on behind the whole front, bottom and top
+		var uu := u + e * (ROOM_W * 0.5 + 0.15)
+		if not _solid(world(a, line, uu, sg * (f + 0.3), ROOM_H + 0.5)) or absf(_facade_at(a, line, uu, sg) - f) > 0.03:
 			return false
 	return true
 

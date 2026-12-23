@@ -37,6 +37,14 @@ static func world_to_uv(x: float, z: float) -> Vector2:
 static func start() -> void:
 	if ready or _task >= 0:
 		return
+	var stored := WorldBake.image("map")                           # w148: the picture is stored; nothing is drawn at the start of a game
+	var mask: Variant = WorldBake.get_value("map_mask")
+	if stored != null and mask != null:
+		stored.convert(Image.FORMAT_RGBA8)
+		water_mask = mask
+		texture = ImageTexture.create_from_image(stored)
+		ready = true
+		return
 	TerrainHeight.warm()
 	_out = {}
 	_cancel = false
@@ -142,6 +150,8 @@ static func _build() -> Image:
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data)
 	_draw_roads(img, mpp)
 	water_mask = mask
+	WorldBake.keep_image("map", img)
+	WorldBake.keep("map_mask", mask)
 	return img
 
 

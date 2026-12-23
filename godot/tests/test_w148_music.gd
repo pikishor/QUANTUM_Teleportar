@@ -154,6 +154,12 @@ func _foot() -> void:
 	TestLib.check(AudioDirector.calm_track(&"foot", 60.0, 2, false) == &"explore", "M3 out of the city the main theme stays")
 
 
+## Set-up: no boss that wandered in (his theme rightly beats every other), no men about.
+func _calm() -> void:
+	(Game.enemies as EnemyManager).clear()
+	Sfx.boss_active = false
+
+
 func _rides() -> void:
 	var mgr := Game.vehicles as VehicleManager
 	var was := UiSettings.s_radio_off
@@ -164,6 +170,7 @@ func _rides() -> void:
 	for kind: StringName in RIDES:
 		while mgr.list.size() >= mgr.cap():
 			mgr._release(mgr.list[mgr.list.size() - 1])
+		_calm()
 		var car := mgr.spawn_parked(kind, Vector3(100.0, 0.0, 100.0), 0.0)
 		await L.f(3)
 		mgr.enter(car)
@@ -184,10 +191,12 @@ func _rides() -> void:
 func _fight() -> void:
 	Sfx._mood_clock = 60.0
 	Sfx._district_t = 100.0
+	_calm()
 	Game.heat = 4.0
 	await _settle(&"combat")
 	var fight := Sfx.music_track
 	Game.heat = 0.0
+	_calm()
 	await _settle(&"glass", 16.0)
 	TestLib.check(fight == &"combat" and Sfx.music_track == &"glass", "M5 [old fails] a fight takes the combat track and the district's track comes back after it (%s, %s)" % [fight, Sfx.music_track])
 
