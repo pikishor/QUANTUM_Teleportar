@@ -152,7 +152,7 @@ func build(kind: StringName, glow: Color) -> Node3D:
 			model_name = mn
 			break
 	uses_model = model != null
-	if model != null and model_name.begins_with("cv2_"):
+	if model != null and model_name.contains("cv2_"):
 		var v2_root := _build_v2(spec, glow)
 		if v2_root != null:
 			return v2_root
@@ -160,7 +160,7 @@ func build(kind: StringName, glow: Color) -> Node3D:
 		model = null
 		uses_model = false
 		for mn in VehicleSpecs.model_names(kind):
-			if not mn.begins_with("cv2_"):
+			if not mn.contains("cv2_"):
 				model = Game.load_model(mn)
 				if model != null:
 					model_name = mn

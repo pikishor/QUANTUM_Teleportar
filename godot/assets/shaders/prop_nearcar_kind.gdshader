@@ -18,7 +18,11 @@ void vertex() {
 	vec3 n = NORMAL;
 	v_base = VERTEX;
 	vec2 wl = vec2(0.0);
-	if (vk >= 0 && vk != kind) {
+	bool sedans = vk == 12 && (kind == 0 || kind == 4 || kind == 9);       // w148: one shell for the sedan, the taxi and the patrol car
+	if (sedans) {
+		v.x *= C_TAB[kind * 9 + 6];                                    // (the patrol car is wider)
+	}
+	if (vk >= 0 && vk != kind && !sedans) {
 		v = vec3(0.0, -80.0, 0.0);                                     // another kind's vertex: collapsed (a degenerate triangle is not rasterised)
 	} else if (part == 6) {
 		near_wheel(kind, fam_b, int(aux + 0.5) - 1, v, wl);

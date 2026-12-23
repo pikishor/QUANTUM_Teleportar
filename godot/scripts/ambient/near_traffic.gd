@@ -126,6 +126,9 @@ var material: ShaderMaterial
 ## rebuilt only when that set changes (cached per set). A car of a further kind beyond the set is drawn by the far mesh, like a car beyond HI_CAP.
 ## W135V_OLD=1: the wave 134 HI car (two shells re-proportioned per kind).
 static var kinds_on := OS.get_environment("W135V_OLD") != "1"
+static var car148 := CarV2.new_shapes()       ## w148-look: the new bodies, joined without copies (W148_OLD=1: the wave 147 cars)
+const PART_GEAR := 2                         ## uv2.y of the roof gear (taxi sign, light bar) of a near kind
+const PART_WHEEL := 6
 const HI_KINDS: Array[int] = [2, 3, 4]       ## kinds the HI MultiMesh holds at once per tier (its triangles: the instances x the joined kinds)
 var hi_kinds_mask := 0                       ## the kinds the HI mesh holds now (bit k = KINDS[k])
 var _hi_cand_k := PackedByteArray()          ## the kind of each candidate of _hi_cand
@@ -270,7 +273,7 @@ static var _near_mesh: ArrayMesh
 static func car_mesh() -> ArrayMesh:
 	if OS.get_environment("QT_RV_MODELS") != "0":
 		if _near_mesh == null:
-			var root := Game.load_model("cv2_near") if CarV2.enabled() else null         # round 6 (Cars v2): the sedan of the new set, 426 triangles, same tags (tools/blender/build_cars_v2.py --near)
+			var root := Game.load_model(CarV2.model_dir() + "cv2_near") if CarV2.enabled() else null         # round 6 (Cars v2): the sedan of the new set, 426 triangles, same tags (tools/blender/build_cars_v2.py --near)
 			if root == null:
 				root = Game.load_model("rv_near")
 			if root != null:
@@ -291,7 +294,7 @@ static var _near_mesh_hi: ArrayMesh
 
 static func car_mesh_hi() -> ArrayMesh:
 	if _near_mesh_hi == null and OS.get_environment("QT_RV_MODELS") != "0" and CarV2.enabled():
-		var root := Game.load_model("cv2_near_hi")
+		var root := Game.load_model(CarV2.model_dir() + "cv2_near_hi")
 		if root != null:
 			for n in root.find_children("*", "MeshInstance3D", true, false):
 				var m := (n as MeshInstance3D).mesh as ArrayMesh
@@ -729,7 +732,7 @@ func _wants_hi(x: float, z: float, kind: int) -> bool:
 		var bit := 1 << kind
 		if _hi_allow & bit == 0:
 			return false                                               # w135-vehicles: a kind the HI mesh does not hold this step: the far mesh
-		if _hi_written & bit == 0 and _popcount(_hi_written) >= HI_KINDS[quality]:
+		if _hi_written & bit == 0 and _popcount(_hi_written | bit) > HI_KINDS[quality]:
 			return false
 		if d2 <= _hi_thr2 and _nw_hi < HI_CAP[quality]:
 			_hi_written |= bit
@@ -738,7 +741,10 @@ func _wants_hi(x: float, z: float, kind: int) -> bool:
 	return d2 <= _hi_thr2 and _nw_hi < HI_CAP[quality]
 
 
+## w148-look: the number of different SHELLS of a kind mask (sedan, taxi and patrol car share one, _joined_shared).
 static func _popcount(m: int) -> int:
+	if car148 and m & SEDAN_MASK != 0:
+		m = (m & ~SEDAN_MASK) | 1
 	var n := 0
 	while m != 0:
 		m &= m - 1
@@ -761,16 +767,14 @@ func _update_hi_threshold() -> void:
 		var dd := _hi_cand
 		order.sort_custom(func(a: int, b: int) -> bool: return dd[a] < dd[b])
 		var allow := 0
-		var nk := 0
 		for j: int in order:
 			if j >= _hi_cand_k.size() or dd[j] > _hi_thr2:
 				break
 			var bit := 1 << int(_hi_cand_k[j])
 			if allow & bit == 0:
-				if nk >= HI_KINDS[quality]:
+				if _popcount(allow | bit) > HI_KINDS[quality]:
 					continue
 				allow |= bit
-				nk += 1
 		_hi_allow = allow if not _hi_cand.is_empty() else -1
 	_hi_written = 0
 	_hi_cand.clear()
@@ -813,6 +817,8 @@ static func joined_kinds(mask: int) -> ArrayMesh:
 	var U2 := PackedVector2Array()
 	var I := PackedInt32Array()
 	var mat: Material = null
+	if car148:
+		return _joined_shared(mask, km)
 	for k in km.size():
 		if (mask >> k) & 1 == 0:
 			continue
@@ -844,6 +850,78 @@ static func joined_kinds(mask: int) -> ArrayMesh:
 	return out
 
 
+## w148-look: the joined mesh without its copies. The four wheels are the same mesh for every kind (the shader sets them on the kind's axles) and the sedan, the taxi and the patrol car
+## are one shell with different roof gear, but each kind brought its own copy: an instance pushed up to three sets of wheels and three equal shells through the vertex stage. They go in
+## once now (tag 0 = every kind, SEDAN_SHELL = the three sedans), and the triangles that frees pay for the new body shapes.
+const SEDANS: Array[int] = [0, 4, 9]
+const SEDAN_SHELL := 13
+const SEDAN_MASK := 1 | (1 << 4) | (1 << 9)
+
+static func _joined_shared(mask: int, km: Array) -> ArrayMesh:
+	var V := PackedVector3Array()
+	var N := PackedVector3Array()
+	var U := PackedVector2Array()
+	var U2 := PackedVector2Array()
+	var I := PackedInt32Array()
+	var mat: Material = null
+	var wheels := false
+	var sedan := false
+	for k in km.size():
+		if (mask >> k) & 1 == 0:
+			continue
+		var a := (km[0 if k in SEDANS else k] as ArrayMesh).surface_get_arrays(0)
+		mat = (km[k] as ArrayMesh).surface_get_material(0)
+		var sources: Array = [a]
+		if k in SEDANS and k != 0:
+			sources.append((km[k] as ArrayMesh).surface_get_arrays(0))              # its own roof gear
+		for si in sources.size():
+			var src: Array = sources[si]
+			var sv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+			var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
+			var su: PackedVector2Array = src[Mesh.ARRAY_TEX_UV]
+			var su2: PackedVector2Array = src[Mesh.ARRAY_TEX_UV2]
+			var sidx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+			var remap := PackedInt32Array()
+			remap.resize(sv.size())
+			remap.fill(-1)
+			for t in range(0, sidx.size(), 3):
+				var part := int(su2[sidx[t]].y + 0.5)
+				var tag := 0.0
+				if part == PART_WHEEL:
+					if wheels or si == 1:
+						continue
+				elif part == PART_GEAR:
+					if si == 0 and k in SEDANS:
+						continue                                                    # (the plain sedan has none)
+					tag = 16.0 * float(k + 1)
+				else:
+					if si == 1 or (k in SEDANS and sedan):
+						continue
+					tag = 16.0 * float(SEDAN_SHELL if k in SEDANS else k + 1)
+				for j in 3:
+					var o := sidx[t + j]
+					if remap[o] < 0:
+						remap[o] = V.size()
+						V.append(sv[o])
+						N.append(sn[o])
+						U.append(su[o])
+						U2.append(su2[o] + Vector2(0.0, tag))
+					I.append(remap[o])
+		wheels = true
+		sedan = sedan or k in SEDANS
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_NORMAL] = N
+	arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_TEX_UV2] = U2
+	arr[Mesh.ARRAY_INDEX] = I
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	out.surface_set_material(0, mat)
+	return out
+
+
 ## w135-vehicles: the HI car the kind with index `k` is drawn with (its exact mesh; the shared HI mesh with W135V_OLD=1).
 func hi_mesh_of(k: int) -> Mesh:
 	return kind_meshes()[k] if kinds_on else mm_hi.mesh
@@ -854,7 +932,7 @@ static var _kind_meshes: Array = []
 
 static func kind_meshes() -> Array:
 	if _kind_meshes.is_empty() and CarV2.enabled():
-		var root := Game.load_model("cv2_near_kinds")
+		var root := Game.load_model(CarV2.model_dir() + "cv2_near_kinds")
 		if root != null:
 			var out: Array = []
 			for k in KINDS:

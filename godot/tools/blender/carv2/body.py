@@ -19,9 +19,9 @@ from .kit import Mesh, fillet_profile, lerp, pchip, smoothstep
 
 # ring resolution per level of detail
 LODS = {
-    0: dict(th=[90, 80, 70, 58, 46, 34, 22, 10, 0], tl=[0.14, 0.30, 0.48, 0.65, 0.80, 0.92, 1.0], step=0.34, arch=[-90, -62, -34, 0, 34, 62, 90],
-            win=(3, 7), glass_top=2, cap=3),
-    1: dict(th=[90, 66, 22, 0], tl=[0.5, 1.0], step=1.1, arch=[-90, 0, 90], win=(1, 2), glass_top=1, cap=2),
+    0: dict(th=[90, 89.3, 80, 70, 58, 42, 24, 10, 0], tl=[0.08, 0.17, 0.34, 0.56, 0.78, 0.92, 1.0], step=0.44, arch=[-90, -62, -34, 0, 34, 62, 90],
+            win=(4, 7), glass_top=3, cap=3),
+    1: dict(th=[90, 66, 22, 0], tl=[0.5, 1.0], step=1.4, arch=[-90, -35, 35, 90], win=(1, 2), glass_top=1, cap=2),
     2: dict(th=[90, 50, 0], tl=[1.0], step=1.4, arch=[], win=(1, 2), glass_top=1, cap=1, under=False),
     3: dict(th=[90, 62, 34, 0], tl=[1.0], step=0.95, arch=[], win=(1, 3), glass_top=1, cap=2, under=False),        # the near traffic car (about 500 triangles with its wheels)
 }
@@ -139,6 +139,10 @@ def make_stations(d, P, lod):
             n2 = 5 if lod == 0 else (2 if lod == 1 else 1)
             for y in np.linspace(a, b, n2 + 1):
                 ys.add(round(float(y), 4))
+    if d.get("style"):                                       # w148: the corners are round, so they get stations of their own
+        for e in ((0.50, 0.34, 0.20, 0.09) if lod == 0 else ((0.24,) if lod == 1 else ((0.36, 0.14) if lod in (4, 7) else ()))):
+            ys.add(round(hi - e, 4))
+            ys.add(round(lo + e, 4))
     for a, b in d["windows"]:
         ys.add(round(a, 4))
         ys.add(round(b, 4))
@@ -162,6 +166,75 @@ def make_stations(d, P, lod):
             continue
         out.append(y)
     return out
+
+
+# w148: the pressed form of a car body. The w147 loft was one smooth bar of soap: no shoulder, no waist, no fenders, a nose cut away like a boat. `style` of an archetype (see
+# archetypes.STYLE) adds, at every level of detail, what a real pressing has: a greenhouse that stands inside the shoulder line, a crease under it, doors pulled in between two
+# wheel blisters, a rolled lip round every arch, a rocker that kicks out, a power dome on the bonnet, and end faces that lean back at the top and tuck in at the bottom.
+def _wheel_field(P, y, z):
+    """0 .. 1 how much the point belongs to a wheel blister (1 at the arch lip)."""
+    w = 0.0
+    for yw, ra, zc in zip(P.axles, P.r_arch, P.zc):
+        e = max(math.hypot(y - yw, z - zc) - ra, 0.0)
+        w = max(w, math.exp(-(e / 0.17) ** 2))
+    return w
+
+
+def _door_field(P, y):
+    """1 on the doors, 0 from the wheel arches outwards."""
+    if len(P.axles) < 2:
+        return 0.0
+    f = float(smoothstep(P.axles[0] - P.r_arch[0] * 0.95, P.axles[0] - P.r_arch[0] * 1.75, y))
+    r = float(smoothstep(P.axles[1] + P.r_arch[1] * 0.95, P.axles[1] + P.r_arch[1] * 1.75, y))
+    return f * r
+
+
+def style_ring(d, P, y, pts, n_th, g, a, zb):
+    st = d.get("style")
+    if not st:
+        return pts
+    door = _door_field(P, y)
+    zse = pts[-1][1]
+    out = []
+    for i, (x, z) in enumerate(pts):
+        if i < n_th:                                         # above the belt: the cabin stands inside the shoulder, the bonnet gets its two creases
+            up = float(smoothstep(0.004, 0.075, z - zb))
+            x2 = x * (1.0 - st["shelf"] * g * up)
+            if g < 1.0:
+                u = x / max(a, 1e-6)
+                z += (1.0 - g) * st["dome"] * (math.exp(-((u - 0.47) / 0.16) ** 2) + 0.4 * (1.0 - u)) * (1.0 if y > 0 else 0.3)
+            x = x2
+        else:
+            h = max(zb - zse, 1e-4)
+            u = (zb - z) / h
+            zz = (zb - z)
+            x += st["crease"] * math.exp(-((zz - 0.075) / 0.045) ** 2)
+            x -= st["waist"] * door * math.exp(-((u - 0.52) / 0.24) ** 2)
+            x += st["rocker"] * door * float(smoothstep(0.80, 0.93, u))
+        w = _wheel_field(P, y, z)
+        if x > 0.3 * a:
+            x += st["blister"] * w
+        out.append((x, z))
+    return out
+
+
+def style_ends(d, P, G):
+    """Lean the end faces: the lip of the bonnet and the chin of the bumper sit behind the middle of the bumper; corners stay round."""
+    st = d.get("style")
+    if not st:
+        return G
+    Lh = P.Lh
+    G = G.copy()
+    for sign, lean_t, lean_b, dep in ((1.0, st["lean_f"], st["chin_f"], 0.55), (-1.0, st["lean_r"], st["chin_r"], 0.45)):
+        zt = P.ztop(sign * Lh)
+        zm = P.zfloor(sign * Lh) + (zt - P.zfloor(sign * Lh)) * 0.42
+        e = G[:, :, 1] * sign - (Lh - dep)
+        w = np.clip(e / dep, 0.0, 1.0) ** 2
+        dz = G[:, :, 2] - zm
+        up = np.clip(dz / max(zt - zm, 1e-3), 0.0, 1.3)
+        dn = np.clip(-dz / max(zm - P.zfloor(sign * Lh), 1e-3), 0.0, 1.3)
+        G[:, :, 1] -= sign * w * (lean_t * up ** 2 + lean_b * dn ** 2)
+    return G
 
 
 def ring_half(d, P, y, lod):
@@ -190,6 +263,7 @@ def ring_half(d, P, y, lod):
         x = xs + (a - xs) * (1.0 - u ** m) ** (1.0 / m) + bulge * math.sin(math.pi * min(u, 1.0))
         z = zb - (zb - zse) * u
         pts.append((x, z))
+    pts = style_ring(d, P, y, pts, len(L["th"]), g, a, zb)
     if L.get("under", True):
         xi = d["track"] * 0.5 - d["tyre_w"] * 0.5 - 0.045
         pts.append((xi, zse))
@@ -235,9 +309,12 @@ def build_body(d, lod=0, with_glass=True):
             out.append(r)
     all_rings = cap_rings_r[::-1] + rings + cap_rings_f
     G = np.array(all_rings)                       # (S+caps, N, 3)
+    G = style_ends(d, P, G)
+    all_rings_y = [r[0, 1] for r in all_rings]           # the station of every ring before the lean: what the slot tests below work with
+    all_rings = [g_ for g_ in G]
     n_r = len(all_rings[0])
     # materials per quad: (station interval i, ring slot j)
-    y_all = [r[0, 1] for r in all_rings]
+    y_all = all_rings_y
     kt = L["glass_top"]
     w0, w1 = L["win"]
     ws = d.get("ws", (9.0, 9.0))
@@ -246,7 +323,7 @@ def build_body(d, lod=0, with_glass=True):
     n_cap_r = len(cap_rings_r)
     trim_slot = d.get("trim_slot", 0)          # lower wall slots from this one on (counted from the belt) are black plastic cladding: a clean line that follows the wheel arches
     if lod >= 1:                               # the coarse LODs have one or two lower wall slots: the SUV's cladding band (3 slots at LOD0) would have turned the whole flank black at 26 m and beyond
-        trim_slot = min(trim_slot, 1) if lod == 1 else 0
+        trim_slot = min(trim_slot, 1) if lod == 1 and trim_slot > 1 else 0
     fm = np.empty((len(all_rings) - 1, n_r), dtype=object)
 
     def interval_in(ya, yb, lo_, hi_):
@@ -256,6 +333,7 @@ def build_body(d, lod=0, with_glass=True):
         ya, yb = y_all[i], y_all[i + 1]
         in_ws = interval_in(ya, yb, ws[0], ws[1])
         in_rw = interval_in(ya, yb, rw[0], rw[1])
+        in_span = len(wins) > 1 and interval_in(ya, yb, wins[0][0], wins[-1][1])
         in_win = any(interval_in(ya, yb, a_, b_) for a_, b_ in wins)
         zmid = 0.5 * (all_rings[i][:, 2] + all_rings[i + 1][:, 2])
         for j in range(n_r):
@@ -275,6 +353,8 @@ def build_body(d, lod=0, with_glass=True):
                     mat = "Glass"
                 elif w0 <= s0 < w1 and in_win:
                     mat = "Glass"
+            if d.get("black_pillars") and mat == "Paint" and w0 <= s0 < w1 and lod != 2 and in_span:
+                mat = "Trim"                                   # w148: gloss black pillars between the side windows, so the glass reads as one band
             if "bed" in d and s0 < kt + 1 and interval_in(ya, yb, d["bed"][0], d["bed"][1]):
                 mat = "None"                                   # the open load bed of a pickup: the top of the shell is left out
             n_th = len(L["th"])

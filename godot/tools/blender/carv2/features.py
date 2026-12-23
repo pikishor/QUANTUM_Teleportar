@@ -43,6 +43,14 @@ class Detailer:
             return s.side(u, v, -1.0)
         if plane == "top":
             return s.top(u, v)
+        if plane in ("fr", "fl", "rr", "rl"):                    # w148: a corner of the car, u = degrees round it (0 = the end face, 90 = the flank), v = height
+            rc = self.d.get("corner_r", 0.60)
+            sx = 1.0 if plane[1] == "r" else -1.0
+            sy = 1.0 if plane[0] == "f" else -1.0
+            cx, cy = sx * (self.d["W"] * 0.5 - rc), sy * (self.d["L"] * 0.5 - rc)
+            a = math.radians(u)
+            dx, dy = sx * math.sin(a), sy * math.cos(a)
+            return s.hit((cx + dx * 2.5, cy + dy * 2.5, v), (-dx, -dy, 0.0), 2.5)
         raise ValueError(plane)
 
     def patch(self, outline, plane, code, color, offset=0.004, rings=2, flat=False, plate_uv=None):
@@ -69,6 +77,9 @@ class Detailer:
             return None
         P = np.array(P)
         N = np.array(N)
+        if flat:                                                 # w148: a rigid plate in front of the curved face, not wrapped round it
+            sy = 1.0 if plane == "front" else -1.0
+            P[:, 1] = sy * (P[:, 1] * sy).max() + sy * offset
         F = []
         for j in range(n):
             F.append([0, 1 + j, 1 + (j + 1) % n, 1 + (j + 1) % n])
@@ -98,10 +109,47 @@ class Detailer:
         self.mesh.add_mesh(out)
         return out
 
+    def band(self, plane, us, lo, hi, code, color, offset=0.006, rows=1):
+        """w148: a conforming strip: columns at `us` (metres, or degrees on a corner plane), from height lo(u) to hi(u) (numbers or functions). It follows a round corner, which a fan cannot."""
+        f0 = lo if callable(lo) else (lambda _u: lo)
+        f1 = hi if callable(hi) else (lambda _u: hi)
+        G, N = [], []
+        for u in us:
+            col, nc = [], []
+            for r in range(rows + 1):
+                z = f0(u) + (f1(u) - f0(u)) * r / rows
+                h = self._ray(plane, float(u), float(z))
+                if h is None:
+                    break
+                n = h[1] if np.dot(h[1], self._out(plane, u)) > 0 else -h[1]
+                col.append(h[0] + (n * 0.4 + self._out(plane, u) * 0.6) * offset)
+                nc.append(n)
+            if len(col) == rows + 1:
+                G.append(col)
+                N.append(nc)
+        if len(G) < 2:
+            return None
+        G = np.array(G)
+        m = Mesh().add_grid(G, "Details", col=(*color, 1.0), uv=np.tile([code, 0.0], (G.shape[0] * G.shape[1], 1)).reshape(G.shape[0], G.shape[1], 2))
+        Pm, Fm = m.P, m.F.copy()
+        A, B, C = Pm[Fm[:, 0]], Pm[Fm[:, 1]], Pm[Fm[:, 2]]
+        fn = np.cross(B - A, C - A)
+        nm = np.array(N).reshape(-1, 3)[Fm[:, 0]]
+        flip = (fn * nm).sum(axis=1) < 0
+        Fm[flip] = Fm[flip][:, ::-1]
+        self.mesh.add_mesh(Mesh().add(Pm, Fm, "Details", col=m.C, uv=m.U))
+        return m
+
+    def _out(self, plane, u):
+        if plane in ("front", "rear"):
+            return np.array([0.0, 1.0 if plane == "front" else -1.0, 0.0])
+        a = math.radians(u)
+        return np.array([(1.0 if plane[1] == "r" else -1.0) * math.sin(a), (1.0 if plane[0] == "f" else -1.0) * math.cos(a), 0.0])
+
     def plate(self, plane, z, w=0.28, h=0.07):
         """A number plate: a dark recess and the plate on top of it (class D_PLATE; uv2 = the position on the plate, the Details shader prints the number from the car's plate seed)."""
-        self.patch([(-w - 0.02, z - h - 0.018), (w + 0.02, z - h - 0.018), (w + 0.02, z + h + 0.018), (-w - 0.02, z + h + 0.018)], plane, D_PLASTIC, DARK, offset=0.003, rings=1)
-        return self.patch([(-w, z - h), (w, z - h), (w, z + h), (-w, z + h)], plane, D_PLATE, (0.84, 0.84, 0.8), offset=0.0052, rings=1, plate_uv=(-w, w, z - h, z + h, plane == "front"))
+        self.patch([(-w - 0.02, z - h - 0.018), (w + 0.02, z - h - 0.018), (w + 0.02, z + h + 0.018), (-w - 0.02, z + h + 0.018)], plane, D_PLASTIC, DARK, offset=0.003, rings=1, flat=bool(self.d.get("style")))
+        return self.patch([(-w, z - h), (w, z - h), (w, z + h), (-w, z + h)], plane, D_PLATE, (0.84, 0.84, 0.8), offset=0.020 if self.d.get("style") else 0.0052, rings=1, plate_uv=(-w, w, z - h, z + h, plane == "front"), flat=bool(self.d.get("style")))
 
     def ribbon(self, pts2d, plane, width, code, color, offset=0.003, closed=False):
         """A thin strip along a polyline given in the plane's (u, v) frame, projected onto the shell."""
@@ -297,11 +345,11 @@ class Detailer:
         for sgn in (1.0, -1.0):
             plane = "right" if sgn > 0 else "left"
             for (yf, yr) in doors:
-                pts = [(yf, z_sill), (yf, z_belt)]
+                pts = [(yf, z_sill + (z_belt - z_sill) * k / 8.0) for k in range(9)]
                 self.ribbon(pts, plane, width, D_PLASTIC, color, offset=0.0025)
-                pts = [(yr, z_sill), (yr, z_belt)]
+                pts = [(yr, z_sill + (z_belt - z_sill) * k / 8.0) for k in range(9)]
                 self.ribbon(pts, plane, width, D_PLASTIC, color, offset=0.0025)
-                self.ribbon([(yf, z_sill), (yr, z_sill)], plane, width, D_PLASTIC, color, offset=0.0025)
+                self.ribbon([(yf + (yr - yf) * k / 5.0, z_sill) for k in range(6)], plane, width, D_PLASTIC, color, offset=0.0025)
 
     def exhaust(self, xs, y, z, r=0.04, length=0.14, count=1, spread=0.1, color=CHROME):
         if self.lod >= 2:

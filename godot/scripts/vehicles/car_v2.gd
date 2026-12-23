@@ -124,7 +124,16 @@ static func model_of(kind: StringName) -> String:
 	var nm := String(VehicleSpecs.SPECS[kind].get("cv2", ""))
 	if nm == "" or not ResourceLoader.exists("res://assets/models/cv2_%s.glb" % nm):
 		return ""
-	return "cv2_" + nm
+	return model_dir() + "cv2_" + nm
+
+
+## w148-look: the pressed bodies (shoulder line, waist, wheel blisters, blade lamps, light bar). W148_OLD=1 = the wave 147 cars, kept in assets/models/w147/ (before / after frames).
+static func new_shapes() -> bool:
+	return OS.get_environment("W148_OLD") != "1"
+
+
+static func model_dir() -> String:
+	return "" if new_shapes() else "w147/"
 
 
 ## Dress a freshly instantiated model: materials per surface, LOD ranges, layers, wheels. Returns false when the model is not a v2 model.
