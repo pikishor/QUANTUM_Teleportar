@@ -2120,3 +2120,14 @@ Merged: vehicle-arms (gunship and tank get MINIGUN / QUANTUM / QBOMB arms throug
 - The wave 146 open item (helicopter set down in a static box does not climb) was real and is fixed in `vehicle_craft.gd` `_move_air` (test_w147_heli_in_box).
 - Open: rescue, escort, heist, stealth and demolition are not played by finger and have no new verb; air jobs have no new verb; full suite not run on this branch.
 
+
+## Wave 147 integration (log docs/sprint/progress/w147-integrator.md; branch logs w147-models-anim, w147-proof-store, w147-missions)
+- Merged all three branches onto origin/main 02857b3d without conflicts: models-anim (skinned crowd people, hero foot lock, near-car lacquer and arches), proof-store (tablet / Apple store sets, trailer, `first-hour` CI job, forest refill cost, hot spots, idle wildlife pool, flaky test set-ups), missions (a street thing for board job kinds, chapter 2 by finger, helicopter set down in a box climbs out).
+- Fixed at the cause in integration:
+  - models-anim's foot lock broke the IK gait (test_character_motion: up to 38 cm of planted-foot slide): a foot the IK gait swings is no longer held, and is carried over the street (test_w147_hero_feet F2 also went from 17 to 0.05 cm/m).
+  - A tree trunk over a climbable slope held the hero under it (test_reach_w120). origin/main does the same once the vegetation has settled; the cheaper cells only made the collider arrive in time. He now edges round it (`player.gd`, `W147T_OLD=1`).
+  - CHASE / CONVOY could fail with AREA CROWDED again and again when every live car was held or the hero's: the target may stand outside the cap (`W147A_OLD=1`, tests/test_w147_chase_room).
+  - The new job tests did not fit 140 s on a shared machine: split into `_b` / `_c` files with the same checks.
+- Suite (3 jobs, clean XDG_DATA_HOME, one retry): 518 files; the first-run hard fails passed on a serial rerun or were fixed above, except test_full_quick (140 s time-out, the same on origin/main). test_w146_more_jobs passes at about 133 s of 140 here (origin/main times out on this machine). The 125 files round the integration fixes were run again afterwards; its 3 hard fails (anim_w128, reach_w120, snake_traversal) passed alone.
+- Perf gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2`: all OK. LOW total 98/100 draws (death 106), 149.6k tris; MED 125 draws, 273,863/280,000 tris (death 268,777); HIGH 143 draws, 376.6k. Air views tiers 0, 1, 2 pass. Visual QA 27/27. No limit raised.
+- Open: LOW has 2 draws of headroom (95 on wave 146); the `first-hour` CI job can go red (memory step, F8, 2 of 5 runs on the branch); the detailed crowd mesh is off (`W147_HI=1`) until another MultiMesh family is folded; car and hero meshes unchanged; test_popin_forest_w134 and test_map_no_freeze are load-sensitive; rescue, escort, heist, stealth and demolition are not played by finger.
