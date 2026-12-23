@@ -263,9 +263,11 @@ static func _move_air(v: Vehicle, dt: float) -> void:
 	var grounded := not c.airborne
 	AircraftFlight.edge_turn(v, dt)                                  # w120-sky: soft turn-back at the world edge
 	var motion := Vector3(v.vel.x, c.vy if not grounded else -0.06 / maxf(dt, 0.0001), v.vel.z) * dt
+	var y0 := v.global_position.y
 	var col := v.move_and_collide(motion)
 	if col != null:
 		var n := col.get_normal()
+		var depth := col.get_depth()
 		if n.y > 0.6:                                                  # a floor: the ground or a roof
 			if c.airborne:
 				var sink := -c.vy
@@ -301,6 +303,11 @@ static func _move_air(v: Vehicle, dt: float) -> void:
 		rem -= n * rem.dot(n)
 		if rem.length_squared() > 1e-8:
 			v.move_and_collide(rem)
+		# w147-missions: a helicopter set down with its hull INSIDE a static box (a stall, a table, a kiosk) reports a side contact every frame and the sweep moves it nowhere:
+		# UP ran the rotor at full climb speed forever. A climb that is pushing into something sideways and gets nowhere lifts it straight out (a ceiling is not this case).
+		if lift_out and v.cls == &"heli" and c.vy > 1.0 and n.y >= -0.6 and depth > STUCK_DEPTH and v.global_position.y - y0 < motion.y * 0.25:
+			v.global_position.y = y0 + motion.y
+			c.airborne = true
 	elif grounded and v.global_position.y > v.base_y + 0.08:          # the ground fell away under it (a roof edge): flying again
 		c.airborne = true
 	var gy := AircraftFlight.ground_y(v)                              # the finished terrain is a floor too, where its collider has not streamed in yet (the far mountains, a fast jet)
@@ -320,6 +327,10 @@ static func _move_air(v: Vehicle, dt: float) -> void:
 		c.airborne = false
 	if rotor_fix and v.cls == &"heli" and c.airborne and v.driver_is_player:
 		_rotor_clear(v)
+
+
+const STUCK_DEPTH := 0.15            ## m: hull this deep in a static box counts as set down inside it
+static var lift_out := OS.get_environment("W147H_OLD") != "1"
 
 
 ## w125-critic (defect 1: "the rotor disc goes into the building"): the body collider is only the fuselage, so a helicopter flown at a wall stopped with its

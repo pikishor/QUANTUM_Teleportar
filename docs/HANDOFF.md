@@ -2114,3 +2114,9 @@ Merged: vehicle-arms (gunship and tank get MINIGUN / QUANTUM / QBOMB arms throug
 - Perf gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2`: exit 0. LOW total 95/100 draws (death 107), 151.9k tris; MED 125 draws, 273,807/280,000 tris (death 274,567); HIGH 143 draws, 377.3k. Air views tiers 0, 1, 2 pass.
 - Open (from the branch logs): CC0 model pass on hero, cars and civilians; the leg cycle; story chapter 2 (BORROWED WHEELS) by finger inside the hour; real low-end CPU headroom (estimate for a 4x slower core 43 / 65 ms avg / p95); memory +9 to 12 % over the hour; music is 11 moods of one track; tablet and Apple store sets and the trailer; Sfx._step_variety sets the music pitch every frame (exact float compare, use is_equal_approx); heli set down with its hull inside a static box did not climb in test_critic_w135_c before the terrace move (not reproduced with a synthetic box, so left unfixed: watch for it).
 
+## Wave 147 missions (log docs/sprint/progress/w147-missions.md)
+- Board jobs get their own street thing (`scripts/missions/job_twists.gd`, extra, no step needs it): quantum gates, respray bay, pit ram, core chain, quantum charge, volatile core, hack relays, pulse pylon, surge pad, scan uplink, armour siphon. `W147M_OLD=1` turns all off.
+- Story chapter 2 and 13 job kinds play by finger in tests (tests/test_w147_*; FIRESTORM and HELI RESCUE in test_w146_more_jobs make 15).
+- The wave 146 open item (helicopter set down in a static box does not climb) was real and is fixed in `vehicle_craft.gd` `_move_air` (test_w147_heli_in_box).
+- Open: rescue, escort, heist, stealth and demolition are not played by finger and have no new verb; air jobs have no new verb; full suite not run on this branch.
+
