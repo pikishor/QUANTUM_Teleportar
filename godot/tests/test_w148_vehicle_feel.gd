@@ -126,7 +126,7 @@ func _marks() -> void:
 
 
 func _bent() -> void:
-	var d := VehicleSpecs.get_spec(&"sedan") if VehicleSpecs.has_method(&"get_spec") else car.spec
+	var d := car.spec
 	var ln := float(d["len"])
 	var wd := float(d["wid"])
 	car.visual.add_dent(Vector3(-wd * 0.45, 0.6, -ln * 0.42), Vector3(0.4, 0.0, 1.0), 0.5)
@@ -145,7 +145,7 @@ func _bent() -> void:
 
 func _bodies() -> void:
 	for nm: String in ["cv2_sedan", "cv2_suv", "cv2_hatch", "cv2_sports"]:
-		var root := Game.load_model((CarV2.model_dir() if CarV2.has_method(&"model_dir") else "") + nm)
+		var root := Game.load_model(CarV2.model_dir() + nm)
 		var mi := root.find_child("Body", true, false) as MeshInstance3D
 		var vs: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var ab := mi.mesh.get_aabb()

@@ -2,7 +2,7 @@
 the part data in the glTF extras (bone, kind, zone, sets: see herosuit/kitlib.py). HeroCharacter (scripts/characters/hero_character.gd, HeroSuit) merges the parts of the chosen
 suit set into the hero's single skinned surface, so the armour costs no draw call.
 
-Run:  tools/blender/build_all.sh hero_suit            (bakes ONE 1K atlas: hero_suit_albedo / _orm / _normal in assets/textures, about 1-2 minutes)
+Run:  tools/blender/build_all.sh hero_suit            (bakes ONE 2K atlas (w148: the cut panels and bolts need 1.5 mm texels): hero_suit_albedo / _orm / _normal in assets/textures, about 1-2 minutes)
       QT_HERO_QUICK=1 tools/blender/build_all.sh hero_suit   (no bake: geometry only, for shape iterations)
       QT_HERO_BODY=female  fits the kit to the female body (shape check)
 Blender axes: x right, y forward, z up, metres, feet at z = 0 (the exporter turns +Y into glTF -Z).
@@ -12,6 +12,7 @@ import sys
 import time
 
 os.environ.setdefault("QT_ATLAS_SCALE", "1")            # ONE 1K atlas (the hero kit is small): the 2x scale of the other models is not wanted here
+os.environ.setdefault("QT_CULL_CORNERS", "1")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "herosuit"))
@@ -45,6 +46,6 @@ if os.environ.get("QT_HERO_QUICK"):
     print("MODEL %s QUICK (no atlas) parts=%d -> %s (%.1fs)" % (NAME, len(objs), out, time.time() - t0))
 else:
     atlas.PAD = 8                                   # UV islands of the lofted parts are narrow strips: 4 texels of padding let neighbours bleed in at mip 2 (dark boots turned beige at 4 m)
-    export_model(NAME, kit.parts, size=int(os.environ.get("QT_HERO_ATLAS", "1024")), ao_dist=0.22, ao_strength=0.72, max_ppm=520.0, seed=7, emit_strength=1.0,
+    export_model(NAME, kit.parts, size=int(os.environ.get("QT_HERO_ATLAS", "2048")), ao_dist=0.22, ao_strength=0.72, max_ppm=900.0, seed=7, emit_strength=1.0,
                  groups={"atlas": dict(base=NAME, material="Gear")})
     print("MODEL %s baked in %.1fs" % (NAME, time.time() - t0))

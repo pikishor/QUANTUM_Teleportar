@@ -128,7 +128,7 @@ static func make_material(opts: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter(&"hero_style", 1.0)
 		var loaded := 0
 		for kv: Array in [["gear_albedo", "hero_suit_albedo.jpg"], ["gear_normal", "hero_suit_normal.png"], ["gear_orm", "hero_suit_orm.jpg"]]:
-			var gt := tex("res://assets/textures/%s" % kv[1])
+			var gt := tex("%s/%s" % [HeroSuit.tex_dir(), kv[1]])
 			if gt != null:
 				m.set_shader_parameter(StringName(kv[0]), gt)
 				loaded += 1

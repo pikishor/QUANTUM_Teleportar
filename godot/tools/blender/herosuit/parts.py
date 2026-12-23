@@ -21,6 +21,70 @@ import shade  # noqa: E402
 import numpy as np  # noqa: E402
 
 
+def _box(u, v, cu, cv, hu, hv, r=0.006):
+    """Signed distance (m, negative inside) to a rounded box in a plane."""
+    du, dv = np.abs(u - cu) - hu + r, np.abs(v - cv) - hv + r
+    return np.hypot(np.maximum(du, 0), np.maximum(dv, 0)) + np.minimum(np.maximum(du, dv), 0) - r
+
+
+def panel_map(P):
+    """w148: what is cut into the armour, from the place on the body (right side; the left mirrors it): (seam 0..1, recess 0..1, slot 0..1, bolt 0..1). The wave 112 plates were blank sheets:
+    at 390 lines they read as painted cardboard. Seams are 3 to 4 mm (two texels), recessed service panels, vent slots and bolts sit where the plates are widest."""
+    sm = shade.sm                                            # (the array version)
+    x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+    seam = np.full(len(x), 9.0)
+    rec = np.full(len(x), 9.0)
+    slot = np.zeros(len(x))
+    bolt = np.full(len(x), 9.0)
+    arm = x > 0.27
+    leg = (z < 0.93) & ~arm
+    tor = ~leg & ~arm
+    u = x - 0.112                                            # across a leg
+    fr = y > -0.03
+    # shins: a long recessed panel with three slots, a chevron seam under the knee, a cuff seam above the ankle
+    sh_ = leg & (z < 0.47)
+    d = _box(u, z, 0.006, 0.335, 0.021, 0.072)
+    rec = np.where(sh_ & fr, np.minimum(rec, d), rec)
+    slot = np.where(sh_ & fr & (np.abs(u - 0.006) < 0.013) & (z > 0.285) & (z < 0.375), sm(0.35, 0.6, np.sin((z - 0.285) / 0.030 * 2 * np.pi - 0.5 * np.pi)), slot)
+    seam = np.where(sh_, np.minimum(seam, np.abs(z - 0.425 - 0.35 * np.abs(u - 0.006))), seam)
+    seam = np.where(sh_, np.minimum(seam, np.abs(z - 0.215 + 0.25 * np.abs(u - 0.006))), seam)
+    # rear calf: two slanted slots
+    rec = np.where(sh_ & ~fr, np.minimum(rec, _box(u, z, 0.0, 0.40, 0.030, 0.024)), rec)
+    # knee: a cap line
+    kn = leg & (z >= 0.455) & (z < 0.63)
+    seam = np.where(kn, np.minimum(seam, np.abs(np.hypot(u - 0.006, (z - 0.545) * 0.9) - 0.043)), seam)
+    # thighs: a slanted main seam, a recessed hatch on the outside, a lower band
+    th = leg & (z >= 0.60)
+    seam = np.where(th, np.minimum(seam, np.abs(z - 0.80 - 0.75 * u)), seam)
+    seam = np.where(th, np.minimum(seam, np.abs(z - 0.655 + 0.3 * u)), seam)
+    rec = np.where(th & fr, np.minimum(rec, _box(u, z, 0.025, 0.725, 0.026, 0.030)), rec)
+    for bu, bz in ((-0.045, 0.86), (0.050, 0.868), (0.004, 0.685), (0.046, 0.765), (0.004, 0.765)):
+        bolt = np.where(th, np.minimum(bolt, np.hypot(u - bu, z - bz)), bolt)
+    for bu, bz in ((-0.016, 0.272), (0.028, 0.272), (-0.016, 0.398), (0.028, 0.398)):
+        bolt = np.where(sh_ & fr, np.minimum(bolt, np.hypot(u - bu, z - bz)), bolt)
+    # chest and belly: collar bone line, a pectoral cut, rib seams, side vents
+    ft = tor & (y > 0.0)
+    seam = np.where(ft, np.minimum(seam, np.abs(z - 1.405 + 0.28 * x)), seam)
+    seam = np.where(ft, np.minimum(seam, np.abs(x - 0.098 - 0.35 * (z - 1.30))), seam)
+    seam = np.where(ft & (z < 1.30), np.minimum(seam, np.abs(z - 1.225 - 0.25 * x)), seam)
+    seam = np.where(ft & (z < 1.14), np.minimum(seam, np.abs(x - 0.062)), seam)
+    slot = np.where(ft & (x > 0.112) & (x < 0.150) & (z > 1.318) & (z < 1.372), sm(0.3, 0.55, np.sin((z - 1.318) / 0.018 * 2 * np.pi - 0.5 * np.pi)), slot)
+    for bx, bz in ((0.045, 1.385), (0.152, 1.345), (0.045, 1.290), (0.085, 1.200)):
+        bolt = np.where(ft, np.minimum(bolt, np.hypot(x - bx, z - bz)), bolt)
+    # back of the torso, yoke: one line along the shoulder
+    bk = tor & (y <= 0.0)
+    seam = np.where(bk, np.minimum(seam, np.abs(x - 0.150)), seam)
+    # arms (T pose: along x): pauldron rib, bracer hatch with slots, wrist seam
+    seam = np.where(arm & (x > 0.44), np.minimum(seam, np.minimum(np.abs(x - 0.655), np.abs(x - 0.505))), seam)
+    rec = np.where(arm & (x > 0.44), np.minimum(rec, _box(x, y + 0.03, 0.580, 0.0, 0.050, 0.018)), rec)
+    slot = np.where(arm & (np.abs(x - 0.580) < 0.040) & (np.abs(y + 0.03) < 0.011), sm(0.3, 0.55, np.sin((x - 0.54) / 0.020 * 2 * np.pi - 0.5 * np.pi)), slot)
+    seam = np.where(arm & (x < 0.36), np.minimum(seam, np.abs(y + 0.035)), seam)
+    k_seam = sm(0.0030, 0.0012, np.minimum(seam, np.abs(rec)))
+    k_rec = sm(0.0006, -0.0012, rec)
+    k_bolt = sm(0.0052, 0.0040, bolt) - 0.8 * sm(0.0022, 0.0012, bolt)
+    return k_seam, k_rec, slot * np.where(k_rec > 0.5, 1.0, np.where(tor, 1.0, 0.0)), np.clip(k_bolt, 0, 1)
+
+
 def shade_hplate(c, i):
     """Painted composite armour of the hero (kit kind "hplate"): a clean satin paint, soft wear on the convex edges only (bare metal), a faint grime in the cavities, crisp panel grooves in
     the concave creases. The stock `plating` kind scratches and stains too much for a hero (it read as cracked concrete on a phone)."""
@@ -35,10 +99,14 @@ def shade_hplate(c, i):
     alb = alb * (1.0 - edge[:, None]) + bare * edge[:, None]
     groove = sm_(0.0022, 0.0, c.cc[i])
     alb = alb * (1.0 - 0.38 * groove)[:, None]
+    seam, rec, slot, bolt = panel_map(P)
+    alb = alb * (1.0 - 0.52 * rec * (1.0 - bolt))[:, None]                          # the recessed panels are the darker second tone
+    alb = alb * (1.0 - 0.85 * np.maximum(seam, slot))[:, None]
+    alb = alb * (1.0 - bolt[:, None]) + np.array([0.42, 0.43, 0.46]) * bolt[:, None]
     c.alb[i] = alb
-    c.rough[i] = np.clip(0.46 + 0.10 * (mott - 0.5) + 0.12 * dirt - 0.22 * edge, 0.2, 0.8)
-    c.metal[i] = np.clip(edge * 0.9, 0.0, 0.9)
-    c.height[i] = -0.0004 * edge - 0.0007 * groove + 0.00015 * (fine - 0.5)
+    c.rough[i] = np.clip(0.46 + 0.10 * (mott - 0.5) + 0.12 * dirt - 0.22 * edge - 0.10 * rec + 0.2 * seam - 0.1 * bolt, 0.2, 0.8)
+    c.metal[i] = np.clip(edge * 0.9 + 0.35 * rec + 0.6 * bolt, 0.0, 0.9)
+    c.height[i] = -0.0004 * edge - 0.0007 * groove + 0.00015 * (fine - 0.5) - 0.0016 * seam - 0.0012 * rec - 0.0024 * slot + 0.0016 * bolt
 
 
 def shade_hdark(c, i):
@@ -51,10 +119,13 @@ def shade_hdark(c, i):
     alb = C * (0.85 + 0.3 * mott)[:, None] * (0.95 + 0.10 * fine)[:, None]
     alb = alb * (1.0 - edge[:, None]) + np.array([0.28, 0.29, 0.31]) * edge[:, None]
     groove = sm_(0.0022, 0.0, c.cc[i])
+    x = np.abs(P[:, 0])                                                                # w148: the bracer and bicep sleeves are ribbed (they were blank tubes)
+    rib = np.where((x > 0.44) & (x < 0.70), sm_(0.72, 0.95, np.abs(np.sin(x * math.pi / 0.026))), 0.0)
+    alb = alb * (1.0 - 0.45 * rib)[:, None]
     c.alb[i] = alb * (1.0 - 0.3 * groove)[:, None]
     c.rough[i] = np.clip(0.42 + 0.10 * (fine - 0.5) - 0.2 * edge, 0.15, 0.8)
     c.metal[i] = np.clip(0.2 + 0.6 * edge, 0.0, 0.9)
-    c.height[i] = -0.0005 * groove + 0.0001 * (fine - 0.5)
+    c.height[i] = -0.0005 * groove + 0.0001 * (fine - 0.5) - 0.0014 * rib
 
 
 shade.KINDS["hdark"] = shade_hdark
@@ -63,7 +134,7 @@ shade.KINDS["hplate"] = shade_hplate
 shade.KIND_IDS["hplate"] = len(shade.KIND_IDS)            # the baker dispatches through KIND_IDS (built once at import)
 
 R = math.radians
-RES = float(os.environ.get("QT_HERO_RES", "0.55"))              # grid resolution factor of every conformal piece (triangle budget lever)
+RES = float(os.environ.get("QT_HERO_RES", "0.6"))              # grid resolution factor of every conformal piece (triangle budget lever)
 
 
 def _rc(rows, cols, closed_s):
@@ -314,29 +385,91 @@ def legs(kit, body, M):
 
 
 def boots(kit, body, M):
-    """Analytic ankle boots (the bare foot of the base mesh is cut away under them): a lofted upper with a heel counter and a toe taper, a rubber sole with a wider rim, a toe cap,
-    and the shaft: a conformal ring around the lower shin that hides the join."""
+    """w148: combat boots of a human length (30 cm; the wave 112 pair was 40 cm long, flat and blank: clown shoes in every run frame). A lofted upper with a heel counter, an ankle tuck and a
+    rounded toe box, a cap, two straps with buckles, a tongue, a stepped heel and a chunky lugged sole; the shaft hides the join with the shin (the bare foot of the base mesh is cut away)."""
     cx = 0.114
     # y, half width, z bottom, z top
-    st = [(-0.160, 0.030, 0.034, 0.100), (-0.148, 0.047, 0.030, 0.126), (-0.105, 0.060, 0.030, 0.190), (-0.045, 0.063, 0.030, 0.158), (0.030, 0.064, 0.030, 0.118),
-          (0.110, 0.070, 0.030, 0.094), (0.175, 0.063, 0.032, 0.076), (0.215, 0.046, 0.034, 0.060), (0.238, 0.022, 0.037, 0.046)]
-    rings = [ring_se(cx, y, (zb + zt) / 2, hw, (zt - zb) / 2, n=12, exp=3.0, plane="xz") for (y, hw, zb, zt) in st]
+    st = [(-0.132, 0.026, 0.046, 0.108), (-0.122, 0.040, 0.040, 0.150), (-0.095, 0.049, 0.038, 0.196), (-0.055, 0.051, 0.038, 0.190), (-0.012, 0.048, 0.038, 0.150),
+          (0.035, 0.050, 0.037, 0.121), (0.080, 0.056, 0.036, 0.103), (0.118, 0.055, 0.036, 0.092), (0.146, 0.045, 0.038, 0.080), (0.163, 0.027, 0.042, 0.066)]
+    rings = [ring_se(cx, y, (zb + zt) / 2, hw, (zt - zb) / 2, n=14, exp=2.6, plane="xz") for (y, hw, zb, zt) in st]
     p = kit.new("boot")
-    p.loft(rings, mat=M["boot"], caps=(True, True), mirror=True, bevel=0.0015, bsegs=1)
+    p.loft(rings, mat=M["boot"], caps=(True, True), mirror=True)
     kit.done(p, "foot_r", K_FABRIC, Z_LEGS, ALL, lr=True)
-    sole = [ring_se(cx, y, 0.018, hw + 0.007, 0.018, n=10, exp=3.0, plane="xz") for (y, hw, zb, zt) in st]
+    # the sole: an outline (y, half width) with the arch, extruded: a welt, a mid sole and a heel block; lugs cut the side of it
+    ol = [(-0.138, 0.024), (-0.128, 0.040), (-0.090, 0.052), (-0.045, 0.050), (0.000, 0.047), (0.045, 0.054), (0.090, 0.062), (0.128, 0.057), (0.155, 0.043), (0.171, 0.022)]
     p = kit.new("sole")
+    sole = [ring_se(cx, y, 0.0275 + 0.010 * sm(0.11, 0.18, y), hw + 0.004, 0.0165, n=10, exp=4.0, plane="xz") for (y, hw) in ol]
     p.loft(sole, mat=M["rubber"], caps=(True, True), mirror=True)
+    p.box((0.092, 0.082, 0.020), (cx, -0.089, 0.010), mat=M["rubber"], bevel=0.004, bsegs=1, mirror=True)                        # heel block
+    for k, (y, hw) in enumerate(((0.012, 0.050), (0.045, 0.055), (0.078, 0.060), (0.110, 0.058))):                                  # tread lugs, seen from the side
+        p.box((hw * 2.0, 0.021, 0.016), (cx, y, 0.009), mat=M["rubber"], bevel=0.0, mirror=True)
     kit.done(p, "foot_r", K_FABRIC, Z_LEGS, ALL, lr=True)
-    tc = [ring_se(cx, y, (zb + zt) / 2 + 0.006, hw + 0.006, (zt - zb) / 2 + 0.006, n=12, exp=3.0, plane="xz") for (y, hw, zb, zt) in st[5:]]
+    tc = [ring_se(cx, y, (zb + zt) / 2 + 0.003, hw + 0.005, (zt - zb) / 2 + 0.005, n=14, exp=2.6, plane="xz") for (y, hw, zb, zt) in
+          [(0.088, 0.056, 0.036, 0.101), (0.118, 0.055, 0.036, 0.092), (0.146, 0.045, 0.038, 0.080), (0.164, 0.026, 0.042, 0.066)]]
     p = kit.new("toecap")
-    p.loft(tc, mat=M["plate"], caps=(True, True), mirror=True, bevel=0.0015, bsegs=1)
+    p.loft(tc, mat=M["plate"], caps=(True, True), mirror=True)
+    # an instep guard: three lames that climb from the cap to the ankle
+    for (y0, z0), (y1, z1), hw in (((0.082, 0.106), (0.050, 0.121), 0.036), ((0.048, 0.121), (0.014, 0.143), 0.034), ((0.012, 0.142), (-0.022, 0.176), 0.032)):
+        p.bar((cx, y0, z0), (cx, y1, z1), hw * 2.0, 0.014, mat=M["plate"], up=(0, 0.4, 1), bevel=0.003, bsegs=1, mirror=True)
     kit.done(p, "foot_r", K_PLATE, Z_LEGS, HEAVY + ",stealth", lr=True)
+    p = kit.new("boot_strap")
+    for y, z, hw, hh in ((-0.016, 0.098, 0.0535, 0.060), (-0.062, 0.120, 0.0565, 0.074)):
+        r0 = [ring_se(cx, yy, z, hw, hh, n=14, exp=2.6, plane="xz") for yy in (y - 0.010, y + 0.010)]
+        p.loft(r0, mat=M["carbon"], caps=(False, False), mirror=True)
+        p.box((0.010, 0.026, 0.024), (cx + hw, y, z - 0.012), mat=M["steel"], bevel=0.002, bsegs=1, mirror=True)
+    kit.done(p, "foot_r", K_DARK, Z_LEGS, ALL, lr=True)
 
     p = kit.new("boot_shaft")
-    leg = Limb(body, (0.114, -0.04, 0.30), (0.114, -0.075, 0.085), 8, up=(0, 1, 0), fwd=(1, 0, 0), radius=0.1)
-    _raw(p, sh(body, 5, 18, leg.span(0.0, 1.0, R(0), R(360)), lambda s, t: 0.014 + 0.008 * sm(0.6, 1.0, t), 0.006, closed_s=True), M["carbon"], bevel=0.0025, bsegs=1)
+    leg = Limb(body, (0.114, -0.04, 0.30), (0.114, -0.075, 0.125), 8, up=(0, 1, 0), fwd=(1, 0, 0), radius=0.1)
+    _raw(p, sh(body, 5, 20, leg.span(0.0, 1.0, R(0), R(360)), lambda s, t: 0.013 + 0.007 * bump(t, 0.12, 0.16) + 0.004 * bump(t, 0.55, 0.2), 0.005, closed_s=True), M["carbon"], bevel=0.0025, bsegs=1)
     kit.done(p, "foot_r", K_DARK, Z_LEGS, ALL, lr=True)
+
+
+def rig_details(kit, body, M):
+    """w148: what a soldier's kit has between the plates: chest straps, a spine of lames under the pack, power hoses from the pack to the arms, thigh straps with a holster, elbow and finger guards."""
+    p = kit.new("strap_chest")
+    for x0, z0, x1, z1 in ((0.128, 1.452, 0.152, 1.175),):
+        def ext(s, t, a=(x0, z0, x1, z1)):
+            return lerp(a[0], a[2], t) + (s - 0.5) * 0.030, lerp(a[1], a[3], t)
+        fn = planar(body, (0, 1.0, 0), (0, -1, 0), (1, 0, 0), (0, 0, 1), ext)
+        _raw(p, shell(body, 7, 1, fn, 0.0225, 0.006), M["canvas"], bevel=0.0)
+    kit.done(p, "spine_02", K_CANVAS, Z_CORE, "stealth,flight", lr=True)
+    p = kit.new("spine_lames")
+    for k in range(5):
+        z = 1.075 - 0.030 * k
+        yb = body.ray((0, -1.0, z), (0, 1, 0))
+        if yb is None:
+            continue
+        p.box((0.062 - 0.004 * k, 0.026, 0.024), (0, yb[0].y - 0.010, z), rot=(8, 0, 0), mat=M["carbon"], bevel=0.004, bsegs=1, top=(0.8, 0.8))
+    kit.done(p, "spine_01", K_DARK, Z_WINGS, ALL)
+    p = kit.new("hose")
+    p.tube([(0.120, -0.185, 1.18), (0.165, -0.165, 1.13), (0.182, -0.095, 1.105), (0.165, -0.005, 1.110)], [0.010, 0.010, 0.010, 0.009], mat=M["rubber"], n=6, sub=3, mirror=True)
+    p.cyl(0.0145, 0.018, pos=(0.165, 0.000, 1.110), axis="y", mat=M["steel"], segs=8, mirror=True)
+    kit.done(p, "spine_01", K_DARK, Z_CORE, ALL)
+    leg = Limb(body, body.bone["thigh_r"], body.bone["foot_r"], 30, up=(0, 1, 0), fwd=(1, 0, 0), radius=0.13)
+
+    def tz(z):
+        return (0.971 - z) / (0.971 - 0.086)
+
+    p = kit.new("thigh_strap")
+    for z in (0.775, 0.690):
+        _raw(p, shell(body, 1, 18, leg.span(tz(z + 0.012), tz(z - 0.012), R(0), R(360)), lambda s, t: 0.0265 - 0.0165 * bump(s, 0.78, 0.17), 0.002, closed_s=True, maxd=0.13), M["canvas"], bevel=0.0)
+    kit.done(p, "thigh_r", K_CANVAS, Z_LEGS, "vanguard,stealth", lr=True)
+    p = kit.new("holster")                                                       # on the right thigh only
+    c, d = leg.ray(R(100), tz(0.735))
+    h = body.ray(tuple(c + d * 0.4), tuple(-d))
+    if h is not None:
+        q = h[0] + d * 0.040
+        p.box((0.034, 0.066, 0.150), tuple(q), rot=(0, 4, 0), mat=M["carbon"], bevel=0.006, bsegs=1, top=(1.0, 1.15))
+        p.box((0.026, 0.040, 0.052), (q.x + 0.004, q.y - 0.012, q.z + 0.098), rot=(12, 4, 0), mat=M["steel"], bevel=0.004, bsegs=1)
+        p.box((0.040, 0.030, 0.012), (q.x, q.y + 0.004, q.z + 0.060), rot=(0, 4, 0), mat=M["canvas"], bevel=0.0)
+    kit.done(p, "thigh_r", K_DARK, Z_LEGS, ALL)
+    # elbow guard: a small dome on the outside of the joint, on the forearm bone
+    e = Vector(body.bone["lowerarm_r"])
+    p = kit.new("elbow")
+    surf = dome_surf(e + Vector((0.004, 0.0, 0.0)), Vector((0.10, -1.0, 0.10)), 0.060, R(0.5), R(58), None)
+    _raw(p, shell_fn(3, 10, surf, lambda s, t: 0.004 * bump(t, 0.35, 0.3), -0.009, True), M["plate"], bevel=0.002, bsegs=1)
+    kit.done(p, "lowerarm_r", K_ACCENT, Z_ARMS, "vanguard,stealth", lr=True)
 
 
 def legs_rear(kit, body, M):
@@ -453,6 +586,7 @@ def build(kit, body):
     legs(kit, body, M)
     boots(kit, body, M)
     legs_rear(kit, body, M)
+    rig_details(kit, body, M)
     assault_extras(kit, body, M)
     flight_extras(kit, body, M)
     cape(kit, body, M)
