@@ -19,6 +19,34 @@ uniform sampler2D light_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 light_rect = vec4(-1104.0, -1104.0, 2208.0, 2208.0);
 uniform float lod_range_far = 100000.0;                // a person shrinks to nothing at this camera distance (the crowd ring is the real limit)
 
+#ifdef SKINNED
+// packed: the phone GPUs guarantee few varyings
+varying flat vec4 v_p0;
+varying flat vec4 v_p1;
+varying flat vec4 v_p2;
+varying flat vec4 v_p3;
+varying flat vec4 v_p4;
+varying flat vec4 v_p5;
+varying flat vec4 v_p6;
+varying vec4 v_p7;
+varying float v_shade;
+#define v_pool v_p0.xyz
+#define v_tint v_p1.xyz
+#define v_arch v_p1.w
+#define v_skin v_p2.xyz
+#define v_piece v_p2.w
+#define v_eye v_p3.xyz
+#define v_chide v_p3.w
+#define v_accent v_p4.xyz
+#define v_mark v_p4.w
+#define v_pants v_p5.xyz
+#define v_cut v_p5.w
+#define v_shirt v_p6.xyz
+#define v_woman v_p6.w
+#define v_bp v_p7.xyz                                  // the vertex in the bind pose (arms out, front = -Z): seams, zip, face
+#define v_ly v_p7.y
+#define v_surface v_p7.w
+#else
 varying flat vec3 v_pool;
 varying flat vec3 v_tint;
 varying flat vec3 v_skin;
@@ -33,6 +61,38 @@ varying float v_ly;
 varying float v_surface;
 varying float v_shade;
 varying vec3 v_wn;
+#endif
+#ifdef SKINNED
+// w147-models-anim: real people (tools/citizen/build_citizen_w147.py). The mesh carries CUSTOM0 = (surface, piece / 20, baked shade, part tag) and CUSTOM1 = (bone a, bone b, weight of a) and is
+// skinned by a bone-animation texture (rows = frames, 3 texels per bone); the instance COLOR says what the person does: (clip, clip before it, blend 0..1, gait phase 0..1), chosen by the crowd
+// (AmbientCrowd._anim). Gait clips are played by distance (foot locked: a planted sole does not slide), the others by TIME.
+uniform sampler2D anim : filter_linear, repeat_disable;
+uniform vec4 anim_clip[18];                            // (first row, frames, seconds, 1 = by gait phase)
+
+float anim_row(int c, float t, float ph) {
+	vec4 k = anim_clip[c];
+	return (k.x + (k.w > 0.5 ? ph : fract(t / k.z)) * k.y + 0.5) / float(textureSize(anim, 0).y);
+}
+
+mat4 bone_mat(int b, float row) {                      // transposed rows of the 3x4 matrix
+	float w = float(textureSize(anim, 0).x);
+	float x = float(b) * 3.0;
+	return mat4(textureLod(anim, vec2((x + 0.5) / w, row), 0.0), textureLod(anim, vec2((x + 1.5) / w, row), 0.0), textureLod(anim, vec2((x + 2.5) / w, row), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+}
+
+mat4 skin_mat(int a, int b, float wa, float row) {
+	mat4 m = bone_mat(a, row);
+	return wa > 0.995 ? m : m * wa + bone_mat(b, row) * (1.0 - wa);
+}
+
+const vec3 PANTS[8] = vec3[8](vec3(0.045, 0.075, 0.135), vec3(0.028, 0.030, 0.036), vec3(0.165, 0.130, 0.085), vec3(0.085, 0.090, 0.100), vec3(0.075, 0.115, 0.175), vec3(0.060, 0.070, 0.045),
+		vec3(0.110, 0.060, 0.045), vec3(0.030, 0.040, 0.075));
+const vec3 PEOPLE[6] = vec3[6](vec3(0.50, 0.310, 0.225), vec3(0.36, 0.205, 0.135), vec3(0.135, 0.075, 0.050), vec3(0.56, 0.375, 0.285), vec3(0.24, 0.135, 0.085), vec3(0.43, 0.270, 0.170));
+const vec3 SHIRTS[5] = vec3[5](vec3(0.62, 0.62, 0.60), vec3(0.05, 0.05, 0.06), vec3(0.42, 0.20, 0.12), vec3(0.16, 0.32, 0.40), vec3(0.55, 0.48, 0.30));
+// everyday coat colours of the ordinary people (the archetype palette COATS stays with the robes, vendors and couriers)
+const vec3 WEARS[10] = vec3[10](vec3(0.075, 0.090, 0.125), vec3(0.215, 0.115, 0.055), vec3(0.120, 0.135, 0.075), vec3(0.260, 0.225, 0.165), vec3(0.030, 0.150, 0.175), vec3(0.300, 0.060, 0.050),
+		vec3(0.130, 0.130, 0.140), vec3(0.080, 0.050, 0.150), vec3(0.330, 0.215, 0.050), vec3(0.040, 0.043, 0.052));
+#endif
 
 const vec3 COATS[12] = vec3[12](vec3(0.040, 0.045, 0.060), vec3(0.075, 0.055, 0.045), vec3(0.045, 0.065, 0.085), vec3(0.085, 0.080, 0.070),
 		vec3(0.015, 0.20, 0.24), vec3(0.24, 0.035, 0.12), vec3(0.10, 0.10, 0.11), vec3(0.075, 0.045, 0.18),
@@ -70,6 +130,12 @@ const vec4 LIMBS[13] = vec4[13](vec4(1.0, 1.0, 1.0, 1.0), vec4(1.0, 1.0, 0.3, 0.
 const vec4 GAIT[13] = vec4[13](vec4(1.0, 0.03, 0.0, 0.03), vec4(1.05, 0.12, 0.0, 0.0), vec4(0.95, 0.0, 0.0, 0.02), vec4(0.9, 0.0, 0.0, 0.05), vec4(1.25, 0.12, 0.0, 0.02), vec4(0.85, 0.02, 0.05, 0.0), vec4(0.7, 0.0, 0.02, 0.08),
 		vec4(1.35, 0.0, 0.07, 0.0), vec4(0.75, 0.0, 0.0, 0.0), vec4(0.9, -0.03, 0.03, 0.0), vec4(0.95, 0.05, 0.015, 0.0), vec4(0.95, 0.0, 0.0, 0.04), vec4(1.45, 0.0, 0.05, 0.0));
 
+#ifdef SKINNED
+#define MARK_GLOW 0.14
+#else
+#define MARK_GLOW 0.5
+#endif
+
 int archetype_of(float seed) {
 	float g = clamp(seed * 6.0, 0.0, 5.999);
 	int gi = int(floor(g));
@@ -90,6 +156,108 @@ vec3 rot_xz(vec3 v, float a) {                          // yaw about the vertica
 	return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
 }
 
+#ifdef SKINNED
+float bump(float x, float c, float w) {
+	float t = clamp(1.0 - abs(x - c) / w, 0.0, 1.0);
+	return t * t * (3.0 - 2.0 * t);
+}
+
+void vertex() {
+	float seed = INSTANCE_CUSTOM.x;
+	float chq = floor(INSTANCE_CUSTOM.w / 8.0 + 0.001);
+	float flags = INSTANCE_CUSTOM.w - 8.0 * chq;
+	v_chide = chq / 15.0;
+	int arch = archetype_of(seed);
+	float h1 = fract(seed * 37.17 + 0.13);
+	float h2 = fract(seed * 91.71 + 0.37);
+	float h3 = fract(seed * 13.31 + 0.71);
+	float h4 = fract(seed * 53.7 + 0.29);
+	float h5 = fract(seed * 23.9 + 0.57);
+	float h6 = fract(seed * 71.3 + 0.11);
+	v_surface = CUSTOM0.r;
+	v_arch = float(arch);
+	int piece = int(floor(CUSTOM0.g * 20.0 + 0.5));
+	v_piece = float(piece);
+	int ci = int(floor(h1 * 7.99));
+	if (arch == 9 || arch == 12) {
+		ci = 4 + int(floor(h1 * 3.99));
+	} else if (arch == 8) {
+		ci = 7 + int(floor(h1 * 4.99));
+	}
+	bool plain = arch <= 2 || arch == 4 || arch == 5 || arch == 7 || arch == 12;
+	v_tint = plain ? WEARS[int(floor(h1 * 9.99))] : COATS[ci];
+	ivec2 ss = SKIN_SET[arch];
+	v_skin = SKINS[ss.x + int(floor(h2 * (float(ss.y) - 0.01)))];
+	if (ss.x == 0) {
+		v_skin = PEOPLE[int(floor(h2 * 5.99))];
+	}
+	v_eye = arch == 11 ? GUARD_EYE : EYES[int(floor(h3 * 2.99))];
+	v_accent = arch == 10 ? HARDHAT : (arch == 11 ? ARMOUR_TRIM : ACCENTS[int(floor(h2 * 3.99))] * 0.75);
+	v_mark = (arch == 3 || arch == 6 || arch == 8) ? 1.0 : 0.0;
+	v_pants = PANTS[int(floor(h6 * 7.99))];
+	v_shirt = SHIRTS[int(floor(h3 * 4.99))];
+	bool woman = (arch <= 2 || arch == 4 || arch == 9 || arch == 12) && h5 > 0.5;
+	v_cut = h4;
+	v_woman = woman ? 1.0 : 0.0;
+	int mask = WEAR[arch];
+	float v_hood = (mask & 2) != 0 ? 1.0 : 0.0;
+	v_shade = CUSTOM0.b;
+	if (abs(CUSTOM0.b - 0.55) < 0.01 && v_hood < 0.5) {
+		v_shade = 0.92;
+	}
+	vec3 o = MODEL_MATRIX[3].xyz;
+	v_pool = textureLod(light_map, (o.xz - light_rect.xy) / light_rect.zw, 0.0).rgb;
+	float tag = CUSTOM0.a;
+	bool show = true;
+	if (tag > 0.95) {
+		show = arch <= 5 && fract(flags * 0.5) > 0.25 && flags < 3.5;
+	} else if (piece == 12) {                              // the cup of the terrace drinkers, the phone of the callers
+		show = int(COLOR.r + 0.5) == 16;
+	} else if (piece == 17) {
+		show = int(COLOR.r + 0.5) == 6 || int(COLOR.r + 0.5) == 17;
+	} else if (piece >= 15) {                              // a hair cut: nobody under a hood or a helmet, the bald species, a man or a woman
+		show = (mask & (2 | 16)) == 0 && arch != 6 && arch != 8 && ((piece == 16) == woman || piece == 18);
+	} else if (piece == 2) {
+		show = (mask & 4) != 0 && flags < 3.5;             // (the tail of a coat does not stand out of a chair)
+	} else if (piece > 0) {
+		show = (mask & (1 << piece)) != 0;
+	}
+	// ---- build, in the bind pose: head and neck, a woman's waist and hips, long or short arms
+	vec3 v = VERTEX;
+	int ba = int(CUSTOM1.r * 255.0 + 0.5);
+	int bb = int(CUSTOM1.g * 255.0 + 0.5);
+	vec4 H = HEADS[arch];
+	bool on_head = ba == 5 || (ba == 4 && bb == 5);
+	float hw = on_head ? smoothstep(1.50, 1.58, v.y) : 0.0;
+	if (piece == 1 || piece == 4 || piece == 6 || piece == 8 || piece == 9 || piece == 13 || (piece >= 15 && piece != 17)) {
+		hw = 1.0;
+	}
+	v.x *= mix(1.0, H.x, hw);
+	v.z *= mix(1.0, H.z, hw);
+	v.y = mix(v.y, 1.58 + (v.y - 1.58) * H.y + H.w, hw);
+	if (woman && abs(v.x) < 0.2 && ba != 5) {
+		v.x *= 1.0 - 0.13 * bump(v.y, 1.10, 0.16) + 0.05 * bump(v.y, 0.90, 0.14);
+		v.z -= 0.022 * bump(v.y, 1.27, 0.09) * step(v.z, -0.02);
+	}
+	float armk = clamp(LIMBS[arch].x, 0.94, 1.1);
+	if (ba >= 6 && ba <= 11) {
+		v.x = sign(v.x) * (0.206 + (abs(v.x) - 0.206) * armk);
+	}
+	v_bp = VERTEX;
+	// ---- the pose: two clips blended while the person changes what he does
+	float clk = TIME + seed * 97.0;
+	float wa = CUSTOM1.b;
+	mat4 m = skin_mat(ba, bb, wa, anim_row(int(COLOR.r + 0.5), clk, COLOR.a));
+	if (COLOR.b < 0.995) {
+		m = m * COLOR.b + skin_mat(ba, bb, wa, anim_row(int(COLOR.g + 0.5), clk, COLOR.a)) * (1.0 - COLOR.b);
+	}
+	v = (vec4(v, 1.0) * m).xyz;
+	vec3 n = normalize((vec4(NORMAL, 0.0) * m).xyz);
+	v *= BUILD[arch];
+	VERTEX = show ? v * (1.0 - smoothstep(lod_range_far * 0.8, lod_range_far, distance(o.xz, CAMERA_POSITION_WORLD.xz))) : vec3(0.0);
+	NORMAL = n;
+}
+#else
 void vertex() {
 	float seed = INSTANCE_CUSTOM.x;
 	float amp = INSTANCE_CUSTOM.z;
@@ -311,6 +479,7 @@ void vertex() {
 	NORMAL = n;
 	v_wn = (MODEL_MATRIX * vec4(n, 0.0)).xyz;
 }
+#endif
 
 void fragment() {
 	if (v_chide > 0.0) {                                    // w133-critic: screen-door dissolve (ring edge, first second of a new person)
@@ -337,10 +506,68 @@ void fragment() {
 	}
 	vec3 col = coat;                                                       // 1.0 coat
 	col = mix(col, v_accent, step(s, 0.85));                               // 0.7 accent
+#ifdef SKINNED
+	vec3 p = v_bp;
+	float front = step(p.z, 0.0);
+	bool plain = arch <= 2 || arch == 4 || arch == 5 || arch == 7 || arch == 12;
+	if (is_coat > 0.5 && piece == 0) {
+		float ax = abs(p.x);
+		float cut = v_cut;
+		if (plain) {
+			coat *= 1.0 - 0.30 * step(1.30, p.y) * step(cut, 0.35);                                      // a darker yoke
+			coat *= 1.0 - 0.38 * step(0.62, cut) * step(0.5, fract(p.y * 11.0)) * step(cut, 0.8);        // a striped knit
+			float vneck = (p.y - 1.27) * (0.30 + 0.35 * step(cut, 0.5));
+			coat = mix(coat, v_shirt, front * step(ax, vneck) * step(cut, 0.62));                         // the shirt in the open collar
+			coat *= 1.0 - 0.45 * front * step(vneck, ax) * step(ax, vneck + 0.018) * step(1.25, p.y) * step(cut, 0.62);   // lapel
+		}
+		coat *= 1.0 - 0.55 * front * step(ax, 0.005) * step(p.y, 1.28);                                  // zip
+		coat *= 1.0 - 0.45 * front * step(abs(p.y - 1.005 - (ax - 0.12) * 0.5), 0.005) * step(abs(ax - 0.12), 0.045);   // slanted pockets
+		coat *= 1.0 - 0.35 * step(abs(p.y - 0.895), 0.004) * step(ax, 0.3);                               // hem
+		coat *= 1.0 - 0.40 * step(abs(ax - 0.645), 0.004);                                                // cuffs
+		coat *= 1.0 - 0.35 * step(abs(ax - 0.205), 0.004);                                                // shoulder seam
+		col = mix(coat, col, step(0.5, max(armour, 0.0)));
+	}
+	vec3 leg = arch == 10 ? vec3(0.03, 0.04, 0.06) : (arch == 11 || arch == 8 ? coat * 0.35 : v_pants);
+	leg *= 1.0 - 0.35 * step(abs(p.z + 0.02), 0.004) * step(0.17, abs(p.x));                              // side seam
+	leg *= 1.0 + 0.25 * smoothstep(0.62, 0.48, p.y) * front * step(p.y, 0.62) * step(0.35, p.y);           // worn knees
+	col = mix(col, leg, step(s, 0.62));
+#else
 	col = mix(col, (arch == 10 ? vec3(0.03, 0.04, 0.06) : coat * 0.35), step(s, 0.62));   // 0.5 trousers
+#endif
 	col = mix(col, vec3(0.025, 0.025, 0.03), step(s, 0.4));                // 0.3 dark: hair, shoes, gloves, ribs
 	col = mix(col, vec3(0.01), step(s, 0.22));                             // 0.15 visor
 	col = mix(col, skin, step(s, 0.07));                                   // 0 skin
+#ifdef SKINNED
+	if (piece == 15 || piece == 16 || piece == 18) {                                         // hair colours
+		float hc = fract(v_cut * 7.3);
+		col = hc < 0.35 ? vec3(0.022, 0.018, 0.016) : (hc < 0.6 ? vec3(0.075, 0.042, 0.022) : (hc < 0.78 ? vec3(0.20, 0.125, 0.05) : (hc < 0.9 ? vec3(0.16, 0.05, 0.02) : vec3(0.26, 0.26, 0.27))));
+		col *= 0.85 + 0.25 * step(0.5, fract(p.x * 90.0 + p.y * 20.0));
+	}
+	if (piece == 12) {
+		col = vec3(0.55, 0.52, 0.47);
+	}
+	if (s > 0.25 && s < 0.35 && piece == 0 && p.y < 0.2) {                  // shoes: a pale sole, some white sneakers
+		col = v_cut > 0.55 ? vec3(0.34, 0.34, 0.33) : col * 1.6;
+		col = mix(col, vec3(0.40, 0.39, 0.36), step(p.y, 0.022));
+	}
+	if (s < 0.07 && piece == 0 && p.y > 1.52) {                             // the face: brows, eyes, lips, warm cheeks
+		float ax = abs(p.x);
+		float f = step(p.z, -0.035);
+		vec2 e = vec2((ax - 0.0335) / 0.0150, (p.y - 1.6505) / 0.0070);
+		float eye = f * step(dot(e, e), 1.0);
+		float lid = f * step(dot(e * vec2(0.86, 0.66) - vec2(0.0, 0.16), e * vec2(0.86, 0.66) - vec2(0.0, 0.16)), 1.0);
+		float iris = eye * step(abs(ax - 0.0325), 0.0062);
+		col = mix(col, col * 0.35, max(lid - eye, 0.0));
+		col = mix(col, v_mark > 0.5 ? v_eye * 0.5 : vec3(0.50, 0.49, 0.47), eye);
+		col = mix(col, v_mark > 0.5 ? v_eye : vec3(0.03, 0.02, 0.015), iris);
+		float brow = f * step(abs(p.y - 1.6725 - 0.12 * (0.034 - ax)), 0.0035) * step(0.013, ax) * step(ax, 0.052);
+		col = mix(col, vec3(0.03, 0.022, 0.018), brow * 0.85);
+		float lips = f * step(length(vec2(p.x / 0.023, (p.y - 1.5925) / 0.0062)), 1.0);
+		col = mix(col, col * mix(vec3(0.82, 0.62, 0.60), vec3(0.95, 0.42, 0.40), v_woman), lips);
+		col *= 1.0 - 0.35 * step(abs(p.y - 1.5925), 0.0012) * step(ax, 0.02) * f;
+		col *= 1.0 - 0.14 * (1.0 - v_woman) * f * smoothstep(1.605, 1.575, p.y) * step(0.45, v_cut);         // a shadow of a beard
+	}
+#endif
 	if (piece == 1 && is_coat > 0.5 && (arch == 10 || arch == 11)) {
 		col = v_accent;                                                    // the hood shell is a hard hat / helmet on workers and guards
 	}
@@ -364,6 +591,9 @@ void fragment() {
 	vec3 up = (INV_VIEW_MATRIX * vec4(nv, 0.0)).xyz;
 	vec3 fill = vec3(0.020, 0.030, 0.042) * (0.5 + 0.5 * clamp(up.y * 0.5 + 0.5, 0.0, 1.0));
 	float visor = step(0.1, s) * step(s, 0.2);
-	EMISSION = col * (v_pool * 0.8 + fill * 6.0) + vec3(0.10, 0.20, 0.28) * rim * 0.55 * v_shade + v_eye * visor * 1.6 + v_eye * mark * 0.5 + vec3(0.5, 0.52, 0.55) * band * 0.25;
+#ifdef SKINNED
+	visor *= piece == 17 ? 0.25 : 1.0;
+#endif
+	EMISSION = col * (v_pool * 0.8 + fill * 6.0) + vec3(0.10, 0.20, 0.28) * rim * 0.55 * v_shade + v_eye * visor * 1.6 + v_eye * mark * MARK_GLOW + vec3(0.5, 0.52, 0.55) * band * 0.25;
 #endif
 }

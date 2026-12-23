@@ -8,6 +8,8 @@ extends RefCounted
 ##   air            the jump / fall pose; a landing absorbs on bent legs
 ## Between 2.4 and 4.2 m/s no captured gait fits (the clips are a 1.1 m/s walk and a 6.1 m/s jog), so the procedural planted-foot IK gait (Locomotion) carries the legs there and the clip weight
 ## fades out. Strafing and diagonals also stay with the IK gait; the lower body turns toward the direction of travel inside the forward / backward cones.
+## w147-models-anim: the gap is gone. From GAP_LO to GAP_HI the walk grows into the jog (both start a cycle with the left heel strike), one stride length for the mix (GAP_STRIDE, measured on the
+## posed skeleton: tests/dev_w147_stride.gd), so the hero has captured legs at every speed. W147_OLD=1: the IK gait in the gap.
 ## The clips drive the legs, the pelvis and the lower spine only: the arms, the weapon and the aim stay with CharacterRig (two-handed IK on the weapon's grips, aim pitch and yaw).
 ## Outputs, written to the rig: clip_w (0..1), clip_hips, clip_q (11 quaternions in `bones()` order), clip_yaw, clip_steady, clip_counter. Debug: `force` = [clip, time] pins a frame.
 
@@ -20,10 +22,14 @@ const JOG_LO := 4.2
 const JOG_HI := 5.4
 const SPRINT_LO := 6.8
 const SPRINT_HI := 8.2
+const GAP_LO := 1.7                    ## w147: m/s where the walk starts to grow into the jog ...
+const GAP_HI := 4.6                    ## ... and where it is the whole jog
+const GAP_STRIDE: Array[float] = [1.0, 0.85, 0.72, 0.70, 0.70, 0.72, 0.78, 0.84, 0.90, 0.95, 1.0]      ## stride of a walk / jog mix over the weighted mean of the two strides, for jog shares 0, 0.1 .. 1 (measured: 0.34 .. 0.83; kept longer so the cadence stays natural, the foot lock takes the rest)
 const BOB_KEEP := 1.0                  ## fraction of the captured pelvis bounce that is kept (1: the planted feet stay on the floor; any scaling lifts the feet off it unless the legs are re-solved)
 
 static var _data := {}
 static var _tried := false
+static var gap_on := OS.get_environment("W147_GAP") == "1"          ## off: between the clips the IK gait carries the legs as before (test_hero_motion_hold) and HeroFootLock plants its feet
 static var _mean_y := {}
 
 var rig: CharacterRig
@@ -78,6 +84,12 @@ static func stride_of(clip: StringName) -> float:
 static func speed_of(clip: StringName) -> float:
 	var c: Dictionary = (data().get("clips", {}) as Dictionary).get(String(clip), {})
 	return float(c.get("speed", 1.0))
+
+
+static func gap_stride(jog_share: float) -> float:
+	var x := clampf(jog_share, 0.0, 1.0) * 10.0
+	var i := mini(int(x), 9)
+	return lerpf(GAP_STRIDE[i], GAP_STRIDE[i + 1], x - float(i))
 
 
 static func smooth(a: float, b: float, x: float) -> float:
@@ -198,6 +210,10 @@ func update(dt: float, loco: Locomotion, dist: float, grounded: bool, vy: float,
 	var t_walk := moving * (1.0 - smooth(WALK_END_LO, WALK_END_HI, s))
 	var t_jog := smooth(JOG_LO, JOG_HI, s) * (1.0 - smooth(SPRINT_LO, SPRINT_HI, s))
 	var t_spr := smooth(SPRINT_LO, SPRINT_HI, s)
+	if gap_on:
+		var jk := smooth(GAP_LO, GAP_HI, s)
+		t_walk = moving * (1.0 - jk)
+		t_jog = jk * (1.0 - t_spr)
 	var k := 1.0 - exp(-14.0 * dt)
 	_w[&"crouch_idle"] = lerpf(_w[&"crouch_idle"], t_crouch, k)
 	_w[&"idle"] = lerpf(_w[&"idle"], t_idle * (1.0 - ready_k), k)
@@ -214,6 +230,8 @@ func update(dt: float, loco: Locomotion, dist: float, grounded: bool, vy: float,
 	var gsum: float = _w[&"walk"] + _w[&"jog"] + _w[&"sprint"]
 	if grounded and gsum > 0.001:
 		var stride: float = (_w[&"walk"] * stride_of(&"walk") + _w[&"jog"] * stride_of(&"jog") + _w[&"sprint"] * stride_of(&"sprint")) / gsum
+		if gap_on and _w[&"walk"] > 0.0005:
+			stride *= gap_stride(_w[&"jog"] / maxf(_w[&"walk"] + _w[&"jog"], 0.001))
 		var sgn := -1.0 if back else 1.0
 		phase = fposmod(phase + sgn * dist / maxf(stride, 0.3), 1.0)
 	_idle_t += dt

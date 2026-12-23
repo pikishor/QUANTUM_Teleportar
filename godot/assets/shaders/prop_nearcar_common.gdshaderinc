@@ -10,7 +10,10 @@ uniform sampler2D light_map : filter_linear, repeat_disable, hint_default_black;
 uniform float debug_view = 0.0;            // look-dev only (tests/near_lineup.gd dbg=1..3): 1 view space normal, 2 surface tag, 3 baked occlusion
 uniform vec4 light_rect = vec4(-1104.0, -1104.0, 2208.0, 2208.0);
 
+uniform float w147 = 1.0;                  // w147-models-anim: 1 = lacquer paint (a hard horizon in the coat, dark ground half, a shoulder crease), deep glass, wheel arches, lenses; 0 = the wave 146 look (W147_OLD=1)
+
 varying flat vec3 v_paint;
+varying flat vec3 v_wheels;               // w147: front axle z, rear axle z, wheel radius of the kind (the arches are drawn round them)
 varying flat vec3 v_pool;
 varying flat float v_brake;
 varying flat float v_hide;               // w133-critic: share of the pixels dissolved (INSTANCE_CUSTOM.w = lamps + 2 x 15 steps of it, NearTraffic.fade_code)
@@ -170,6 +173,16 @@ void near_wheel(int kind, bool fam_b, int k, inout vec3 v, out vec2 wl) {
 }
 
 
+vec3 near_wheel_set(int kind, bool fam_b) {
+	if (fam_b) {
+		int o = kind * 11;
+		return vec3(B_TAB[o + 1], B_TAB[o + 3], B_TAB[o + 9]);
+	}
+	int o = kind * 9;
+	return vec3(C_TAB[o + 1], C_TAB[o + 2], C_TAB[o + 7]);
+}
+
+
 float near_hash2(vec2 p) {
 	return car_hash(p.x * 13.7 + p.y * 7.3);
 }
@@ -181,6 +194,16 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 	float wet = clamp(wetness, 0.0, 1.0);
 	vec3 N = normalize(nv);
 	vec3 V = normalize(view);
+	bool lacquer = w147 > 0.5;
+	bool boxy = kind == 3 || kind == 7 || kind == 8 || kind == 10 || kind == 11;
+	if (lacquer && tag < 0.1 && abs(n.x) > 0.55) {                       // the pressed shoulder line: the panel tips to the sky above it and to the road below it
+		float yl = boxy ? 1.02 : 0.80;
+		float d = p.y - yl;
+		float w = max(0.05, dist * 0.004);
+		float crease = exp(-d * d / (w * w)) * clamp(d / w, -1.0, 1.0) * 1.1;
+		float tuck = -0.34 * (1.0 - smoothstep(0.24, 0.62, p.y));        // the sill rolls under
+		N = normalize(N + (mat3(transpose(inv_view)) * vec3(0.0, 1.0, 0.0)) * (crease + tuck));
+	}
 	float ndv = clamp(dot(N, V), 0.0, 1.0);
 	vec3 up = (inv_view * vec4(N, 0.0)).xyz;
 	float hemi = 0.5 + 0.5 * clamp(up.y, -1.0, 1.0);
@@ -243,7 +266,7 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 		}
 		float low = 1.0 - smoothstep(0.18, 0.7, p.y);
 		base *= 1.0 - 0.28 * low;                                          // darker sills, lighter shoulders
-		if (hi && side > 0.5 && (kind == 0 || kind == 1 || kind == 2 || kind == 4 || kind == 5 || kind == 9)) {     // door shut lines and handles on the sedan shell (base coordinates: the doors of the archetype)
+		if ((hi || (lacquer && dist < 32.0)) && side > 0.5 && (kind == 0 || kind == 1 || kind == 2 || kind == 4 || kind == 5 || kind == 9)) {     // door shut lines and handles on the sedan shell (base coordinates: the doors of the archetype)
 			float seam = 0.0;
 			float handle = 0.0;
 			float sw = clamp(dist * 0.0026, 0.011, 0.05);                  // a line is at least about two pixels wide at any distance
@@ -257,6 +280,15 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			seam *= step(0.30, pb.y) * step(pb.y, 0.95);
 			base *= 1.0 - 0.62 * seam;
 			base = mix(base, vec3(0.6, 0.61, 0.64), handle * 0.8);
+		}
+		if (lacquer && side > 0.5) {
+			// wheel arches: a black lip round the wheel, so the tyre sits in the body and not beside it; a black sill below
+			vec2 wf = vec2(z - v_wheels.x, y - v_wheels.z);
+			vec2 wr = vec2(z - v_wheels.y, y - v_wheels.z);
+			float ra = min(length(wf), length(wr)) / v_wheels.z;
+			float aa = clamp(dist * 0.006, 0.02, 0.12);
+			base = mix(base, vec3(0.012), 1.0 - smoothstep(1.24 - aa, 1.24 + aa, ra));
+			base = mix(base, vec3(0.014), 1.0 - smoothstep(0.30 - aa * 0.5, 0.30 + aa * 0.5, y));
 		}
 		base = mix(base, vec3(0.025, 0.027, 0.03), bed);
 		rough = mix(0.30, 0.12, wet);
@@ -274,6 +306,13 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 		float dash = 1.0 - smoothstep(0.0, 0.16, p.y - (kind == 8 ? 1.10 : (kind == 6 || kind == 0 || kind == 4 || kind == 9 ? 0.98 : 1.02)));
 		em += street_env(rw, 0.02) * (fg * 0.5) * (1.0 + 0.5 * wet);
 		em += vec3(0.05, 0.075, 0.11) * (0.5 + 0.5 * smoothstep(0.9, 1.5, p.y)) * (1.0 - 0.7 * dash);
+		if (lacquer) {                                                     // deep glass: a dark cabin, the sky only where the pane tips to it, a hard skyline in it
+			float sky_g = smoothstep(-0.02, 0.05, rw.y);
+			em = street_env(rw, 0.02) * (0.10 + 0.9 * fg) * mix(0.35, 1.0, sky_g) * mix(0.8, 1.0, night) * (1.0 + 0.5 * wet);
+			float towers = step(0.10 + 0.30 * car_hash(floor(atan(rw.x, rw.z) * 7.0) + 5.0), rw.y);
+			em *= mix(1.0, mix(0.35, 1.0, towers), sky_g);
+			em += vec3(0.012, 0.018, 0.024) * (1.0 - 0.7 * dash);
+		}
 		em += vec3(0.5, 0.42, 0.3) * night * (bus ? 0.14 : 0.04) * (1.0 - fg);                    // a lit cabin at night
 		if (hi && abs(n.x) > 0.55 && kind != 8 && kind != 7 && kind != 11) {                      // behind the side glass: the headrests of the front and the rear seats, a pale shape on the dark
 			float by = (kind == 3 || kind == 10) ? 1.06 : 0.98;
@@ -290,7 +329,7 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 		rough = 0.85;
 	}
 	if (is_chrome > 0.5) {
-		if (hi && length(wl) > 0.05) {                                      // the wheel face: five spokes over a dark barrel, a rim lip, a hub cap
+		if ((hi || (lacquer && dist < 45.0)) && length(wl) > 0.05) {                                      // the wheel face: five spokes over a dark barrel, a rim lip, a hub cap
 			float r = length(wl);
 			float a = atan(wl.y, wl.x);
 			float rim_r = 0.64;
@@ -328,8 +367,19 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 		rough = 0.4;
 	}
 	// ---- lamps ------------------------------------------------------------------------------------------------------------------------------------------
-	em += vec3(1.0, 0.92, 0.78) * is_head * (1.5 + 2.4 * lamp_on);
-	albedo = mix(albedo, vec3(0.3, 0.3, 0.32), is_head);
+	if (lacquer && is_head > 0.5) {                                        // a clear lens over a dark bowl: a bright projector and a light bar, not one white patch
+		float hx = abs(abs(p.x) - 0.60);
+		float core = 1.0 - smoothstep(0.05, 0.10, hx);
+		float bar = smoothstep(0.55, 0.9, abs(fract(p.y * 9.0) - 0.5) * 2.0);
+		float far_k = smoothstep(14.0, 26.0, dist);                        // sub pixel far away: the mean light
+		float lit = mix(max(core, bar * 0.45) + 0.10, 0.62, far_k);
+		em += vec3(1.0, 0.95, 0.86) * lit * (0.55 + 3.6 * lamp_on * mix(0.35, 1.0, night));
+		albedo = vec3(0.10, 0.11, 0.12);
+		rough = 0.08;
+	} else {
+		em += vec3(1.0, 0.92, 0.78) * is_head * (1.5 + 2.4 * lamp_on);
+		albedo = mix(albedo, vec3(0.3, 0.3, 0.32), is_head);
+	}
 	em += vec3(0.95, 0.4, 0.05) * is_ind * (0.15 + 0.5 * step(0.5, fract(time * 1.4)) * step(0.5, lamps));
 	albedo = mix(albedo, vec3(0.3, 0.12, 0.02), is_ind);
 	em += vec3(0.9, 0.92, 1.0) * is_white * (kind == 4 ? (0.35 + 1.4 * night) : (0.1 + 0.2 * night));
@@ -340,7 +390,13 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 	em += vec3(1.0, 0.1, 0.08) * is_sr * mix(0.25, 3.2, flash) * sirens;
 	albedo = mix(albedo, vec3(0.05, 0.1, 0.4), is_sb);
 	albedo = mix(albedo, vec3(0.4, 0.05, 0.05), is_sr);
-	em += vec3(1.0, 0.05, 0.03) * is_tail * (0.9 + 1.2 * lamp_on + 2.6 * brake);
+	if (lacquer && is_tail > 0.5) {                                        // a deep red lens with a light guide: lit bars over a dark body, all of it when braking
+		float bars = smoothstep(0.35, 0.65, abs(fract(p.y * 14.0) - 0.5) * 2.0);
+		bars = mix(bars, 0.5, smoothstep(12.0, 24.0, dist));
+		em += vec3(1.0, 0.03, 0.02) * ((0.12 + 1.5 * lamp_on * mix(0.3, 1.0, night)) * (0.25 + 1.2 * bars) + 2.8 * brake);
+	} else {
+		em += vec3(1.0, 0.05, 0.03) * is_tail * (0.9 + 1.2 * lamp_on + 2.6 * brake);
+	}
 	albedo = mix(albedo, vec3(0.3, 0.02, 0.02), is_tail);
 	// ---- paint lighting: form from the sky and the ground, the street lamp pools, occlusion, a clear coat reflection ----------------------------------------------------------
 	float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
@@ -349,7 +405,22 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 	vec3 refl = env * (fres * 1.5 * shine + 0.12 * metal) * coat_tint * mix(1.0, 0.55, clamp(dot(base, vec3(0.33)) * 1.2, 0.0, 1.0));
 	vec3 amb = vec3(0.026, 0.030, 0.038) * (0.4 + 0.9 * hemi);
 	float aom = mix(1.0, ao, 0.9);
-	if (is_paint > 0.5) {
+	if (is_paint > 0.5 && lacquer) {
+		// lacquer over flake, like the real car (car_paint.gdshader): the light shapes the body, the coat carries the street with a hard horizon
+		float dayk = 1.0 - 0.75 * night;
+		vec3 cenv = street_env(rw, mix(0.12, 0.03, wet));
+		cenv *= mix(1.0, 0.42, dayk * smoothstep(0.03, -0.05, rw.y));
+		cenv += vec3(1.0, 0.96, 0.9) * dayk * smoothstep(0.05, 0.0, abs(rw.y - 0.02)) * 0.8;
+		float towers = step(0.08 + 0.34 * car_hash(floor(atan(rw.x, rw.z) * 6.0) + 9.0), rw.y);
+		cenv *= mix(1.0, mix(0.45, 1.0, towers), dayk * smoothstep(0.02, 0.06, rw.y));               // the skyline stands in the coat
+		float lum = dot(base, vec3(0.33));
+		vec3 deep = pow(base, vec3(1.35)) * mix(1.12, 1.0, night);                                  // richer colour, same paint
+		albedo = deep * aom * mix(0.62, 1.0, smoothstep(0.22, 0.95, p.y));
+		metal = 0.22;
+		rough = mix(0.26, 0.10, wet);
+		em += deep * aom * (pool * 0.80 + amb * mix(0.9, 2.2, night) + 0.07 * night);
+		em += cenv * (fres * 1.7 * shine + 0.075) * mix(vec3(1.0), base * 1.8, 0.35) * mix(1.0, 0.62, clamp(lum * 1.3, 0.0, 1.0)) * aom * (1.0 - bed);
+	} else if (is_paint > 0.5) {
 		albedo = pow(base, vec3(1.12)) * aom;
 		em += base * aom * (pool * 0.85 + amb * 2.4 + (0.02 + 0.07 * night));
 		em += refl * aom;

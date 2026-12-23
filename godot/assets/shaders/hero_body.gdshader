@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://assets/shaders/dmg_status.gdshaderinc"
+#include "res://assets/shaders/car_env.gdshaderinc"
 // The superhero (HeroCharacter, scripts/characters/hero_character.gd): ONE surface for the whole hero, one draw call.
 // The vertex colour picks the material of a triangle: COLOR.r = mode (0 skin / suit, 0.25 eye, 0.5 hair 1, 0.75 hair 2, 1 gear), COLOR.g = suit weight (smooth: the suit covers
 // everything except head, neck and hands). Skin, eyes and hair keep their own PBR maps (albedo, Godot / Y+ normal, roughness); the suit is the quantum-realism layer:
@@ -55,6 +56,7 @@ uniform vec3 skin_mult : source_color = vec3(1.0);
 uniform float scalp : hint_range(0.0, 1.0) = 0.0;     // 1 with a hair style: the crown above the hair line takes the hair colour (the hair cards cover only the lower part)
 uniform float scalp_y = 1.7;
 uniform float scalp_z = 0.0;
+uniform float w147 = 1.0;                             // w147-models-anim: 1 = the armour carries the street (sky, a hard horizon, the skyline, the night's neon) like the car lacquer, the boots are leather with an edge light; 0 = the wave 146 look (W147_OLD=1)
 uniform float brightness : hint_range(0.2, 2.0) = 1.0;
 // Enemy readability at 20-40 m (real-fight wave): Drone.update_lod sets this per instance from the camera distance (0 up to 10 m, 1 from 30 m). A body-wide glow in the trim colour, strongest on
 // the edges, so a thin dark figure keeps its colour and outline against a dark street. Instance uniform: the mid-LOD mesh and its material are shared by every trooper of a look.
@@ -318,7 +320,25 @@ void fragment() {
 				// wave 115 look critic: the boots, belt, carbon pack and cloth are the darkest gear of the suit and vanished into the night street as two flat black sausages in every frame of a flight, zip
 				// or swing seen from behind. A thin rim in the circuit colour on the grazing edge outlines them (dark metal 8, fabric and boots 9, cloth 13); plates and glow already read.
 				float dark_gear = step(7.5, kind) * (1.0 - step(9.5, kind)) + step(12.5, kind);
-				emis += glow_rgb * pow(1.0 - ndv2, 2.2) * 0.55 * dark_gear * glow;
+				if (w147 > 0.5) {
+					// the same outline as a thin edge light (the 2.2 falloff painted the whole boot flat cyan by day), full strength at night
+					emis += glow_rgb * pow(1.0 - ndv2, mix(4.0, 2.4, night)) * mix(0.40, 0.55, night) * dark_gear * glow;
+					if (kind < 8.5) {
+						vec3 rw = (INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), normalize(NORMAL)), 0.0)).xyz;
+						vec3 env = street_env(rw, rough * 0.5);
+						float dayk = 1.0 - 0.75 * night;
+						env *= mix(1.0, 0.40, dayk * smoothstep(0.03, -0.05, rw.y));                                            // a hard horizon: the road half is dark
+						float towers = step(0.08 + 0.34 * car_hash(floor(atan(rw.x, rw.z) * 6.0) + 9.0), rw.y);
+						env *= mix(1.0, mix(0.45, 1.0, towers), dayk * smoothstep(0.02, 0.06, rw.y));                            // the skyline stands in the plate
+						float fr = pow(1.0 - ndv2, 4.0);
+						float gl = 1.0 - smoothstep(0.25, 0.75, rough);
+						emis += env * mix(vec3(0.05), alb * 1.5 + 0.03, 0.55) * (0.35 + 0.9 * gl) * o.r;
+						emis += env * fr * 0.22 * (0.4 + gl) * o.r;
+						alb *= mix(0.80, 1.0, smoothstep(0.05, 0.75, v_pos.y));                                                  // the street's shade climbs the shins
+					}
+				} else {
+					emis += glow_rgb * pow(1.0 - ndv2, 2.2) * 0.55 * dark_gear * glow;
+				}
 				nd = 1.0;
 			}
 		} else if (kind < 0.5) {

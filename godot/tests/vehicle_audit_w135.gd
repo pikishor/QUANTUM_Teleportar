@@ -107,6 +107,7 @@ func _make_near() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(sh) as Shader
 	mat.set_shader_parameter(&"light_map", ImageTexture.create_from_image(blank))
+	mat.set_shader_parameter(&"w147", 0.0 if OS.get_environment("W147_OLD") == "1" else 1.0)
 	_near = MultiMeshInstance3D.new()
 	_near.multimesh = mm
 	_near.material_override = mat
@@ -115,6 +116,10 @@ func _make_near() -> void:
 
 
 func _process(_dt: float) -> void:
+	if is_instance_valid(_near) and is_instance_valid(_car):                # w147: the real car shows itself again after activate(): only the near car is judged here
+		_car.visible = false
+		if _car.visual != null and is_instance_valid(_car.visual.model):
+			_car.visual.model.visible = false
 	if _wait > 0:
 		_wait -= 1
 		return
@@ -138,6 +143,8 @@ func _process(_dt: float) -> void:
 		c.y = aabb.get_center().y
 	var r := ln * 0.5 + dist
 	var dir := Vector3(-0.62, 0.0, -0.78).normalized()
+	if String(_args.get("view", "front3q")) == "rear3q":
+		dir = Vector3(-0.62, 0.0, 0.78).normalized()
 	if String(_args.get("view", "front3q")) == "side":
 		dir = Vector3(-1.0, 0.0, 0.0)
 	var pos := c + dir * r

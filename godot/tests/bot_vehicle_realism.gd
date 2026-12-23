@@ -72,6 +72,8 @@ func _setup() -> void:
 		amb.crowd.count = 0
 		amb.crowd.mm.visible_instance_count = 0
 		amb.crowd.mm_near.visible_instance_count = 0
+		if amb.crowd.get(&"mm_hi") != null:                         # w147: the detailed people too
+			amb.crowd.mm_hi.visible_instance_count = 0
 		Game.civilian_casualties = false
 	if _set == "chase":
 		_events += [[0.3, "enter"], [0.5, "go"], [1.4, "c1", true], [2.6, "c2", true], [4.0, "c3", true], [5.4, "c4", true], [6.0, "right"], [6.9, "c5", true], [7.5, "straight"],

@@ -121,12 +121,13 @@ func _test_crowd(host: Node, amb: Node3D, player: Node3D) -> void:
 		if Vector2(q.x - player.global_position.x, q.z - player.global_position.z).length() < Crowd.NEAR_RADIUS:
 			near_expected += 1
 	near_expected = mini(near_expected, Crowd.NEAR_CAP)
+	var hi: int = int(c.get(&"_nh")) if c.get(&"_nh") != null else 0             # w147: the nearest few of them are drawn with the detailed mesh
 	var far_drawn := 0
 	for i in c.count:
 		far_drawn += 1 if c._buf[i * Crowd.STRIDE + 5] > 0.0 else 0
-	TestLib.check(c.mm_near.visible_instance_count == c._nn and c._nn <= Crowd.NEAR_CAP and absi(c._nn - near_expected) <= 2,
+	TestLib.check(c.mm_near.visible_instance_count == c._nn and c._nn <= Crowd.NEAR_CAP and absi(c._nn + hi - near_expected) <= 2,
 			"the near crowd (%d people, %d expected within %.0f m, cap %d) uses the full mesh" % [c._nn, near_expected, Crowd.NEAR_RADIUS, Crowd.NEAR_CAP])
-	TestLib.check(c._nn + far_drawn == alive, "every pedestrian is drawn exactly once (%d near + %d far of %d)" % [c._nn, far_drawn, alive])
+	TestLib.check(c._nn + hi + far_drawn == alive, "every pedestrian is drawn exactly once (%d detailed + %d near + %d far of %d)" % [hi, c._nn, far_drawn, alive])
 	TestLib.check(c.mm_near.mesh != c.mm.mesh and c.mm.mesh.get_surface_count() == 1 and c.mm_near.mesh.get_surface_count() == 1, "near and far crowd are two one-surface meshes (2 draws)")
 	var ok_pos := true
 	var ok_walk := true

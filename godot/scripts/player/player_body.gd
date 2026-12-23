@@ -155,6 +155,7 @@ var _back := 0.0                              ## 0..1 how far the camera sits be
 var _burst: CPUParticles3D                    ## quantum motes on a hit and on death (HeroPresentation)
 var _quality := 2
 var polish: HeroAnimPolish                ## the animation polish layer (hero_anim_tuning.gd holds its numbers)
+var foot_lock: HeroFootLock               ## w147-models-anim: the planted feet stand still in the world (hero_foot_lock.gd), the last stage of the leg pose
 var clips: HeroClips                      ## the captured locomotion (Quaternius Universal Animation Library, retargeted): legs, pelvis and lower spine of the superhero (hero_clips.gd)
 var anim_tree: HeroAnimTree               ## w144: the AnimationTree of the hero's body language (run, aim, recoil, hit react, vault clips blended over the rig inputs; hero_anim_tree.gd)
 var _trav_seen := 0                       ## Traversal.count already answered with a vault clip
@@ -415,6 +416,13 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 			global_position.y += sin(_clock * 2.3) * 0.025
 		if p.snake != null:                                  # the snake pose turns the whole body about its centre (swing, zip, climb, flight, the landing roll)
 			p.snake.pose.apply_body(self, view_pos, yaw)
+	if foot_lock != null and adt > 0.0:                      # w147: the feet that carry him do not skate (flat walking poses only: the climbing, swimming, seated and hanging poses keep their legs)
+		var hold := e <= 0.0 and p.air_time <= 0.14 and p.velocity.y < 2.0 and not p.swim.active and rig.seat < 0.01 and rig.knee_buckle < 0.01
+		if hold and polish != null and polish.state in [&"takedown", &"slam", &"glide", &"wall", &"vault", &"mantle"]:
+			hold = false
+		if hold and p.snake != null and (rig.air > 0.35 or absf(rotation.x) > 0.1 or absf(rotation.z) > 0.1):
+			hold = false
+		foot_lock.update(adt, hold, loco.speed, view_pos.y + (polish.foot_off_l if polish != null else 0.0), view_pos.y + (polish.foot_off_r if polish != null else 0.0))
 
 	# --- rim and glow: subtle at rest, brighter on a hit, while aiming and while a quantum power is active (no allocation: a few property writes on shared materials)
 	var q = p.quantum
@@ -957,6 +965,7 @@ func _adopt_model(model: Node3D) -> void:
 		loco = Locomotion.new(rig)
 		polish = HeroAnimPolish.new(rig) if hero_mat != null else null
 		clips = HeroClips.new(rig) if (hero_mat != null and HeroClips.available()) else null
+		foot_lock = HeroFootLock.new(rig) if hero_mat != null else null
 		if hero_mat != null:
 			loco.turn_scale = SUPERHERO_TURN
 			loco.apply_tuning()

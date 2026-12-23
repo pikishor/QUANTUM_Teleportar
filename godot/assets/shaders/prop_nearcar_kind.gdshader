@@ -31,6 +31,7 @@ void vertex() {
 	v_ao = UV2.x;
 	v_wl = wl;
 	v_paint = near_paint(kind, pi);
+	v_wheels = near_wheel_set(kind, fam_b);
 	v_kind = float(kind);
 	v_brake = INSTANCE_CUSTOM.z;
 	float hq = floor(INSTANCE_CUSTOM.w * 0.5 + 0.001);
