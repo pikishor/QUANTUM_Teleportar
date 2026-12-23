@@ -232,17 +232,43 @@ static func exit_point(room: Node3D) -> Vector3:
 
 # --- doors ------------------------------------------------------------------------------------------------------------
 
+static var door_cache := OS.get_environment("W147P_OLD") != "1"
+static var door_list_builds := 0             ## w147: copies of the whole door list made (tests/test_w147_hotspots.gd)
+var _doors_src: Variant = null
+var _doors_n := -1
+var _doors_sd: Variant = null
+var _doors_sd_n := -1
+var _doors_all: Array[Dictionary] = []
+var _no_doors: Array[Dictionary] = []
+var _sync_all: Variant = null
+var _sync_n := -1
+var _sync_world := false
+
+
 func doors() -> Array[Dictionary]:
 	if not test_doors.is_empty():
 		return test_doors
 	var w: Object = Game.world if is_instance_valid(Game.world) else null
 	var d: Variant = w.get("doors") if w != null else null
+	# w147 (throttled-CPU hot spot: 1.1 ms of a 14.7 ms fight frame): the street scan (every SCAN_EVERY s) built this list twice, a copy of every door of the city and
+	# the towns. The copy is kept while it is a copy of the same arrays at the same lengths (a door that MOVES is the same dictionary: the copy holds it by reference).
+	# Callers read the list and never change it. W147P_OLD=1: a fresh copy on every call.
+	var towns_on: bool = w != null and d is Array and w.get("towns") != null
+	var sd: Array[Dictionary] = SettlementData.doors() if towns_on else _no_doors
+	if door_cache and d is Array and is_same(d, _doors_src) and (d as Array).size() == _doors_n and is_same(sd, _doors_sd) and sd.size() == _doors_sd_n:
+		return _doors_all
+	door_list_builds += 1
 	var out: Array[Dictionary] = []
 	if d is Array:
 		for e in d as Array:
 			out.append(e)
-		if w.get("towns") != null:                                                  # the doors of the outskirts towns (wave 112, ids from SettlementData.DOOR_BASE)
-			out.append_array(SettlementData.doors())
+		if towns_on:                                                                # the doors of the outskirts towns (wave 112, ids from SettlementData.DOOR_BASE)
+			out.append_array(sd)
+		_doors_src = d
+		_doors_n = (d as Array).size()
+		_doors_sd = sd
+		_doors_sd_n = sd.size()
+		_doors_all = out
 	return out
 
 
@@ -278,8 +304,14 @@ func nearest_door(pos: Vector3, max_dist := REACH_DOOR) -> Dictionary:
 
 
 func _sync_doors() -> void:
+	var all := doors()
+	if door_cache and is_same(all, _sync_all) and all.size() == _sync_n and is_instance_valid(Game.world) == _sync_world and _doors_key != -1 and markers.mmi != null:
+		return                                                                      # w147: the same list as at the last look, and the markers stand: nothing to compare
+	_sync_all = all
+	_sync_n = all.size()
+	_sync_world = is_instance_valid(Game.world)
 	var list: Array[Dictionary] = []
-	for e in doors():
+	for e in all:
 		if int(e["id"]) < SettlementData.DOOR_BASE:                                  # (the towns' doors glow through SettlementWorld.DoorGlow)
 			list.append(e)
 	var key := hash([list.size(), is_instance_valid(Game.world)])

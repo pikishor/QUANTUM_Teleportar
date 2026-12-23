@@ -41,6 +41,9 @@ const T_SHORE := 6                                   ## pebbles and driftwood on
 const LAYERS := 7
 const TREE_LINE := 215.0
 const SPACING := [6.0, 4.6, 0.95, 11.0, 6.0, 2.4, 1.7]      ## jitter grid spacing per layer (metres; wave 112: grass 1.15 -> 0.95 and the shore 2.6 -> 1.7: denser, smaller tufts and stones)
+## w147: the most `density` (or the layer's own rule) can ever give, per layer (trees .. shore): a spot whose roll is not under it stays empty whatever the ground is.
+const ROLL_CAP := [0.9, 0.5301, 0.5501, 0.5721, 1.0, 0.62, 0.4401]
+static var gate_on := OS.get_environment("W147G_OLD") != "1"      ## W147G_OLD=1: the ground is sampled first for every spot (same plants, slower)
 const LINE_OFFSET := 16.2                            ## distance of an avenue from the road centre line: just outside the 15 m bench
 const LINE_RANGE := 900.0                            ## avenues only within this distance of the city plateau
 
@@ -268,6 +271,35 @@ static func _cell_key(ci: int, cj: int) -> int:
 	return ((ci + 4096) << 20) | (cj + 4096)
 
 
+## w147: the slope only decides whether a tuft of grass stands at all (not above 0.9), and it cost four more ground samples for each of some 300 tufts of a cell. The cell's
+## ground is looked at once on a FLAT_STEP lattice (one node further out on every side): in a patch where no two neighbouring nodes round it differ by FLAT_DROP the
+## slope is far under 0.9 (a slope of 0.9 is a 3.6 m drop over the 4 m slope_at looks across, at most two lattice steps) and is not asked for.
+const FLAT_STEP := 4.0
+const FLAT_N := 9                                    ## patches a side: a jittered spot may lie just past the cell's edge
+const FLAT_DROP := 1.2
+
+
+static func _gentle_patches(x0: float, z0: float) -> PackedByteArray:
+	var m := FLAT_N + 3                              # nodes a side: -1 .. FLAT_N + 1
+	var hs := PackedFloat32Array()
+	hs.resize(m * m)
+	for j in m:
+		for i in m:
+			hs[j * m + i] = TerrainHeight.height_at(x0 + float(i - 1) * FLAT_STEP, z0 + float(j - 1) * FLAT_STEP)
+	var out := PackedByteArray()
+	out.resize(FLAT_N * FLAT_N)
+	for pj in FLAT_N:
+		for pi in FLAT_N:
+			var ok := 1
+			for j in range(pj, pj + 4):
+				for i in range(pi, pi + 4):
+					var a := hs[j * m + i]
+					if (i < pi + 3 and absf(hs[j * m + i + 1] - a) > FLAT_DROP) or (j < pj + 3 and absf(hs[(j + 1) * m + i] - a) > FLAT_DROP):
+						ok = 0
+			out[pj * FLAT_N + pi] = ok
+	return out
+
+
 ## The plants of one cell of one layer.
 static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 	warm()
@@ -283,12 +315,25 @@ static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 	var sp: float = SPACING[layer]
 	var n := int(ceil(CELL / sp))
 	var base := _hash(ci, cj, layer + 17)
+	var gentle := PackedByteArray()
 	for gj in n:
 		for gi in n:
 			var hh := _hash(base, gi, gj)
 			var x := x0 + (float(gi) + 0.15 + 0.7 * _rs(hh, 1)) * sp
 			var z := z0 + (float(gj) + 0.15 + 0.7 * _rs(hh, 2)) * sp
 			var roll := _rs(hh, 3)
+			# w147: a cell cost about 10 ms, nearly all of it height_at for spots that then stayed empty (a car at 60 km/h meets as many new cells as one thread could
+			# make: the refills fell behind and the plants popped). The spot's own roll is looked at first: against the layer's cap, then (grass, shrubs, rocks) against the
+			# density the place would have at the height that suits the layer best. Only a spot that can still grow something asks for its ground. The plants are the same
+			# floats (tests/test_w147_veg_gate.gd compares whole cells with the old order).
+			if gate_on:
+				if roll >= float(ROLL_CAP[layer]):
+					continue
+				if layer == T_GRASS or layer == T_SHRUBS or layer == T_ROCKS:
+					if roll >= density(layer, x, z, 1000.0 if layer == T_ROCKS else 0.0, TerrainHeight.mountain_weight(x, z), TerrainBase.forest_weight(x, z), TerrainBase.desert_weight(x, z)):
+						continue
+				elif layer == T_REEDS and WaterLayout.inland_distance(x, z, 16.0) > 6.0:
+					continue
 			if TerrainHeight.city_distance(x, z) < 8.0:
 				continue
 			var h := TerrainHeight.height_at(x, z)
@@ -322,7 +367,14 @@ static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 				continue
 			if TerrainHeight.water_level_for(x, z, h) != TerrainHeight.NO_WATER:
 				continue
-			var sl := TerrainHeight.slope_at(x, z)
+			var sl := 0.0
+			if layer == T_GRASS and gate_on:
+				if gentle.is_empty():
+					gentle = _gentle_patches(x0, z0)
+				if gentle[clampi(int((z - z0) / FLAT_STEP), 0, FLAT_N - 1) * FLAT_N + clampi(int((x - x0) / FLAT_STEP), 0, FLAT_N - 1)] == 0:
+					sl = TerrainHeight.slope_at(x, z)                          # near steep ground: the spot's own slope, as before
+			else:
+				sl = TerrainHeight.slope_at(x, z)
 			var rnd := _rs(hh, 4)
 			var yaw := _rs(hh, 5) * TAU
 			var species := 0

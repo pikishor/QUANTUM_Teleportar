@@ -11,6 +11,10 @@ extends Node3D
 
 const SHOW_RANGE := 1500.0
 const FAR_RANGE := 2600.0
+const FULL_STEP_R := 700.0                  ## w147: within this many metres of the hero a ship is stepped every physics tick
+const FAR_STEP_EVERY := 6                   ## w147: beyond it, every sixth tick (0.1 s)
+static var far_step := OS.get_environment("W147P_OLD") != "1"     ## W147P_OLD=1: every ship in range steps every tick (the old cost)
+static var ship_steps := 0                  ## w147: ship steps done (tests/test_w147_hotspots.gd)
 const GUN_RELOAD := 1.1
 const SHELL_SPEED := 170.0
 const BLAST_R := 9.0
@@ -19,6 +23,7 @@ const BERTH_Z := 1642.5                           ## the quay face of the headla
 static var instance: ShipWorld = null
 
 var ships: Array[Ship] = []
+var _tick := 0
 var clock := 0.0
 var helm_ship: Ship = null
 var gun_ship: Ship = null
@@ -162,20 +167,34 @@ func _physics_process(delta: float) -> void:
 	_hero = _hero_pos()
 	_gun_cd = maxf(0.0, _gun_cd - delta)
 	_horn_cd = maxf(0.0, _horn_cd - delta)
+	_tick += 1
+	var si := 0
 	for s in ships:
-		var near := _hero.is_finite() and Vector2(s.sim_pos.x - _hero.x, s.sim_pos.z - _hero.z).length() < (FAR_RANGE if s.mode == &"lane" else SHOW_RANGE + 300.0)
+		si += 1
+		var hd := Vector2(s.sim_pos.x - _hero.x, s.sim_pos.z - _hero.z).length() if _hero.is_finite() else INF
+		var near := hd < (FAR_RANGE if s.mode == &"lane" else SHOW_RANGE + 300.0)
 		if near and not s.built:
 			s.build()
+		var woke := near and not s.visible                 # w147: it comes into sight now: its place is as old as its last step, so it steps at once, never waits for its turn
 		s.visible = near
 		if not near:
 			continue
+		# w147 (throttled-CPU hot spot: 1.1 ms of a 14.7 ms fight frame in the city went to ships 1 to 2.6 km away): a ship beyond FULL_STEP_R is stepped every
+		# FAR_STEP_EVERY-th tick with the time that passed (its lane place comes from the clock, so it is exact when it is stepped; between steps a 5 m/s ship is at
+		# most 0.5 m behind, under 0.05 degrees at that distance). The ships take turns (si). Near ships, the helm ship and the gun ship step every tick as before.
+		var dt := delta
+		if far_step and not woke and hd > FULL_STEP_R and s != helm_ship and s != gun_ship:
+			if (_tick + si) % FAR_STEP_EVERY != 0:
+				continue
+			dt = delta * float(FAR_STEP_EVERY)
+		ship_steps += 1
 		match s.mode:
 			&"lane":
-				s.step_lane(clock, delta)
+				s.step_lane(clock, dt)
 			&"helm":
 				pass
 			_:
-				s.place(delta)
+				s.place(dt)
 		s.engine_audio(_hero)
 	_step_helm(delta)
 	_step_gun(delta)

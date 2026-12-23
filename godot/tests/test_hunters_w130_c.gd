@@ -39,7 +39,7 @@ func run(h: Node) -> void:
 	# --- calm down: the heat runs out
 	await L.wait(4.0)
 	var hunting0 := _hunting()
-	Game.heat = 0.0
+	L.heat_gone()                                           # w147: the heat is gone and stays gone (a citizen's call during the calm set it above 0 again: the CI flake, see the lib)
 	var hp0 := L.p.hp
 	var stopped := await L.until(func() -> bool: return _hunting() == 0, 15.0)
 	TestLib.check(hunting0 > 0 and stopped, "[old fails] with the heat gone every reinforcement stops hunting within 15 s (%d hunting before, %d after)" % [hunting0, _hunting()])
@@ -51,6 +51,7 @@ func run(h: Node) -> void:
 		_why_hunting()
 	var gone := await L.until(func() -> bool: return _reinforce_near(45.0) == 0 and _heli_near(150.0) == null, 40.0)
 	var hv := _heli_near(150.0)
+	TestLib.check(Game.heat <= 0.0, "set-up: the heat stayed at 0 through the calm (%.2f)" % Game.heat)
 	TestLib.check(gone, "[old fails] the hunters walk off and the helicopter leaves (%d hunters within 45 m, helicopter %s)" % [_reinforce_near(45.0), (hv.kind + " " + str(hv.get_meta_list())) if hv != null else "gone"])
 	# --- night: alien and machine hunters
 	if day_night != null:
@@ -62,7 +63,7 @@ func run(h: Node) -> void:
 	at = city.road_point_near(Vector3(-200.0, 0.0, -60.0), 0.0, 30.0)
 	await L.place(Vector3(at.x, 0.0, at.z), 2.0)
 	DayNight.night_now = 1.0
-	Game.heat = 2.8
+	L.heat_on(2.8)
 	var kinds := {}
 	await L.until(func() -> bool:
 		for e in L.em.list:

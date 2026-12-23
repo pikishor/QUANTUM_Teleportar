@@ -64,6 +64,8 @@ func _setup() -> void:
 			amb.crowd.count = 0
 			amb.crowd.mm.visible_instance_count = 0
 			amb.crowd.mm_near.visible_instance_count = 0
+			if amb.crowd.get(&"mm_hi") != null:
+				amb.crowd.mm_hi.visible_instance_count = 0
 	_p.teleport_to(Game.SPAWN)
 	_p.camera_rig.reset_view(-PI * 0.5, -0.1)
 	_p.yaw = -PI * 0.5

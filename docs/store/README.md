@@ -54,3 +54,18 @@ Art is rebuilt with `python3 -I godot/tools/release/make_store_art.py`.
 | A true 60-minute first hour of a fresh profile by finger | `docs/sprint/progress/w146-audio-store/hour/hour_timeline.txt`, `hour_summary.txt` | `godot/tools/w146_first_hour.sh <out_dir>` (about 25 minutes headless) |
 
 The gate and the hour run on a software renderer / headless in the sandbox. They do not replace a closed test on real low-end phones (still open above).
+
+## Wave 147: tablet and Apple sets, a trailer, the hour with frames, a throttled CPU
+| What | Where | How to repeat |
+|---|---|---|
+| Google Play 10 inch tablet set (2560x1440, JPEG) | `screenshots/play_tablet/` | `godot/tools/release/store_sets_w147.sh play_tablet` |
+| App Store iPhone 6.9 inch set (2868x1320, JPEG) | `screenshots/apple_6_9/` | `godot/tools/release/store_sets_w147.sh apple_6_9` |
+| App Store iPad 13 inch set (2752x2064, JPEG) | `screenshots/apple_ipad_13/` | `godot/tools/release/store_sets_w147.sh apple_ipad_13` |
+| Store trailer (1280x720, 30 fps, H.264, no audio), poster and note | `trailer/trailer_1280x720.mp4`, `trailer_poster.jpg`, `trailer.txt` | `godot/tools/release/trailer_w147.sh` (`TRAILER_RES=1920x886` for an App Store preview) |
+| The 60-minute first hour with frames (a CI job of its own, `first-hour`) | `docs/sprint/progress/w147-proof-store/hour/` | `godot/tools/w147_hour_frames.sh <out_dir>` |
+| Frame time under a throttled CPU (one core, cgroup quota x2 and x4) | `docs/sprint/progress/w147-proof-store/throttle/throttled_cpu.txt` | `godot/tools/w147_throttled_cpu.sh <out_dir>` (root) |
+
+Every frame of the sets is rendered AT the store's size from the current game (HUD off for the city views, the phone HUD for the car and boss views); none is an
+upscale. They come from a software renderer: before upload, run the same scripts on a machine with a real GPU. The trailer has no sound track. The throttled-CPU
+numbers are a simulation on an x86 server core, not a phone; a closed test on real low-end phones is still open (see "Open" above).
+`godot/tests/test_w147_store.gd` checks that all of this is committed (sizes, real pictures, the H.264 stream, the hour's PASS line, the CI job).

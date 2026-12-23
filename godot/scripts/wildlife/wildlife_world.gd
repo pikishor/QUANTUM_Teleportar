@@ -172,6 +172,7 @@ func _process(delta: float) -> void:
 		c.apply_pose()
 		_voice(c, dt, d2)
 	_enforce_caps()
+	_trim_idle_pool(dt)
 
 
 var _cam_now: Camera3D
@@ -435,6 +436,46 @@ func _release(c: Critter) -> void:
 	if not _free.has(c.id):
 		_free[c.id] = []
 	(_free[c.id] as Array).append(c)
+
+
+## w147 (the first hour's memory, docs/sprint/progress/w147-proof-store.md): the pool of released bodies only ever grew. An hour that crossed the wilds once kept 35
+## skinned animals (each a skeleton, an animation player and its meshes: 107 nodes, 2.1 MB) for the rest of the session in the city, where no animal lives. With no
+## live animal for POOL_IDLE_S the pooled bodies are freed, three a frame; the next herd is built as the first one was (WildlifeKit keeps the scenes). W147W_OLD=1:
+## the pool is kept for ever.
+const POOL_IDLE_S := 45.0
+static var pool_trim := OS.get_environment("W147W_OLD") != "1"
+var pool_trimmed := 0                                                   ## pooled bodies freed by the idle trim (tests)
+var _idle_t := 0.0
+
+
+## Released bodies waiting in the pool.
+func pooled_count() -> int:
+	var n := 0
+	for id in _free:
+		n += (_free[id] as Array).size()
+	return n
+
+
+func _trim_idle_pool(dt: float) -> void:
+	if not pool_trim or not critters.is_empty():
+		_idle_t = 0.0
+		return
+	_idle_t += dt
+	if _idle_t < POOL_IDLE_S or _free.is_empty():
+		return
+	var left := 3
+	for id in _free.keys():
+		var pool: Array = _free[id]
+		while left > 0 and not pool.is_empty():
+			var c: Critter = pool.pop_back()
+			if is_instance_valid(c):
+				c.queue_free()
+			pool_trimmed += 1
+			left -= 1
+		if pool.is_empty():
+			_free.erase(id)
+		if left <= 0:
+			return
 
 
 ## Removes every body (tests, teleports, tier changes).

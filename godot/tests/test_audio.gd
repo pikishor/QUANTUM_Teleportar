@@ -95,6 +95,39 @@ func _pcm(s: AudioStreamWAV) -> PackedFloat32Array:
 	return out
 
 
+## w147: the mono samples of any catalogue sound at SR. A WAV is read as before; an OGG (the long one-shots of the audio size pass) is decoded by its own playback
+## (AudioStreamPlayback.mix_audio gives frames at the server's mix rate) and brought to SR by linear steps. Never null in, never an error out: an unknown stream is silence.
+func _pcm_any(stream: AudioStream) -> PackedFloat32Array:
+	if stream is AudioStreamWAV:
+		return _pcm(stream as AudioStreamWAV)
+	var out := PackedFloat32Array()
+	if stream == null:
+		return out
+	var pb := stream.instantiate_playback()
+	if pb == null:
+		return out
+	pb.start(0.0)
+	var rate := AudioServer.get_mix_rate()
+	var want := int(ceil(stream.get_length() * rate))
+	var raw := PackedFloat32Array()
+	while raw.size() < want:
+		var chunk := pb.mix_audio(1.0, mini(4096, want - raw.size()))
+		if chunk.is_empty():
+			break
+		for f in chunk:
+			raw.append((f.x + f.y) * 0.5)
+	pb.stop()
+	if is_equal_approx(rate, float(SR)) or raw.is_empty():
+		return raw
+	out.resize(int(float(raw.size()) * float(SR) / rate))
+	for i in out.size():
+		var x := float(i) * rate / float(SR)
+		var a := mini(int(x), raw.size() - 1)
+		var b := mini(a + 1, raw.size() - 1)
+		out[i] = lerpf(raw[a], raw[b], x - float(a))
+	return out
+
+
 func _peak_db(x: PackedFloat32Array) -> float:
 	var p := 0.0
 	for v in x:
@@ -335,7 +368,7 @@ func _simulate(events: Array, seconds: float) -> PackedFloat32Array:
 			continue
 		last[fam] = t
 		if not _pcm_cache.has(e[0]):
-			_pcm_cache[e[0]] = _pcm(Sfx.variants_of(e[0])[0] as AudioStreamWAV)
+			_pcm_cache[e[0]] = _pcm_any(Sfx.variants_of(e[0])[0])   # w147: a long one-shot is an OGG file; the cast to WAV gave null and _pcm(null) was a SCRIPT ERROR
 		var pcm: PackedFloat32Array = _pcm_cache[e[0]]
 		var start := int(t * SR)
 		live = live.filter(func(v: Dictionary) -> bool: return int(v["end"]) > start)

@@ -89,6 +89,9 @@ func setup(city: Node3D, light_map: Texture2D) -> void:
 	if not mirrors.is_empty() and mirrors[mirrors.size() - 1].multimesh == crowd.mm:
 		_crowd_nodes.append(mirrors[mirrors.size() - 1])
 	_crowd_nodes.append(city.add_multimesh("AmbientCrowdNear", crowd.mm_near, crowd.material, null, false, 0, 2))          # no mirrored copy: the street core is full of near people now (+draws on HIGH)
+	if crowd.mm_hi != null and crowd.hi_on:                                                                               # w147: the nearest few people in the detailed mesh (HI_CAPS), off by default
+		_crowd_nodes.append(city.add_multimesh("AmbientCrowdHi", crowd.mm_hi, crowd.material, null, false, 0, 2))
+		_crowd_nodes[-1].lod_bias = 8.0                        # the engine measures the LOD distance to the far side of the crowd's ring: the nearest people keep the full mesh
 	Game.new_game.connect(reset)
 	Game.respawn.connect(reset)
 	Game.next_sector.connect(reset)

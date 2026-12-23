@@ -1364,6 +1364,8 @@ func _begin_chase() -> bool:
 		_free_a_car(vm)
 		c = vm.call(&"spawn_traffic", &"sedan", axis, road_i, dir, along)
 	if c == null:
+		c = vm.call(&"spawn_traffic", &"sedan", axis, road_i, dir, along, true)
+	if c == null:
 		return false
 	c.max_hp = float(step["hp"]) * maxf(1.0 - 0.2 * float(mini(fails, 3)), 0.4)       # every failed run makes the target a little easier to wreck
 	c.hp = c.max_hp
@@ -2340,6 +2342,8 @@ func _begin_convoy() -> bool:
 		if c == null:
 			_free_a_car(vm)
 			c = vm.call(&"spawn_traffic", &"sedan", axis, road_i, dir, at)
+		if c == null:
+			c = vm.call(&"spawn_traffic", &"sedan", axis, road_i, dir, at, true)
 		if c == null:
 			break
 		c.max_hp = float(step["hp"])

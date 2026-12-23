@@ -101,6 +101,9 @@ var _set_fan := 0.0                               ## the fan the last refill was
 var _job_t0 := 0
 var lag_s := 0.15                                 ## w134-world: the smoothed time from a refill's start to its buffers on screen (s): the stream-ahead reaches this far
 var lag_max := 0.0
+var lag_max_parts := {}                           ## w147 (tests, diagnosis): the slowest refill: wall s, game s (physics ticks), its thread work (ms)
+var _job_pf0 := 0
+var _job_cells := 0                               ## worker side: cells the running refill made itself
 var _holding := false
 var dbg_job: Array = []                           ## (tests) [centre, ahead, fan] of the refill running / of the buffers on screen
 var dbg_applied: Array = []
@@ -162,6 +165,119 @@ func _busy_now() -> bool:
 func _wait_idle() -> void:
 	while _thread != null and _busy_now():
 		OS.delay_usec(300)
+	_halt_warm()
+
+
+## w147: THE CELLS ARE MADE AHEAD OF THE REFILLS. A refill's own work is 20 to 50 ms when it finds its cells in the cache, but every cell it meets for the first time is
+## scattered inside it (VegScatter.cell: terrain heights and noise for every plant): the refill that enters new land (a start from rest, a bend, a climb) took 0.7 to 1.3 s
+## on a quiet machine and 1.6 to 2.0 s on a loaded one, all of it its own thread work (lag_max_parts: wall 1.28 s = thread 1.278 s), and the plants it brought were
+## already inside their bands: they popped (tests/test_popin_forest_w134.gd and _b, flaky since wave 137: 13 to 40 pops driving, only when that one refill was slow).
+## The worker now goes on after a refill: it scatters the cells a little further along the way and to the sides (WARM_AHEAD, WARM_SIDE), nearest first, one cell at a
+## time, and drops the pass the moment a refill is asked for. The next refill finds its cells made. Nothing is drawn sooner and no buffer changes: the cache is the same
+## cells, made earlier. `W147V_OLD=1`: no warm pass (a refill makes its own cells).
+const WARM_AHEAD := 96.0
+const WARM_SIDE := 40.0
+const WARM_FORGET := 1200.0                        ## past every layer radius, air reach and look-ahead of a refill
+static var warm_on := OS.get_environment("W147V_OLD") != "1"
+var cells_warmed := 0                             ## cells made by warm passes
+var cells_in_jobs := 0                            ## cells a refill had to make itself (the slow kind)
+var job_cells_last := 0                           ## ... in the last refill
+var _warm_job: Array = []                         ## worker side: [centre, ahead, radii of the layers] of the last refill
+var _warm_ok := false                             ## (under _mutex) the worker may warm: false while the main thread works on the cells itself
+var _warming := false                             ## (under _mutex) a warm pass is running
+var _warm_face := Vector2.ZERO                    ## (under _mutex) the way the car / hero faces: at rest the warm pass reaches that way (where a start goes)
+
+
+## The main thread is about to touch the worker's cells (settle, a refill on this thread): the warm pass stops and stays off until the next threaded refill.
+func _halt_warm() -> void:
+	if _thread == null:
+		return
+	_mutex.lock()
+	_warm_ok = false
+	var w := _warming
+	_mutex.unlock()
+	while w:
+		OS.delay_usec(200)
+		_mutex.lock()
+		w = _warming
+		_mutex.unlock()
+
+
+## (tests) no warm pass is running or due.
+func warm_idle() -> bool:
+	_mutex.lock()
+	var idle := not _warming and not _busy
+	_mutex.unlock()
+	return idle
+
+
+## Scatters the cells the next refills will want (see above). `limit` < 0: until done or until a refill is asked for (the worker); else at most `limit` cells (tests, on
+## the calling thread). Returns the cells made.
+func _warm_pass(limit: int) -> int:
+	if not warm_on or _warm_job.size() != 3:
+		return 0
+	var c: Vector2 = _warm_job[0]
+	var ahead: Vector2 = _warm_job[1]
+	var radii: Array = _warm_job[2]
+	if ahead.length() <= 0.5:
+		# at rest: the start prefetch of the first refill reaches up to 110 m the way the car faces (178 cells were made inside that one refill, 1.4 to 2.0 s)
+		_mutex.lock()
+		ahead = _warm_face * WARM_AHEAD
+		_mutex.unlock()
+	var c2 := c + (ahead.normalized() * (ahead.length() + WARM_AHEAD) if ahead.length() > 0.5 else Vector2.ZERO)
+	var cs := VegScatter.CELL
+	# The warm pass drops only the cells of ANOTHER place (a teleport, a long drive: farther than WARM_FORGET), never the neighbourhood: it evicted by the layer radii at
+	# first, which do not know the air reach or the fan of the refill in flight, and the next refill scattered them again (263 cells inside one refill, 2.9 s: 163 plants
+	# popped). So a session's tour of far places keeps no memory (tests/test_w147_memory_tour.gd) and nothing a refill can want is lost.
+	var drop: Array = []
+	for key in _cells.keys():
+		var mid := Vector2((float(((int(key) >> 20) & 0xfffff) - 4096) + 0.5) * cs, (float((int(key) & 0xfffff) - 4096) + 0.5) * cs)
+		if mid.distance_to(c) > WARM_FORGET:
+			drop.append(key)
+	for key in drop:
+		_cells.erase(key)
+	var todo: Array = []
+	for layer in VegScatter.LAYERS:
+		var radius := float(radii[layer]) + SLACK + WARM_SIDE
+		var lo := Vector2(minf(c.x, c2.x) - radius, minf(c.y, c2.y) - radius)
+		var hi := Vector2(maxf(c.x, c2.x) + radius, maxf(c.y, c2.y) + radius)
+		for cj in range(int(floor(lo.y / cs)), int(floor(hi.y / cs)) + 1):
+			for ci in range(int(floor(lo.x / cs)), int(floor(hi.x / cs)) + 1):
+				var md := _seg_dist(Vector2((float(ci) + 0.5) * cs, (float(cj) + 0.5) * cs), c, c2)
+				if md > radius + cs * 0.75 or _cells.has(_ckey(layer, ci, cj)):
+					continue
+				todo.append([_warm_need(Vector2((float(ci) + 0.5) * cs, (float(cj) + 0.5) * cs), c, c2, float(radii[layer]) + SLACK + cs * 0.75), layer, ci, cj])
+	todo.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))       # the cells a refill reaches first
+	var made := 0
+	for t: Array in todo:
+		if limit >= 0 and made >= limit:
+			break
+		if limit < 0:
+			_mutex.lock()
+			var stop := _quit or not _warm_ok or not _req.is_empty()
+			_mutex.unlock()
+			if stop:
+				break
+		_cells[_ckey(int(t[1]), int(t[2]), int(t[3]))] = VegScatter.cell(int(t[1]), int(t[2]), int(t[3]))
+		made += 1
+	cells_warmed += made
+	return made
+
+
+## How soon a refill wants a cell (metres of travel): the shortest way along c..c2 to a point whose circle of radius `r` holds the cell's middle; a cell outside every
+## circle (the side margin, wanted by a turn) counts its gap twice. The first order was the distance to the line itself: the cells of the middle of the way 100 m on
+## were made before the rim cells of the next 10 m, and the refill of a start from rest still made 142 to 190 cells itself (w147 checker).
+static func _warm_need(mid: Vector2, c: Vector2, c2: Vector2, r: float) -> float:
+	var l := c.distance_to(c2)
+	var best := INF
+	var s := 0.0
+	while true:
+		var q := c.lerp(c2, s / l) if l > 0.01 else c
+		best = minf(best, s + 2.0 * maxf(0.0, mid.distance_to(q) - r))
+		if s >= l or best <= s:
+			return best
+		s = minf(s + 8.0, l)
+	return best
 
 
 func _thread_loop() -> void:
@@ -178,7 +294,14 @@ func _thread_loop() -> void:
 			_job(float(a[0]), float(a[1]), a[2], a[3])
 		_mutex.lock()
 		_busy = false
+		var warm := warm_on and _warm_ok and not _warm_job.is_empty()
+		_warming = warm
 		_mutex.unlock()
+		if warm:
+			_warm_pass(-1)
+			_mutex.lock()
+			_warming = false
+			_mutex.unlock()
 
 
 func set_quality(level: int) -> void:
@@ -268,6 +391,14 @@ func _alt_soon() -> float:
 	return eye_alt + maxf(_vy, 0.0) * (2.0 * lag_s + 0.3)
 
 
+## w147: ENTER moved the hero 3 m into the seat in one frame: read as 180 m/s, the refill of the start then reached 76 m SIDEWAYS and made 175 cells nobody drove to (1.9 s, while the
+## car pulled away down the road and its plants popped). One frame that asks for SEAT_V more than the eye's speed is a place, not a speed; on the ground only, and never two within
+## SEAT_PAUSE, so a truly fast eye is still followed.
+const SEAT_V := 60.0
+const SEAT_PAUSE := 0.25
+var _seat_t := 0.0
+
+
 ## w134-world: the live eye for the shaders (every frame) and its smoothed ground speed (a teleport resets it).
 func _publish_eye(delta: float) -> void:
 	var f := _focus_point()
@@ -281,6 +412,8 @@ func _publish_eye(delta: float) -> void:
 			_acc = Vector2.ZERO
 			_turn = 0.0
 			_turn_peak = 0.0
+		elif warm_on and _on_ground() and _seat_t <= 0.0 and step.length() > (_vel.length() + SEAT_V) * delta:
+			_seat_t = SEAT_PAUSE                                                   # w147: set down a few metres off in one frame (ENTER seats him, EXIT puts him beside the car): not motion
 		else:
 			var v_old := _vel
 			_vel = _vel.lerp(step / delta, clampf(delta * 10.0, 0.0, 1.0))
@@ -289,6 +422,7 @@ func _publish_eye(delta: float) -> void:
 			_turn = lerpf(_turn, w, clampf(delta * 6.0, 0.0, 1.0))
 			_turn_peak = maxf(absf(_turn), _turn_peak - delta * 0.4)
 			_vy = lerpf(_vy, (f.y - _last_eye.y) / delta, clampf(delta * 10.0, 0.0, 1.0))
+	_seat_t = maxf(0.0, _seat_t - delta)
 	var jumped := not _last_eye.is_finite() or Vector2(f.x - _last_eye.x, f.z - _last_eye.z).length() > 40.0
 	_last_eye = f
 	eye = f
@@ -376,6 +510,7 @@ func _start(c: Vector2) -> void:
 	_set_ahead = ah
 	var td := _job_tier()
 	_job_t0 = _now_us()
+	_job_pf0 = Engine.get_physics_frames()
 	dbg_job = [c, ah, td.get("fan", 0.0)]
 	if _threaded and not OLD_W134 and test_hold <= 0.0:
 		if _thread == null:
@@ -385,11 +520,14 @@ func _start(c: Vector2) -> void:
 		_mutex.lock()
 		_req = [c.x, c.y, td, ah]
 		_busy = true
+		_warm_ok = true
+		_warm_face = _facing()
 		_mutex.unlock()
 		_sem.post()
 	elif _threaded and test_hold <= 0.0:
 		_task = WorkerThreadPool.add_task(_job.bind(c.x, c.y, _tier.duplicate(), ah), false, "vegetation")
 	else:
+		_halt_warm()
 		_job(c.x, c.y, td if not OLD_W134 else _tier.duplicate(), ah)
 		_poll()
 
@@ -413,6 +551,9 @@ func _poll() -> void:
 		dbg_applied = dbg_job
 		if _job_t0 > 0:
 			var lag := float(_now_us() - _job_t0) * 1.0e-6
+			if lag > lag_max:                                                    # w147 (diagnosis only): what the slowest refill was made of
+				lag_max_parts = {"wall_s": lag, "game_s": float(Engine.get_physics_frames() - _job_pf0) / float(Engine.physics_ticks_per_second), "thread_ms": job_ms,
+					"ticks": Engine.get_physics_frames() - _job_pf0, "cells_made_in_it": int(res.get("new_cells", 0))}
 			lag_max = maxf(lag_max, lag)
 			lag_s = maxf(lag, lerpf(lag_s, lag, 0.08))                         # follows a slow refill at once, forgets it slowly
 			_job_t0 = 0
@@ -442,6 +583,18 @@ func settle(p: Vector3) -> void:
 	_pending_force = false
 	_job(p.x, p.z, _job_tier())
 	_poll()
+	# w147: the land round the place the hero was set down at is warmed too (the worker is idle here): the first refill of a start from that place, the slowest of
+	# all (146 to 186 cells made inside it, 1.6 to 2.0 s: the driving part of the forest pop-in tests), finds its cells made
+	if warm_on and _threaded and not OLD_W134 and test_hold <= 0.0:
+		if _thread == null:
+			_sem = Semaphore.new()
+			_thread = Thread.new()
+			_thread.start(_thread_loop)
+		_mutex.lock()
+		_warm_ok = true
+		_warm_face = _facing()
+		_mutex.unlock()
+		_sem.post()
 
 
 # --- the worker -------------------------------------------------------------------------------------------------------------------------------
@@ -484,6 +637,7 @@ func _cell_list(layer: int, c: Vector2, radius: float, c2 := Vector2.INF, fan: A
 			else:
 				arr = VegScatter.cell(layer, ci, cj)
 				_cells[key] = arr
+				_job_cells += 1
 			if not arr.is_empty():
 				out.append(arr)
 	return out
@@ -763,6 +917,7 @@ static func _levels(out: Dictionary, names: Array, edges: Array, lens: Array, _d
 
 func _job_w134(cx: float, cz: float, tier: Dictionary, ahead: Vector2) -> void:
 	var us0 := Time.get_ticks_usec()
+	_job_cells = 0
 	var c := Vector2(cx, cz)
 	var cp := c + ahead
 	var out := {}
@@ -919,12 +1074,15 @@ func _job_w134(cx: float, cz: float, tier: Dictionary, ahead: Vector2) -> void:
 			var ci := ((int(key) >> 20) & 0xfffff) - 4096
 			var cj := (int(key) & 0xfffff) - 4096
 			var mid := Vector2((float(ci) + 0.5) * VegScatter.CELL, (float(cj) + 0.5) * VegScatter.CELL)
-			if mid.distance_to(c) > (float(radii[layer2]) + reach) * 1.6:
+			if mid.distance_to(c) > maxf((float(radii[layer2]) + reach) * 1.6, float(radii[layer2]) + reach + WARM_AHEAD + WARM_SIDE + 2.0 * VegScatter.CELL):       # w147: never the cells the warm pass just made
 				drop.append(key)
 		for key in drop:
 			_cells.erase(key)
+	_warm_job = [c, ahead, radii]
+	job_cells_last = _job_cells
+	cells_in_jobs += _job_cells
 	_mutex.lock()
-	_result = {"slots": out, "near": near, "cells": _cells.size(), "giants": giants, "us": Time.get_ticks_usec() - us0}
+	_result = {"slots": out, "near": near, "cells": _cells.size(), "giants": giants, "us": Time.get_ticks_usec() - us0, "new_cells": _job_cells}
 	_mutex.unlock()
 
 

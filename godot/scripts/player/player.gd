@@ -140,6 +140,10 @@ var scrambling := false                       ## w120-reach: on all fours up ter
 var _scramble_dir := Vector3.ZERO             ## w120-reach: flat direction INTO the steep terrain face touched last step (zero: none)
 var _scramble_t := 0.0
 var _prev_feet_y := 0.0                       ## w120-reach: feet height of the last step (fall-through guard)
+var _round_t := 0.0                             ## w147: walking or scrambling up a face, his head met a trunk from below: he edges round it ...
+var _round_dir := Vector3.ZERO                  ## ... this way (flat, across where the stick points)
+var _round_wish := Vector3.ZERO
+static var round_trunks := OS.get_environment("W147T_OLD") != "1"     ## W147T_OLD=1: the trunk holds him under it (wave 146)
 const SCRAMBLE_UP := 2.4                      ## w120-reach: m/s up a slope steeper than floor_max_angle (a slow scramble instead of a wall)
 const SCRAMBLE_SPEED := 1.8
 var _phys_prev := Vector3.ZERO
@@ -914,6 +918,11 @@ func _foot_tick(dt: float) -> void:
 		velocity.y = maxf(velocity.y, SCRAMBLE_UP)
 		velocity.x = wish.x * SCRAMBLE_SPEED
 		velocity.z = wish.z * SCRAMBLE_SPEED
+	_round_wish = wish
+	if _round_t > 0.0 and wish.length_squared() > 0.09:
+		velocity.x = _round_dir.x * SCRAMBLE_SPEED
+		velocity.z = _round_dir.z * SCRAMBLE_SPEED
+	_round_t = maxf(0.0, _round_t - dt)
 	if verbs.tick(self, dt, forward_in, wish, on_floor, _jump_buffer > 0.0):
 		_jump_buffer = 0.0
 	_fall_speed = 0.0 if on_floor else minf(_fall_speed, velocity.y)
@@ -980,6 +989,12 @@ func _reach_after_slide() -> void:
 		if n.y > 0.12 and n.y < cos(floor_max_angle) + 0.02 and o != null and o.name.begins_with("Collider_"):
 			_scramble_dir = -Vector3(n.x, 0.0, n.z).normalized()
 			_scramble_t = 0.2
+		elif round_trunks and n.y < -0.5 and o != null and o.name.begins_with("Trunk") and o.get_parent() is VegetationWorld and _round_wish.length_squared() > 0.09:
+			# w147: a tree stands on the face above him and its trunk is a ceiling: ahead never gets past it, so he edges round it on the side he is already nearer to
+			var across := Vector3(_round_wish.z, 0.0, -_round_wish.x).normalized()
+			if _round_t <= 0.0:
+				_round_dir = across * (1.0 if across.dot(global_position - (o as Node3D).global_position) >= 0.0 else -1.0)
+			_round_t = 0.45
 	_fall_guard(_prev_feet_y)
 
 

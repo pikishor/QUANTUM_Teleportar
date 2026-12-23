@@ -1,0 +1,4 @@
+QUANTUM Teleportar store trailer (wave 147)
+file: trailer_1280x720.mp4, 1280x720, 30 fps, 455 frames, 15.2 s, H.264 yuv420p, no audio
+source: moving frames of the real game, tests/bot_w147_trailer.gd, tier MED, software Vulkan (lavapipe), HUD off
+made by: godot/tools/release/trailer_w147.sh

@@ -84,6 +84,8 @@ var world_offers := false
 ## (Missions turns it on with the take-over), off for the tests of the old chapter card (the campaign chapters then stay the STORY card).
 var story_acts := false
 var story: StoryRunner
+var twists: Node3D                      ## w147-missions: the driving jobs' own verbs and road pieces (scripts/missions/job_twists.gd)
+const JobTwists := preload("res://scripts/missions/job_twists.gd")
 var offers: Array[Dictionary] = []
 var active: Dictionary = {}            ## the running offer ({} when none)
 var state: StringName = &"idle"        ## idle | running | story
@@ -126,6 +128,10 @@ func _ready() -> void:
 	story.name = "Story"
 	story.board = self
 	add_child(story)
+	twists = JobTwists.new()
+	twists.name = "JobTwists"
+	twists.board = self
+	add_child(twists)
 	started.connect(func(o: Dictionary) -> void: story.on_started(o))
 	finished.connect(func(o: Dictionary, ok: bool, _pay: int) -> void: story.on_finished(o, ok))
 

@@ -248,6 +248,9 @@ func build(light_map: Texture2D) -> void:
 	material_hi = ShaderMaterial.new()
 	material_hi.shader = SHADER_HI
 	material_hi.set_shader_parameter(&"light_map", light_map)
+	if OS.get_environment("W147_OLD") == "1":                           # w147-models-anim: the wave 146 car paint (before / after frames)
+		material.set_shader_parameter(&"w147", 0.0)
+		material_hi.set_shader_parameter(&"w147", 0.0)
 	mm.buffer = _buf
 	mm_hi.buffer = _buf_hi
 	mm_hi.visible_instance_count = 0
