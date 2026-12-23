@@ -188,6 +188,7 @@ var _smash_base := 0                   ## smash: Breakables.break_total when the
 var _smash_pos := Vector3.INF          ## smash: the nearest prop still standing
 var _smash_t := 0.0
 var _sneak_foes: Array[Drone] = []     ## sneak: the guards
+var escort_hold := false               ## w148: the escortee is behind a lock (JobTwists: the hostage's cage, the VIP's checkpoint) and stands until it is open
 var ws: WorldSteps                     ## the step kinds of the big world: reach with a vehicle, gates, pursuit (scripts/missions/world_steps.gd)
 var air: AirSteps                      ## w126-air: the air missions' step kind air_task (scripts/missions/air_steps.gd)
 var tank: TankSteps                    ## w127-arms: the tank missions' step kind tank_task (scripts/missions/tank_steps.gd)
@@ -589,7 +590,7 @@ func waypoint() -> Dictionary:
 				return {"pos": t.global_position, "color": c}
 		&"escort":
 			var p := _ref_pos()
-			if is_instance_valid(escortee) and p.is_finite() and Vector2(escortee.global_position.x - p.x, escortee.global_position.z - p.z).length() > float(step["leash"]) * 0.6:
+			if is_instance_valid(escortee) and (escort_hold or (p.is_finite() and Vector2(escortee.global_position.x - p.x, escortee.global_position.z - p.z).length() > float(step["leash"]) * 0.6)):
 				return {"pos": escortee.global_position, "color": ContractTypes.CYAN}      # fell behind: the asset first, then the destination
 			return {"pos": pos, "color": ContractTypes.AMBER}
 		&"escape", &"survive":
@@ -1280,6 +1281,7 @@ func _begin_escort() -> bool:
 	_route = CampaignSteps.street_route(from, dest)
 	_route_len = CampaignSteps.route_length(_route)
 	_esc_s = 0.0
+	escort_hold = false
 	escort_max = float(step["hp"])
 	escort_hp = escort_max
 	if escortee == null:
@@ -1727,7 +1729,7 @@ func _tick_escort(delta: float, p: Vector3) -> void:
 	else:
 		_threat_wait = maxf(_threat_wait - delta, 0.0)
 	_push_t = maxf(_push_t - delta, 0.0)
-	var waiting := dist_player > leash or (threats > 0 and _push_t <= 0.0)
+	var waiting := dist_player > leash or (threats > 0 and _push_t <= 0.0) or escort_hold
 	if dist_player > leash:
 		_nag_t -= delta
 		if _nag_t <= 0.0:

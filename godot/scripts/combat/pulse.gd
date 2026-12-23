@@ -147,6 +147,8 @@ func cast() -> bool:
 	_hit_enemies(at, fwd, r, cone)
 	_hit_bolts(at, fwd, r, cone)
 	_shove_cars(at, fwd, r, cone, veh)
+	if Breakables.current != null:                                    # street props in front are smashed by the wave
+		Breakables.current.blast(at + fwd * (0.0 if veh != null else r * 0.4), r * 0.5)
 	_show_ring(at, r)
 	FX.shake(0.45)
 	FX.burst(at + fwd * 3.0 + Vector3(0.0, 1.2, 0.0), Color(0.55, 0.95, 1.0), 30, 16.0, 0.45, 0.0, 0.4)
