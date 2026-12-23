@@ -20,3 +20,27 @@ Run: `pip install mido numpy scipy pyfluidsynth; apt-get install fluidsynth flui
 
 Not done / blocked: the stings (`sting_*`, death, win, boss, chapter) are still the old synthesised ones (short, kept). No CC0 SoundFont was needed: FluidR3 GM is MIT and was reachable through the package mirror; opengameart.org was not searched for a second SoundFont. Nobody has listened to this on a phone: the checks are numeric (tempo, key, loudness, seams) and a spectrogram of every track was inspected for structure.
 
+
+## Wave 148: a track per district and per kind of ride (`godot/tools/music/compose_w148.py`)
+
+**Nobody has listened to these tracks.** They were written as notes in code and checked with numbers only.
+
+| Track | Plays | BPM / key | What it is | Loop | LUFS (ITU, 5 stems) | Peak dBFS | Size |
+|---|---|---|---|---|---|---|---|
+| spice `mus_spice_*` | district: NEON MARKET | 102 / D phrygian dominant | sitar over hand drums, reed organ, plucked bass | 18.9 s | -22.0 | -7.1 | 183 KB |
+| forge `mus_forge_*` | district: FOUNDRY ROW | 84 / C minor | half-time stomp, anvil hits, synth brass, muted guitar | 22.9 s | -22.0 | -6.5 | 217 KB |
+| rain `mus_rain_*` | district: RAIN SLUMS | 74 / E dorian | brushes, electric piano, upright bass, saxophone | 25.9 s | -22.0 | -7.2 | 207 KB |
+| glass `mus_glass_*` | district: GLASS TOWERS | 118 / A lydian | crystal and marimba patterns, choir pad | 16.3 s | -22.0 | -8.3 | 142 KB |
+| drive `mus_drive_*` | ride: car | 110 / F# minor | gated drums, octave bass, saw arpeggio, square lead | 17.4 s | -21.9 | -8.9 | 162 KB |
+| redline `mus_redline_*` | ride: bike, hover craft | 170 / C# minor | broken beat, sliding bass, stabs | 11.4 s | -21.9 | -6.4 | 116 KB |
+| iron `mus_iron_*` | ride: truck, bus, tank | 68 / B minor | contrabass, slow drums, church organ, trombone | 28.2 s | -22.0 | -8.9 | 248 KB |
+| ascent `mus_ascent_*` | ride: helicopter, plane | 132 / G major | strings, harp, horn, rolling timpani | 14.6 s | -22.0 | -10.8 | 138 KB |
+| undertow `mus_undertow_*` | ride: boat | 90 / Bb major | offbeat organ, fretless bass, steel drums | 21.3 s | -22.0 | -7.2 | 173 KB |
+
+Our own compositions (no sample, no quoted melody), kept as 45 MIDI files, rendered with FluidSynth and the same MIT SoundFont. A stem is as long as its phrase (perc 2 bars, pad, pulse and bass 4, lead 8)
+and loops by itself inside the synchronized stream; every length is a whole number of bars and samples. Encoded at 24 kHz (perc 32, bass 12) to fit the unchanged 27 MiB audio budget. The room came from
+`optivorbis` run over the 570 older OGG files: 1.6 MB smaller, and Godot's own decoder gives the same samples for all 570 (compared one by one).
+
+When: on foot every 150 s block opens with 40 s of the main theme (its moods and district colours as before), then the district's track plays; out of the city the theme stays; a vehicle has its track at once.
+The arrangement turns every 28 s. Alert, stealth, fight, chase, boss and menu are unchanged. In a vehicle the score is heard with the radio off (or in a fight), as before.
+`AudioDirector.calm_track`, `Sfx.track_wanted`; numbers in `godot/tools/music/manifest_w148.json`; test `godot/tests/test_w148_music.gd`; `W148A_OLD=1` is the old score.
