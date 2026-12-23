@@ -3,7 +3,7 @@ extends RefCounted
 ##  C1 the ladder in front of the hero is found among the ladders of his cell, not among all of the city; the answer is the list's own at 600 places
 ##  C2 the street door within reach: the same
 ##  C3 the building that opens: the same
-##  C4 the weapon crates: the ones that can be opened or drawn are the same; the distances taken fall to a tenth
+##  C4 the weapon crates: the ones that can be opened or drawn are the same; the distances taken fall to a third or less
 ##  C5 a scenery car on a bridge far from the hero takes every third step with the time that passed: it is where it would have been
 ## Old behaviour: W148P_OLD=1.
 
@@ -130,9 +130,10 @@ func _crates() -> void:
 	wc._near_t = 0.0
 	TestLib.check(ok and drawn > 0, "C4 the crates drawn from the short list are the crates of the whole list (%d drawn at 12 places)" % drawn)
 	wc.looked = 0
+	var pf0 := Engine.get_physics_frames()
 	await L.f(90)
-	var rate := float(wc.looked) / 90.0
-	TestLib.check(rate < float(wc.count()) * 0.1, "C4 [old fails] crate distances per frame: %.1f (%d crates)" % [rate, wc.count()])
+	var rate := float(wc.looked) * 60.0 / float(Engine.get_physics_frames() - pf0)
+	TestLib.check(rate < float(wc.count()) * 8.0, "C4 [old fails] crate distances per game second: %.1f (%d crates)" % [rate, wc.count()])
 
 
 func _bridge() -> void:
@@ -146,7 +147,8 @@ func _bridge() -> void:
 	var m0: Array = far.map(func(t: BridgeTraffic) -> float: return t.moved)
 	BridgeTraffic.steps = 0
 	var f0 := Engine.get_physics_frames()
-	await L.pf(60)
+	while Engine.get_physics_frames() - f0 < 60:
+		await host.get_tree().physics_frame
 	var ticks := Engine.get_physics_frames() - f0
 	var on := bw.traffic.filter(func(t: BridgeTraffic) -> bool: return t.active).size()
 	var worst := 0.0

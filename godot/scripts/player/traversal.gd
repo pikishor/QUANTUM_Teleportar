@@ -65,9 +65,9 @@ static func zones_near(x: float, z: float) -> Array[Dictionary]:
 		for i in zones.size():
 			var b: Vector3 = zones[i]["base"]
 			var c := Vector2i(floori(b.x / CELL), floori(b.z / CELL))
-			if not _cells.has(c):
-				_cells[c] = PackedInt32Array()
-			(_cells[c] as PackedInt32Array).append(i)
+			var ids_c: PackedInt32Array = _cells.get(c, PackedInt32Array())
+			ids_c.append(i)
+			_cells[c] = ids_c
 	var ids := PackedInt32Array()
 	for cx in range(floori((x - 2.0) / CELL), floori((x + 2.0) / CELL) + 1):
 		for cz in range(floori((z - 2.0) / CELL), floori((z + 2.0) / CELL) + 1):

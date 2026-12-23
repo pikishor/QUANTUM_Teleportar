@@ -22,7 +22,7 @@ func run(host: Node) -> void:
 	var sd := StreetDetail.instance
 	if not sd.built:
 		sd.build()
-	var dr = sd.district_rows
+	var dr: Rows = sd.district_rows
 	var per := [[], [], [], []]
 	for it: Dictionary in dr.items:
 		(per[int(it["district"])] as Array).append(it)
@@ -73,7 +73,7 @@ func run(host: Node) -> void:
 	# D3
 	city.set_quality(1)
 	var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
-	var lods := not dr.items.is_empty()
+	var lods: bool = not dr.items.is_empty()
 	for it: Dictionary in dr.items:
 		lods = lods and int(it["tris_full"]) > int(it["tris_near"]) and int(it["tris_near"]) > int(it["tris_far"]) and int(it["tris_far"]) > 0
 	var most := 0
