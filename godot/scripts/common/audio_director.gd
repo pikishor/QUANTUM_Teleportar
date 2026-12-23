@@ -88,6 +88,39 @@ const FOOT_MOODS: Array[StringName] = [&"street", &"drift", &"stride"]
 const MOOD_ROTATE_SEC := 150.0
 const MOOD_GLIDE := 5.0               ## semitones a second the score glides between two moods
 
+## w148: tracks of their own (tools/music/compose_w148.py), one per district and one per kind of ride, instead of the one explore track in 11 moods. On foot every block of MOOD_ROTATE_SEC opens
+## with THEME_SEC of the main theme (its mood and the district's colour layer as before), then the district's track plays the rest; out of the city the main theme stays. A ride plays its track at once.
+const DISTRICT_TRACKS: Array[StringName] = [&"spice", &"forge", &"rain", &"glass"]          ## market, foundry, slums, towers
+const RIDE_TRACKS := {&"car": &"drive", &"bike": &"redline", &"hover": &"redline", &"heavy": &"iron", &"tank": &"iron", &"rotor": &"ascent", &"plane": &"ascent", &"boat": &"undertow"}
+const THEME_SEC := 40.0
+const TRACK_CITY := 345.0              ## metres from the centre: the last street of the city
+## The arrangement of a district's track: it changes every ARRANGE_SEC, so that a phrase of 14 to 28 s does not come round the same way twice in a row (pad, pulse, bass, perc, lead in dB).
+const ARRANGE_SEC := 28.0
+const DISTRICT_ROWS := [[0.0, -4.0, -3.0, -8.0, -5.0], [-1.0, -2.0, -2.0, -4.0, -60.0], [-1.0, -3.0, -2.0, -3.0, -3.0], [0.0, -60.0, -5.0, -60.0, -4.0], [-3.0, -2.0, -60.0, -4.0, -7.0]]
+const RIDE_FULL := [-3.0, -2.0, -1.0, -2.0, -2.0]     ## a ride opens in its mood's arrangement; from RIDE_OPEN_SEC on the full band takes every other turn
+const RIDE_OPEN_SEC := 20.0
+
+
+## The track of the calm score: `theme` = the main theme of the game.
+static func calm_track(family: StringName, calm_seconds: float, district: int, in_city: bool, theme: StringName = &"explore") -> StringName:
+	if family != &"foot":
+		return RIDE_TRACKS.get(family, theme)
+	if not in_city or fposmod(maxf(calm_seconds, 0.0), MOOD_ROTATE_SEC) < THEME_SEC:
+		return theme
+	return DISTRICT_TRACKS[clampi(district, 0, 3)]
+
+
+static func district_row(track_seconds: float) -> Array:
+	return DISTRICT_ROWS[int(maxf(track_seconds, 0.0) / ARRANGE_SEC) % DISTRICT_ROWS.size()]
+
+
+## `opening` = the ride's mood row.
+static func ride_row(track_seconds: float, opening: Array) -> Array:
+	if track_seconds < RIDE_OPEN_SEC:
+		return opening
+	return RIDE_FULL if int((track_seconds - RIDE_OPEN_SEC) / ARRANGE_SEC) % 2 == 0 else opening
+
+
 ## The mix by what the hero rides: dB on the Music and Ambient buses, how far the cabin closes the street's ambience (low-pass Hz, 20500 = open) and the score's mood.
 const VEHICLE_MIX := {
 	&"foot": {"music": 0.0, "ambient": 0.0, "cabin_hz": 20500.0, "mood": &""},

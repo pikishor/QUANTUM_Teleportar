@@ -467,7 +467,9 @@ static func _room(b: MB, p: Kit.Pal, d: int, type: int, level: int) -> void:
 		b.box(Vector3(sx * (hw - 0.05), 1.25, z1 * 0.5), Vector3(0.1, 2.5, z1), _flatc(wall, 0.8), false, b.uv2, MB.F_NZ)
 	b.box(Vector3(0.0, 0.2, z1 - 0.06), Vector3(ROOM_W, 0.4, 0.12), frame, false)
 	b.uv2 = Vector2(0.0, 0.7)
-	b.quad(Vector3(-hw, 0.0, 0.03), Vector3(hw, 0.0, 0.03), Vector3(hw, 2.5, 0.03), Vector3(-hw, 2.5, 0.03), Vector3.BACK, _lit(wall, 0.5))
+	for q in 3:                                                          # lit from the lamp above: bright at the top, dim at the floor
+		var y0 := 2.5 * float(q) / 3.0
+		b.quad(Vector3(-hw, y0, 0.03), Vector3(hw, y0, 0.03), Vector3(hw, y0 + 0.834, 0.03), Vector3(-hw, y0 + 0.834, 0.03), Vector3.BACK, _lit(wall, [0.1, 0.17, 0.27][q]))
 	b.uv2 = Vector2(0.0, 0.3)
 	var lamp: Color = [Color(1.0, 0.72, 0.4), Color(1.0, 0.8, 0.55), Color(0.8, 1.0, 0.9), Color(0.85, 0.93, 1.0)][d]
 	b.box(Vector3(0.0, 2.44, 0.75), Vector3(ROOM_W - 0.7, 0.07, 0.16), _lit(lamp, 1.0), true, b.uv2, MB.F_TOP)
@@ -531,8 +533,8 @@ static func _goods(b: MB, p: Kit.Pal, k: int) -> void:
 			b.box(Vector3(-1.5, 0.45, 0.45), Vector3(1.5, 0.9, 0.8), Color(0.12, 0.09, 0.08, 0.0), false)
 			b.box(Vector3(-1.5, 1.95, 0.35), Vector3(1.3, 0.9, 0.6), Color(0.1, 0.08, 0.08, 0.0), true)
 			b.uv2 = Vector2(0.0, 0.3)
-			b.box(Vector3(-1.5, 0.95, 0.5), Vector3(1.1, 0.14, 0.55), Color(1.0, 0.3, 0.03, Kit.EM_GLOW), false)
-			b.box(Vector3(-1.75, 1.08, 0.5), Vector3(0.3, 0.16, 0.25), Color(1.0, 0.6, 0.1, Kit.EM_GLOW), false)
+			b.box(Vector3(-1.5, 0.95, 0.5), Vector3(1.1, 0.14, 0.55), Color(0.75, 0.13, 0.01, Kit.EM_GLOW), false)
+			b.box(Vector3(-1.75, 1.08, 0.5), Vector3(0.3, 0.16, 0.25), Color(0.95, 0.33, 0.04, Kit.EM_GLOW), false)
 			b.uv2 = Vector2(0.8, 0.4)
 			b.box(Vector3(-0.6, 0.6, 1.0), Vector3(0.56, 0.16, 0.2), steel, true)
 			b.box(Vector3(-0.6, 0.27, 1.0), Vector3(0.26, 0.54, 0.24), Color(0.16, 0.1, 0.05, 0.0), false)
@@ -709,7 +711,7 @@ static func _talk_prop(b: MB, p: Kit.Pal, d: int, v: int) -> void:
 			b.cylinder(Vector3(0.0, 0.8, 0.0), 0.29, 0.03, 9, Color(1.0, 0.35, 0.04, Kit.EM_GLOW))
 			for q in 5:                                                     # flames
 				var a := TAU * float(q) / 5.0
-				b.cylinder(Vector3(cos(a) * 0.14, 0.82, sin(a) * 0.14), 0.09, 0.3 + 0.14 * float(q % 3), 4, Color(1.0, 0.45 + 0.1 * float(q % 2), 0.05, Kit.EM_GLOW), 0.0, false)
+				b.cylinder(Vector3(cos(a) * 0.14, 0.82, sin(a) * 0.14), 0.09, 0.3 + 0.14 * float(q % 3), 4, Color(0.95, 0.24 + 0.1 * float(q % 2), 0.02, Kit.EM_GLOW), 0.0, false)
 			b.box(Vector3(0.0, 0.4, 0.33), Vector3(0.12, 0.12, 0.02), Color(1.0, 0.4, 0.05, Kit.EM_GLOW), false)
 		2:                                                              # a barrel with a radio and bottles
 			b.cylinder(Vector3.ZERO, 0.3, 0.86, 9, Color(0.06, 0.18, 0.28, 0.0))

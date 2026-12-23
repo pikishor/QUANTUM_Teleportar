@@ -1,0 +1,557 @@
+{
+ "generator": "tools/music/compose_w148.py",
+ "soundfont": "FluidR3_GM.sf2 (MIT)",
+ "sample_rate": 44100,
+ "listened": false,
+ "tracks": {
+  "spice": {
+   "bpm": 102,
+   "bars": 8,
+   "bar_samples": 104076,
+   "seconds": 18.88,
+   "lufs": -22.0,
+   "peak_db": -7.1,
+   "bytes": 187620,
+   "stems": {
+    "pad": {
+     "file": "mus_spice_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 226560,
+     "lufs": -30.0,
+     "peak_db": -18.35,
+     "seam": 0.36,
+     "bytes": 42363
+    },
+    "pulse": {
+     "file": "mus_spice_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 226560,
+     "lufs": -31.5,
+     "peak_db": -16.45,
+     "seam": 0.059,
+     "bytes": 32027
+    },
+    "bass": {
+     "file": "mus_spice_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 113280,
+     "lufs": -28.1,
+     "peak_db": -17.19,
+     "seam": 0.191,
+     "bytes": 24864
+    },
+    "perc": {
+     "file": "mus_spice_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 151040,
+     "lufs": -28.9,
+     "peak_db": -10.65,
+     "seam": 0.017,
+     "bytes": 27229
+    },
+    "lead": {
+     "file": "mus_spice_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 453120,
+     "lufs": -27.0,
+     "peak_db": -13.79,
+     "seam": 0.025,
+     "bytes": 61137
+    }
+   }
+  },
+  "forge": {
+   "bpm": 84,
+   "bars": 8,
+   "bar_samples": 126126,
+   "seconds": 22.88,
+   "lufs": -22.0,
+   "peak_db": -6.54,
+   "bytes": 222649,
+   "stems": {
+    "pad": {
+     "file": "mus_forge_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 274560,
+     "lufs": -30.1,
+     "peak_db": -14.61,
+     "seam": 0.835,
+     "bytes": 47214
+    },
+    "pulse": {
+     "file": "mus_forge_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 274560,
+     "lufs": -30.6,
+     "peak_db": -14.29,
+     "seam": 0.004,
+     "bytes": 33386
+    },
+    "bass": {
+     "file": "mus_forge_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 137280,
+     "lufs": -27.1,
+     "peak_db": -14.01,
+     "seam": 0.011,
+     "bytes": 31400
+    },
+    "perc": {
+     "file": "mus_forge_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 183040,
+     "lufs": -26.8,
+     "peak_db": -11.45,
+     "seam": 0.016,
+     "bytes": 33496
+    },
+    "lead": {
+     "file": "mus_forge_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 549120,
+     "lufs": -29.4,
+     "peak_db": -22.79,
+     "seam": 0.047,
+     "bytes": 77153
+    }
+   }
+  },
+  "rain": {
+   "bpm": 74,
+   "bars": 8,
+   "bar_samples": 142884,
+   "seconds": 25.92,
+   "lufs": -22.0,
+   "peak_db": -7.19,
+   "bytes": 212804,
+   "stems": {
+    "pad": {
+     "file": "mus_rain_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 311040,
+     "lufs": -28.9,
+     "peak_db": -16.39,
+     "seam": 0.212,
+     "bytes": 46924
+    },
+    "pulse": {
+     "file": "mus_rain_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 311040,
+     "lufs": -29.9,
+     "peak_db": -18.83,
+     "seam": 0.307,
+     "bytes": 29261
+    },
+    "bass": {
+     "file": "mus_rain_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 155520,
+     "lufs": -27.5,
+     "peak_db": -17.18,
+     "seam": 0.042,
+     "bytes": 29449
+    },
+    "perc": {
+     "file": "mus_rain_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 207360,
+     "lufs": -31.6,
+     "peak_db": -13.41,
+     "seam": 0.02,
+     "bytes": 34446
+    },
+    "lead": {
+     "file": "mus_rain_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 622080,
+     "lufs": -27.4,
+     "peak_db": -18.42,
+     "seam": 0.034,
+     "bytes": 72724
+    }
+   }
+  },
+  "glass": {
+   "bpm": 118,
+   "bars": 8,
+   "bar_samples": 89964,
+   "seconds": 16.32,
+   "lufs": -22.0,
+   "peak_db": -8.26,
+   "bytes": 145835,
+   "stems": {
+    "pad": {
+     "file": "mus_glass_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 195840,
+     "lufs": -27.8,
+     "peak_db": -14.41,
+     "seam": 0.543,
+     "bytes": 39752
+    },
+    "pulse": {
+     "file": "mus_glass_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 195840,
+     "lufs": -30.3,
+     "peak_db": -18.5,
+     "seam": 0.301,
+     "bytes": 25126
+    },
+    "bass": {
+     "file": "mus_glass_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 97920,
+     "lufs": -27.8,
+     "peak_db": -18.42,
+     "seam": 0.208,
+     "bytes": 12391
+    },
+    "perc": {
+     "file": "mus_glass_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 130560,
+     "lufs": -30.7,
+     "peak_db": -14.68,
+     "seam": 0.011,
+     "bytes": 26037
+    },
+    "lead": {
+     "file": "mus_glass_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 391680,
+     "lufs": -29.7,
+     "peak_db": -22.69,
+     "seam": 0.144,
+     "bytes": 42529
+    }
+   }
+  },
+  "drive": {
+   "bpm": 110,
+   "bars": 8,
+   "bar_samples": 96138,
+   "seconds": 17.44,
+   "lufs": -21.9,
+   "peak_db": -8.86,
+   "bytes": 166190,
+   "stems": {
+    "pad": {
+     "file": "mus_drive_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 209280,
+     "lufs": -29.8,
+     "peak_db": -16.55,
+     "seam": 0.193,
+     "bytes": 43099
+    },
+    "pulse": {
+     "file": "mus_drive_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 209280,
+     "lufs": -32.2,
+     "peak_db": -18.58,
+     "seam": 0.01,
+     "bytes": 32448
+    },
+    "bass": {
+     "file": "mus_drive_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 104640,
+     "lufs": -27.3,
+     "peak_db": -19.61,
+     "seam": 0.012,
+     "bytes": 14935
+    },
+    "perc": {
+     "file": "mus_drive_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 139520,
+     "lufs": -27.8,
+     "peak_db": -10.56,
+     "seam": 0.008,
+     "bytes": 25569
+    },
+    "lead": {
+     "file": "mus_drive_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 418560,
+     "lufs": -28.8,
+     "peak_db": -21.67,
+     "seam": 0.061,
+     "bytes": 50139
+    }
+   }
+  },
+  "redline": {
+   "bpm": 170,
+   "bars": 8,
+   "bar_samples": 62622,
+   "seconds": 11.36,
+   "lufs": -21.9,
+   "peak_db": -6.36,
+   "bytes": 118797,
+   "stems": {
+    "pad": {
+     "file": "mus_redline_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 136320,
+     "lufs": -30.7,
+     "peak_db": -18.68,
+     "seam": 0.623,
+     "bytes": 24213
+    },
+    "pulse": {
+     "file": "mus_redline_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 136320,
+     "lufs": -32.0,
+     "peak_db": -18.07,
+     "seam": 0.118,
+     "bytes": 22674
+    },
+    "bass": {
+     "file": "mus_redline_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 68160,
+     "lufs": -26.7,
+     "peak_db": -14.93,
+     "seam": 0.025,
+     "bytes": 16032
+    },
+    "perc": {
+     "file": "mus_redline_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 90880,
+     "lufs": -27.5,
+     "peak_db": -11.59,
+     "seam": 0.046,
+     "bytes": 17428
+    },
+    "lead": {
+     "file": "mus_redline_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 272640,
+     "lufs": -29.7,
+     "peak_db": -19.31,
+     "seam": 0.02,
+     "bytes": 38450
+    }
+   }
+  },
+  "iron": {
+   "bpm": 68,
+   "bars": 8,
+   "bar_samples": 155232,
+   "seconds": 28.16,
+   "lufs": -22.0,
+   "peak_db": -8.91,
+   "bytes": 253962,
+   "stems": {
+    "pad": {
+     "file": "mus_iron_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 337920,
+     "lufs": -29.0,
+     "peak_db": -16.51,
+     "seam": 0.126,
+     "bytes": 64782
+    },
+    "pulse": {
+     "file": "mus_iron_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 337920,
+     "lufs": -32.6,
+     "peak_db": -20.42,
+     "seam": 0.042,
+     "bytes": 37060
+    },
+    "bass": {
+     "file": "mus_iron_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 168960,
+     "lufs": -26.6,
+     "peak_db": -16.85,
+     "seam": 0.134,
+     "bytes": 40381
+    },
+    "perc": {
+     "file": "mus_iron_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 225280,
+     "lufs": -28.2,
+     "peak_db": -11.81,
+     "seam": 0.12,
+     "bytes": 36031
+    },
+    "lead": {
+     "file": "mus_iron_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 675840,
+     "lufs": -29.1,
+     "peak_db": -19.69,
+     "seam": 0.062,
+     "bytes": 75708
+    }
+   }
+  },
+  "ascent": {
+   "bpm": 132,
+   "bars": 8,
+   "bar_samples": 80262,
+   "seconds": 14.56,
+   "lufs": -22.0,
+   "peak_db": -10.76,
+   "bytes": 141807,
+   "stems": {
+    "pad": {
+     "file": "mus_ascent_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 174720,
+     "lufs": -27.3,
+     "peak_db": -15.13,
+     "seam": 0.062,
+     "bytes": 38298
+    },
+    "pulse": {
+     "file": "mus_ascent_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 174720,
+     "lufs": -31.9,
+     "peak_db": -21.45,
+     "seam": 0.074,
+     "bytes": 21330
+    },
+    "bass": {
+     "file": "mus_ascent_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 87360,
+     "lufs": -28.3,
+     "peak_db": -18.36,
+     "seam": 0.214,
+     "bytes": 20537
+    },
+    "perc": {
+     "file": "mus_ascent_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 116480,
+     "lufs": -31.1,
+     "peak_db": -16.13,
+     "seam": 0.068,
+     "bytes": 21286
+    },
+    "lead": {
+     "file": "mus_ascent_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 349440,
+     "lufs": -27.8,
+     "peak_db": -18.24,
+     "seam": 0.336,
+     "bytes": 40356
+    }
+   }
+  },
+  "undertow": {
+   "bpm": 90,
+   "bars": 8,
+   "bar_samples": 117306,
+   "seconds": 21.28,
+   "lufs": -22.0,
+   "peak_db": -7.16,
+   "bytes": 177164,
+   "stems": {
+    "pad": {
+     "file": "mus_undertow_pad.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 255360,
+     "lufs": -29.8,
+     "peak_db": -15.0,
+     "seam": 0.2,
+     "bytes": 42113
+    },
+    "pulse": {
+     "file": "mus_undertow_pulse.ogg",
+     "bars": 4,
+     "rate": 24000,
+     "samples": 255360,
+     "lufs": -31.2,
+     "peak_db": -14.2,
+     "seam": 0.188,
+     "bytes": 26127
+    },
+    "bass": {
+     "file": "mus_undertow_bass.ogg",
+     "bars": 4,
+     "rate": 12000,
+     "samples": 127680,
+     "lufs": -26.3,
+     "peak_db": -15.64,
+     "seam": 0.018,
+     "bytes": 24132
+    },
+    "perc": {
+     "file": "mus_undertow_perc.ogg",
+     "bars": 2,
+     "rate": 32000,
+     "samples": 170240,
+     "lufs": -29.8,
+     "peak_db": -11.29,
+     "seam": 0.005,
+     "bytes": 32480
+    },
+    "lead": {
+     "file": "mus_undertow_lead.ogg",
+     "bars": 8,
+     "rate": 24000,
+     "samples": 510720,
+     "lufs": -27.8,
+     "peak_db": -15.32,
+     "seam": 0.008,
+     "bytes": 52312
+    }
+   }
+  }
+ }
+}
