@@ -674,7 +674,10 @@ func _place_plazas(layout: CityLayout) -> void:
 			continue                                                # wave 118: the ARMY YARD and the city helipads stand on this lot (the random stream is drawn all the same: nothing else moves)
 		items.append([Transform3D(Basis(Vector3.UP, 0.0), Vector3(p.x, 0.0, p.y)), Color(r1, 0.0, 0.0, 1.0)])
 		glow_add(Vector3(p.x, 3.6, p.y - 5.5), Color(0.5, 0.9, 1.0, 1.1), 0, 6.0, 0.0, r2)
-	add_family("Plazas", plaza_mesh(), items, false, false, 0, RADIUS_PLAZAS)
+	if OS.get_environment("W148_OLD") == "1":
+		add_family("Plazas", plaza_mesh(), items, false, false, 0, RADIUS_PLAZAS)
+	else:
+		kit.fold_family(Kit.PLAZA, plaza_mesh(), items)
 
 
 ## Steam vents: grates on the roads near kerbs and at alley mouths (the steam itself is built by city_misc.gd).

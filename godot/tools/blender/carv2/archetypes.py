@@ -52,11 +52,11 @@ def modern_face(det):
         det.band(pl, phis, zlo, zhi, kit.D_HEAD, (0.82, 0.86, 0.95), offset=0.009)
         if not low:
             mid = lambda p: zlo(p) + (zhi(p) - zlo(p)) * 0.62
-            det.band(pl, _lin(p0 + 2, p1 - 6, n), lambda p: zlo(p) + 0.006, mid, kit.D_PLASTIC, dark, offset=0.012)
+            det.band(pl, _lin(p0 + 2, p1 - 6, n), lambda p: zlo(p) + 0.006, mid, kit.D_PLASTIC, dark, offset=0.018)
             for k in range(3):
                 c = p0 + (p1 - p0) * (0.16 + 0.22 * k)
                 w = 3.4
-                det.band(pl, [c - w, c + w], lambda p: zlo(p) + 0.014, lambda p: zlo(p) + (zhi(p) - zlo(p)) * 0.52, kit.D_WHITE_LAMP, (0.85, 0.9, 1.0), offset=0.015)
+                det.band(pl, [c - w, c + w], lambda p: zlo(p) + 0.014, lambda p: zlo(p) + (zhi(p) - zlo(p)) * 0.52, kit.D_WHITE_LAMP, (0.85, 0.9, 1.0), offset=0.027)
         duct = f.get("duct")
         if duct and det.lod < 2:
             det.band(pl, _lin(duct[0], duct[1], 6 if not low else 2), duct[2], duct[3], kit.D_PLASTIC, dark, offset=0.016 if not low else 0.02, rows=2 if not low else 1)
@@ -92,11 +92,11 @@ def modern_face(det):
     for pl in ("rr", "rl"):
         if not low:
             det.band(pl, _lin(q0 - 1.5, q1 + 1.5, n), lambda p: tlo(min(max(p, q0), q1)) - 0.012, t1 + 0.010, D_PLASTIC, dark, offset=0.005)
-        det.band(pl, _lin(q0, q1, n), tlo, thi, kit.D_TAIL, (0.55, 0.015, 0.02), offset=0.009)
+        det.band(pl, _lin(q0, q1, n), tlo, thi, kit.D_TAIL, (0.55, 0.015, 0.02), offset=0.010)
         if not low:
-            det.band(pl, _lin(q0 + 3, q1 - 8, n), lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.30, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.62, kit.D_TAIL, (0.16, 0.003, 0.005), offset=0.012)
-            det.band(pl, _lin(q0 + 4, q0 + 16, 3), lambda p: tlo(p) + 0.012, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.26, kit.D_REV, (0.8, 0.8, 0.85), offset=0.013)
-            det.band(pl, _lin(q0 + 20, q1 - 16, 3), lambda p: tlo(p) + 0.012, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.26, kit.D_IND, (0.9, 0.38, 0.03), offset=0.013)
+            det.band(pl, _lin(q0 + 3, q1 - 8, n), lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.30, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.62, kit.D_TAIL, (0.16, 0.003, 0.005), offset=0.016)
+            det.band(pl, _lin(q0 + 4, q0 + 16, 3), lambda p: tlo(p) + 0.012, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.26, kit.D_REV, (0.8, 0.8, 0.85), offset=0.018)
+            det.band(pl, _lin(q0 + 20, q1 - 16, 3), lambda p: tlo(p) + 0.012, lambda p: tlo(p) + (thi(p) - tlo(p)) * 0.26, kit.D_IND, (0.9, 0.38, 0.03), offset=0.018)
     bx = f.get("bar", 0.0)
     if bx > 0.0:
         b0, b1 = t0 + (t1 - t0) * 0.62, t1
