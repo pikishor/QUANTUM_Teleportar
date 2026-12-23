@@ -108,6 +108,8 @@ func _roam(tag: String, step: Callable, mover: Node3D) -> int:
 	var k := 0
 	var start := mover.global_position
 	var looked := 0
+	var wall0 := Time.get_ticks_msec()                                          # w147: how the run was paced (a failure on a loaded machine names its own cause)
+	var pf0 := Engine.get_process_frames()
 	while t < SECS:
 		step.call()
 		await _f(1)
@@ -126,7 +128,11 @@ func _roam(tag: String, step: Callable, mover: Node3D) -> int:
 	var vw := VegetationWorld.instance
 	if vw != null:
 		print("%s: refills %d, lag %.2f s (worst %.2f s), last refill's own work %.0f ms" % [tag, vw.jobs_done, vw.lag_s, vw.lag_max, vw.job_ms])
+		print("%s: pace: %.0f game s took %.1f wall s in %d drawn frames (%.1f physics ticks a frame)" % [tag, SECS, float(Time.get_ticks_msec() - wall0) * 0.001, Engine.get_process_frames() - pf0,
+			float(k) / maxf(1.0, float(Engine.get_process_frames() - pf0))])
+		print("%s: the slowest refill: %s" % [tag, str(vw.lag_max_parts)])
 		vw.lag_max = 0.0
+		vw.lag_max_parts = {}
 	for e in vlib.events.slice(0, 12):
 		print("  VEG POP ", V.fmt(e))
 	print("%s: %d plant pops in view in %.0f s over %.0f m (up to %d plant pieces followed) %s" % [tag, vlib.events.size(), SECS, dist, looked, str(vlib.by_slot())])

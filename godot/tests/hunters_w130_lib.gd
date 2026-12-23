@@ -52,8 +52,26 @@ func setup(h: Node) -> void:
 	Engine.max_physics_steps_per_frame = 8
 
 
+## w147: "the heat is gone" as a SET-UP that holds. The tests set Game.heat = 0 in the middle of a fight to watch the hunters calm down; the street is still running
+## from that fight, and a citizen within NpcLife.CALL_RADIUS of the hero calls the patrol (the game's own NpcLife._try_call: 30 % a scan, heat + 0.08). With the heat
+## above 0 again the hunters do not calm: "8 hunting before, 8 after", "hp lost 1346" (test_hunters_w130_c on CI, never on a quiet machine: which scan rolls the call
+## depends on the frames). A calm that a new crime ends is the game working; the test's subject is the calm itself, so its set-up keeps the heat at 0 (TestMode.no_heat,
+## the test menu's own switch) until heat_on(). tests/test_w147_hunters_call.gd has the fail-first run. W147H_OLD=1: the bare Game.heat = 0 of before.
+func heat_gone() -> void:
+	if OS.get_environment("W147H_OLD") != "1":
+		TestMode.no_heat = true
+	Game.heat = 0.0
+
+
+## The wanted level under test is set (and the hold of heat_gone() ends).
+func heat_on(level: float) -> void:
+	TestMode.no_heat = false
+	Game.heat = level
+
+
 func teardown() -> void:
 	fg.up_all()
+	TestMode.no_heat = false
 	Game.heat = 0.0
 	MissionGuide.auto_recover = true
 	Engine.time_scale = 1.0

@@ -404,6 +404,14 @@ func _heli_hits_bus() -> void:
 	TestLib.check(bus != null and heli != null, "[#17] a parked bus and a helicopter")
 	if bus == null or heli == null:
 		return
+	# w147: the bus is the test's own target, 40 m from the hero, an ordinary car to the streaming (_spawn lends a slot for the spawn only: _count_fixed takes it back).
+	# With the pool over its cap, VehicleManager._trim_to_cap (every stream pass) recycles the FARTHEST car nothing keeps: this bus, before or just after the
+	# helicopter reached it (HANDOFF wave 139: "the bus is pooled about 0.4 s after the hit", 4 of 21 runs; whether the pool is over the cap here depends on what the
+	# stream spawned during the parts before). A mission holds its target; so does this set-up now (as the street race test does since wave 146 CI round 5).
+	# W147_B17_OLD=1: the bus is not held. The pool is printed so a failure names it.
+	if OS.get_environment("W147_B17_OLD") != "1":
+		bus.set_meta(&"hold", true)
+	print("  #17 pool: %d vehicles, cap %d, bus held %s, over the cap %s" % [vm.list.size(), vm.cap(), bus.has_meta(&"hold"), vm.list.size() > vm.cap()])
 	await _board(heli)
 	var hp0 := heli.hp
 	var bus_hp0 := bus.hp
@@ -427,6 +435,10 @@ func _heli_hits_bus() -> void:
 		if heli.global_position.z < bus.global_position.z - 4.0:
 			passed = true
 	Input.action_release(&"move_forward")
+	TestLib.check(is_instance_valid(bus) and (vm.list.has(bus) or bus.dead or bus.wreck), "[#17] set-up: the streaming did not recycle the bus during the flight (in the pool %s, wrecked %s; %d vehicles, cap %d)" % [vm.list.has(bus),
+		bus.dead or bus.wreck, vm.list.size(), vm.cap()])
+	if bus.has_meta(&"hold"):
+		bus.remove_meta(&"hold")
 	TestLib.check(closest < 9.0, "[#17] the helicopter flew up to the bus (%.1f m from its centre line at the closest)" % closest)
 	TestLib.check(not passed and (heli.hp < hp0 or bus.hp < bus_hp0), "test_w137_heli_hits_bus [#17]: a helicopter 1 m up flying into a parked bus hits it (went through %s, heli hp %.0f -> %.0f, bus %.0f -> %.0f) [old fails]" % [passed, hp0, heli.hp, bus_hp0, bus.hp])
 

@@ -14,6 +14,11 @@ var idle := 0.0
 var _sig := ""
 var _btn: Button
 var _hud: Hud
+var _tm: TestMenu
+var _tm_dirty := true
+var _tm_hooked := false
+static var tm_cache := OS.get_environment("W147P_OLD") != "1"
+static var tm_searches := 0              ## w147: whole-tree searches for the TEST menu (tests/test_w147_hotspots.gd)
 
 
 func _ready() -> void:
@@ -82,8 +87,28 @@ func _map() -> MapScreen:
 	return null
 
 
+## w147 (throttled-CPU hot spot: 0.8 ms of a 14.7 ms fight frame): this searched the WHOLE scene tree by name, twice a frame (trapped() runs twice in _process), for a menu
+## that is almost never there. The same search now runs once, and again only when a TestMenu node enters the tree or the one found left it. W147P_OLD=1: every call.
 func _test_menu() -> TestMenu:
-	return get_tree().root.find_child("TestMenu", true, false) as TestMenu
+	if not tm_cache:
+		tm_searches += 1
+		return get_tree().root.find_child("TestMenu", true, false) as TestMenu
+	if not _tm_hooked:
+		_tm_hooked = true
+		get_tree().node_added.connect(_on_node_added)
+	if _tm != null and (not is_instance_valid(_tm) or not _tm.is_inside_tree()):
+		_tm = null
+		_tm_dirty = true
+	if _tm_dirty:
+		_tm_dirty = false
+		tm_searches += 1
+		_tm = get_tree().root.find_child("TestMenu", true, false) as TestMenu
+	return _tm
+
+
+func _on_node_added(n: Node) -> void:
+	if n is TestMenu or n.name == &"TestMenu":
+		_tm_dirty = true
 
 
 func _signature() -> String:

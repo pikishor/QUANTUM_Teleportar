@@ -235,6 +235,9 @@ func _unit_rules() -> void:
 
 # --- the real game -----------------------------------------------------------------------------------------------------------
 
+const NEAR_WAIT_S := 40.0             ## w147: the longest the test waits for a near car to drive by (a full cycle of the junction lights is shorter)
+
+
 func _tick(amb: Node3D, n: int) -> void:
 	var vm := Game.vehicles as VehicleManager
 	for k in n:
@@ -357,12 +360,22 @@ func _real_scene() -> void:
 	TestLib.check(amb.beats.active.size() <= 3, "beats end and the list stays short (%d, was %d)" % [amb.beats.active.size(), pre])
 
 	# the hero takes a near car: it becomes a real Vehicle at the same place, speed and lane, and he can drive it
+	# w147: this looked at ONE tick. The street by the spawn has 2 to 9 of its near cars driving within 50 m and 31 to 42 standing (HANDOFF wave 137, six runs), and which
+	# tick the look falls on depends on how many real frames ran between the hand-ticked parts above (the census waits on real frames): at a red phase of the junction
+	# no car within 50 m is above 4 m/s and the check failed though the street was alive (CI wave 137 and 146, the wave 146 world-hero log: 1 of 92, pass on the rerun).
+	# A car "driving by" is an event in time: the street is ticked on, at most NEAR_WAIT_S game seconds (one full cycle of the lights and more), until one does.
+	# The same car, speed, lane and distance are asked for as before; the wait is printed.
 	var ni := -1
-	for i in nt.count:
-		if nt.car_alive(i) and nt.car_speed(i) > 4.0 and not nt.car_turning(i) and nt.car_position(i).distance_to(bc) < 50.0:
-			ni = i
-			break
-	TestLib.check(ni >= 0, "a near car is driving by")
+	var waited := 0
+	while ni < 0 and waited <= int(NEAR_WAIT_S / DT):
+		for i in nt.count:
+			if nt.car_alive(i) and nt.car_speed(i) > 4.0 and not nt.car_turning(i) and nt.car_position(i).distance_to(bc) < 50.0:
+				ni = i
+				break
+		if ni < 0:
+			_tick(amb, 1)
+			waited += 1
+	TestLib.check(ni >= 0, "a near car is driving by (within 50 m, above 4 m/s, not turning; seen after %.1f s of street time, at most %.0f s)" % [float(waited) * DT, NEAR_WAIT_S])
 	if ni >= 0:
 		var cp := nt.car_position(ni)
 		var kind := nt.car_kind(ni)

@@ -1,0 +1,4 @@
+THROTTLED CPU (a simulation on Intel(R) Xeon(R) Processor @ 2.10GHz, core 3; not a phone)
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=30.63 p95_ms=47.30 timed_ms=11.17 nodes=3178
+THROTTLE x2 (busy loop measured x2.46 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=77.40 p95_ms=106.78 timed_ms=40.23 nodes=3178
+THROTTLE x4 (busy loop measured x4.78 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=182.47 p95_ms=248.03 timed_ms=90.55 nodes=3178

@@ -21,6 +21,8 @@ extends RefCounted
 ##   F8 no leak: in the steady state (minute 40 to 60) static memory (x1.03), node count (x1.10) and orphan nodes do not grow; over the whole hour memory stays inside
 ##      x1.20 of the first stamp and the nodes under the 7000 limit at every stamp (Player.pinch_releases, the times the w146 guard freed a held hero, is printed)
 ##   F9 the hour is on the profile: the autosave is there, the next launch says CONTINUE
+##   F10 (w147, only with W147_HOUR_FRAMES and a renderer: tools/w147_hour_frames.sh) frames of the hour itself: the title, every 5-minute stamp, every job's result
+##      card, every fourth drive and the end are saved as JPG, and none is a flat or black picture. The CI job `first-hour` uploads them.
 ## The suite runs a 150 s slice (same code, floors scaled); the full hour: tools/w146_first_hour.sh <out_dir>. With W146_HOUR_OUT set the timeline is written there.
 ## Run: tools/test.sh tests/test_w146_first_hour.gd
 
@@ -81,6 +83,91 @@ var _win_t0 := 0.0
 var enter_refused := 0
 
 
+## w147: FRAMES OF THE HOUR. With W147_HOUR_FRAMES=<dir> and a real renderer (tools/w147_hour_frames.sh: Vulkan Mobile under xvfb) the hour is played with the render
+## loop OFF (the game, the HUD and the fingers run as in the headless hour; nothing is drawn, so software Vulkan costs next to nothing) and switched on for three frames
+## at the title, at every 5-minute stamp and at every job's result card: the third frame is saved as a JPG named by the game minute. The frames are the hour itself, not
+## a second run. Headless (no renderer) nothing is saved and the hour is the wave 146 one.
+var frames_dir := ""
+var frames_saved: Array[String] = []
+var _shot_want: Array[String] = []
+var _shot_busy := false
+var flush_every := int(OS.get_environment("W147_FLUSH_EVERY")) if OS.get_environment("W147_FLUSH_EVERY") != "" else 0      ## w147: an optional plain frame this often (process frames); 0 = never
+var flushes := 0
+
+
+## w147: the picture on or off. The render loop switch alone did not stop the drawing: since Godot 4.4 the main loop draws every viewport anyway (without presenting)
+## while the rendering device has resources pending, and a game that streams its world always has some. The first full try ran at 0.44 of real time with the four
+## software-rasterizer threads at 70 % each (600 game s in 1364 wall s; headless the hour runs at 2.0). So the ROOT VIEWPORT is switched off too
+## (RenderingServer.viewport_set_active): nothing of the scene is drawn between the frames that are saved. W147_HOUR_VP_OLD=1: the render loop switch alone.
+func _draw_on(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	if OS.get_environment("W147_HOUR_VP_OLD") != "1":
+		RenderingServer.viewport_set_active(tree.root.get_viewport_rid(), on)
+
+
+func _shot(tag: String) -> void:
+	if frames_dir != "" and _shot_want.size() < 4:
+		_shot_want.append("%s_m%02d_%s" % ["%03d" % (frames_saved.size() + _shot_want.size()), int((mplay.clock if mplay != null else 0.0) / 60.0), tag])
+
+
+## Runs beside the hour (started once in run): takes the frames that were asked for.
+func _shot_loop() -> void:
+	var since := 0
+	while frames_dir != "":
+		await tree.process_frame
+		# w147: an optional plain frame every `flush_every` process frames (W147_FLUSH_EVERY, off by default: it was tried against the slow hour and changed nothing,
+		# 0.44 -> 0.49 of real time; the cause was the root viewport still being drawn, see _draw_on).
+		since += 1
+		if _shot_want.is_empty() and not _shot_busy and flush_every > 0 and since >= flush_every:
+			since = 0
+			_shot_busy = true
+			_draw_on(true)
+			await RenderingServer.frame_post_draw
+			_draw_on(frames_dir == "")
+			flushes += 1
+			_shot_busy = false
+			continue
+		if _shot_want.is_empty() or _shot_busy:
+			continue
+		since = 0
+		_shot_busy = true
+		var tag: String = _shot_want.pop_front()
+		_draw_on(true)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var img := tree.root.get_texture().get_image() if frames_dir != "" else null
+		_draw_on(frames_dir == "")
+		if img != null and not img.is_empty():
+			var path := frames_dir.path_join("hour_%s.jpg" % tag)
+			if img.save_jpg(path, 0.9) == OK:
+				frames_saved.append(path)
+		_shot_busy = false
+
+
+## A frame NOW: asked for and waited for (a result card is on screen only until the next tap).
+func _shot_now(tag: String) -> void:
+	if frames_dir == "":
+		return
+	_shot(tag)
+	var guard := 0
+	while (_shot_busy or not _shot_want.is_empty()) and guard < 600:
+		guard += 1
+		await tree.process_frame
+
+
+## Different colours (4 bits a channel) on a grid of a saved frame: a black or flat frame has a handful.
+func _frame_colours(path: String) -> int:
+	var img := Image.load_from_file(path)
+	if img == null or img.is_empty():
+		return 0
+	var seen := {}
+	for y in range(0, img.get_height(), 3):
+		for x in range(0, img.get_width(), 3):
+			var c := img.get_pixel(x, y)
+			seen[(int(c.r * 15.0) << 8) | (int(c.g * 15.0) << 4) | int(c.b * 15.0)] = true
+	return seen.size()
+
+
 func _wall() -> float:
 	return float(Time.get_ticks_msec() - t_start) / 1000.0
 
@@ -134,6 +221,7 @@ func _stamp_due() -> void:
 	_note("STAMP %2.0f min: at %s (%s), credits %d, jobs done %d dropped %d, deaths %d, pinch releases %d, walked %.0f m, driven %.0f m (this window %.0f m), memory %.1f MB, nodes %d, orphans %d, objects %d" % [mplay.clock / 60.0,
 		str(p.global_position.snapped(Vector3.ONE)), Sfx.district_name(p.global_position), prog.credits, jobs_done.size(), jobs_dropped.size(), deaths, p.pinch_releases, walked, driven, window_move, float(st["mem"]), int(st["nodes"]),
 		int(st["orphans"]), int(st["objects"])])
+	_shot("stamp")
 	window_move = 0.0
 
 
@@ -299,6 +387,7 @@ func _job() -> void:
 		var card: Dictionary = await mplay.wait_card(12.0)
 		_note("%s %s DONE in %.0f game s: %d steps, %d dropped, %d shots, %.0f m; card %s, pay %s, %s" % [tag, ty, float(st["t"]), int(st["steps"]), int(st["kills"]), int(st["shots"]), float(st["walked"]),
 			card.get("open", false), str(card.get("reward", "")), str(card.get("streak", ""))])
+		await _shot_now("job_%s" % ty)                  # w147: the result card of this job, as the player sees it
 	else:
 		jobs_dropped.append(ty)
 		bad_types[ty] = int(bad_types.get(ty, 0)) + 1
@@ -460,6 +549,8 @@ func _drive() -> void:
 		dist += d
 		last = car.global_position
 		turn += 0.25
+		if turn == 4.0 and drives % 4 == 0:
+			_shot("drive_%s" % car.kind)                # w147: a frame at the wheel, four game seconds into every fourth drive (the GAS stays held)
 		if car.vel.length() < 1.0 and mplay.clock - t0 > 3.0:
 			stuck += 0.25
 			if stuck > 2.0:                               # blocked: back off and turn by the stick, then the GAS again
@@ -549,6 +640,15 @@ func run(h: Node) -> void:
 	var booted: bool = await mplay.boot()
 	a = mplay.a
 	tree.physics_frame.connect(_track)
+	frames_dir = OS.get_environment("W147_HOUR_FRAMES") if DisplayServer.get_name() != "headless" else ""
+	if frames_dir != "":
+		DirAccess.make_dir_recursive_absolute(frames_dir)
+		_shot_loop()
+		_shot("title")
+		await L.f(8)
+		while _shot_busy or not _shot_want.is_empty():
+			await L.f(1)
+		_draw_on(false)                                      # from here on the hour is drawn only when a frame is taken
 	var prog := Game.progress as Progress
 	var ms := Game.missions as Missions
 	var board := ms.board
@@ -610,6 +710,7 @@ func run(h: Node) -> void:
 	await L.f(30)
 	next_stamp = 0.0
 	_stamp_due()                                         # the closing stamp
+	next_stamp = INF                                     # w147: and no stamp after it (the frames of F10 wait on drawn frames here: every tick of that wait stamped again, 13 closing stamps in the first full run)
 	# ---- the checks; the floors scale with the hour played (k = 1 for 3600 s)
 	var k := target / 3600.0
 	var kinds := {}
@@ -648,6 +749,20 @@ func run(h: Node) -> void:
 		float(st0["mem"]), float(s1["mem"]), float(s1["mem"]) / maxf(float(st0["mem"]), 1.0), WHOLE_GROWTH, top_nodes, NODE_LIMIT])
 	var has_save := bool(prog.call(&"has_save"))
 	TestLib.check(has_save and prog.credits > 0 and not prog.story_done.is_empty(), "F9 the hour is on the profile: autosave %s (CONTINUE on the next launch), story missions done %s, credits %d" % [has_save, str(prog.story_done.keys()), prog.credits])
+	if frames_dir != "":                                 # w147 F10: the frames of this hour
+		await _shot_now("end")
+		var flat := 0
+		var stamp_frames := 0
+		var least := 1 << 20
+		for fp in frames_saved:
+			var n := _frame_colours(fp)
+			least = mini(least, n)
+			flat += 1 if n < 150 else 0
+			stamp_frames += 1 if fp.contains("_stamp") else 0
+			_note("FRAME %s: %d colours" % [fp.get_file(), n])
+		TestLib.check(frames_saved.size() >= stamps.size() + 2 and stamp_frames >= stamps.size() - 1 and flat == 0,
+			"F10 frames of the hour itself: %d JPG saved (title, %d of %d stamps, job cards, drives, the end), none flat or black (the least: %d colours of 4096, want 150 or more)" % [frames_saved.size(),
+				stamp_frames, stamps.size(), least])
 	var out := OS.get_environment("W146_HOUR_OUT")
 	if out != "":
 		DirAccess.make_dir_recursive_absolute(out)
@@ -660,6 +775,9 @@ func run(h: Node) -> void:
 
 
 func _end(was_auto: bool, was_quiet: int) -> void:
+	if frames_dir != "":
+		frames_dir = ""
+		_draw_on(true)
 	L.fg.up_all()
 	L.fast(false)
 	Game.autostart = was_auto

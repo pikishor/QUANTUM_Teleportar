@@ -193,6 +193,9 @@ var mix_w145 := true
 ## wave 146 variety (score_w145 gap 2): a bed per district, moods of the calm score (on foot they rotate, a vehicle brings its own) and a bus mix per vehicle family.
 ## false = the w145 sound (tests show the old behaviour with it).
 var variety_w146 := true
+## w147: how many frames wrote the music players' pitch (a counter for tests/test_w147_pitch_idle.gd: a settled mood writes none). `pitch_cmp_old_w147` gives the old exact compare (W147_OLD=1 in that test).
+var music_pitch_writes := 0
+var pitch_cmp_old_w147 := false
 var music_mood: StringName = &"street"       ## a key of AudioDirector.MOODS
 var vehicle_family: StringName = &"foot"     ## a key of AudioDirector.VEHICLE_MIX: what the hero rides, as the mix sees it
 var _mood_semi := 0.0                        ## the pitch of the score right now, in semitones (glides to the mood's)
@@ -850,13 +853,18 @@ func _step_variety(delta: float) -> void:
 	if calm and fam == &"foot" and Game.is_playing():
 		_mood_clock += delta
 	var semi := AudioDirector.mood_semitones(music_mood) if (variety_w146 and calm and music_track == &"explore" and not _legacy_music) else 0.0
-	if _mood_semi != semi or _music.pitch_scale != pow(2.0, _mood_semi / 12.0):
+	# w147: pitch_scale is stored as a 32-bit float and pow() gives a 64-bit one, so `!=` was true on every frame of any mood off pitch 0 (2^(3/12) has no exact
+	# 32-bit form): seven players had their pitch set 60 times a second for nothing. Compared loosely now; the players are written only while the pitch moves.
+	var ps_now := pow(2.0, _mood_semi / 12.0)
+	var off: bool = (_music.pitch_scale != ps_now) if pitch_cmp_old_w147 else not is_equal_approx(_music.pitch_scale, ps_now)
+	if _mood_semi != semi or off:
 		_mood_semi = move_toward(_mood_semi, semi, delta * AudioDirector.MOOD_GLIDE)
 		var ps := pow(2.0, _mood_semi / 12.0)
 		_music.pitch_scale = ps
 		_music_alt.pitch_scale = ps
 		for lp in _layers:
 			lp.pitch_scale = ps                                      # the theme layer stays on the stems' grid
+		music_pitch_writes += 1
 
 
 ## The mood the calm score should play now (AudioDirector.MOODS); the plain one outside the calm states.

@@ -8,7 +8,8 @@ extends RefCounted
 ##   E4 with an ordinary car to recycle no police car is touched (the old path is unchanged)
 ##   E5 [old fails] every slot is HELD by a street event far away (minute 40 of the same hour): ENTER still seats him, the car goes ONE over the cap, and no more
 ##      vehicles than the tier's cap stand within 120 m of him
-##   E6 with the held cars standing around him nothing goes over the cap
+##   E6 with the held cars standing around him nothing goes over the cap (w147: they are set down as parked cars; live traffic set down side by side crashed, blew up and
+##      made the count a matter of timing: the wave 146 flake)
 ## W146E_OLD=1 = the old refusal: E2 and E3 fail.   Run: tools/test.sh tests/test_w146_enter_room.gd
 
 const TIMEOUT_SECONDS := 140
@@ -186,6 +187,7 @@ func run(h: Node) -> void:
 			mgr._release(car5)
 	await L.f(4)
 	var k6 := 0
+	var wrecks6 := mgr.wreck_count()
 	i = _kerb_car(L)
 	await _stand_at(L, i)
 	for n in 3:
@@ -201,7 +203,16 @@ func run(h: Node) -> void:
 					if not held.has(v):
 						held.append(v)
 				k6 += 1
-				v.global_position = L.p.global_position + Vector3(20.0 + 7.0 * float(k6), 0.0, 20.0)       # set-up: the event's cars (and the starter) stand around him now
+				var at6 := L.p.global_position + Vector3(20.0 + 7.0 * float(k6), 0.0, 20.0)       # set-up: the event's cars (and the starter) stand around him now
+				# w147: a car the stream put in the pool before E5 is LIVE traffic (ai, on its lane, at cruise speed). Set down 7 m from the next one it drove back to its
+				# lane through its neighbour: both hulls wrecked, the blast lit the cars around them (Vehicle._chain_ignite, up to 1.4 s later) and the pool the check
+				# counts depended on the frame the last one blew (the wave 146 scorer saw 2 vehicles where 4 stood: "E6 ... 1 within 120 m, cap 3"). A held car of a
+				# street event STANDS: it is set down as a parked car (activate: no driver, no lane, no speed). W147_E6_OLD=1: the old set-up (the new E6 line fails).
+				if v == mgr.starter or OS.get_environment("W147_E6_OLD") == "1":
+					v.global_position = at6
+				else:
+					v.activate(at6, 0.0)
+					v.publish_hull(true)
 		await L.f(2)
 	await L.f(4)
 	var near6 := mgr._near_count(L.p.global_position, VehicleManager.ENTER_OVER_R)
@@ -213,6 +224,7 @@ func run(h: Node) -> void:
 	var size1 := mgr.list.size()
 	await L.press(&"interact")
 	await L.f(30)
+	TestLib.check(mgr.wreck_count() == wrecks6, "E6 set-up [the old set-up wrecked its own cars in 3 of 5 runs]: the held cars stand around him, none was wrecked by being set down (%d new wrecks)" % (mgr.wreck_count() - wrecks6))
 	TestLib.check(near6 >= VehicleSpecs.cap_for(Game.quality) and mgr.enter_over_cap == over1 and mgr.list.size() == size1, "E6 with the held cars around him (%d within %.0f m, cap %d) no car goes over the cap (%d vehicles before and after)" % [near6,
 		VehicleManager.ENTER_OVER_R, VehicleSpecs.cap_for(Game.quality), size1])
 	for v in held:

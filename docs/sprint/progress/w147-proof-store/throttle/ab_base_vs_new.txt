@@ -1,0 +1,14 @@
+cpu_base_1
+THROTTLED CPU (a simulation on Intel(R) Xeon(R) Processor @ 2.10GHz, core 3; not a phone)
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=39.28 p95_ms=63.42 timed_ms=16.59 nodes=3178
+THROTTLE x4 (busy loop measured x3.79 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=219.50 p95_ms=315.96 timed_ms=81.16 nodes=3178
+cpu_base_2
+THROTTLED CPU (a simulation on Intel(R) Xeon(R) Processor @ 2.10GHz, core 3; not a phone)
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=48.83 p95_ms=74.11 timed_ms=15.64 nodes=3178
+THROTTLE x4 (busy loop measured x6.46 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=223.98 p95_ms=308.09 timed_ms=81.79 nodes=3178
+cpu_new_1
+THROTTLED CPU (a simulation on Intel(R) Xeon(R) Processor @ 2.10GHz, core 3; not a phone)
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=32.50 p95_ms=48.04 timed_ms=12.70 nodes=3178
+THROTTLE x4 (busy loop measured x4.39 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=163.32 p95_ms=235.89 timed_ms=82.73 nodes=3178
+cpu_new_2
+THROTTLED CPU (a simulation on Intel(R) Xeon(R) Processor @ 2.10GHz, core 3; not a phone)
