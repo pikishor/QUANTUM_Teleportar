@@ -20,7 +20,7 @@ extends Node3D
 ##   escort      CHECKPOINT: a laser gate across the VIP's way with two warded guards; the VIP waits at it (PULSE it down, or GATE_SLOW s)
 ##   heist       BLACKOUT: a junction box by the door: PULSE it (or walk onto it) and the patrol's eyes are out: a longer getaway, less heat, the guards inside stunned
 ##   stealth     CAR ALARM: a lure box on the way: PULSE it and the guards walk off to the far side to see what wails; the quiet way opens
-##   demolition  FUEL STACK: a stack of drums at each site: PULSE it (or walk onto it) and it takes the whole site with it
+##   demolition  FUEL STACK: a stack of drums at each site: PULSE it (or walk onto it) and it blows, taking the props round it (up to the step's count less FUEL_LEFT)
 ## Draws: at most 2 (gate rings, a spray arch, or the devices), none outside these jobs. W147M_OLD=1: none of it (the wave 146 jobs).
 
 static var on := OS.get_environment("W147M_OLD") != "1"
@@ -198,7 +198,7 @@ func _open_lock(g: Dictionary, k: CampaignRunner, by_pulse: bool) -> void:
 	Sfx.play(&"pickup")
 
 
-## The stack takes most of the site with it: the nearest props (within SITE_R) go until only FUEL_LEFT of the step's count are left to the hero's own gun.
+## The stack takes the props round it: the nearest ones within SITE_R go, up to the step's count less FUEL_LEFT (the city's 140 props are sparse: often only one or two stand that near).
 func _take_site(at: Vector3, k: CampaignRunner) -> void:
 	var b := Breakables.current
 	if b == null or k.kind != &"smash":

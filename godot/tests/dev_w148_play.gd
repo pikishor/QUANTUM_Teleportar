@@ -1,9 +1,7 @@
 extends RefCounted
-## w148-play (w147 open item: "rescue, escort, heist, stealth, demolition are not played by finger and have no new verb"): board jobs played from the card to the result by REAL
-## fingers on the real city as a phone, not in god mode (EASY), each with its own lock on the street (scripts/missions/job_twists.gd) opened by a finger on PULSE.
-##   J<type>   the card starts it, the job's lock stands, PULSE opens it (by_pulse 1 or more), the job ends done and pays
-## JOBS=rescue,escort,... picks the jobs. This file: rescue. _b: escort. _c: demolition. _d: stealth. HEIST is not proven to its end by this player: tests/dev_w148_heist.gd.
-## W147M_OLD=1 (no locks): every J check fails. Run: tools/test.sh tests/test_w148_jobs.gd      frames: C_SHOTS=<dir> under xvfb
+## w148-play, run by hand (not in the suite: one job takes 90 to 140 s of real time, too long for CI): the five foot jobs played from the card to the result by REAL fingers, each
+## lock worked by the PULSE disc. JOBS=rescue|escort|demolition|stealth|heist (default rescue). Heist is NOT proven: the player stalls at the safe inside (cause not found).
+## W147M_OLD=1: no locks. Run: JOBS=escort tools/test.sh tests/dev_w148_play.gd      frames: C_SHOTS=<dir> under xvfb. The suite's proof of the locks is tests/test_w148_locks.gd.
 const TIMEOUT_SECONDS := 140
 const Jobs := preload("res://tests/w147_jobs_lib.gd")
 const Five := preload("res://tests/w148_jobs_lib.gd")
