@@ -891,7 +891,7 @@ func _foot_tick(dt: float) -> void:
 		weapon.tick(dt, Input.is_action_pressed(&"fire"), reload_pressed, aiming, false)
 		return
 	var boost := speed_boost if speed_boost >= 1.0 else 1.0 + speed_boost
-	var top_speed := (AIM_SPEED if aiming else WALK_SPEED) * (SPRINT_MULT * HeroPower.f("sprint") if want_sprint else 1.0) * boost * cover.speed_mult() * swim.wade_mult
+	var top_speed := (AIM_SPEED if aiming else WALK_SPEED) * (SPRINT_MULT * HeroPower.f("sprint") if want_sprint else 1.0) * boost * cover.speed_mult() * swim.wade_mult * DemoCaps.speed_k()
 	var k := GROUND_ACCEL if on_floor else AIR_ACCEL * snake.air_k_scale()      # a released snake keeps its speed for a moment
 	velocity.x = PlayerUtil.damp(velocity.x, wish.x * top_speed, k, dt)
 	velocity.z = PlayerUtil.damp(velocity.z, wish.z * top_speed, k, dt)

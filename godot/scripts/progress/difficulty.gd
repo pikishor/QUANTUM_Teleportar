@@ -50,7 +50,7 @@ static func next_mode(m: int) -> int:
 
 
 static func mult(key: String, m: int = -1) -> float:
-	var v := float((MODES[clamp_mode(current if m < 0 else m)] as Dictionary)[key])
+	var v := float((MODES[clamp_mode(current if m < 0 else m)] as Dictionary)[key]) * (DemoCaps.foe_k(key) if m < 0 else 1.0)          # w149: the demo's ENEMIES setting
 	return v * WeaponPowerW134.enemy_hp_k() if key == "hp" else v          # w141 quantum amp: foes have ENEMY_HP_K x the health (the hero's damage taken is untouched)
 
 

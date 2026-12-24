@@ -127,7 +127,7 @@ func _shoot() -> void:
 		var col: Object = r["collider"]
 		if col != null and col.has_method(&"damage"):
 			if TankArmour.hit(col, end, dir, float(def["dmg"]), TankArms.round_kind(car, def)) == &"":     # w127-arms: a tank is hit on a zone (front / side / rear / turret / tracks)
-				col.call(&"damage", float(def["dmg"]))
+				col.call(&"damage", float(def["dmg"]) * DemoCaps.veh_k(car))
 			if car.driver_is_player and col is Node and (col as Node).is_in_group(&"enemy"):
 				BlastCredit.dealt(col, float(def["dmg"]))                         # the hero's vehicle gun hits count like his own bullets (marker, kills for the side jobs)
 			hits += 1
@@ -288,7 +288,7 @@ func _coax() -> void:
 		end = r["position"]
 		var col: Object = r["collider"]
 		if col != null and col.has_method(&"damage"):
-			col.call(&"damage", float(alt_def["dmg"]))
+			col.call(&"damage", float(alt_def["dmg"]) * DemoCaps.veh_k(car))
 			if car.driver_is_player and col is Node and (col as Node).is_in_group(&"enemy"):
 				BlastCredit.dealt(col, float(alt_def["dmg"]))
 			alt_hits += 1

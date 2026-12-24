@@ -8,11 +8,13 @@ extends CanvasLayer
 signal opened
 signal closed
 
-const ALL_TABS: Array[String] = ["CHAPTERS", "SIDE", "ACTIVITY", "SET PIECE", "BOSS", "EVENT", "CONTRACT", "INTERIOR", "SEQUEL", "CHASE", "ALLY", "STEALTH", "HEIST", "ARENA", "SAFEHOUSE", "WORKBENCH", "WEAPONS", "VEHICLES", "AIRCRAFT", "SPAWN", "TOOLS"]
+const ALL_TABS: Array[String] = ["CHAPTERS", "SIDE", "ACTIVITY", "SET PIECE", "BOSS", "EVENT", "CONTRACT", "INTERIOR", "SEQUEL", "CHASE", "ALLY", "STEALTH", "HEIST", "ARENA", "SAFEHOUSE", "WORKBENCH", "WEAPONS", "STORY", "JOBS", "POWERS", "SONGS", "PLACES", "CAPABILITIES", "VEHICLES", "AIRCRAFT", "SPAWN", "TOOLS"]
+## w149: the pages of the demo of wave 148 on (W149D_OLD=1: without them).
+const NEW_TABS: Array[String] = ["STORY", "JOBS", "POWERS", "SONGS", "PLACES", "CAPABILITIES"]
 ## w128-open: VEHICLES and AIRCRAFT tabs (every vehicle / aircraft kind). W128O_OLD=1: the tabs before (without them).
-static var TABS: Array[String] = ALL_TABS.filter(func(t: String) -> bool: return OS.get_environment("W128O_OLD") != "1" or (t != "VEHICLES" and t != "AIRCRAFT"))
+static var TABS: Array[String] = ALL_TABS.filter(func(t: String) -> bool: return OS.get_environment("W128O_OLD") != "1" or (t != "VEHICLES" and t != "AIRCRAFT")).filter(func(t: String) -> bool: return not DemoCaps.old or not NEW_TABS.has(t))
 # the tabs that are not a DemoMode.catalog() group (w128 integrator: the catalogue tests count catalogue groups + these)
-static var OWN_TABS: Array[String] = TABS.filter(func(t: String) -> bool: return t in ["VEHICLES", "AIRCRAFT", "SPAWN", "TOOLS"])
+static var OWN_TABS: Array[String] = TABS.filter(func(t: String) -> bool: return t in ["CAPABILITIES", "VEHICLES", "AIRCRAFT", "SPAWN", "TOOLS"])
 const BG := Color(0.01, 0.03, 0.05, 1.0)
 const PANEL := Color(0.05, 0.13, 0.17, 1.0)
 const ON := Color(0.1, 0.55, 0.45, 1.0)
@@ -60,6 +62,11 @@ func _process(_delta: float) -> void:
 		return
 	if is_open or _entry_visible():
 		_canvas.queue_redraw()
+
+
+func _physics_process(_delta: float) -> void:
+	if DemoMode.active and Game.is_playing():
+		DemoCaps.tick()                                  # w149: what is unlimited is full, what has no cooldown is ready
 
 
 # --- open / close ---------------------------------------------------------------------------------------------------------------------
@@ -135,6 +142,11 @@ func _act(label: String, fn: Callable) -> Dictionary:
 	return _btn(label, func() -> void: status = str(fn.call()))
 
 
+## w149: a setting with values: the left half of the cell steps back, the right half forward (each half is a finger wide). `value` is the text of the live value, `lit` when it is not the normal one.
+func _step(name: String, value: String, fn: Callable, lit := false, tint := Color.TRANSPARENT) -> Dictionary:
+	return {"label": "%s  %s" % [name, value], "name": name, "value": value, "step": fn, "fn": fn.bind(1), "on": func() -> bool: return lit, "tint": tint}
+
+
 func _launch(kind: StringName, id: Variant) -> void:
 	close()
 	status = DemoMode.launch(kind, id)
@@ -160,9 +172,17 @@ func _page_items() -> Array[Dictionary]:
 				b["cls"] = it.get("cls", "")
 				out.append(b)
 			else:
-				out.append(_go(String(it["label"]), g["kind"], it["id"]))
+				if it.has("cls") and (out.is_empty() or String(it["cls"]) != String(out[out.size() - 1].get("cls", ""))):
+					var hc := _head(String(it["cls"]))            # w149: POWERS, SONGS and PLACES in classes like the armoury
+					hc["cls"] = it["cls"]
+					out.append(hc)
+				var go := _go(String(it["label"]), g["kind"], it["id"])
+				go["cls"] = it.get("cls", "")
+				out.append(go)
 		return out
 	match TABS[page]:
+		"CAPABILITIES":
+			out = _caps_items()
 		"VEHICLES", "AIRCRAFT":                     # w128-open: every vehicle kind / every aircraft kind by class; a tap closes the menu and puts it next to the hero (a plane on the runway)
 			var air: bool = TABS[page] == "AIRCRAFT"
 			out.append(_head("EVERY %s, TAP: IT WAITS NEXT TO YOU, ENTER IT" % ("AIRCRAFT" if air else "VEHICLE")))
@@ -213,6 +233,55 @@ func _page_items() -> Array[Dictionary]:
 				out.append(_act(pair[0], TestMode.teleport.bind(pair[1])))
 			out.append(_head("LEAVE"))
 			out.append({"label": "QUIT DEMO", "fn": _quit, "on": null, "quit": true})
+	return out
+
+
+## w149 (owner: "all access and weapons and capabilities etc can be set also unlimited ammo"): every setting of DemoCaps on one page, all by finger: a lit cell is on or away from normal.
+func _caps_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var p := Game.player as Player
+	out.append(_head("THE HERO  TAP THE LEFT OR RIGHT HALF TO CHANGE A VALUE"))
+	out.append(_btn("GOD MODE", func() -> void: TestMode.toggle(&"god"), func() -> bool: return TestMode.god))
+	out.append(_btn("UNLIMITED AMMO", func() -> void: TestMode.toggle(&"ammo"), func() -> bool: return TestMode.infinite_ammo))
+	out.append(_btn("UNLIMITED ENERGY", func() -> void: DemoCaps.energy = not DemoCaps.energy, func() -> bool: return DemoCaps.energy))
+	out.append(_btn("NO COOLDOWNS", func() -> void: DemoCaps.no_cd = not DemoCaps.no_cd, func() -> bool: return DemoCaps.no_cd))
+	out.append(_btn("FLIGHT", func() -> void: DemoCaps.flight = not DemoCaps.flight, func() -> bool: return DemoCaps.flight))
+	out.append(_step("DAMAGE", DemoCaps.times(DemoCaps.damage), func(d: int) -> void: DemoCaps.damage = DemoCaps.next_of(DemoCaps.DAMAGE, DemoCaps.damage, d), DemoCaps.damage != 1.0))
+	out.append(_step("BLAST SIZE", DemoCaps.times(DemoCaps.blast), func(d: int) -> void: DemoCaps.blast = DemoCaps.next_of(DemoCaps.BLAST, DemoCaps.blast, d), DemoCaps.blast != 1.0))
+	out.append(_step("SPEED", DemoCaps.times(DemoCaps.speed), func(d: int) -> void: DemoCaps.speed = DemoCaps.next_of(DemoCaps.SPEED, DemoCaps.speed, d), DemoCaps.speed != 1.0))
+	out.append(_step("JUMP", DemoCaps.times(DemoCaps.jump), func(d: int) -> void: DemoCaps.jump = DemoCaps.next_of(DemoCaps.JUMP, DemoCaps.jump, d), DemoCaps.jump != 1.0))
+	out.append(_head("SNAKES"))
+	var sp := SnakeSpecies.current()
+	out.append(_step("TYPE", SnakeSpecies.short_name(), func(d: int) -> void:
+		if is_instance_valid(SnakeBlasts.instance):
+			SnakeBlasts.instance.select(DemoCaps.next_id(SnakeBlasts.SPECIES, SnakeSpecies.current(), d)), true, SnakeBlasts.color_of(sp)))
+	out.append(_btn("SNAKE ROUNDS IN GUNS", func() -> void:
+		DemoCaps.rounds = not DemoCaps.rounds
+		SnakeSpecies.forced_rounds = 1 if DemoCaps.rounds else 0, func() -> bool: return DemoCaps.rounds))
+	if p != null:
+		var w := p.weapon.current
+		out.append(_head("THE WEAPON IN HAND AND ITS PARTS"))
+		out.append(_step("WEAPON", WeaponDefs.title(w), func(d: int) -> void: status = DemoCaps.step_weapon(d), true))
+		for slot: StringName in Attachments.slots_for_weapon(w):
+			var part := Attachments.part_in(w, slot)
+			out.append(_step(Attachments.slot_label(slot), DemoCaps.part_name(part), func(d: int) -> void: status = DemoCaps.step_part(slot, d), part != &""))
+		out.append(_step("THROW", Gear.title(Gear.throwable), func(d: int) -> void: Gear.equip(DemoCaps.next_id(Gear.THROW_IDS, Gear.throwable, d)), true))
+		out.append(_step("GADGET", Gear.title(Gear.gadget) if Gear.gadget != &"" else "NONE", func(d: int) -> void: Gear.equip(DemoCaps.next_id(Gear.GADGET_IDS, Gear.gadget, d)), Gear.gadget != &""))
+	out.append(_head("THE WORLD"))
+	out.append(_step("HEAT", "NORMAL" if DemoCaps.heat == -2 else ("OFF" if DemoCaps.heat == -1 else "STAYS %d" % DemoCaps.heat), func(d: int) -> void: DemoCaps.set_heat(DemoCaps.next_of(DemoCaps.HEAT, DemoCaps.heat, d)), DemoCaps.heat != -2))
+	out.append(_step("ENEMIES", DemoCaps.times(DemoCaps.foe), func(d: int) -> void: DemoCaps.set_foe(DemoCaps.next_of(DemoCaps.FOE, DemoCaps.foe, d)), DemoCaps.foe != 1.0))
+	out.append(_step("TRAFFIC", "%d%%" % roundi(DemoCaps.traffic * 100.0), func(d: int) -> void: DemoCaps.set_traffic(DemoCaps.next_of(DemoCaps.SHARE, DemoCaps.traffic, d)), DemoCaps.traffic != 1.0))
+	out.append(_step("PEOPLE", "%d%%" % roundi(DemoCaps.crowd * 100.0), func(d: int) -> void: DemoCaps.set_crowd(DemoCaps.next_of(DemoCaps.SHARE, DemoCaps.crowd, d)), DemoCaps.crowd != 1.0))
+	out.append(_step("TIME", DemoCaps.HOUR_NAMES[DemoCaps.HOURS.find(DemoCaps.hour)] if DemoCaps.HOURS.has(DemoCaps.hour) else DayNight.clock_text(DemoCaps.hour), func(d: int) -> void: DemoCaps.set_hour(DemoCaps.next_of(DemoCaps.HOURS, DemoCaps.hour, d)), DemoCaps.hour >= 0.0))
+	out.append(_step("WEATHER", DemoCaps.weather if DemoCaps.weather != "" else "CHANGES", func(d: int) -> void: DemoCaps.set_weather(DemoCaps.next_of(DemoCaps.WEATHERS, DemoCaps.weather, d if DemoCaps.weather != "" else 0)), DemoCaps.weather != ""))
+	out.append(_head("LOADOUTS  WEAPONS, PARTS, SNAKE TYPE AND EVERY SETTING HERE"))
+	for i in range(1, DemoCaps.LOADOUTS + 1):
+		out.append(_act("SAVE %d" % i, DemoCaps.save_loadout.bind(i)))
+	for i in range(1, DemoCaps.LOADOUTS + 1):
+		out.append(_btn("LOAD %d" % i, func() -> void: status = DemoCaps.load_loadout(i), func() -> bool: return DemoCaps.has_loadout(i)))
+	out.append(_head("ALL AT ONCE"))
+	out.append(_act("FULL POWER", DemoCaps.max_all))
+	out.append(_act("START SETTINGS", DemoCaps.reset_all))
 	return out
 
 
@@ -447,7 +516,10 @@ func tap(pos: Vector2) -> bool:
 		if it.get("head", false):
 			continue
 		if (it["rect"] as Rect2).has_point(Vector2(pos.x, cy)):
-			(it["fn"] as Callable).call()
+			if it.has("step"):
+				(it["step"] as Callable).call(-1 if pos.x < (it["rect"] as Rect2).get_center().x else 1)
+			else:
+				(it["fn"] as Callable).call()
 			Sfx.play(&"ui_tap")
 			_layout_key = "" if not bool(it.get("launch", false)) and not bool(it.get("quit", false)) else _layout_key
 			_canvas.queue_redraw()
@@ -478,6 +550,15 @@ func labels() -> PackedStringArray:
 
 func _text(font: Font, pos: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	_canvas.draw_string(font, pos, Tr.t(text), align, width, size, col)
+
+
+## Centred text that is made smaller until it fits its cell (never cut: "ROOFTOP SNAKE HUNT" ran out of its button).
+func _fit(font: Font, pos: Vector2, text: String, size: int, col: Color, width: float) -> void:
+	var t := Tr.t(text)
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	if w > width:
+		size = maxi(8, int(float(size) * width / w))
+	_canvas.draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_CENTER, width, size, col)
 
 
 func _draw_all() -> void:
@@ -512,7 +593,16 @@ func _draw_menu(vp: Vector2, s: float, font: Font) -> void:
 		var quit := bool(it.get("quit", false))
 		_canvas.draw_rect(rr, Color(0.45, 0.1, 0.1, 1.0) if quit else (ON if on else PANEL))
 		_canvas.draw_rect(rr, EDGE if on else Color(EDGE, 0.35), false, 2.0)
-		_text(font, Vector2(rr.position.x, rr.position.y + rr.size.y * 0.5 + 8.0 * s), String(it["label"]), int(22.0 * s), Color.WHITE, rr.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		if it.has("step"):
+			var tint: Color = it["tint"]
+			if tint.a > 0.0:
+				_canvas.draw_rect(Rect2(rr.position.x + 3.0 * s, rr.end.y - 8.0 * s, rr.size.x - 6.0 * s, 5.0 * s), tint)
+			_text(font, Vector2(rr.position.x + 14.0 * s, rr.position.y + rr.size.y * 0.5 + 11.0 * s), "<", int(32.0 * s), EDGE)
+			_text(font, Vector2(rr.position.x, rr.position.y + rr.size.y * 0.5 + 11.0 * s), ">", int(32.0 * s), EDGE, rr.size.x - 14.0 * s, HORIZONTAL_ALIGNMENT_RIGHT)
+			_fit(font, Vector2(rr.position.x + 40.0 * s, rr.position.y + 23.0 * s), String(it["name"]), int(17.0 * s), Color(0.75, 0.9, 0.95), rr.size.x - 80.0 * s)
+			_fit(font, Vector2(rr.position.x + 40.0 * s, rr.position.y + 50.0 * s), String(it["value"]), int(24.0 * s), Color.WHITE, rr.size.x - 80.0 * s)
+			continue
+		_fit(font, Vector2(rr.position.x + 6.0 * s, rr.position.y + rr.size.y * 0.5 + 8.0 * s), String(it["label"]), int(22.0 * s), Color.WHITE, rr.size.x - 12.0 * s)
 	_canvas.draw_rect(Rect2(0, 0, vp.x, top - 4.0 * s), BG)
 	var l := _left()
 	var badge := Rect2(l, 14.0 * s, 110.0 * s, 52.0 * s)
@@ -524,7 +614,7 @@ func _draw_menu(vp: Vector2, s: float, font: Font) -> void:
 	for i in tabs.size():
 		_canvas.draw_rect(tabs[i], ON if i == page else PANEL)
 		_canvas.draw_rect(tabs[i], EDGE, false, 2.0)
-		_text(font, Vector2(tabs[i].position.x, tabs[i].position.y + tabs[i].size.y * 0.5 + 8.0 * s), TABS[i], int(22.0 * s), Color.WHITE, tabs[i].size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_fit(font, Vector2(tabs[i].position.x + 4.0 * s, tabs[i].position.y + tabs[i].size.y * 0.5 + 8.0 * s), TABS[i], int(22.0 * s), AMBER if TABS[i] == "CAPABILITIES" else Color.WHITE, tabs[i].size.x - 8.0 * s)
 	var cr := _close_rect()
 	_canvas.draw_rect(cr, Color(0.45, 0.1, 0.1, 1.0))
 	_canvas.draw_rect(cr, EDGE, false, 2.0)

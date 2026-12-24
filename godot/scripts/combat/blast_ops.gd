@@ -1027,12 +1027,12 @@ static func is_shell_gun(kind: StringName) -> bool:
 
 ## True when the hero may cast at least one ultimate (the touch button shows only then).
 static func ultimates_open() -> bool:
-	return WeaponDefs.hero_mode or SkillTree.level() >= 5
+	return WeaponDefs.hero_mode or DemoCaps.live or SkillTree.level() >= 5
 
 
 ## Unlocked by hero mode, or by the hero's skill level (the n-th ultimate at level 5 x n).
 func unlocked(id: StringName) -> bool:
-	if WeaponDefs.hero_mode:
+	if WeaponDefs.hero_mode or DemoCaps.live:
 		return true
 	var e := BlastTable.entry(id)
 	if e.is_empty():

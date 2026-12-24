@@ -370,7 +370,7 @@ static func hero_hurt_by(e: Dictionary, source: Variant, opts: Dictionary) -> bo
 
 static func _run(e: Dictionary, pos: Vector3, source: Variant, opts: Dictionary) -> Dictionary:
 	var tree := Game.get_tree()
-	var rm := float(opts.get("radius_mult", 1.0)) * radius_amp(e)
+	var rm := float(opts.get("radius_mult", 1.0)) * radius_amp(e) * (DemoCaps.blast_k() if DemoCaps.live and _is_hero(source, opts) else 1.0)          # w149: the demo's BLAST SIZE
 	var radius := float(e["radius"]) * rm
 	var res := {"id": e["id"], "pos": pos, "radius": radius, "enemies": 0, "vehicles": 0, "civilians": 0, "civilians_killed": 0, "animals": 0, "props": 0, "structure": 0, "hero": 0.0,
 			"enemy_total": 0.0, "vehicle_total": 0.0, "enemy_hits": {}, "vehicle_hits": {}, "launched": 0, "statuses": 0, "hold": float(e["hold"])}

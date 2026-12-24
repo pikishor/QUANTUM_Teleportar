@@ -95,7 +95,7 @@ static func max_hp() -> float:
 
 ## Factor on the damage and the radius of every quantum ability (teleport strike, collapse wave): 1.0 at level 0, 1.75 at level 5.
 static func power_mult() -> float:
-	return 1.0 + float(DATA[&"power"]["per"]) * level(&"power")
+	return (1.0 + float(DATA[&"power"]["per"]) * level(&"power")) * (DemoCaps.damage if DemoCaps.live else 1.0)
 
 
 ## The upgrade ids the shop lists, in display order.

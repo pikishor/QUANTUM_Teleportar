@@ -23,7 +23,7 @@ static func row(key: String) -> float:
 
 
 static func unlimited() -> bool:
-	return WeaponDefs.hero_mode
+	return WeaponDefs.hero_mode or DemoCaps.free_energy()          # w149: the demo's UNLIMITED ENERGY
 
 
 static func range_m() -> float:
