@@ -2136,3 +2136,10 @@ Merged: vehicle-arms (gunship and tank get MINIGUN / QUANTUM / QBOMB arms throug
 CI run 51516660828 on 3cd62578: green on attempt 2 (one rerun of failed jobs, no code change). Two jobs failed on attempt 1; their causes are NOT known yet:
 - `tests/test_w147_chapter2.gd` failed twice in shard 5 (C3, C4), then passed: the LOSE THE AUTHORITY CARS step timed out (247 game s, 0 deaths). The step has no waypoint, so `_wheel_goal` in `tests/w147_jobs_lib.gd` steers for (220, 220) or its negative. Reproduce it, find out whether a patrol pins the car (a game fault a player can meet) or the test driver is at fault, and fix that cause. Do not loosen the check.
 - `first-hour` F8, minutes 40 to 60: static memory 640.6 to 664.1 MB (+3.7 %, limit 3 %), nodes 4215 to 4786 (+13.5 %, limit 10 %). Find what adds the nodes.
+
+### From the Wave 147 score (docs/sprint/score_w147.md): the Wave 148 integrator closes these too
+- REGRESSION of Wave 147: the very tall alien (archetype 6) has its neck stretched into a thin bare post with the head on top (`docs/sprint/score_w147/hero/people_lineup.jpg`, seventh figure; `people_lineup_w146look.jpg` is right). Fix it in every people mesh in use, the detailed ones included, with a test that fails on 3cd62578, and look at a new line-up frame of all archetypes.
+- A small-build sitter sinks into the terrace chair.
+- Failed once and passed on a rerun: the sprint foot check F4 of `test_w147_hero_feet`, and `test_w147_memory_tour`. Find the cause; do not loosen them.
+- Store: `play_phone` still shows the old people, and the trailer opens on black, with people blocking the lens. Shoot both again on the merged code.
+- Owner's input, do not invent it: the privacy policy's publisher name, contact and date.
