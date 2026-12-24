@@ -139,6 +139,12 @@ func _bent() -> void:
 		others = absf((b as PackedVector4Array)[3].x)
 	ok(bent > 0.08 and others < 0.001, "#4 the corner crash bends the front left wheel (%.2f rad), not the rear right one" % bent)
 	ok(float(car.visual.v2.paint_mat.get_shader_parameter(&"crumple") if car.visual.v2.paint_mat.get_shader_parameter(&"crumple") != null else 0.0) > 0.5, "#4 the panel folds (crumple on)")
+	# the bare metal is torn flakes and facets: regular stripes (sines a few centimetres apart) read as a broken picture at 390 lines
+	var inc := FileAccess.get_file_as_string("res://assets/shaders/car_common.gdshaderinc")
+	var at := inc.find("vec3 scrape_mask(")
+	var body := inc.substr(at, inc.find("\n}", at) - at) if at >= 0 else "sin("
+	var paint := FileAccess.get_file_as_string("res://assets/shaders/car_paint.gdshader")
+	ok(not body.contains("sin(") and paint.contains("crease_facet("), "#4 the scrape is irregular flakes on creased facets, not stripes")
 	car.visual.repair()
 	b = car.visual.v2.details_mat.get_shader_parameter(&"wheel_bend")
 	ok(b is PackedVector4Array and (b as PackedVector4Array)[0].length() < 0.001, "#4 the mechanic straightens the wheel")

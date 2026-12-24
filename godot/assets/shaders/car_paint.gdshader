@@ -83,8 +83,17 @@ void fragment() {
 	vec3 b_axis = an.y > max(an.x, an.z) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
 	vec3 tv = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(t_axis, 0.0)).xyz);
 	vec3 bv = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(b_axis, 0.0)).xyz);
-	vec3 n_smooth = normalize(NORMAL);                                      // the street reflection uses the clean normal (flake only breaks up the lights)
-	vec3 nrm = normalize(NORMAL + (tv * fn.x + bv * fn.y) * amp * 0.28);
+	// w148: a buckled panel breaks into facets: each one catches its own piece of the sky and the street, with a dark line along the crease
+	vec3 bent = normalize(NORMAL);
+	float fold = 1.0;
+	if (crumple > 0.5 && v_dent > 0.04) {
+		float k = smoothstep(0.04, 0.35, v_dent);
+		vec4 fc = crease_facet(v_obj);
+		bent = normalize(bent + (VIEW_MATRIX * MODEL_MATRIX * vec4(fc.xyz, 0.0)).xyz * k * 1.15);
+		fold = mix(1.0, (1.0 + fc.y * 0.5) * mix(0.6, 1.0, fc.w), k);
+	}
+	vec3 n_smooth = bent;                                                   // the street reflection uses the clean normal (flake only breaks up the lights)
+	vec3 nrm = normalize(bent + (tv * fn.x + bv * fn.y) * amp * 0.28);
 	NORMAL = nrm;
 	float ao = mix(1.0, COLOR.r, 0.9);
 	// dirt: a film on the lower body (more in the arches, none on the roof), damage soot
@@ -98,6 +107,7 @@ void fragment() {
 	base = mix(base, vec3(0.30, 0.29, 0.28), scr.y * 0.85);
 	base = mix(base, vec3(0.50, 0.51, 0.54), scr.x * 0.9);
 	base *= 1.0 - scr.z * 0.6;
+	base *= fold;
 	vec3 hm = hole_mask(v_obj, v_nobj);
 	base = mix(base, base * 0.3 + vec3(0.01), hm.z * 0.6 * (1.0 - hm.x));           // a soot halo round every hole
 	base = mix(base, vec3(0.52, 0.54, 0.58), hm.y * 0.55);                           // the torn edge: bare grey metal, not white

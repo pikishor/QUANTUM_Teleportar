@@ -69,18 +69,55 @@ float car_vertex(inout vec3 vtx, inout vec3 nrm, float part_id) {
 }
 
 
-// w148: the paint of a crumpled panel: x = bare steel (scratches along the slide, the ridges of the folds), y = grey primer round it, z = dark soot in the folds.
+// w148: the paint of a crumpled panel. Irregular flakes (value noise, stretched along the car), never regular lines: stripes a few centimetres apart turned into white
+// streaks at 390 lines and read as a broken picture, not as a crash.
+float dent_hash(vec3 p) {
+	p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float dent_noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(dent_hash(i), dent_hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dent_hash(i + vec3(0.0, 1.0, 0.0)), dent_hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+			mix(mix(dent_hash(i + vec3(0.0, 0.0, 1.0)), dent_hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dent_hash(i + vec3(0.0, 1.0, 1.0)), dent_hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+// x = bare steel (the heart of the hit), y = grey primer round it, z = shadow in the deepest folds.
 vec3 scrape_mask(vec3 p, float dent) {
 	if (crumple < 0.5 || dent < 0.02) {
 		return vec3(0.0);
 	}
-	float a = sin(p.y * 61.0 + sin(p.z * 3.1 + p.x * 2.3) * 2.6) * 0.5 + 0.5;
-	float b = sin(p.y * 143.0 + p.z * 9.0 + p.x * 7.0) * 0.5 + 0.5;
-	float c = sin(p.x * 11.0 + p.y * 5.0) * sin(p.z * 9.0 - p.y * 7.0) * 0.5 + 0.5;
-	float k = dent * 1.25 + (a * 0.45 + b * 0.25 + c * 0.45 - 0.62) * smoothstep(0.02, 0.25, dent);
-	float steel = smoothstep(0.62, 0.78, k);
-	float primer = smoothstep(0.42, 0.55, k) * (1.0 - steel);
-	return vec3(steel, primer, smoothstep(0.55, 1.0, dent) * (1.0 - a) * 0.7);
+	float n = dent_noise(p * vec3(9.0, 12.0, 6.0)) * 0.65 + dent_noise(p * vec3(24.0, 29.0, 15.0)) * 0.35;
+	float k = dent * 0.8 + (n - 0.5) * 1.5;
+	float on = smoothstep(0.12, 0.3, dent);
+	float steel = smoothstep(0.80, 0.86, k) * on;
+	float primer = smoothstep(0.66, 0.72, k) * on * (1.0 - steel);
+	return vec3(steel, primer, smoothstep(0.55, 1.0, dent) * smoothstep(0.55, 0.25, n) * 0.6);
+}
+
+// The buckled sheet: flat facets about 16 cm wide with a sharp crease between them. xyz = the tilt of this facet (-0.5 .. 0.5), w = 0 on a crease .. 1 inside a facet.
+vec4 crease_facet(vec3 p) {
+	vec3 q = p * vec3(6.0, 7.0, 5.0);
+	vec3 i = floor(q - 0.5);
+	float d1 = 9.0;
+	float d2 = 9.0;
+	vec3 id = i;
+	for (int k = 0; k < 8; k++) {
+		vec3 c = i + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+		vec3 pt = c + 0.15 + 0.7 * vec3(dent_hash(c), dent_hash(c + 19.1), dent_hash(c + 47.3));
+		float d = distance(q, pt);
+		if (d < d1) {
+			d2 = d1;
+			d1 = d;
+			id = c;
+		} else {
+			d2 = min(d2, d);
+		}
+	}
+	return vec4(dent_hash(id + 3.7) - 0.5, dent_hash(id + 11.9) - 0.5, dent_hash(id + 29.3) - 0.5, smoothstep(0.0, 0.14, d2 - d1));
 }
 
 
