@@ -22,6 +22,8 @@ const GATE_NAMES: Array[String] = ["SPICE BAZAAR", "FORGE ROW", "WASH LANE", "HA
 const ROOM_W := 5.0
 const ROOM_H := 3.1
 const ROOM_D := 1.5
+const THIN := 0.38                       ## the deepest thin facade piece (a pilaster 0.33, a roll shutter 0.26)
+const KitWorld := preload("res://scripts/world/city_kit_world.gd")
 const ROOM_FACE := 15.6                  ## a facade nearer to the road centre than this has a 2 m sidewalk: no room for a shop front
 const ROOM_NAMES: Array = [["TEA", "SPICES", "FLOWERS"], ["TOOLS", "SMITH", "DINER"], ["LAUNDRY", "BARBER", "NOODLES"], ["GALLERY", "ARCADE", "CAFE"]]
 const SET_LAT := 13.0                    ## m from the road centre: the terrace line (StreetDetail.TERRACE_U from the block centre)
@@ -53,6 +55,7 @@ func build_rows(layout: CityLayout, buildings: Array, taken: Dictionary, sd: Nod
 		return
 	_layout = layout
 	_buildings = buildings
+	_read_pieces(sd._city)
 	var k0 := CityLayout.CORE0
 	var cands: Array = [[], [], [], []]
 	for a in 2:
@@ -105,6 +108,8 @@ func _dress(it: Dictionary, sd: Node3D) -> void:
 			var u := um + v
 			var f := _facade_at(a, line, u, sg)
 			if f >= ROOM_FACE and f < 17.5 and _room_ok(it, u, sg, f, sd):
+				if _piece_near(world(a, line, u, sg * (f - 0.1)), ROOM_W * 0.5 + 1.1) == 1:
+					f -= THIN
 				rm.append([u, sg, f, (n + rm.size()) % 3])
 				var c := world(a, line, u, sg * (f - ROOM_D * 0.5), 1.5)
 				solid.append([c, Vector3(ROOM_W * 0.5, 1.5, ROOM_D * 0.5 - 0.02) if a == 0 else Vector3(ROOM_D * 0.5 - 0.02, 1.5, ROOM_W * 0.5)])
@@ -156,11 +161,43 @@ func _facade_at(a: int, line: float, u: float, sg: float) -> float:
 	return s
 
 
+## w148: the street kit's facade pieces at the ground (columns, roll shutters, stoops, pilasters, window frames): 8 m cell -> their places. A thin one
+## (up to THIN m) gets the room built THIN m further out, over it; at a colonnade, a stoop or a cluster there is no room. (Before: the braces of a roll shutter stood in the back wall of the spice shop.)
+var _pieces := {}
+
+func _read_pieces(city: Node) -> void:
+	_pieces.clear()
+	var kit = city.call(&"street_kit") if city != null and city.has_method(&"street_kit") else null
+	if kit == null:
+		return
+	for pl: Dictionary in kit.placements:
+		var w: Vector3 = pl["pos"]
+		var kk := int(pl["kind"]) - int(kit.KC_FIRST)
+		var thin: bool = kk in [KitWorld.PILASTER, KitWorld.WINDOW, KitWorld.DRESS_FIRST + KitWorld.Dress.SHUTTER]
+		if w.y > 2.2 or not (thin or kk in [KitWorld.DRESS_FIRST + KitWorld.Dress.COLONNADE, KitWorld.DRESS_FIRST + KitWorld.Dress.STOOP, KitWorld.DRESS_FIRST + KitWorld.Dress.CLUSTER]):
+			continue
+		var c := Vector2i(floori(w.x / 8.0), floori(w.z / 8.0))
+		var l: PackedVector3Array = _pieces.get(c, PackedVector3Array())
+		l.append(Vector3(w.x, 1.0 if thin else 2.0, w.z))
+		_pieces[c] = l
+
+
+## 0 no facade piece within `r` of c, 1 thin ones, 2 one that a room cannot cover.
+func _piece_near(c: Vector3, r: float) -> int:
+	var worst := 0
+	for ix in range(floori((c.x - r) / 8.0), floori((c.x + r) / 8.0) + 1):
+		for iz in range(floori((c.z - r) / 8.0), floori((c.z + r) / 8.0) + 1):
+			for q: Vector3 in _pieces.get(Vector2i(ix, iz), PackedVector3Array()):
+				if maxf(absf(q.x - c.x), absf(q.z - c.z)) < r:
+					worst = maxi(worst, int(q.y))
+	return worst
+
+
 func _room_ok(it: Dictionary, u: float, sg: float, f: float, sd: Node3D) -> bool:
 	var a: int = it["a"]
 	var line: float = it["line"]
 	var c := world(a, line, u, sg * (f - 0.1))
-	if sd.door_near(c, 6.4):
+	if sd.door_near(c, 6.4) or _piece_near(c, ROOM_W * 0.5 + 0.9) == 2:
 		return false
 	for e: float in [-2.0, 0.0, 2.0]:
 		var q := world(a, line, u + e, sg * (f - ROOM_D * 0.5))
@@ -464,9 +501,9 @@ static func _room(b: MB, p: Kit.Pal, d: int, type: int, level: int) -> void:
 	var neon := _lit(p.accent if type % 2 == 0 else p.accent2, 1.0)
 	# the shell: roof with a sign band, two cheeks, a low sill, the lit back wall
 	b.uv2 = Vector2(0.4, 0.6)
-	b.box(Vector3(0.0, ROOM_H - 0.3, z1 * 0.5), Vector3(ROOM_W + 0.2, 0.6, z1), frame, true, b.uv2, MB.F_NZ)
+	b.box(Vector3(0.0, ROOM_H - 0.3, (z1 - THIN) * 0.5), Vector3(ROOM_W + 0.2, 0.6, z1 + THIN), frame, true, b.uv2, MB.F_NZ)
 	for sx: float in [-1.0, 1.0]:
-		b.box(Vector3(sx * (hw - 0.05), 1.25, z1 * 0.5), Vector3(0.1, 2.5, z1), _flatc(wall, 0.8), false, b.uv2, MB.F_NZ)
+		b.box(Vector3(sx * (hw - 0.05), 1.25, (z1 - THIN) * 0.5), Vector3(0.1, 2.5, z1 + THIN), _flatc(wall, 0.8), false, b.uv2, MB.F_NZ)
 	b.box(Vector3(0.0, 0.2, z1 - 0.06), Vector3(ROOM_W, 0.4, 0.12), frame, false)
 	b.uv2 = Vector2(0.0, 0.7)
 	for q in 3:                                                          # lit from the lamp above: bright at the top, dim at the floor

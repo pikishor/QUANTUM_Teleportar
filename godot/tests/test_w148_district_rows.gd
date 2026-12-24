@@ -7,6 +7,7 @@ extends RefCounted
 ##  D5 tables and shop fronts are solid
 ##  D6 [old fails] people sit, stand and talk, and keep the shops in all four districts, and nobody who is pinned floats off his spot
 ##  D7 [old fails] the sign letters are whole (35 dots each: A, 3 and - had one too many or too few and came out cut)
+##  D8 no facade piece of the street kit (a column, a roll shutter, a stoop) stands inside a shop room
 ## Old behaviour: W148W_OLD=1 (D7: the letters are data, no switch).
 
 const TIMEOUT_SECONDS := 140.0
@@ -128,6 +129,22 @@ func run(host: Node) -> void:
 		if String(StreetDetail.FONT[k]).length() != 35:
 			cut.append(k)
 	TestLib.check(cut.is_empty(), "D7 [old fails] all %d sign letters have 5 x 7 dots (cut: %s)" % [StreetDetail.FONT.size(), str(cut)])
+	# D8
+	var kit: RefCounted = city.street_kit()
+	var rooms_n := 0
+	var poke: Array = []
+	for it: Dictionary in dr.items:
+		for r: Array in it["rooms"]:
+			rooms_n += 1
+			var c := Rows.world(it["a"], it["line"], r[0], float(r[1]) * float(r[2]))              # the middle of the back wall
+			for pl: Dictionary in kit.placements:
+				var w: Vector3 = pl["pos"]
+				var depth: float = {"DrShutter": 0.26, "KcPilaster": 0.33, "KcWindow": 0.3, "DrColonnade": 0.85, "DrStoop": 1.0}.get(kit.kind_name(int(pl["kind"])), 0.0)
+				var du := absf(w.x - c.x) if int(it["a"]) == 0 else absf(w.z - c.z)
+				var dv := absf(w.z - c.z) if int(it["a"]) == 0 else absf(w.x - c.x)
+				if depth > 0.0 and w.y < 2.2 and du < Rows.ROOM_W * 0.5 + 0.8 and dv < 1.0 and dv < depth:
+					poke.append("%s %.2f m deep, wall %.2f m out" % [kit.kind_name(int(pl["kind"])), depth, dv])
+	TestLib.check(rooms_n > 0 and poke.is_empty(), "D8 no facade piece of the street kit stands inside one of the %d shop rooms (%s)" % [rooms_n, str(poke.slice(0, 6))])
 	city.queue_free()
 	await TestLib.frames(host, 2)
 
