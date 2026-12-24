@@ -165,6 +165,8 @@ func _rides() -> void:
 	var was := UiSettings.s_radio_off
 	UiSettings.s_radio_off = true                                  # the player's own RADIO OFF: the score is what is heard in the vehicle
 	await L.tp(SPOTS[3], 0.0)
+	TestMode.no_heat = true                                        # a passer-by who saw the car taken called the patrol once: alert music for 4 s, rightly
+	Game.heat = 0.0
 	var bad: Array[String] = []
 	var full := true
 	for kind: StringName in RIDES:
@@ -186,6 +188,7 @@ func _rides() -> void:
 	TestLib.check(bad.is_empty(), "M4 [old fails] car, bike, tank, helicopter, plane and boat each play the track of their kind (wrong: %s)" % str(bad))
 	TestLib.check(full, "M4 [old fails] after the opening the full band plays, drums and melody, in every ride")
 	UiSettings.s_radio_off = was
+	TestMode.no_heat = false
 
 
 func _fight() -> void:

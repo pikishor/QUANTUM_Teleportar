@@ -1348,7 +1348,7 @@ func _poll_music_state() -> void:
 		return
 	var want := wanted_music_state()
 	music_mood = wanted_mood()                                # w146: before the stems are aimed (a state change and a mood change land together)
-	if want != music_state or (not _legacy_music and _xfade >= 1.0 and track_wanted(want) != music_track):      # w148: the calm score also changes its track inside one state
+	if want != music_state or (not _legacy_music and _xfade >= 1.0 and not radio_on_air and track_wanted(want) != music_track):      # w148: the calm score also changes its track inside one state (not under the radio: nobody would hear it)
 		set_music_state(want)
 	else:
 		_refresh_director()
