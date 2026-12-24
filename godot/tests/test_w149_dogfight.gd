@@ -77,6 +77,7 @@ func run(h: Node) -> void:
 	var shat0: int = Spectacle.shatters
 	var kills0: int = k.air.kills
 	var need: int = k.air.bandits.size()
+
 	var t0: float = w.m.clock
 	var t_missile := 0.0
 	var far_jump := 0.0
@@ -99,22 +100,23 @@ func run(h: Node) -> void:
 		var lead := bp + b.vel * clampf(d / 400.0, 0.0, 1.0)
 		var err := wrapf(atan2(-(lead.x - v.global_position.x), -(lead.z - v.global_position.z)) - v.heading, -PI, PI)
 		var dy := lead.y - v.global_position.y
-		L.fg.stick(Vector2(clampf(-err * 2.2, -1.0, 1.0), -0.5))
+		# throttle back near him (a jet at full speed overshoots and swings wide), full ahead when he is far
+		L.fg.stick(Vector2(clampf(-err * 2.2, -1.0, 1.0), 0.7 if d < 170.0 else -0.8))
 		w.j._hold_vert(&"jump" if dy > 8.0 else (&"crouch" if dy < -8.0 else &""))
-		if absf(err) < 0.3 and d < 320.0:
+		if absf(err) < 0.35 and d < 420.0:
 			if not firing:
 				firing = L.fg.press(6, &"fire")
 		elif firing:
 			L.fg.up(6)
 			firing = false
-		if absf(err) < 0.25 and d < 450.0 and w.m.clock - t_missile > 2.5:
+		if absf(err) < 0.4 and d < 600.0 and w.m.clock - t_missile > 2.0:
 			t_missile = w.m.clock
 			var aim: Vector2 = L.fg.button(&"aim")
 			if aim != Vector2.INF:
 				L.fg.down(8, aim)
 				await w.m.gs(0.1)
 				L.fg.up(8)
-		if d > 210.0 and absf(err) < 0.12 and pu.cool <= 0.0:
+		if d > 90.0 and absf(err) < 0.14 and absf(dy) < 25.0 and pu.cool <= 0.0:       # the jump goes THROUGH him: the wake is a weapon
 			var disc: Vector2 = L.fg.button(&"pulse")
 			if disc == Vector2.INF:
 				var more: Vector2 = L.fg.button(&"more")
@@ -141,8 +143,8 @@ func run(h: Node) -> void:
 	w.j._lift_all()
 	L.fg.stick(Vector2.ZERO)
 	TestLib.check(pu.warps - warps0 >= 1 and far_jump >= 80.0, "D3 WARP by finger: %d jumps, the longest %.0f m" % [pu.warps - warps0, far_jump])
-	TestLib.check(need >= 2 and k.air.kills - kills0 >= need and Spectacle.shatters - shat0 >= need,
-		"D4 [old fails] %d of %d bandits shot down by finger in %.0f game s, %d break-ups" % [k.air.kills - kills0, need, w.m.clock - t0, Spectacle.shatters - shat0])
+	TestLib.check(need >= 2 and k.air.kills - kills0 >= need and Spectacle.shatters - shat0 >= need * 3,          # three bursts of shards each
+		"D4 [old fails] %d of %d bandits shot down by finger in %.0f game s, %d bursts of shards" % [k.air.kills - kills0, need, w.m.clock - t0, Spectacle.shatters - shat0])
 	await w.shot("after")
 	board.world_offers = false
 	w.close()

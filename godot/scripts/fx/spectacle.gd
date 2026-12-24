@@ -62,8 +62,8 @@ static func shatter(at: Vector3, dir: Vector3, color: Color, big := false, groun
 		return
 	shatters += 1
 	var gy := ground if is_finite(ground) else at.y - 1.0
-	s._spray(at, dir, color, SHARDS_KILL * (2 if big else 1), 9.0 if big else 7.0, 0.34 if big else 0.24, 0.85, gy)
-	ring(Vector3(at.x, gy + 0.1, at.z), 5.5 if big else 3.2, color)
+	s._spray(at, dir, color, SHARDS_KILL * (2 if big else 1), 9.0 if big else 7.5, 0.55 if big else 0.42, 1.0, gy)
+	ring(Vector3(at.x, gy + 0.1, at.z), 7.0 if big else 4.5, color)
 
 
 ## A hit that did not kill: a few splinters knocked off along the shot.
@@ -74,7 +74,7 @@ static func spray(at: Vector3, dir: Vector3, color: Color) -> void:
 	if s == null:
 		return
 	hit_sprays += 1
-	s._spray(at, dir, color, SHARDS_HIT, 6.0, 0.14, 0.35, at.y - 1.2)
+	s._spray(at, dir, color, SHARDS_HIT, 6.0, 0.22, 0.4, at.y - 1.2)
 
 
 static func ring(at: Vector3, radius: float, color: Color, life := 0.45) -> void:

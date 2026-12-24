@@ -1706,8 +1706,12 @@ static var rocker_on := OS.get_environment("W149P_OLD") != "1"
 var rocker := Rect2()                  ## the plate drawn this frame (tests); empty when there is none
 
 
+func _flying_craft() -> bool:
+	return _driving() and _craft_class() in [&"heli", &"plane"]
+
+
 func _rocker_rect() -> Rect2:
-	if not rocker_on or mode() != &"air" or wheel.is_open:
+	if not rocker_on or not _flying_craft() or wheel.is_open:
 		return Rect2()
 	var up := {}
 	var dn := {}

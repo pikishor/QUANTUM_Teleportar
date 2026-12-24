@@ -500,7 +500,7 @@ func _kill_fling() -> void:
 	_fling_floor = global_position.y
 	_fling = away * (9.0 if heavy else 6.0) + Vector3(0.0, 5.5 if heavy else 3.2, 0.0)
 	var col: Color = cfg.get("color", Color(0.55, 0.95, 1.0))
-	Spectacle.shatter(center(), away, col.lerp(Color(0.55, 0.95, 1.0), 0.5), heavy, _fling_floor)
+	Spectacle.shatter(center(), away, col.lerp(Color(1.0, 0.55, 0.15), 0.6), heavy, _fling_floor)      # amber: it reads against the cyan and magenta street
 
 
 func _tick_fling(delta: float) -> void:
