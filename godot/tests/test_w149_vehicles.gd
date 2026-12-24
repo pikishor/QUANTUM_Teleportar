@@ -1,0 +1,89 @@
+extends RefCounted
+## w149-play EACH RIDE HAS A WEAPON MOMENT. The real main scene as a phone (844x390), REAL fingers: ENTER, the NITRO and GAS in the car, FIRE in the tank.
+## (Set-up, not play: the car and the tank are spawned beside the hero on the street, three troopers stand ahead of the car.)
+##   R1 [old fails] CAR: NITRO into the Vael: one NITRO SHOCK, and troopers it did not touch are hurt too
+##   R2 [old fails] TANK: a finger on FIRE: the main gun kicks a shock ring off the street
+## W149P_OLD=1: neither. Frames: C_SHOTS=<dir> under xvfb (w149_veh_*.jpg), C_Q=0|1|2.   Run: tools/test.sh tests/test_w149_vehicles.gd
+const TIMEOUT_SECONDS := 140
+const Lib := preload("res://tests/w147_jobs_lib.gd")
+const STREET := Vector3(-30.0, 0.0, 4.0)
+
+
+func run(h: Node) -> void:
+	var w = await Lib.boot(h, "w149veh")
+	TestLib.check(w != null, "R0 the phone HUD")
+	if w == null:
+		return
+	var god_was: bool = TestMode.god
+	TestMode.god = true
+	var L = w.pr.L
+	var p := L.p as Player
+	var vm := Game.vehicles as VehicleManager
+	var em := Game.enemies as EnemyManager
+	em.patrol_groups().clear()
+	for kind: StringName in [&"sedan", &"tank"]:
+		em.clear()
+		Game.heat = 0.0
+		await L.tp(STREET + Vector3(0.0, 0.5, 0.0), 0.0)
+		DemoMenu.spawn_vehicle(kind)
+		var v: Vehicle = null
+		for o: Vehicle in vm.list:
+			if is_instance_valid(o) and o.kind == kind and (v == null or o.global_position.distance_to(p.global_position) < v.global_position.distance_to(p.global_position)):
+				v = o
+		if v == null or not await w.j._enter(v, 30.0):
+			TestLib.check(false, "R [old fails] ENTER by finger boards the %s" % kind)
+			continue
+		v.global_position = Vector3(STREET.x, v.global_position.y, STREET.z)
+		v.heading = -PI * 0.5                              # down the street (+x)
+		v.vel = Vector3.ZERO
+		v.speed = 0.0
+		await L.f(30)
+		if kind == &"sedan":
+			var ahead := v.forward()
+			var foes: Array[Drone] = []
+			for off: Array in [[38.0, 0.0], [39.0, 4.5], [39.0, -4.5]]:
+				var d := em.spawn(&"operative", v.global_position + ahead * float(off[0]) + v.right() * float(off[1]), true, true)
+				d.max_hp = 900.0
+				d.hp = 900.0
+				d.aware_dist = 0.0
+				foes.append(d)
+			await L.f(6)
+			var n0: int = vm.nitro_shocks
+			var nitro: Vector2 = L.fg.button(&"sprint")
+			w.j._pedal(true, false)
+			await w.m.gs(0.6)
+			if nitro != Vector2.INF:
+				L.fg.down(7, nitro)
+			var t0: float = w.m.clock
+			var shot := false
+			while w.m.clock - t0 < 8.0 and vm.nitro_shocks == n0:
+				await h.get_tree().physics_frame
+			await L.f(4)
+			if vm.nitro_shocks > n0:
+				shot = true
+				await w.shot("veh_nitro")
+			L.fg.up(7)
+			w.j._pedal(false, true)
+			await w.m.gs(1.0)
+			w.j._pedal(false, false)
+			var hurt := 0
+			for d: Drone in foes:
+				if not is_instance_valid(d) or d.dead or d.hp < 899.0:
+					hurt += 1
+			TestLib.check(vm.nitro_shocks - n0 >= 1 and hurt >= 2 and shot, "R1 [old fails] NITRO into the Vael: %d shock, %d of 3 troopers hurt" % [vm.nitro_shocks - n0, hurt])
+		else:
+			var rings0: int = Spectacle.rings_run
+			var fire: Vector2 = L.fg.button(&"fire")
+			if fire != Vector2.INF:
+				L.fg.down(6, fire)
+				await w.m.gs(0.25)
+				await w.shot("veh_tank_shot")
+				await w.m.gs(0.6)
+				L.fg.up(6)
+			TestLib.check(fire != Vector2.INF and Spectacle.rings_run - rings0 >= 2, "R2 [old fails] FIRE in the tank: %d shock rings off the street" % (Spectacle.rings_run - rings0))
+		vm.exit_vehicle()
+		await L.f(10)
+		if is_instance_valid(v):
+			vm._release(v)
+	TestMode.god = god_was
+	w.close()
