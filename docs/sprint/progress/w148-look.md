@@ -45,3 +45,10 @@ The air part passed on all tiers in the first run; the second run (after the las
 ## Not done (more)
 - Near traffic is still flat in colour and simple at 4 m on LOW and MED (about 1,300 triangles a car): MED has 4,000 triangles left.
 - A crash film on HIGH shows only the side of one car (the hero stood in it).
+
+## Checker (w148-look)
+- Reviewed the diff against 3cd62578, the frames and both new tests. No file deleted.
+- Fixed: the crash damage read as white horizontal streaks (scrape stripes 4 to 10 cm apart), like a broken picture. It is now torn flakes on creased facets (`car_common.gdshaderinc`, `car_paint.gdshader`); `med_crash.jpg` / `low_crash.jpg` refilmed. Test: `test_w148_vehicle_feel` #4 (source check, the headless runner draws nothing).
+- `test_w148_vehicle_feel`: 18 of 18; `W148_OLD=1`: 12 of 17 fail. `test_w148_hero_weight`: 13 of 13; `W148_OLD=1`: 7 of 13 fail.
+- Still weak: near traffic is flat in colour at about 4 m on LOW and MED; hero starts and stops and the detailed people are small gains in the frames; the folds look speckled at 390 lines.
+- Not rerun by the checker: the perf gate (this change is fragment shading only) and the other existing tests. The air part of the gate should be rerun at the merge.
