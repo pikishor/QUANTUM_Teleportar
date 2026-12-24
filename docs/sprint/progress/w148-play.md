@@ -32,3 +32,16 @@ Read the diff, looked at the builder's frames, played the jobs again. What was w
 | The job locks were flat single-colour boxes | drums on a pallet, a cabinet, a car, a checkpoint, a cage with painted shading, one draw each | frames LOW HIGH |
 
 Every frame is staged (hero or car set down near the thing), not free play.
+
+Frames: `w148-play-frames/` (844x390; low, med, high). Missing in HIGH: the convoy chain and the demolition stack (both runs hit their 900 s limit on the software renderer).
+
+Finger runs from card to result card, not in god mode:
+- ESCORT 3 of 3, DEMOLITION 2 of 2, RESCUE 1 of 1, STEALTH 1 of 1.
+- HEIST: 4 of 4 in the suite test after the last fix to the test player. Before that fix it failed about 1 run in 3, because the test player could pick "nowhere" as its getaway goal and stand still.
+- DEMOLITION needs 172 to 194 game s; it is a hand-run script, not a suite test.
+
+Regression found and fixed: with the tray that folds on a drive input, lifting off with UP hid ARMS, and `test_air_w126` failed 3 checks. UP no longer counts as a drive input; the test passes unchanged.
+
+Not mine, open: `test_melee_gadgets` "the decoy raises the suspicion of an unaware enemy near it" is a flake that was there before: 3 of 6 runs fail with the scripts of 3cd62578, 2 of 5 here.
+
+Perf on the final drawing code, all OK: LOW 96 total draws / 144,354 primitives, MED 125 / 273,697, HIGH 143 / 376,551; air views OK.
