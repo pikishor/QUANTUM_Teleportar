@@ -174,7 +174,7 @@ static func set_heat(h: int) -> void:
 		Game.heat = float(h)
 
 
-static func _city() -> AmbientCity:
+static func _city() -> Node3D:
 	var c := Game.world as City if is_instance_valid(Game.world) else null
 	return c.ambient if c != null else null
 

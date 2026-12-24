@@ -94,6 +94,7 @@ func _webs() -> void:
 	var walk := 0
 	for id: StringName in SnakeBlasts.SPECIES:
 		_type(id)
+		sp.webs.clear()                                  # the web of the type before still lies on this spot: it would catch the new one
 		await b._stage(1, 9.0)
 		var foe: Drone = b._foes[0]
 		b._aim(foe)
@@ -106,6 +107,7 @@ func _webs() -> void:
 		stuck += 1 if int(sp.webs.by_id.get(id, 0)) > l0 else 0
 		bitten += 1 if int(sp.touches.get(id, 0)) > t0 else 0
 		# a web on the street: the foe steps into it and is caught
+		sp.webs.clear()
 		await b._stage(1, 14.0)
 		foe = b._foes[0]
 		p.camera_rig.aim_at(b._spot + b._dir() * 7.0)

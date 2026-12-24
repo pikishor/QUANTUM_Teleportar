@@ -139,15 +139,19 @@ func _page() -> void:
 	await _press("ENEMIES")
 	_ck(is_equal_approx(Difficulty.mult("hp"), hp0 * 2.0), "ENEMIES x2")
 	var amb := (Game.world as City).ambient
-	var t_full := amb.near_traffic.count
-	var c_full := amb.crowd.count
+	var s0: Dictionary = amb.call(&"stats")
+	var t_full := int(s0["traffic"])
+	var c_full := int(s0["crowd"])
 	await _press("TRAFFIC")
-	_ck(amb.near_traffic.count == 0 and amb.crowd.count == c_full, "TRAFFIC wraps to 0%% (%d -> %d cars)" % [t_full, amb.near_traffic.count])
+	var s1: Dictionary = amb.call(&"stats")
+	_ck(int(s1["traffic"]) == 0 and int(s1["near_cars"]) == 0 and int(s1["road_cars"]) == 0 and int(s1["crowd"]) == c_full, "TRAFFIC wraps to 0%% (%d -> %d, near %d, road %d)" % [t_full, int(s1["traffic"]), int(s1["near_cars"]), int(s1["road_cars"])])
 	await _press("PEOPLE")
-	_ck(amb.crowd.count == 0, "PEOPLE 0%% (%d -> %d)" % [c_full, amb.crowd.count])
+	s1 = amb.call(&"stats")
+	_ck(int(s1["crowd"]) == 0, "PEOPLE 0%% (%d -> %d)" % [c_full, int(s1["crowd"])])
 	await _press("TRAFFIC", -1)
 	await _press("PEOPLE", -1)
-	_ck(amb.near_traffic.count == t_full and amb.crowd.count == c_full, "back at 100%%: never more than the tier allows")
+	s1 = amb.call(&"stats")
+	_ck(int(s1["traffic"]) == t_full and int(s1["crowd"]) == c_full, "back at 100%%: never more than the tier allows")
 	await _press("TIME")
 	_ck(DayNight.current.frozen and absf(DayNight.hour_now() - 6.0) < 0.05, "TIME stands at dawn (%.1f)" % DayNight.hour_now())
 	await _press("WEATHER")
@@ -233,13 +237,17 @@ func _pages() -> void:
 		for it: Dictionary in g["items"]:
 			n += 1
 			Game.state = &"play"
+			var war := SnakeWar.of(p)
+			var c0 := war.casts
 			var st := DemoMode.launch(g["kind"], it["id"])
+			if str(it["id"]).begins_with("snake:"):
+				await a.until(func() -> bool: return war.casts > c0, 70)
 			await a.pframes(4)
 			var ok := st != ""
 			match StringName(str(it["id"]).get_slice(":", 0)):
 				&"track": ok = ok and Sfx.music_track == StringName(str(it["id"]).get_slice(":", 1))
 				&"radio": ok = ok and is_instance_valid(p.vehicle) and String((Game.vehicles as VehicleManager).radio.segment.get("name", "")) == String(it["label"])
-				&"snake": ok = ok and not st.contains("ARMED")
+				&"snake": ok = ok and war.casts > c0
 				&"warp": ok = ok and p.pulse.warps > 0
 				&"row": ok = ok and Sfx.district_at(p.global_position) == int(str(it["id"]).get_slice(":", 1))
 			if not ok:

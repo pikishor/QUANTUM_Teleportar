@@ -319,7 +319,7 @@ static func _catalog_w149(out: Array[Dictionary]) -> void:
 		pw.append({"id": "ult:%s" % id, "label": String(BlastTable.entry(id)["name"]), "cls": "ULTIMATES"})
 	for id: StringName in SnakeBlasts.SPECIES:
 		pw.append({"id": "blast:%s" % id, "label": String(SnakeBlasts.row(id)["name"]), "cls": "SNAKE TYPES  A BLAST OF EACH, THE TYPE STAYS CHOSEN"})
-	for id: StringName in SnakeRows.all_ids():
+	for id: StringName in SnakeRows.ids():
 		pw.append({"id": "snake:%s" % id, "label": String(SnakeRows.row(id)["name"]), "cls": "SNAKE POWERS"})
 	for id: StringName in Gear.THROW_IDS:
 		pw.append({"id": "throw:%s" % id, "label": Gear.title(id), "cls": "THROWABLES"})
@@ -627,7 +627,8 @@ static func use_power(key: String) -> String:
 						p.camera_rig.aim_at(v.global_position + Vector3(0.0, 0.7, 0.0))
 			war.cd.clear()
 			war.arm(id)
-			return String(SnakeRows.row(id)["name"]) if war.cast(id, true) else "%s ARMED  FIRE USES IT" % String(SnakeRows.row(id)["name"])
+			_cast_soon(war, id)
+			return String(SnakeRows.row(id)["name"])
 		"throw":
 			Gear.give(id)
 			Gear.equip(id)
@@ -642,6 +643,16 @@ static func use_power(key: String) -> String:
 			p.gadgets._cd.clear()
 			return Gear.title(id) if p.gadgets.use(id) else "%s EQUIPPED  THE GADGET BUTTON USES IT" % Gear.title(id)
 	return ""
+
+
+## The view turns to the target first (the camera follows a frame later), then the power goes off: it is tried again for a second, then it stays armed for FIRE.
+static func _cast_soon(war: SnakeWar, id: StringName) -> void:
+	for i in 60:
+		if not is_instance_valid(war) or war.armed != id or not active:
+			return
+		if i >= 3 and war.cast(id, true):
+			return
+		await war.get_tree().physics_frame
 
 
 ## A target in front of the hero for a power that needs one, the camera on it. The street keeps him.

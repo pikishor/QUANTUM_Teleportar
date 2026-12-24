@@ -40,7 +40,7 @@ const ROWS := {
 		"entry": {"name": "SHOCK SNAKE", "tag": "SHK", "radius": 5.0, "core": 1.0, "enemy": 45.0, "vehicle": 60.0, "element": &"electric", "knock": 2.0, "lift": 2.0, "curve": &"linear", "edge": 0.4,
 			"status": {"k": &"stun", "t": 1.6, "p": 1.0}, "fx": &"shock", "debris": &"sparks", "crater": 0.0, "scorch": 0.3, "shake": 0.6, "level": 0, "snd": &"snw_storm",
 			"snake": {"hops": 3, "gap": 0.12, "hop_range": 10.0, "hop_dmg": 60.0}}},
-	&"sp_acid": {"name": "ACID SNAKE", "short": "ACID", "color": Color(0.7, 1.0, 0.1), "pattern": 4, "thick": 0.14, "len": 2.2, "head": 1.1,
+	&"sp_acid": {"name": "ACID SNAKE", "short": "ACID", "color": Color(0.52, 1.0, 0.05), "pattern": 4, "thick": 0.14, "len": 2.2, "head": 1.1,
 		"note": "EATS ARMOUR AND VEHICLES  KEEPS CORRODING FOR FOUR SECONDS",
 		"entry": {"name": "ACID SNAKE", "tag": "ACD", "radius": 5.0, "core": 1.5, "enemy": 40.0, "vehicle": 320.0, "element": &"toxic", "knock": 1.0, "lift": 1.0, "curve": &"linear", "edge": 0.5,
 			"fx": &"snake", "debris": &"none", "crater": 0.0, "scorch": 1.0, "shake": 0.4, "level": 0, "snd": &"snw_burst",
