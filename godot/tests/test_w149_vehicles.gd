@@ -3,6 +3,7 @@ extends RefCounted
 ## (Set-up, not play: the car and the tank are spawned beside the hero on the street, three troopers stand ahead of the car.)
 ##   R1 [old fails] CAR: NITRO into the Vael: one NITRO SHOCK, and troopers it did not touch are hurt too
 ##   R2 [old fails] TANK: a finger on FIRE: the main gun kicks a shock ring off the street
+##   R3 [old fails] HELICOPTER: rockets by finger into the street ahead: each throws a shock ring and fire splinters
 ## W149P_OLD=1: neither. Frames: C_SHOTS=<dir> under xvfb (w149_veh_*.jpg), C_Q=0|1|2.   Run: tools/test.sh tests/test_w149_vehicles.gd
 const TIMEOUT_SECONDS := 140
 const Lib := preload("res://tests/w147_jobs_lib.gd")
@@ -21,7 +22,7 @@ func run(h: Node) -> void:
 	var vm := Game.vehicles as VehicleManager
 	var em := Game.enemies as EnemyManager
 	em.patrol_groups().clear()
-	for kind: StringName in [&"sedan", &"tank"]:
+	for kind: StringName in [&"sedan", &"tank", &"gunship"]:
 		em.clear()
 		Game.heat = 0.0
 		await L.tp(STREET + Vector3(0.0, 0.5, 0.0), 0.0)
@@ -71,6 +72,24 @@ func run(h: Node) -> void:
 				if not is_instance_valid(d) or d.dead or d.hp < 899.0:
 					hurt += 1
 			TestLib.check(vm.nitro_shocks - n0 >= 1 and hurt >= 2 and shot, "R1 [old fails] NITRO into the Vael: %d shock, %d of 3 troopers hurt" % [vm.nitro_shocks - n0, hurt])
+		elif kind == &"gunship":
+			v.global_position = Vector3(STREET.x, 22.0, STREET.z)
+			v.craft.airborne = true
+			v.craft.spool = 1.0
+			vm._fixed_n += 1
+			v.set_meta(&"aim_at", v.global_position + v.forward() * 55.0 + Vector3(0.0, -22.0, 0.0))        # set-up: the nose on a spot of the street ahead
+			await L.f(30)
+			var rings0: int = Spectacle.rings_run
+			var arm: Vector2 = L.fg.button(&"aim")
+			if arm != Vector2.INF:
+				L.fg.down(6, arm)
+				await w.m.gs(1.2)
+				await w.shot("veh_heli_salvo")
+				await w.m.gs(1.0)
+				L.fg.up(6)
+				await w.m.gs(1.0)
+			TestLib.check(arm != Vector2.INF and Spectacle.rings_run - rings0 >= 2, "R3 [old fails] rockets from the gunship: %d shock rings on the street" % (Spectacle.rings_run - rings0))
+			v.remove_meta(&"aim_at")
 		else:
 			var rings0: int = Spectacle.rings_run
 			var fire: Vector2 = L.fg.button(&"fire")

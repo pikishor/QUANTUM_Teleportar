@@ -269,6 +269,16 @@ func _sweep(a: Vector3, b: Vector3, shooter: Vehicle) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
+## w149: THE HELICOPTER'S WEAPON MOMENT. Every rocket the player's helicopter puts on the ground throws a shock ring and a fan of fire splinters: a salvo walks across the street.
+static func _strafe_mark(at: Vector3, look: StringName, shooter: Vehicle) -> void:
+	if not Spectacle.on or look != &"rocket" or not is_instance_valid(shooter) or not shooter.driver_is_player or shooter.cls != &"heli":
+		return
+	var gy := TerrainHeight.height_at(at.x, at.z) if (absf(at.x) > TerrainHeight.CITY_HALF or absf(at.z) > TerrainHeight.CITY_HALF) else 0.0
+	if at.y - gy < 4.0:
+		Spectacle.ring(Vector3(at.x, gy + 0.2, at.z), 11.0, Color(1.0, 0.6, 0.2), 0.6)
+		Spectacle.shatter(Vector3(at.x, gy + 0.6, at.z), Vector3.ZERO, Color(1.0, 0.5, 0.1), true, gy)
+
+
 func _detonate(at: Vector3, def: Dictionary, col: Object, shooter: Vehicle = null, dir := Vector3.ZERO) -> void:
 	var look: StringName = def.get("look", &"rocket")
 	by_look[look] = int(by_look.get(look, 0)) + 1
@@ -283,6 +293,7 @@ func _detonate(at: Vector3, def: Dictionary, col: Object, shooter: Vehicle = nul
 	detonations += 1
 	last_blast = at
 	var dmg := float(def["dmg"])
+	_strafe_mark(at, look, shooter)
 	if col != null and col.has_method(&"damage"):
 		if TankArmour.hit(col, at, dir, dmg, StringName(str(def.get("pen", "")))) == &"":       # w127-arms: a rocket or a guided missile strikes a tank on a zone (an ATGM's AP warhead cracks it)
 			col.call(&"damage", dmg)
