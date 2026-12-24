@@ -21,7 +21,7 @@ Found with the engine's function profiler (`godot -d --profiling`), not guessed:
 - Ladders, street doors, opening towers and weapon crates are looked up by cell, not by walking the list of the whole city; far cars on bridges take every third step. The answers are the same
   (`test_w148_cpu.gd` compares them at hundreds of places).
 
-Throttled CPU (LOW+, 12 enemies; `tools/w147_throttled_cpu.sh`; old = `W148B_OLD=1 W148P_OLD=1` of the same code; three pairs, alternating, one after the other on one core):
+Throttled CPU (LOW+, 12 enemies; `tools/w147_throttled_cpu.sh`; old = `W148B_OLD=1 W148P_OLD=1` of the same code; three pairs, alternating, one after the other on one core; `w148-world/throttled_pairs.txt`):
 
 | | new | old |
 |---|---|---|
@@ -60,3 +60,9 @@ The home level went UP: 664 to 667 MB at minute 5 against 627 to 634 before; the
 | HIGH | 143 | 378,767 | |
 The first version was OVER (LOW 164,489, MED 288,194). Paid for by: sign letters in fewer rectangles (the same dots, half the triangles), a row seen from another avenue is its gates only, full detail only in the 18 m
 stretch near the camera.
+
+## Open
+- A slow phone (x4) still has 81 to 98 ms a frame on average and 170 to 200 ms in the slow ones.
+- `test_full_quick_weapons` takes 111 to 118 s here on the shared machine; a further split by weapon broke the bot's node-growth limit when it was tried.
+- The music has no human ear on it yet; on HIGH the nearest talkers stand still.
+- After a change of the road, river, terrain or map sources: `tools/bake_world.sh`, or the start is slow again (`test_w148_world_bake.gd` says so).
