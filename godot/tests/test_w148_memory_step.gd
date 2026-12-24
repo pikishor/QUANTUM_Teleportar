@@ -4,6 +4,7 @@ extends RefCounted
 ##  M2 the wake is spread over frames and draws nothing in the middle of the city
 ##  M3 [old fails] the first trip out, over four places, then brings few new things: the resources and the nodes that stay after it
 ##  M4 [old fails] the outer city's collider bodies do not stay in the pool after the trip; the next trip has them again
+##  M5 [old fails] the colliders of the outer city are one node a block, not one a box (the node count of a trip: 290 of the 590 nodes the hour's F8 counted)
 ## Old behaviour: W148M_OLD=1.
 
 const TIMEOUT_SECONDS := 140.0
@@ -66,6 +67,9 @@ func run(h: Node) -> void:
 		p.global_position = spot
 		p.velocity = Vector3.ZERO
 		await _f(60)
+	var out_nodes: int = (city._chunks.root as Node).get_child_count()
+	for b: Node in city._chunks.root.get_children():
+		out_nodes += b.get_child_count()
 	p.global_position = HOME
 	p.velocity = Vector3.ZERO
 	await _f(40)
@@ -75,6 +79,7 @@ func run(h: Node) -> void:
 	await _f(120)
 	var n1 := _own()
 	TestLib.check(n1 - n0 < 130, "M3 [old fails] nodes of the outer city, the landscape and the vegetation that stay after the first trip: %d -> %d" % [n0, n1])
+	TestLib.check(out_nodes < 60 and city._chunks.active_count() + ch.released > 0, "M5 [old fails] the colliders of the outer city round the hero are %d nodes (%d shapes made; a node each before)" % [out_nodes, grown])
 	var spare: int = ch._free.size()
 	TestLib.check(grown > 100 and spare <= 6, "M4 [old fails] of %d collider shapes made for the outer city %d were freed, %d spare bodies stay" % [grown, int(ch.get(&"trimmed")), spare])
 	p.global_position = TOUR[0]
@@ -82,5 +87,5 @@ func run(h: Node) -> void:
 	city.update_colliders(p.global_position)
 	var solid := 0
 	for body: StaticBody3D in ch.active.values():
-		solid += 1 if is_instance_valid(body) and body.get_child_count() > 0 else 0
+		solid += 1 if is_instance_valid(body) and not body.get_shape_owners().is_empty() else 0
 	TestLib.check(solid > 0 and solid == ch.active.size(), "M4 the next trip has its colliders again (%d of %d blocks)" % [solid, ch.active.size()])

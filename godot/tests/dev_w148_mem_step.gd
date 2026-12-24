@@ -36,7 +36,7 @@ func _census() -> Dictionary:
 
 func run(h: Node) -> void:
 	host = h
-	Sfx.muted = true
+	Sfx.muted = OS.get_environment("MEM_AUDIO") != "1"
 	TestMode.god = true
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	host.add_child(main)
@@ -50,6 +50,12 @@ func run(h: Node) -> void:
 		await _f(150)
 		_m("home %d" % k)
 	var c0 := _census()
+	var aud := 0
+	var k0 := _cached()
+	for k: String in k0:
+		if k.contains("/audio/"):
+			aud += int(k0[k])
+	print("MEMFILE audio files in memory at home: %d KB" % (aud / 1024))
 	for spot in ([] as Array[Vector3]) if OS.get_environment("MEM_NOTOUR") == "1" else TOUR:
 		var r0 := _cached()
 		p.global_position = spot
