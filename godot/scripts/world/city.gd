@@ -198,7 +198,7 @@ func _physics_process_body(delta: float) -> void:
 	var p := _follow_point()
 	if p != Vector3.INF:
 		_colliders.follow(p, delta)
-		_chunks.follow(p)
+		_chunks.follow(p, delta)
 
 
 func _follow_point() -> Vector3:

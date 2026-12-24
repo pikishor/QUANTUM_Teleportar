@@ -30,6 +30,7 @@ var _shapes := {}                   ## body -> Array[CollisionShape3D]
 var _last := Vector2(1.0e9, 1.0e9)
 var assigned := 0                   ## block assignments so far (tests)
 var released := 0                   ## blocks sent back to the pool so far (tests)
+var created_bodies := 0
 var created_shapes := 0             ## shape nodes ever created (pooling keeps this bounded)
 var enabled := true                 ## false: nothing is assigned (tests that want the bare world)
 ## w137-world: a walk-in building of the outer districts (TowerFloors builds its inside in place) needs its solid box out of the doorway. The boxes here are pooled per
@@ -125,10 +126,35 @@ func pooled_shapes() -> int:
 	return n
 
 
+## w148: a trip over the outer city left its bodies in the pool for good (250 to 290 nodes, 1.3 MB). When no block changed for POOL_IDLE_S the spare bodies beyond POOL_KEEP are freed, one a
+## call; the next trip makes them again as the first one did (at most PER_FRAME a call). W148M_OLD=1: never.
+const POOL_IDLE_S := 45.0
+const POOL_KEEP := 6
+static var trim_on := OS.get_environment("W148M_OLD") != "1"
+var _idle := 0.0
+var _seen := 0
+var trimmed := 0                    ## shape nodes freed (tests)
+
+func _trim(delta: float) -> void:
+	if not trim_on or _free.size() <= POOL_KEEP:
+		_idle = 0.0
+		return
+	_idle = 0.0 if _seen != assigned + released else _idle + delta
+	_seen = assigned + released
+	if _idle < POOL_IDLE_S:
+		return
+	var body: StaticBody3D = _free.pop_back()
+	trimmed += (_shapes[body] as Array).size()
+	_shapes.erase(body)
+	_all.erase(body)
+	body.queue_free()
+
+
 ## Follow the player (or camera) at `p`: assign blocks that came into RADIUS, release blocks beyond KEEP.
-func follow(p: Vector3) -> void:
+func follow(p: Vector3, delta := 0.0) -> void:
 	if not enabled or _keys.is_empty():
 		return
+	_trim(delta)
 	var q := Vector2(p.x, p.z)
 	if q.distance_to(_last) < STEP and not active.is_empty():
 		return
@@ -178,7 +204,8 @@ func _assign(key: int) -> void:
 	var body: StaticBody3D
 	if _free.is_empty():
 		body = StaticBody3D.new()
-		body.name = "Chunk%d" % _all.size()
+		body.name = "Chunk%d" % created_bodies
+		created_bodies += 1
 		body.collision_layer = Game.L_WORLD
 		body.collision_mask = 0
 		root.add_child(body)

@@ -10,6 +10,12 @@ static var instance: Landscape = null
 
 const WAKE_EDGE := 470.0
 
+## w148: ... or after WAKE_AFTER seconds of play in the city, while nothing else streams in. The first trip out of the city used to bring this, the vegetation kit and their textures all at
+## once: memory made a step of 13 to 16 MB (LOW, rendered) at whatever minute that trip fell, and the hour's memory check (F8) went red when it fell after minute 40. W148M_OLD=1: only at the edge.
+const WAKE_AFTER := 90.0
+static var early := OS.get_environment("W148M_OLD") != "1"
+var played := 0.0
+
 var quality := 1
 var awake := false                  ## waking has begun (the steps may still be running) or is done
 var _todo: Array = []
@@ -79,9 +85,14 @@ func _step_quality() -> void:
 	set_quality(quality)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not awake:
 		var p := Game.player as Node3D
+		if early and Game.is_playing():
+			played += delta
+			if played > WAKE_AFTER:
+				_begin()
+				return
 		if is_instance_valid(p) and maxf(absf(p.global_position.x), absf(p.global_position.z)) > WAKE_EDGE:
 			_begin()
 		return

@@ -69,6 +69,7 @@ var focus := Vector3.INF                          ## the point the plants are ar
 var enabled := true
 var awake := false
 var jobs_done := 0
+var _played := 0.0
 var _slots := {}                                  ## slot name -> {mi: MultiMeshInstance3D, mm: MultiMesh, cap: int, n: int, tris: int}
 var _cells := {}                                  ## worker-side cache: (layer, ci, cj) key -> PackedFloat32Array (only the running job touches it)
 var _task := -1
@@ -337,6 +338,10 @@ func _process(delta: float) -> void:
 		var f0 := _focus_point()
 		if f0.is_finite() and maxf(absf(f0.x), absf(f0.z)) > WAKE_EDGE:
 			wake()
+		elif Landscape.early and Game.is_playing():                        # w148: after a while of play in the city too (Landscape.WAKE_AFTER says why), some seconds before the landscape's own steps
+			_played += delta
+			if _played > Landscape.WAKE_AFTER - 10.0:
+				wake()
 		return
 	_t += delta
 	_publish_eye(delta)
