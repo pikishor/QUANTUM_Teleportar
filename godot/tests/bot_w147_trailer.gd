@@ -7,9 +7,12 @@ extends "res://tests/bot_w146_world_hero.gd"
 const TRAILER_VIEWS := ["market_dusk", "run_a", "street_dusk", "aim_fire", "terrace_noon", "avenue_noon", "market_noon"]
 const SKIP := 14
 const DOLLY := 0.035
+const CLEAR_STILL := 6.0              ## w148 (score_w147: "people blocking the lens"): a passer-by this close in front of a standing camera is not drawn for that frame ...
+const CLEAR_PLAY := 3.0               ## ... and this close in front of the game's own camera (sprint, firing)
 
 var _hold := 78
 var _n := 0
+var _cleared := {}                    ## crowd slot -> true while the trailer hides him from the lens
 
 
 func _init() -> void:
@@ -63,6 +66,7 @@ func step(_t: float, _d: float) -> bool:
 			var pose := _pose(v)
 			pose.origin += -pose.basis.z * (DOLLY * float(_f))
 			p.camera_rig.cine_set(pose, 70.0)
+	_clear_lens(CLEAR_PLAY if v == "run_a" or v == "aim_fire" else CLEAR_STILL)
 	if _f >= SKIP:
 		var img := p.get_viewport().get_texture().get_image()
 		img.save_jpg("%s/tr_%05d.jpg" % [_out, _n], 0.95)
@@ -78,3 +82,22 @@ func step(_t: float, _d: float) -> bool:
 		return true
 	_begin()
 	return false
+
+
+func _clear_lens(r: float) -> void:
+	var city := Game.world as City
+	if city == null or city.ambient == null or Game.camera == null:
+		return
+	var crowd = city.ambient.crowd
+	var eye := Game.camera.global_position
+	var fwd := -Game.camera.global_transform.basis.z
+	for i in int(crowd.count):
+		var d: Vector3 = crowd.person_position(i) - eye
+		d.y = 0.0
+		var near := d.length() < r and d.dot(Vector3(fwd.x, 0.0, fwd.z).normalized()) > -0.5
+		if near and not crowd.is_hidden(i):
+			crowd.set_hidden(i, true)
+			_cleared[i] = true
+		elif not near and _cleared.has(i):
+			crowd.set_hidden(i, false)
+			_cleared.erase(i)
