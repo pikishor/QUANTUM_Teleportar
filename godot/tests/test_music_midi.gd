@@ -291,7 +291,7 @@ func _test_wiring(host: Node) -> void:
 		if sync != null:
 			for i in 5:
 				built = built and sync.get_sync_stream(i) is AudioStreamOggVorbis
-	TestLib.check(built and Sfx.TRACKS.size() == 4, "each of the four tracks builds into one synchronized stream of five OGG stems")
+	TestLib.check(built and Sfx.TRACKS.size() == 13, "each of the thirteen tracks (four older, nine of w148) builds into one synchronized stream of five OGG stems")
 	var steps := {&"explore": &"explore", &"combat": &"combat", &"chase": &"chase", &"menu": &"menu", &"alert": &"explore"}
 	var ok := true
 	for st: StringName in steps:

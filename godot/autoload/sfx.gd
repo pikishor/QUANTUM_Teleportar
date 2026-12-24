@@ -58,9 +58,10 @@ const DEFAULT_RULE: Array = ["", 1, 6, 0.0, 0.0]
 
 const STEMS: Array[StringName] = [&"pad", &"pulse", &"bass", &"perc", &"lead"]
 ## music tracks: file prefix of the five stems (explore keeps the original music_<stem> names), tempo, key (all exactly 30.000 s on one sample grid with the theme layers)
-const TRACKS: Array[StringName] = [&"explore", &"menu", &"combat", &"chase"]
-const TRACK_PREFIX := {&"explore": "music_", &"menu": "mus_menu_", &"combat": "mus_combat_", &"chase": "mus_chase_"}
-const TRACK_BPM := {&"explore": 96, &"menu": 64, &"combat": 144, &"chase": 160}
+const TRACKS: Array[StringName] = [&"explore", &"menu", &"combat", &"chase", &"spice", &"forge", &"rain", &"glass", &"drive", &"redline", &"iron", &"ascent", &"undertow"]
+const TRACK_PREFIX := {&"explore": "music_", &"menu": "mus_menu_", &"combat": "mus_combat_", &"chase": "mus_chase_", &"spice": "mus_spice_", &"forge": "mus_forge_", &"rain": "mus_rain_", &"glass": "mus_glass_", &"drive": "mus_drive_", &"redline": "mus_redline_",
+	&"iron": "mus_iron_", &"ascent": "mus_ascent_", &"undertow": "mus_undertow_"}
+const TRACK_BPM := {&"explore": 96, &"menu": 64, &"combat": 144, &"chase": 160, &"spice": 102, &"forge": 84, &"rain": 74, &"glass": 118, &"drive": 110, &"redline": 170, &"iron": 68, &"ascent": 132, &"undertow": 90}
 const TRACK_XFADE := 0.9          ## seconds of the equal-power crossfade between two tracks
 ## stem levels (dB) per music state: pad, pulse, bass, perc, lead
 const MUSIC_STATES := {
@@ -199,6 +200,13 @@ var pitch_cmp_old_w147 := false
 var music_mood: StringName = &"street"       ## a key of AudioDirector.MOODS
 var vehicle_family: StringName = &"foot"     ## a key of AudioDirector.VEHICLE_MIX: what the hero rides, as the mix sees it
 var _mood_semi := 0.0                        ## the pitch of the score right now, in semitones (glides to the mood's)
+## w148: district and ride tracks (AudioDirector.calm_track); W148A_OLD=1 is the old one explore track in 11 moods
+var tracks_w148 := OS.get_environment("W148A_OLD") != "1"
+const DISTRICT_HOLD := 8.0                   ## seconds the hero must be in a district before its track takes over (walking along the line x = 0 does not flip the music)
+var _music_district := -1
+var _district_seen := -1
+var _district_t := 0.0
+var _track_t := 0.0                          ## seconds the running track has played (its arrangement turns on it)
 var _mood_clock := 0.0                       ## seconds of calm play on foot: the rotation of AudioDirector.FOOT_MOODS runs on it
 var _veh_db := {&"Music": 0.0, &"Ambient": 0.0}
 var _cabin_hz := 20500.0
@@ -850,9 +858,11 @@ func _step_variety(delta: float) -> void:
 	var hz := float(mixrow["cabin_hz"])
 	_cabin_hz = hz if absf(_cabin_hz - hz) < 50.0 else lerpf(_cabin_hz, hz, 1.0 - exp(-delta * 4.0))
 	var calm := music_state == &"explore" or music_state == &"driving"
+	_track_t += delta
+	_step_music_district(delta)
 	if calm and fam == &"foot" and Game.is_playing():
 		_mood_clock += delta
-	var semi := AudioDirector.mood_semitones(music_mood) if (variety_w146 and calm and music_track == &"explore" and not _legacy_music) else 0.0
+	var semi := AudioDirector.mood_semitones(music_mood) if (variety_w146 and calm and (music_track == &"explore" or is_ride_track(music_track)) and not _legacy_music) else 0.0
 	# w147: pitch_scale is stored as a 32-bit float and pow() gives a 64-bit one, so `!=` was true on every frame of any mood off pitch 0 (2^(3/12) has no exact
 	# 32-bit form): seven players had their pitch set 60 times a second for nothing. Compared loosely now; the players are written only while the pitch moves.
 	var ps_now := pow(2.0, _mood_semi / 12.0)
@@ -865,6 +875,36 @@ func _step_variety(delta: float) -> void:
 		for lp in _layers:
 			lp.pitch_scale = ps                                      # the theme layer stays on the stems' grid
 		music_pitch_writes += 1
+
+
+func is_ride_track(track: StringName) -> bool:
+	return AudioDirector.RIDE_TRACKS.values().has(track)
+
+
+## The district whose track plays: the one under the hero once he has been in it for DISTRICT_HOLD seconds (the first one at once).
+func _step_music_district(delta: float) -> void:
+	if not is_instance_valid(Game.player):
+		return
+	var d := district_at((Game.player as Node3D).global_position)
+	if d != _district_seen:
+		_district_seen = d
+		_district_t = 0.0
+	_district_t += delta
+	if _music_district < 0 or _district_t >= DISTRICT_HOLD:
+		_music_district = d
+
+
+## Which track plays `state`: a calm one (explore, driving) goes to the district's or the ride's own track, every other as track_for_state says.
+func track_wanted(state: StringName) -> StringName:
+	var t := track_for_state(state, music_track)
+	if t != &"explore" or not tracks_w148 or not variety_w146 or not auto_music or not (state == &"explore" or state == &"driving"):
+		return t
+	if not muted and (_radio_hold >= 0.5 or radio_on_air) and (music_track == &"explore" or AudioDirector.DISTRICT_TRACKS.has(music_track) or is_ride_track(music_track)):
+		return music_track                                                    # silent under the car radio: nothing is loaded or swapped that nobody hears
+	if not Game.is_playing():                                                 # a pause keeps the track that runs (it was restarted on resuming)
+		return music_track if AudioDirector.DISTRICT_TRACKS.has(music_track) or is_ride_track(music_track) else t
+	var at := (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.ZERO
+	return AudioDirector.calm_track(vehicle_family, _mood_clock, _music_district, maxf(absf(at.x), absf(at.z)) < AudioDirector.TRACK_CITY, t)
 
 
 ## The mood the calm score should play now (AudioDirector.MOODS); the plain one outside the calm states.
@@ -1141,6 +1181,7 @@ func _switch_track(track: StringName) -> bool:
 	for i in STEMS.size():
 		nxt.set_sync_stream_volume(i, OFF_DB)
 	music_track = track
+	_track_t = 0.0
 	_xfade = 0.0
 	_layer_stale = true
 	return true
@@ -1155,7 +1196,7 @@ func set_music_state(state: StringName, snap := false) -> void:
 	music_state = state
 	_state_since = _state_clock
 	var switched := false
-	var track := track_for_state(state, music_track)
+	var track := track_wanted(state)
 	if track != music_track:
 		if is_music_playing() and not _legacy_music:
 			switched = _switch_track(track)
@@ -1309,7 +1350,7 @@ func _poll_music_state() -> void:
 		return
 	var want := wanted_music_state()
 	music_mood = wanted_mood()                                # w146: before the stems are aimed (a state change and a mood change land together)
-	if want != music_state:
+	if want != music_state or (not _legacy_music and _xfade >= 1.0 and track_wanted(want) != music_track):      # w148: the calm score also changes its track inside one state
 		set_music_state(want)
 	else:
 		_refresh_director()
@@ -1339,6 +1380,10 @@ func director_targets(state: StringName) -> PackedFloat32Array:
 	var base: Array = MUSIC_STATES[state]
 	if variety_w146 and (state == &"explore" or state == &"driving") and music_track == &"explore":
 		base = AudioDirector.mood_stems(music_mood, base)        # w146: the mood's own arrangement of the calm score
+	elif (state == &"explore" or state == &"driving") and AudioDirector.DISTRICT_TRACKS.has(music_track):
+		base = AudioDirector.district_row(_track_t)
+	elif (state == &"explore" or state == &"driving") and is_ride_track(music_track):
+		base = AudioDirector.ride_row(_track_t, AudioDirector.mood_stems(music_mood, base))
 	if not director_on:
 		return PackedFloat32Array([float(base[0]), float(base[1]), float(base[2]), float(base[3]), float(base[4])])
 	return AudioDirector.stem_targets(base, state, director_context())
@@ -2510,6 +2555,8 @@ func reset_world() -> void:
 	_chapter_seen = -1
 	boss_phase = 1
 	_mood_clock = 0.0
+	_music_district = -1
+	_district_seen = -1
 	music_mood = &"street"
 	if auto_music and is_music_playing():
 		set_music_state(&"explore" if Game.state != &"menu" else &"menu")

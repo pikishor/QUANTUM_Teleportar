@@ -1,0 +1,13 @@
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=14.76 p95_ms=30.45 timed_ms=5.18 nodes=3299
+THROTTLE x4 (busy loop measured x4.25 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=81.00 p95_ms=171.72 timed_ms=34.28 nodes=3299
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=26.07 p95_ms=40.00 timed_ms=12.72 nodes=3179
+THROTTLE x4 (busy loop measured x4.49 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=139.90 p95_ms=188.02 timed_ms=62.02 nodes=3179
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=14.43 p95_ms=32.72 timed_ms=5.41 nodes=3299
+THROTTLE x4 (busy loop measured x4.47 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=88.37 p95_ms=168.09 timed_ms=35.70 nodes=3299
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=30.95 p95_ms=48.74 timed_ms=14.47 nodes=3179
+THROTTLE x4 (busy loop measured x4.39 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=157.83 p95_ms=220.44 timed_ms=83.57 nodes=3179
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=20.85 p95_ms=46.19 timed_ms=7.13 nodes=3299
+THROTTLE x4 (busy loop measured x2.62 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=97.65 p95_ms=195.99 timed_ms=34.67 nodes=3299
+THROTTLE x1 (busy loop measured x1.00 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=40.82 p95_ms=63.94 timed_ms=18.72 nodes=3179
+THROTTLE x4 (busy loop measured x2.83 of the free core): CPU RESULT tier=0 low_plus=true avg_ms=154.92 p95_ms=219.89 timed_ms=64.40 nodes=3179
+END

@@ -140,6 +140,7 @@ static func kind_of(style: int, idx := 0) -> StringName:
 
 func _collect() -> void:
 	towers.clear()
+	_tcells_n = -1
 	var city = Game.world
 	if city == null or not is_instance_valid(city) or not (&"building_data" in city):
 		return
@@ -610,7 +611,7 @@ func _physics_process(delta: float) -> void:
 	# the tower nearest to the hero (distance to its footprint); a neighbour takes over only when it is clearly nearer
 	var best: Dictionary = {}
 	var bd := INF
-	for tw in towers:
+	for tw: Dictionary in _towers_near(pp):
 		var lot: CityLayout.Lot = tw["lot"]
 		var d := _rect_dist(lot.rect, pp)
 		if d < bd:
@@ -633,6 +634,33 @@ func _physics_process(delta: float) -> void:
 		close(true)
 	if not best.is_empty() and bd < NEAR and pp.y < top_of(best) + 25.0:
 		open(best)
+
+
+## w148: the towers whose footprint can be within NEAR of `pp`, by 64 m cells: the scan measured all of them five times a second and only one nearer than NEAR can open. W148P_OLD=1: all.
+static var by_cell := OS.get_environment("W148P_OLD") != "1"
+var looked := 0                             ## tests: footprints measured
+var _tcells := {}
+var _tcells_n := -1
+const TCELL := 64.0
+
+func _towers_near(pp: Vector3) -> Array:
+	if not by_cell:
+		looked += towers.size()
+		return towers
+	if _tcells_n != towers.size():
+		_tcells_n = towers.size()
+		_tcells.clear()
+		for tw in towers:
+			var r := (tw["lot"] as CityLayout.Lot).rect.grow(NEAR)
+			for cx in range(floori(r.position.x / TCELL), floori(r.end.x / TCELL) + 1):
+				for cz in range(floori(r.position.y / TCELL), floori(r.end.y / TCELL) + 1):
+					var c := Vector2i(cx, cz)
+					if not _tcells.has(c):
+						_tcells[c] = []
+					(_tcells[c] as Array).append(tw)
+	var out: Array = _tcells.get(Vector2i(floori(pp.x / TCELL), floori(pp.z / TCELL)), [])
+	looked += out.size()
+	return out
 
 
 static func _rect_dist(r: Rect2, p: Vector3) -> float:
@@ -684,6 +712,7 @@ func close(handoff := false) -> void:
 	_people_off(handoff)
 	for z in _zones:
 		Traversal.zones.erase(z)
+		Traversal.zones_rev += 1
 	_zones.clear()
 	_ladders.clear()
 	_set_city_boxes((_cur["lot"] as CityLayout.Lot).index, false, _cur.has("h"))
@@ -767,6 +796,7 @@ func _ladder(fixed_u: bool, at_c: float, lat: float, sgn: float, y0: float, y1: 
 	var out: Vector3 = (tw["t"] if fixed_u else tw["n"]) * sgn
 	var z := {"base": base, "out": Vector3(out.x, 0.0, out.z).normalized(), "top_y": y1}
 	Traversal.zones.append(z)
+	Traversal.zones_rev += 1
 	_zones.append(z)
 
 

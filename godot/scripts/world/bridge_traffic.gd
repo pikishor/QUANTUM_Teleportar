@@ -83,7 +83,22 @@ func _build() -> void:
 	_visual.set_lights(0.4, 0.4, 0.0)
 
 
+## w148: a scenery car more than FAR_STEP from the hero steps every FAR_TICKS-th physics tick with the time that passed (at most 1 m, two pixels at that distance); W148P_OLD=1: every tick.
+static var far_step := OS.get_environment("W148P_OLD") != "1"
+static var steps := 0                       ## tests
+const FAR_STEP := 240.0
+const FAR_TICKS := 3
+var _owed := 0.0
+
 func _physics_process(delta: float) -> void:
+	if far_step:
+		_owed += delta
+		if (Engine.get_physics_frames() + get_instance_id()) % FAR_TICKS != 0 and is_instance_valid(Game.player) and \
+				global_position.distance_squared_to((Game.player as Node3D).global_position) > FAR_STEP * FAR_STEP:
+			return
+		delta = _owed
+		_owed = 0.0
+	steps += 1
 	if waiting:
 		_try_enter()
 		return

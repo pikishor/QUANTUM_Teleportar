@@ -26,11 +26,12 @@ var _keys: Array[int] = []          ## the outer block keys, fixed order
 var active := {}                    ## block key -> body
 var _free: Array[StaticBody3D] = [] ## pooled bodies (shapes disabled)
 var _all: Array[StaticBody3D] = []  ## every body ever made (pool + active)
-var _shapes := {}                   ## body -> Array[CollisionShape3D]
+var _shapes := {}                   ## body -> Array of [shape owner id, BoxShape3D]
 var _last := Vector2(1.0e9, 1.0e9)
 var assigned := 0                   ## block assignments so far (tests)
 var released := 0                   ## blocks sent back to the pool so far (tests)
-var created_shapes := 0             ## shape nodes ever created (pooling keeps this bounded)
+var created_bodies := 0
+var created_shapes := 0             ## shapes ever created (pooling keeps this bounded)
 var enabled := true                 ## false: nothing is assigned (tests that want the bare world)
 ## w137-world: a walk-in building of the outer districts (TowerFloors builds its inside in place) needs its solid box out of the doorway. The boxes here are pooled per
 ## block, so the lot's own boxes are found by their place in the block's list: lot index -> [block key, first box, box count]. `_open` = the lots whose boxes are off
@@ -90,9 +91,7 @@ func _apply_lot(lot_i: int, solid: bool, base_only: bool) -> void:
 	var shapes: Array = _shapes[active[key]]
 	var boxes: Array = _boxes[key]
 	for k in range(int(sp[1]), int(sp[1]) + (1 if base_only else int(sp[2]))):
-		var cs: CollisionShape3D = shapes[k]
-		cs.disabled = not solid
-		cs.position = boxes[k][0] if solid else PARK
+		_put(active[key], shapes[k], boxes[k], solid)
 
 
 ## Blocks with a collider body right now.
@@ -117,7 +116,7 @@ func is_active(i: int, j: int) -> bool:
 	return active.has(i * CityLayout.N + j)
 
 
-## Shape nodes that exist (live and pooled): bounded by the largest neighbourhood the player has stood in.
+## Shapes that exist (live and pooled): bounded by the largest neighbourhood the player has stood in.
 func pooled_shapes() -> int:
 	var n := 0
 	for body in _all:
@@ -125,10 +124,35 @@ func pooled_shapes() -> int:
 	return n
 
 
+## w148: a trip over the outer city left its bodies in the pool for good (250 to 290 nodes, 1.3 MB). When no block changed for POOL_IDLE_S the spare bodies beyond POOL_KEEP are freed, one a
+## call; the next trip makes them again as the first one did (at most PER_FRAME a call). W148M_OLD=1: never.
+const POOL_IDLE_S := 45.0
+const POOL_KEEP := 6
+static var trim_on := OS.get_environment("W148M_OLD") != "1"
+var _idle := 0.0
+var _seen := 0
+var trimmed := 0                    ## shapes freed (tests)
+
+func _trim(delta: float) -> void:
+	if not trim_on or _free.size() <= POOL_KEEP:
+		_idle = 0.0
+		return
+	_idle = 0.0 if _seen != assigned + released else _idle + delta
+	_seen = assigned + released
+	if _idle < POOL_IDLE_S:
+		return
+	var body: StaticBody3D = _free.pop_back()
+	trimmed += (_shapes[body] as Array).size()
+	_shapes.erase(body)
+	_all.erase(body)
+	body.queue_free()
+
+
 ## Follow the player (or camera) at `p`: assign blocks that came into RADIUS, release blocks beyond KEEP.
-func follow(p: Vector3) -> void:
+func follow(p: Vector3, delta := 0.0) -> void:
 	if not enabled or _keys.is_empty():
 		return
+	_trim(delta)
 	var q := Vector2(p.x, p.z)
 	if q.distance_to(_last) < STEP and not active.is_empty():
 		return
@@ -178,7 +202,8 @@ func _assign(key: int) -> void:
 	var body: StaticBody3D
 	if _free.is_empty():
 		body = StaticBody3D.new()
-		body.name = "Chunk%d" % _all.size()
+		body.name = "Chunk%d" % created_bodies
+		created_bodies += 1
 		body.collision_layer = Game.L_WORLD
 		body.collision_mask = 0
 		root.add_child(body)
@@ -189,17 +214,14 @@ func _assign(key: int) -> void:
 	var shapes: Array = _shapes[body]
 	var boxes: Array = _boxes[key]
 	while shapes.size() < boxes.size():
-		var cs := CollisionShape3D.new()
-		cs.shape = BoxShape3D.new()
-		cs.disabled = true
-		body.add_child(cs)
-		shapes.append(cs)
+		var o := body.create_shape_owner(body)                      # w148: a shape owner of the body, not a CollisionShape3D child: 250 to 350 nodes fewer round the hero out there
+		var bs := BoxShape3D.new()
+		body.shape_owner_add_shape(o, bs)
+		body.shape_owner_set_disabled(o, true)
+		shapes.append([o, bs])
 		created_shapes += 1
 	for k in boxes.size():
-		var cs: CollisionShape3D = shapes[k]
-		(cs.shape as BoxShape3D).size = boxes[k][1]
-		cs.position = boxes[k][0]
-		cs.disabled = false
+		_put(body, shapes[k], boxes[k], true)
 	body.set_meta(&"block", key)
 	active[key] = body
 	assigned += 1
@@ -208,12 +230,19 @@ func _assign(key: int) -> void:
 			_apply_lot(lot_i, false, bool(_open[lot_i]))
 
 
+## One box of a body: its size and place, solid or parked.
+func _put(body: StaticBody3D, sh: Array, box: Array, solid: bool) -> void:
+	if (sh[1] as BoxShape3D).size != box[1]:
+		(sh[1] as BoxShape3D).size = box[1]
+	body.shape_owner_set_transform(sh[0], Transform3D(Basis.IDENTITY, box[0] if solid else PARK))
+	body.shape_owner_set_disabled(sh[0], not solid)
+
+
 func _release(key: int) -> void:
 	var body: StaticBody3D = active[key]
-	for cs: CollisionShape3D in _shapes[body]:
-		if not cs.disabled:
-			cs.disabled = true
-			cs.position = PARK
+	for sh: Array in _shapes[body]:
+		if not body.is_shape_owner_disabled(sh[0]):
+			_put(body, sh, [PARK, (sh[1] as BoxShape3D).size], false)
 	active.erase(key)
 	_free.append(body)
 	released += 1

@@ -47,12 +47,14 @@ func run(h: Node) -> void:
 		await host.get_tree().process_frame
 	PerfTimers.reset()
 	var times := PackedFloat64Array()
+	var cpu0 := _cpu_ticks()
 	var last := Time.get_ticks_usec()
 	for i in frames_n:
 		await host.get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		times.append(float(now - last) / 1000.0)
 		last = now
+	var cpu_ms := float(_cpu_ticks() - cpu0) * 10.0 / float(frames_n)
 	Input.action_release(&"move_forward")
 	times.sort()
 	var sum := 0.0
@@ -62,6 +64,15 @@ func run(h: Node) -> void:
 	var p95: float = times[int(times.size() * 0.95)]
 	var low_plus := bool(Game.get(&"low_plus")) if Game.get(&"low_plus") != null else false
 	print("CPU frame tier=%d low_plus=%s frames=%d avg=%.2f ms p50=%.2f p95=%.2f worst=%.2f" % [Game.quality, str(low_plus), times.size(), avg, times[times.size() / 2], p95, times[times.size() - 1]])
+	print("CPU process time per frame: %.2f ms (all threads of the game, /proc/self/stat; other programs on the machine do not change it much, a quota does not at all)" % cpu_ms)
 	print(PerfTimers.table())
 	print("CPU RESULT tier=%d low_plus=%s avg_ms=%.2f p95_ms=%.2f timed_ms=%.2f nodes=%d" % [Game.quality, str(low_plus), avg, p95, PerfTimers.total_ms(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
 
+
+## w148: user + system time of this process in clock ticks (1/100 s): wall times on a shared machine say as much about the neighbours as about the game.
+static func _cpu_ticks() -> int:
+	var f := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if f == null:
+		return 0
+	var parts := f.get_line().get_slice(") ", 1).split(" ")
+	return int(parts[11]) + int(parts[12])
