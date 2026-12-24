@@ -1,0 +1,145 @@
+== ch2
+ok: C0 the phone HUD
+ok: C1 PAUSE, MISSIONS and the STORY card by finger start BORROWED WHEELS (running 'borrowed_wheels')
+ok: C2 step 1 by play: ENTER true, 486 m driven to Rivet's garage, steps ["0 reach", "1 escape"], fails []
+ok: C3 step 2 by play: the Authority cars lost (["0 reach", "1 escape"], 42 game s, deaths 0)
+ok: C4 BORROWED WHEELS finished: done true, +515 credits, card true, story at mission 3 (want 3 of 12)
+RESULT: PASS
+== drive
+ok: K0 the phone HUD
+ok: Kcourier PAUSE, MISSIONS and its card by finger start the job
+ok: Kcourier played to its end by finger: done true in 29 game s, steps ["0 reach", "1 reach", "2 reach"], 0 m driven, fails [], +635 credits, card true
+ok: T courier [old fails] 4 quantum gates gone through (want 2 or more of 4)
+ok: Khijack PAUSE, MISSIONS and its card by finger start the job
+ok: Khijack played to its end by finger: done true in 44 game s, steps ["0 reach", "1 reach"], 343 m driven, fails [], +535 credits, card true
+FAIL: T hijack [old fails] the respray bay driven through 0 time(s), the car repainted (0.0, 0.0, 0.0, 1.0)
+RESULT: FAIL (1 of 7 checks)
+== chase
+ok: K0 the phone HUD
+ok: Kchase PAUSE, MISSIONS and its card by finger start the job
+ok: Kchase played to its end by finger: done true in 84 game s, steps ["0 chase", "1 chase"], 552 m driven, fails [], +585 credits, card true
+ok: T chase [old fails] PIT RAM 2 time(s) by the wheel
+RESULT: PASS
+== convoy
+ok: K0 the phone HUD
+ok: Kconvoy PAUSE, MISSIONS and its card by finger start the job
+ok: Kconvoy played to its end by finger: done true in 177 game s, steps ["0 convoy_intercept", "1 reach"], 1218 m driven, fails ["0 convoy_intercept CONVOY GOT AWAY", "0 convoy_intercept CONVOY GOT AWAY", "0 convoy_intercept CONVOY GOT AWAY"], +739 credits, ca
+ok: T convoy [old fails] CORE CHAIN 2 core(s), PIT RAM 6
+RESULT: PASS
+== foot
+ok: K0 the phone HUD
+ok: Kpatrol PAUSE, MISSIONS and its card by finger start the job
+ok: Kpatrol played to its end by finger: done true in 34 game s, steps ["0 kill_target", "1 kill_target"], 305 m walked, deaths 0, fails [], +487 credits
+ok: Khack PAUSE, MISSIONS and its card by finger start the job
+ok: Khack played to its end by finger: done true in 24 game s, steps ["0 reach", "1 hack"], 259 m walked, deaths 0, fails [], +490 credits
+ok: Kdefend PAUSE, MISSIONS and its card by finger start the job
+ok: Kdefend played to its end by finger: done true in 51 game s, steps ["0 reach", "1 defend"], 207 m walked, deaths 0, fails [], +617 credits
+RESULT: PASS
+== ch2r
+ok: C0 the phone HUD
+ok: C1 PAUSE, MISSIONS and the STORY card by finger start BORROWED WHEELS (running 'borrowed_wheels')
+ok: C2 step 1 by play: ENTER true, 499 m driven to Rivet's garage, steps ["0 reach", "1 escape"], fails []
+ok: C3 step 2 by play: the Authority cars lost (["0 reach", "1 escape"], 54 game s, deaths 0)
+ok: C4 BORROWED WHEELS finished: done true, +515 credits, card true, story at mission 3 (want 3 of 12)
+RESULT: PASS
+== air
+ok: A0 the phone HUD
+ok: Aair_race the world has a site
+ok: Aair_race0 PAUSE, MISSIONS and its card by finger start the job at its site
+ok: Aair_race1 flown by finger: done true in 107 game s, steps ["0 reach", "1 gates", "2 reach"], 2125 m flown, 1 landings, fails [], +957 credits
+RESULT: PASS
+== hijack_hl1
+ok: K0 the phone HUD
+ok: Khijack PAUSE, MISSIONS and its card by finger start the job
+ok: Khijack played to its end by finger: done true in 34 game s, steps ["0 reach", "1 reach"], 341 m driven, fails [], +550 credits, card true
+ok: T hijack [old fails] the respray bay driven through 1 time(s), the car repainted (0.1, 0.9, 0.55, 1.0)
+RESULT: PASS
+== hijack_hl2
+ok: K0 the phone HUD
+ok: Khijack PAUSE, MISSIONS and its card by finger start the job
+ok: Khijack played to its end by finger: done true in 33 game s, steps ["0 reach", "1 reach"], 338 m driven, fails [], +550 credits, card true
+ok: T hijack [old fails] the respray bay driven through 1 time(s), the car repainted (0.1, 0.9, 0.55, 1.0)
+RESULT: PASS
+== store
+ok: S1 [old fails] docs/store/screenshots/play_tablet: 8 JPEG of 2560 x 1440, every one a real picture (the least: 488 colours of 4096; want 6 frames or more)
+ok: S2 [old fails] docs/store/screenshots/apple_6_9: 8 JPEG of 2868 x 1320, every one a real picture (the least: 462 colours of 4096; want 6 frames or more)
+ok: S2 [old fails] docs/store/screenshots/apple_ipad_13: 8 JPEG of 2752 x 2064, every one a real picture (the least: 600 colours of 4096; want 6 frames or more)
+ok: S3 [old fails] the store trailer: trailer_1280x720.mp4 (6437 KB, MP4 true, H.264 true), 455 frames by its note (want 300 or more), poster 511 colours
+ok: S4 [old fails] the 60-minute first hour with frames: summary 3600 s true, PASS true, 0 script errors true, F10 true; 49 frames of the hour committed (want 13 or more), 0 flat
+ok: S5 [old fails] the throttled-CPU frame time is committed, labelled a simulation (true), with measured lines for the free core, x2 and x4 (3 of 3)
+ok: S6 [old fails] CI has the first-hour job (own job, frames uploaded); the longest job limit is 45 minutes (45 before: not raised), the test shards are still 10
+ok: S7 the store README names the tablet and Apple sets, the trailer and their tools
+RESULT: PASS
+== feet
+ok: F1 walk: the thumb moves the hero at 1.8 m/s, a foot carried him in 48 foot-frames, swing height 0.12 m
+ok: F1 walk: a planted sole slides 0.05 cm per metre walked (<= 2.5), worst frame 1.0 mm [old fails]
+ok: F1 walk: the ankle bends to 90 deg at the most (>= 86: below that the boot's shaft comes out behind the shin)
+ok: F1 walk: both feet leave the floor (0.12 / 0.12 m)
+ok: F2 brisk walk: the thumb moves the hero at 3.3 m/s, a foot carried him in 51 foot-frames, swing height 0.13 m
+ok: F2 brisk walk: a planted sole slides 0.05 cm per metre walked (<= 2.5), worst frame 0.4 mm [old fails]
+ok: F2 brisk walk: the ankle bends to 69 deg at the most (>= 65: below that the boot's shaft comes out behind the shin)
+ok: F2 brisk walk: both feet leave the floor (0.13 / 0.13 m)
+ok: F3 run: the thumb moves the hero at 5.2 m/s, a foot carried him in 40 foot-frames, swing height 0.30 m
+ok: F3 run: a planted sole slides 0.21 cm per metre walked (<= 2.5), worst frame 13.0 mm [old fails]
+ok: F3 run: the ankle bends to 87 deg at the most (>= 82: below that the boot's shaft comes out behind the shin)
+ok: F3 run: both feet leave the floor (0.30 / 0.30 m)
+FAIL: F4 sprint: the thumb moves the hero at 9.9 m/s, a foot carried him in 11 foot-frames, swing height 0.35 m
+ok: F4 sprint: a planted sole slides 0.32 cm per metre walked (<= 2.5), worst frame 14.5 mm [old fails]
+ok: F4 sprint: the ankle bends to 88 deg at the most (>= 86: below that the boot's shaft comes out behind the shin)
+ok: F4 sprint: both feet leave the floor (0.35 / 0.27 m)
+ok: F5 three starts and stops: 3.7 cm of slide per start and stop (<= 5.0) [old fails]
+ok: F5 standing again, both feet are back on their spots (2.1 / 0.6 cm), 60 settle steps
+RESULT: FAIL (1 of 18 checks)
+== feet2
+ok: F1 walk: the thumb moves the hero at 1.8 m/s, a foot carried him in 46 foot-frames, swing height 0.12 m
+ok: F1 walk: a planted sole slides 0.08 cm per metre walked (<= 2.5), worst frame 1.5 mm [old fails]
+ok: F1 walk: the ankle bends to 90 deg at the most (>= 86: below that the boot's shaft comes out behind the shin)
+ok: F1 walk: both feet leave the floor (0.12 / 0.11 m)
+ok: F2 brisk walk: the thumb moves the hero at 3.3 m/s, a foot carried him in 51 foot-frames, swing height 0.13 m
+ok: F2 brisk walk: a planted sole slides 0.07 cm per metre walked (<= 2.5), worst frame 0.3 mm [old fails]
+ok: F2 brisk walk: the ankle bends to 69 deg at the most (>= 65: below that the boot's shaft comes out behind the shin)
+ok: F2 brisk walk: both feet leave the floor (0.13 / 0.13 m)
+ok: F3 run: the thumb moves the hero at 5.2 m/s, a foot carried him in 43 foot-frames, swing height 0.30 m
+ok: F3 run: a planted sole slides 0.05 cm per metre walked (<= 2.5), worst frame 1.8 mm [old fails]
+ok: F3 run: the ankle bends to 88 deg at the most (>= 82: below that the boot's shaft comes out behind the shin)
+ok: F3 run: both feet leave the floor (0.30 / 0.30 m)
+ok: F4 sprint: the thumb moves the hero at 9.9 m/s, a foot carried him in 16 foot-frames, swing height 0.35 m
+ok: F4 sprint: a planted sole slides 0.58 cm per metre walked (<= 2.5), worst frame 30.6 mm [old fails]
+ok: F4 sprint: the ankle bends to 88 deg at the most (>= 86: below that the boot's shaft comes out behind the shin)
+ok: F4 sprint: both feet leave the floor (0.35 / 0.27 m)
+ok: F5 three starts and stops: 0.7 cm of slide per start and stop (<= 5.0) [old fails]
+ok: F5 standing again, both feet are back on their spots (0.9 / 2.2 cm), 52 settle steps
+RESULT: PASS
+== people
+ok: the crowd are skinned people [old fails]
+ok: the soles of the detailed mesh: 16 and 16 vertices; the animation texture is (60, 620)
+ok: P4 the 13 builds of the crowd equal the shader's
+ok: P4 the archetype tables equal the shader's
+ok: P4 the animation file has all 18 clips
+ok: P1 walk: 10 people walked 15.7 m in all, a sole carried them in 740 frames, the feet swing 11 cm high
+ok: P1 walk: the planted soles slide 2.14 cm per metre walked (<= 2.5) [old fails]
+ok: P1 walk: the feet leave the floor (11.0 cm)
+ok: P5 everybody is drawn once (worst difference 0), 0 of at most 0 with the detailed mesh
+ok: P5 the crowd submits 40980 triangles with no camera to cull by (0 of them the detail of the 0 nearest), the wave 146 crowd of the same people 41256
+ok: P5 the three meshes: [3034, 855, 341] triangles
+ok: P2 run: 10 people walked 55.2 m in all, a sole carried them in 164 frames, the feet swing 31 cm high
+ok: P2 run: the planted soles slide 0.32 cm per metre walked (<= 4.0) [old fails]
+ok: P2 run: the feet leave the floor (30.6 cm)
+ok: P3 the people at the tables do [&"sit_drink", &"sit_talk", &"sit", &"sit_phone"] in 20 s (>= 3 seated clips) [old fails]
+ok: P3 everybody's hand travels >= 37 cm and head >= 5.2 cm while he sits (> 8, > 1) [old fails]
+ok: P6 a person who cowers bends down over 0.28 s, at most 8 % of the way in a frame
+RESULT: PASS
+== veg_gate
+ok: G1 the plants are the same, float for float: 765 of 765 cells, 34236 plants (by layer { 0: 335, 1: 318, 2: 33412, 3: 56, 4: 10, 5: 21, 6: 84 })
+ok: G2 [old fails] 63 forest cells: 16.6 ms each with the ground sampled first, 7.4 ms with the roll first (x0.44, at most x0.60)
+RESULT: PASS
+== mem
+ok: T1 the first tour of three far places: static memory x1.049, +670 nodes (the far ring, the first sight of the wilds: printed, not judged)
+FAIL: T2 the second tour of the same places adds next to nothing: static memory x1.011 (limit x1.02), +276 nodes (limit +250), 0 orphan nodes
+ok: T3 at home in the city the idle wildlife pool is freed (43 bodies pooled after the tours, 0 now, 0 live)
+RESULT: FAIL (1 of 3 checks)
+== mem2
+ok: T1 the first tour of three far places: static memory x1.050, +712 nodes (the far ring, the first sight of the wilds: printed, not judged)
+ok: T2 the second tour of the same places adds next to nothing: static memory x1.012 (limit x1.02), +136 nodes (limit +250), 0 orphan nodes
+ok: T3 at home in the city the idle wildlife pool is freed (35 bodies pooled after the tours, 0 now, 0 live)
+RESULT: PASS
