@@ -297,7 +297,8 @@ func _throwables() -> void:
 	live = await _live_ready(t, &"decoy")
 	if not live.is_empty() and wary != null:
 		wary.global_position = (live["pos"] as Vector3) + Vector3(6.0, 0.0, 0.0)
-		wary.suspicion = 0.0
+		wary.aware = false                         # w148: the check is about an UNAWARE foe. At heat left over from the blasts before (or a sight line) he could be aware already, and an aware
+		wary.suspicion = 0.0                       # one does not listen (Drone.hear): 3 runs in 6 failed, with no foe lured
 		var l0 := t.lured
 		var drawn := await _until(func() -> bool: return t.lured > l0 and wary.suspicion > 0.0, 3.0)
 		TestLib.check(drawn, "the decoy raises the suspicion of an unaware enemy near it")
