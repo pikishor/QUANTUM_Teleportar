@@ -196,8 +196,8 @@ func _physics_process(dt: float) -> void:
 		var def: Dictionary = r["def"]
 		var pos: Vector3 = r["pos"]
 		var vel: Vector3 = r["vel"]
-		var shooter := r["shooter"] as Vehicle
-		var tgt := r["target"] as Node3D
+		var shooter := (r["shooter"] if is_instance_valid(r["shooter"]) else null) as Vehicle      # w149: a shot-down bandit is freed while its missile still flies (a cast of a freed object is a script error every frame)
+		var tgt := (r["target"] if is_instance_valid(r["target"]) else null) as Node3D
 		r["age"] = float(r["age"]) + dt
 		var hom := float(def.get("homing", 0.0))
 		if hom > 0.0 and is_instance_valid(tgt) and AirArms.flaring(tgt):              # w126-air: flares pull the missile off (it flies on straight)
