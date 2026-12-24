@@ -442,9 +442,9 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			float bright = smoothstep(0.10, 0.62, dot(dayr, vec3(0.30, 0.59, 0.11)));
 			dayr += vec3(0.9, 0.93, 1.0) * smoothstep(0.05, 0.0, abs(rb.y - 0.015)) * 0.35 * step(0.55, abs(n.x));      // the horizon drawn along the doors
 			vec3 dayc = dayr * mir * 0.90;
-			albedo *= mix(1.0, mix(0.42, 1.12, bright), day_look);                                      // the colour lives where the sky stands in the coat and sinks where the road does
+			albedo *= mix(1.0, mix(0.42, 1.12, bright), clamp(day_look * 1.5, 0.0, 1.0));                                      // the colour lives where the sky stands in the coat and sinks where the road does
 			vec3 nightc = street_env(rb, 0.02) * (0.16 + 0.95 * pow(1.0 - ndv, 3.0)) * (1.0 + 0.5 * wet);
-			vec3 newc = mix(nightc, dayc, clamp(day_look * 1.25, 0.0, 1.0));
+			vec3 newc = mix(nightc, dayc, clamp(day_look * 1.7, 0.0, 1.0));
 			float glint = pow(clamp(dot(rb, normalize(city_sun.xyz + vec3(1e-4))), 0.0, 1.0), 220.0);     // the sun in the lacquer
 			newc += vec3(1.0, 0.95, 0.86) * glint * 2.2 * day_look;
 			float fl = near_hash2(floor(vec2(p.z * 190.0 + p.x * 170.0, p.y * 190.0)));                    // metallic flake, near only

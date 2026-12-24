@@ -688,7 +688,7 @@ void fragment() {
 				vec3 vw_ = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz);
 				vec3 nw_ = normalize((MODEL_MATRIX * vec4(nrm, 0.0)).xyz);
 				float gfs = 0.06 + 0.94 * pow(1.0 - nv, 4.0);
-				room = max(room, vec3(0.0)) * mix(0.85, 0.72, day) * (1.0 - gfs) + day_reflection(reflect(vw_, nw_), rb0, 0.0) * gfs * day;
+				room = max(room, vec3(0.0)) * mix(0.85, 0.55, day) * (1.0 - gfs) + day_reflection(reflect(vw_, nw_), rb0, 0.0) * gfs * 0.6 * day;
 				emit = mix(emit, emit - before * open_i * dark_bay + room, rk_);
 				emit = max(emit, vec3(0.0));
 			}

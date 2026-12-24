@@ -27,6 +27,9 @@ const GAP_HI := 4.6                    ## ... and where it is the whole jog
 const GAP_STRIDE: Array[float] = [1.0, 0.85, 0.72, 0.70, 0.70, 0.72, 0.78, 0.84, 0.90, 0.95, 1.0]      ## stride of a walk / jog mix over the weighted mean of the two strides, for jog shares 0, 0.1 .. 1 (measured: 0.34 .. 0.83; kept longer so the cadence stays natural, the foot lock takes the rest)
 const BOB_KEEP := 1.0                  ## fraction of the captured pelvis bounce that is kept (1: the planted feet stay on the floor; any scaling lifts the feet off it unless the legs are re-solved)
 
+const READY_REST := 0.35                ## w149: share of the wide shooting stance he keeps while he holds the gun ready but does not aim
+static var upright := OS.get_environment("W149_OLD") != "1"
+
 static var _data := {}
 static var _tried := false
 static var gap_on := OS.get_environment("W147_GAP") == "1"          ## off: between the clips the IK gait carries the legs as before (test_hero_motion_hold) and HeroFootLock plants its feet
@@ -201,6 +204,8 @@ func update(dt: float, loco: Locomotion, dist: float, grounded: bool, vy: float,
 			_land_t = -1.0
 	# --- target weights by speed
 	var ready_k := clampf((rig.ready - 0.75) / 0.25, 0.0, 1.0) if rig != null else 0.0
+	if upright and rig != null:                                  # w149: between shots he stands tall with the gun ready; the deep, wide shooting stance is for the aim itself
+		ready_k *= lerpf(READY_REST, 1.0, clampf(rig.ads, 0.0, 1.0))
 	var moving := smooth(WALK_LO, WALK_HI, s)
 	var t_idle := 1.0 - moving
 	var t_crouch := 0.0
