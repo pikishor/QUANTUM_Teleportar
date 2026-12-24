@@ -153,7 +153,7 @@ static func weapon_text() -> String:
 	if id == &"":
 		return ""
 	var row := SnakeRows.row(id)
-	return "%s%s  %s  COST %d" % [SnakeSpecies.short_name() + "  " if SnakeSpecies.live() and not SnakeRows.is_bomb(id) else "", String(row["name"]), String(row["tag"]), roundi(SnakePower.cost(float(row["cost"])))]
+	return "%s  %s  COST %d" % [String(row["name"]), SnakeSpecies.short_name() if SnakeSpecies.live() and not SnakeRows.is_bomb(id) else String(row["tag"]), roundi(SnakePower.cost(float(row["cost"])))]
 
 
 static func alt_text() -> String:

@@ -227,11 +227,6 @@ func handle(id: StringName, pressed: bool, held: bool, released: bool, alt_press
 				war.cast(id)
 			elif alt_pressed:
 				_pull(true)
-		&"sv_net":
-			if pressed:
-				war.cast(id)
-			elif alt_pressed:
-				war.cast(&"sv_web")                              # w149: ALT on the net is the small one
 		&"sv_web":
 			if pressed or held:
 				if pressed or war.can_cast(id):
