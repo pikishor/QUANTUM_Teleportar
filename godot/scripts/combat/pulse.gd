@@ -8,7 +8,7 @@ extends Node
 ##   in a helicopter or a plane        WARP: the craft jumps WARP_DIST m ahead in WARP_TIME s (over a gate, up to a rescue): every missile that tracked it loses it, and its WAKE rips
 ##                                     into a job's bandits it passes within WAKE_R m of (WAKE_DMG each, once a warp)
 ## The warded troopers are what forces the change of tactics: a gun cannot hurt them until the ward is down (about WARD_HP of fire), a pulse takes it down at once but only from close.
-## Draws: one flat ring while it expands (nothing otherwise). Numbers are constants here. W148P_OLD=1: no pulse, no wards (the wave 147 game).
+## Draws: one wave front while it runs out (the light tunnel in the air) (nothing otherwise). Numbers are constants here. W148P_OLD=1: no pulse, no wards (the wave 147 game).
 
 signal pulsed(at: Vector3, forward: Vector3, radius: float)
 
@@ -47,6 +47,10 @@ var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 var _ring_t := 0.0
 var _ring_r := RANGE
+var _ring_life := RING_TIME
+var _ring_yaw := 0.0
+var _tunnel := false
+static var _waves := {}                ## the meshes of a cast: arc, ring, tunnel
 var _warp_t := 0.0
 var _warp_v: Vehicle
 var _warp_dir := Vector3.ZERO
@@ -155,7 +159,7 @@ func cast() -> bool:
 	_shove_cars(at, fwd, r, cone, veh)
 	if Breakables.current != null:                                    # street props in front are smashed by the wave
 		Breakables.current.blast(at + fwd * (0.0 if veh != null else r * 0.4), r * 0.5)
-	_show_ring(at, r)
+	_show_ring(at, r, Vector3.ZERO if veh != null else fwd)
 	FX.shake(0.45)
 	FX.burst(at + fwd * 3.0 + Vector3(0.0, 1.2, 0.0), Color(0.55, 0.95, 1.0), 30, 16.0, 0.45, 0.0, 0.4)
 	Sfx.play(&"melee_blade", 0.0, 0.6)
@@ -259,7 +263,7 @@ func _warp() -> void:
 	_waked.clear()
 	if is_instance_valid(AirRockets.instance):
 		shaken += AirRockets.instance.lose(v)
-	_show_ring(v.global_position, 9.0)
+	_show_ring(v.global_position, 9.0, _warp_dir, true)
 	FX.burst(v.global_position, Color(0.55, 0.95, 1.0), 40, 20.0, 0.6, 0.0, 0.8)
 	Sfx.play(&"melee_blade", 0.0, 0.45)
 	Game.say("WARP!", 0.8)
@@ -281,8 +285,6 @@ func _tick_warp(delta: float) -> void:
 	np.y = maxf(np.y, Hunters.ground_at(np.x, np.z) + 4.0) if v.craft.airborne else np.y
 	v.global_position = np
 	_wake(np)
-	if _warp_t <= 0.0:
-		_show_ring(np, 9.0)
 
 
 func _wake(at: Vector3) -> void:
@@ -296,36 +298,83 @@ func _wake(at: Vector3) -> void:
 		n.damage(WAKE_DMG)
 
 
-func _show_ring(at: Vector3, r: float) -> void:
+## A wave front of light, radius 1, height 1: a soft floor glow that brightens to a thin bright rim, and a low curtain with a broken upper edge that fades out upwards. `arc` radians wide
+## round -Z (TAU = a ring), its two ends fading. Vertex alpha only: additive and mostly clear, never a slab. The driving verbs' flare (JobTwists) is the same mesh.
+static func wave_mesh(arc: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var full := arc >= TAU - 0.01
+	const N := 40
+	for i in N:
+		var t0 := float(i) / N
+		var t1 := float(i + 1) / N
+		var d0 := Vector3(sin((t0 - 0.5) * arc), 0.0, -cos((t0 - 0.5) * arc))
+		var d1 := Vector3(sin((t1 - 0.5) * arc), 0.0, -cos((t1 - 0.5) * arc))
+		var e0 := 1.0 if full else smoothstep(0.0, 0.2, minf(t0, 1.0 - t0))
+		var e1 := 1.0 if full else smoothstep(0.0, 0.2, minf(t1, 1.0 - t1))
+		var up := Vector3(0.0, 1.0 if i % 2 == 0 else 0.45, 0.0)
+		_quad(st, [d0 * 0.55, d1 * 0.55, d1 * 0.94, d0 * 0.94], [0.0, 0.0, 0.4 * e1, 0.4 * e0])
+		_quad(st, [d0 * 0.94, d1 * 0.94, d1, d0], [e0, e1, e1, e0])
+		_quad(st, [d0, d1, d1 + up, d0 + up], [0.6 * e0, 0.6 * e1, 0.0, 0.0])
+	return st.commit()
+
+
+static func light_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	return m
+
+
+static func _quad(st: SurfaceTool, v: Array, al: Array) -> void:
+	for k: int in [0, 1, 2, 0, 2, 3]:
+		st.set_color(Color(1.0, 1.0, 1.0, float(al[k])))
+		st.add_vertex(v[k])
+
+
+## The light tunnel of a WARP, 1 m long along -Z: streaks round the craft, bright in the middle of their length.
+static func _tunnel_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 148
+	for i in 34:
+		var a := TAU * (float(i) + rng.randf() * 0.7) / 34.0
+		var out := Vector3(cos(a), sin(a), 0.0)
+		var side := Vector3(-sin(a), cos(a), 0.0) * rng.randf_range(0.05, 0.14)
+		var c := out * rng.randf_range(6.0, 13.0)
+		var z0 := rng.randf_range(0.0, 0.45)
+		var z1 := z0 + rng.randf_range(0.25, 0.55)
+		var zm := (z0 + z1) * 0.5
+		var br := rng.randf_range(0.5, 1.0)
+		_quad(st, [c - side + Vector3(0, 0, z0), c + side + Vector3(0, 0, z0), c + side + Vector3(0, 0, zm), c - side + Vector3(0, 0, zm)], [0.0, 0.0, br, br])
+		_quad(st, [c - side + Vector3(0, 0, zm), c + side + Vector3(0, 0, zm), c + side + Vector3(0, 0, z1), c - side + Vector3(0, 0, z1)], [br, br, 0.0, 0.0])
+	return st.commit()
+
+
+## The wave of a cast: on foot the front runs out over the arc it hits, at the wheel all round, in the air it is the light tunnel the craft flies down. One draw, only while it lives.
+func _show_ring(at: Vector3, r: float, fwd := Vector3.ZERO, tunnel := false) -> void:
 	if _ring == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 32:
-			var a0 := TAU * float(i) / 32.0
-			var a1 := TAU * float(i + 1) / 32.0
-			var i0 := Vector3(cos(a0), 0.0, sin(a0))
-			var i1 := Vector3(cos(a1), 0.0, sin(a1))
-			var quads := [[i0 * 0.82, i0, i1, i1 * 0.82, 1.0], [i0, i0 + Vector3(0.0, 0.14, 0.0), i1 + Vector3(0.0, 0.14, 0.0), i1, 0.6]]
-			for q: Array in quads:
-				for k: int in [0, 1, 2, 0, 2, 3]:
-					st.set_color(Color(1, 1, 1, float(q[4])))
-					st.add_vertex(q[k])
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.vertex_color_use_as_albedo = true
-		st.set_material(m)
-		_ring_mat = m
+		_ring_mat = light_material()
 		_ring = MeshInstance3D.new()
-		_ring.mesh = st.commit()
+		_ring.material_override = _ring_mat
 		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_ring.top_level = true
 		add_child(_ring)
+	var key := &"tunnel" if tunnel else (&"ring" if fwd == Vector3.ZERO else &"arc")
+	if not _waves.has(key):
+		_waves[key] = _tunnel_mesh() if tunnel else wave_mesh(TAU if fwd == Vector3.ZERO else 2.7)
+	_ring.mesh = _waves[key]
+	_tunnel = tunnel
 	_ring_r = r
-	_ring_t = RING_TIME
-	_ring.global_position = at + Vector3(0.0, 0.35, 0.0)
+	_ring_t = WARP_TIME + 0.15 if tunnel else RING_TIME
+	_ring_life = _ring_t
+	var yaw := 0.0 if fwd == Vector3.ZERO else atan2(-fwd.x, -fwd.z)
+	_ring.global_transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0.0, 0.0 if tunnel else 0.12, 0.0))
+	_ring_yaw = yaw
 	_ring.visible = true
 	_tick_ring(0.0)
 
@@ -337,7 +386,14 @@ func _tick_ring(delta: float) -> void:
 	if _ring_t <= 0.0:
 		_ring.visible = false
 		return
-	var k := 1.0 - _ring_t / RING_TIME
+	var k := 1.0 - _ring_t / _ring_life
+	if _tunnel:
+		var len := 90.0
+		_ring.basis = Basis(Vector3.UP, _ring_yaw).scaled_local(Vector3(1.0, 1.0, len))
+		if _warp_v != null and is_instance_valid(_warp_v):
+			_ring.global_position = _warp_v.global_position + _warp_dir * (len * (0.72 - 0.5 * k))          # it streams back past him while he is in it
+		_ring_mat.albedo_color = Color(0.55, 0.95, 1.0, sin(minf(k * 1.25 + 0.15, 1.0) * PI) * 0.95)
+		return
 	var s := lerpf(2.0, _ring_r, sqrt(k))
-	_ring.scale = Vector3(s, 4.0 + s * 0.4, s)
+	_ring.basis = Basis(Vector3.UP, _ring_yaw).scaled_local(Vector3(s, 1.2 + 1.4 * (1.0 - k), s))
 	_ring_mat.albedo_color = Color(0.45, 0.95, 1.0, 1.0 - k * k)

@@ -736,26 +736,9 @@ var _flare_col := Color.WHITE
 ## fades upward. Additive and mostly clear, so the car and the road stay readable through it. One draw, only while it lives.
 func _flare(at: Vector3, col: Color) -> void:
 	if _flare_n == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 40:
-			var a0 := TAU * float(i) / 40.0
-			var a1 := TAU * float(i + 1) / 40.0
-			var d0 := Vector3(cos(a0), 0.0, sin(a0))
-			var d1 := Vector3(cos(a1), 0.0, sin(a1))
-			var up := Vector3(0.0, 1.0 if i % 2 == 0 else 0.45, 0.0)       # a broken upper edge: energy, not a fence
-			_fade_quad(st, d0 * 0.55, d1 * 0.55, d1 * 0.94, d0 * 0.94, 0.0, 0.4)
-			_fade_quad(st, d0 * 0.94, d1 * 0.94, d1, d0, 1.0, 1.0)
-			_fade_quad(st, d0, d1, d1 + up, d0 + up, 0.6, 0.0)
 		_flare_n = MeshInstance3D.new()
-		_flare_n.mesh = st.commit()
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.vertex_color_use_as_albedo = true
-		_flare_n.material_override = m
+		_flare_n.mesh = Pulse.wave_mesh(TAU)
+		_flare_n.material_override = Pulse.light_material()
 		_flare_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_flare_n)
 	_flare_col = col
@@ -763,12 +746,6 @@ func _flare(at: Vector3, col: Color) -> void:
 	_flare_n.visible = true
 	_flare_t = FLARE_TIME
 	_process(0.0)
-
-
-static func _fade_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, near_a: float, far_a: float) -> void:
-	for v: Array in [[a, near_a], [b, near_a], [c, far_a], [a, near_a], [c, far_a], [d, far_a]]:
-		st.set_color(Color(1.0, 1.0, 1.0, float(v[1])))
-		st.add_vertex(v[0])
 
 
 func _process(delta: float) -> void:
