@@ -156,7 +156,10 @@ func _bridge() -> void:
 		var want: float = far[i].v * ticks / float(Engine.physics_ticks_per_second)
 		worst = maxf(worst, absf(far[i].moved - float(m0[i]) - want) / maxf(want, 1.0))
 	TestLib.check(far.size() > 0 and worst < 0.35, "C5 %d far cars drove on at their speed (worst difference %.0f %%)" % [far.size(), worst * 100.0])
-	TestLib.check(BridgeTraffic.steps < on * ticks * 0.75, "C5 [old fails] steps of %d scenery cars in %d ticks: %d" % [on, ticks, BridgeTraffic.steps])
+	var all: int = bw.traffic.size()                                      # (the waiting ones step too: they look for a gap to drive in)
+	var away: int = bw.traffic.filter(func(t: BridgeTraffic) -> bool: return t.global_position.distance_to(Game.player.global_position) > BridgeTraffic.FAR_STEP).size()
+	var most := ((all - away) + away / 3.0) * ticks * 1.15 + 5.0
+	TestLib.check(away >= 4 and BridgeTraffic.steps < most, "C5 [old fails] steps of %d scenery cars (%d driving, %d far) in %d ticks: %d, at most %.0f" % [all, on, away, ticks, BridgeTraffic.steps, most])
 
 
 var host: Node

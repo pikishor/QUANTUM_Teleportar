@@ -49,6 +49,7 @@ func run(h: Node) -> void:
 		_m("home %d" % k)
 	var c0 := _census()
 	for spot in TOUR:
+		var r0 := _cached()
 		p.global_position = spot
 		p.velocity = Vector3.ZERO
 		await _f(200)
@@ -57,6 +58,14 @@ func run(h: Node) -> void:
 		p.velocity = Vector3.ZERO
 		await _f(260)
 		_m("home after it")
+		var r1 := _cached()
+		var fresh: Array = []
+		for k in r1:
+			if not r0.has(k):
+				fresh.append([r1[k], k])
+		fresh.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for r: Array in fresh.slice(0, 14):
+			print("MEMFILE %6d KB %s" % [int(r[0]) / 1024, r[1]])
 	var c1 := _census()
 	var rows: Array = []
 	for k in c1:
@@ -79,14 +88,39 @@ func run(h: Node) -> void:
 	_m("avenue lines dropped")
 	if tw != null:
 		print("MEMSTEP terrain chunks %d far %d" % [tw._chunks.size(), tw._far.size()])
-	for path in ["Vegetation", "TerrainWorld", "SettlementWorld", "WildlifeWorld", "ShipWorld", "LandscapeWorld", "LandDressing", "AnchorWorld", "BridgeWorld", "RailWorld", "AlienWorld", "GroundCover", "OutskirtsWorld", "Ambient"]:
-		for n in host.get_tree().root.find_children("*" + path + "*", "", true, false):
-			if is_instance_valid(n):
-				n.free()
-		_m("freed node " + path)
+	host.get_tree().paused = true
+	host.process_mode = Node.PROCESS_MODE_ALWAYS
+	var world: Node = host.get_tree().root.find_child("World", true, false)
+	for n in world.get_children() + world.get_parent().get_children():
+		if n == world or not is_instance_valid(n):
+			continue
+		var nm := String(n.name)
+		n.queue_free()
+		await host.get_tree().process_frame
+		await host.get_tree().process_frame
+		var m := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+		if absf(m - last) > 0.5:
+			_m("freed node " + nm)
 	SettlementKit.reset_cache()
 	_m("settlement kit cache dropped")
-	print("MEMSTEP end")
-	main.queue_free()
-	await _f(3)
-	_m("main freed")
+
+
+## Every file under res://assets in the resource cache -> bytes of its imported form.
+func _cached() -> Dictionary:
+	var d := {}
+	var stack: Array[String] = ["res://assets"]
+	while not stack.is_empty():
+		var dir: String = stack.pop_back()
+		for sub in DirAccess.get_directories_at(dir):
+			stack.append(dir + "/" + sub)
+		for fn in DirAccess.get_files_at(dir):
+			var path := dir + "/" + fn
+			if not fn.ends_with(".import") and not fn.ends_with(".uid") and ResourceLoader.has_cached(path):
+				var bytes := FileAccess.get_file_as_bytes(path).size()
+				var cf := ConfigFile.new()
+				if cf.load(path + ".import") == OK:
+					for k in cf.get_section_keys("remap") if cf.has_section("remap") else PackedStringArray():
+						if k.begins_with("path"):
+							bytes = FileAccess.get_file_as_bytes(cf.get_value("remap", k)).size()
+				d[path] = bytes
+	return d

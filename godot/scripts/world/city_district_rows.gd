@@ -120,7 +120,7 @@ func _dress(it: Dictionary, sd: Node3D) -> void:
 			var u := um + v
 			var p := world(a, line, u, sg * SET_LAT)
 			if sd._terrace_ok(_layout, p.x, p.z):
-				var talk := q % 5 >= 3
+				var talk := q % 5 == 1 or q % 5 == 3
 				st.append([u, sg, talk, q % 3])
 				sd.reserve(p.x, p.z, SET_R)
 				solid.append([p + Vector3(0.0, 0.42, 0.0), Vector3(0.36, 0.42, 0.36)])
@@ -136,7 +136,9 @@ func _dress(it: Dictionary, sd: Node3D) -> void:
 				else:
 					sit_sets += 1
 				q += 1
-			v += SET_STEP
+				v += SET_STEP
+			else:
+				v += 0.7                                                  # a door lane, a tree or a sign here: the next free metre
 	rooms += rm.size()
 	it["rooms"] = rm
 	it["sets"] = st

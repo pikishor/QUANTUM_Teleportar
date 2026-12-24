@@ -106,7 +106,7 @@ func run(host: Node) -> void:
 		if per[d].is_empty():
 			continue
 		var it: Dictionary = per[d][0]
-		var m: Vector3 = it["mid"]
+		var m: Vector3 = (it["solid"][0] as Array)[0]                       # the hero stands at the first shop front
 		sd.update(Vector2(m.x, m.z), true)
 		await host.get_tree().physics_frame
 		await host.get_tree().physics_frame
