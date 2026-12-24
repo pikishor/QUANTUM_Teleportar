@@ -36,6 +36,7 @@ var origin := Vector3.ZERO
 var fwd := Vector3.FORWARD
 var right := Vector3.RIGHT
 var _prev_fx := 0.0
+var _prev_casts := -1
 var _icon_nodes: Array[Sprite3D] = []
 var _t := 0.0
 
@@ -179,6 +180,7 @@ func _setup(r: int, o: Vector3, toward: Vector3) -> void:
 				_icon(&"super", (g["ctrl"] as Vector3) + Vector3(0.0, 1.9, 0.0), col)
 			&"shield":
 				g["ctrl"] = at(d + 1.4)
+				b.add_to_group(&"pulse_target")          # w148: the PULSE disc shows near it
 				_icon(&"collapse", at(d, 0.0) + Vector3(0.0, 2.5, 0.0), col)
 		gates.append(g)
 
@@ -369,6 +371,10 @@ func tick_live(delta: float) -> void:
 			clone = q.clone.global_position
 		pulse = q.collapse_fx > 0.95 and _prev_fx <= 0.95
 		_prev_fx = q.collapse_fx
+	if pl.pulse != null:                                          # w148: the QUANTUM PULSE is a shockwave too: it drops an energy barrier like COLLAPSE
+		if _prev_casts >= 0 and pl.pulse.casts > _prev_casts:
+			pulse = true
+		_prev_casts = pl.pulse.casts
 	_fade_icons()
 	tick(delta, pl.global_position, clone, pulse)
 

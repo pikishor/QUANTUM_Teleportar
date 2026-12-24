@@ -2,14 +2,16 @@ extends RefCounted
 ## WAVE 146 THE HELI AND TANK HUD ARE TRIMMED LIKE THE ON-FOOT MORE TRAY (score_w145: "Controls 7 ... Not higher: the heli / plane and tank HUDs still show 8 to 10 discs").
 ## The real main scene as a phone (844x390), REAL touch events only (tests/touch_audit_lib.gd: InputEventScreenTouch). For a GUNSHIP (helicopter) and a TANK:
 ##   V1 ENTER by finger boards it; the first frame shows the whole set, the rare extras included (gunship: VIEW and ARMS; tank: VIEW, SHELL and ARMS), so they are seen and learned
-##   V2 [old fails] TouchControls.VEH_EXTRAS_SHOW s later the extras have folded into MORE: fewer discs; FIRE, the second arm, UP / DOWN or BRAKE, EXIT, FLARE / SMOKE, MORE and
-##      PAUSE are all still there (nothing a fight needs is folded)
+##   V2 [old fails] w148 (the tray must not depend on a timer; was "folded after 12 s"): 14 s with no finger down the extras are all still there; the first push of the stick
+##      folds them into MORE: fewer discs; FIRE, the second arm, UP / DOWN or BRAKE, EXIT, FLARE / SMOKE, MORE and PAUSE are all still there (nothing a fight needs is folded)
 ##   V3 nothing is lost: a finger on MORE brings every extra back, and a finger on ARMS picks the next arm, a finger on VIEW changes the view
-##   V4 [old fails] a tray nobody touches folds itself again after TouchControls.MORE_IDLE_FOLD s
+##   V4 [old fails] w148 (was "folds after 8 s"): a tray nobody touches is still open 10 s later, and the next push of the stick folds it
 ##   V5 a car keeps its set (VIEW stays on screen long after boarding: the owner's seven circles)
 ## W146V_OLD=1 (the wave 145 HUD): V2 and V4 fail.
 ## Run: tools/test.sh tests/test_w146_vehicle_hud.gd      frames: C_SHOTS=<dir> under xvfb (w146_vhud_*.jpg)
 const TIMEOUT_SECONDS := 300
+const WAIT_EXTRAS := 14.0
+const WAIT_TRAY := 10.0
 const Audit := preload("res://tests/touch_audit_lib.gd")
 const STREET := Vector3(-30.0, 0.0, 4.0)
 const WIDTH := {&"tank": 3.3, &"gunship": 5.2, &"sedan": 1.9}
@@ -40,6 +42,17 @@ func _discs() -> Array[String]:
 
 func _seconds(s: float) -> void:
 	await a.host.get_tree().create_timer(s, false).timeout
+
+
+## The left thumb pushes the stick a little forward for a quarter of a second and lifts (a real finger).
+func _drive_push() -> void:
+	var from: Vector2 = a.vp() * Vector2(0.18, 0.7)
+	a.finger_down(from, 0)
+	await a.pframes(3)
+	a.finger_move(from + Vector2(0.0, -a.px(60.0)), 0)
+	await a.pframes(12)
+	a.finger_up(0)
+	await a.pframes(6)
 
 
 func _spawn(kind: StringName) -> Vehicle:
@@ -105,9 +118,10 @@ func run(h: Node) -> void:
 	await a.pframes(20)
 	var car := _spawn(&"sedan")
 	if car != null and await _board(car):
-		await _seconds(TouchControls.VEH_EXTRAS_SHOW + 1.0)
+		await _seconds(1.0)
+		await _drive_push()
 		var ids := _discs()
-		TestLib.check(ids.has("veh_view") and ids.has("horn") and ids.has("more"), "V5 a car keeps VIEW, HORN and MORE on screen %.0f s after boarding (%s)" % [TouchControls.VEH_EXTRAS_SHOW + 1.0, ", ".join(ids)])
+		TestLib.check(ids.has("veh_view") and ids.has("horn") and ids.has("more"), "V5 a car keeps VIEW, HORN and MORE on screen after a drive input (%s)" % [", ".join(ids)])
 		await _leave(car)
 	else:
 		TestLib.check(false, "V5 a sedan to drive")
@@ -136,8 +150,14 @@ func _craft(kind: StringName) -> void:
 		has_ex = has_ex and first.has(id)
 	TestLib.check(has_ex, "V1 the %s's first frame shows its extras %s (%d discs: %s)" % [kind, str(ex), first.size(), ", ".join(first)])
 	await _shot("%s_0_board" % kind)
-	# V2 the extras fold
-	await _seconds(TouchControls.VEH_EXTRAS_SHOW + 1.0)
+	# V2 the extras fold on the first drive input, not on a clock
+	await _seconds(WAIT_EXTRAS)
+	var waited := _discs()
+	var still_there := true
+	for id: String in ex:
+		still_there = still_there and waited.has(id)
+	TestLib.check(still_there, "V2 [old fails] %.0f s with no finger down the %s's extras are still on screen (%s)" % [WAIT_EXTRAS, kind, ", ".join(waited)])
+	await _drive_push()
 	var base := _discs()
 	var none_ex := true
 	for id: String in ex:
@@ -153,7 +173,7 @@ func _craft(kind: StringName) -> void:
 			keep_ok = false
 			missing.append(id)
 	TestLib.check(none_ex and base.size() <= first.size() - ex.size(),
-		"V2 [old fails] %.0f s on, the %s's extras folded into MORE: %d discs (was %d): %s" % [TouchControls.VEH_EXTRAS_SHOW + 1.0, kind, base.size(), first.size(), ", ".join(base)])
+		"V2 the first push of the stick folded the %s's extras into MORE: %d discs (was %d): %s" % [kind, base.size(), first.size(), ", ".join(base)])
 	TestLib.check(keep_ok, "V2 nothing a fight needs is folded in the %s (missing: %s)" % [kind, str(missing)])
 	await _shot("%s_1_base" % kind)
 	# V3 MORE brings them back, and they work
@@ -179,12 +199,18 @@ func _craft(kind: StringName) -> void:
 	TestLib.check(p.camera_rig.veh_view != view0, "V3 the finger on VIEW changed the %s view (%d -> %d)" % [kind, view0, p.camera_rig.veh_view])
 	if p.camera_rig.veh_view != view0:
 		p.camera_rig.veh_view = view0
-	# V4 the tray folds itself
+	# V4 the tray waits for a finger, then a drive input folds it
 	var f0 := tc.more_folds
-	await _seconds(TouchControls.MORE_IDLE_FOLD + 1.0)
+	await _seconds(WAIT_TRAY)
+	var idle := _discs()
+	var still := true
+	for id: String in ex:
+		still = still and idle.has(id)
+	TestLib.check(tc.more_open and still, "V4 [old fails] %.0f s untouched, the %s's tray is still open (%s)" % [WAIT_TRAY, kind, ", ".join(idle)])
+	await _drive_push()
 	var after := _discs()
 	var folded := true
 	for id: String in ex:
 		folded = folded and not after.has(id)
-	TestLib.check(not tc.more_open and tc.more_folds > f0 and folded, "V4 [old fails] the %s's tray nobody touches folds itself (%d discs: %s)" % [kind, after.size(), ", ".join(after)])
+	TestLib.check(not tc.more_open and tc.more_folds > f0 and folded, "V4 the next push of the stick folds the %s's tray (%d discs: %s)" % [kind, after.size(), ", ".join(after)])
 	await _leave(v)

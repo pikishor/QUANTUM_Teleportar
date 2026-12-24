@@ -106,6 +106,7 @@ var body: PlayerBody
 var weapon: PlayerWeapon
 var cover: PlayerCover
 var melee: Melee                          ## light / heavy / finisher melee (scripts/combat/melee.gd)
+var pulse: Pulse                  ## w148-play: the second weapon verb (scripts/combat/pulse.gd)
 var throwables: Throwables                ## singularity frag, flux mine, decoy, shroud, EMP
 var qverbs: QuantumVerbs                ## PHASE SHIELD, TIME SLIP, ARC (scripts/quantum/quantum_verbs.gd)
 var gadgets: Gadgets                      ## scanner pulse, drone buddy, grapple hook
@@ -249,6 +250,11 @@ func _ensure_children() -> void:
 		qverbs = QuantumVerbs.new()
 		qverbs.name = "QuantumVerbs"
 		add_child(qverbs)
+	pulse = get_node_or_null("Pulse") as Pulse
+	if pulse == null:
+		pulse = Pulse.new()
+		pulse.name = "Pulse"
+		add_child(pulse)
 	gadgets = get_node_or_null("Gadgets") as Gadgets
 	if gadgets == null:
 		gadgets = Gadgets.new()

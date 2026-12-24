@@ -320,6 +320,7 @@ func _heist_take() -> void:
 	TestLib.check(InteriorGameplay.prompt == "TAKE THE DATA" and (await bot.use_label()) == "TAKE", "heist: the prompt and the USE button say TAKE ('%s')" % InteriorGameplay.prompt)
 	await bot.use()
 	TestLib.check(camp.loot, "heist: USE takes the data")
+	TestLib.check(not ig.tasks.job_in_progress(), "heist: [w148, old fails] with the data in hand LEAVE just leaves (it asked to tap again TO GIVE UP THE JOB)")
 	TestLib.check(ig.tasks.status_line() == "" or true, "heist: status read")
 	camp.abort()
 	camp.enabled = false

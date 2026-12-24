@@ -10,6 +10,18 @@ extends StaticBody3D
 
 signal died(drone: Drone)
 
+## w148 PHASE WARD (give_ward): a shell round the body that takes the damage in his place. A PULSE collapses it; fire only leaks WARD_LEAK of its damage into it (WARD_HP, so an amped
+## carbine needs about ten seconds); WARD_BACK s after it fell it closes again.
+const WARD_HP := 600.0
+const WARD_LEAK := 0.1
+const WARD_BACK := 8.0
+var ward_hp := 0.0
+var ward_max := 0.0
+var _ward_back := 0.0
+var _ward_node: MeshInstance3D
+static var _ward_mesh: SphereMesh
+static var ward_told := false
+
 const FAR_GLOW := Vector2(9.0, 30.0)         ## metres: the body glow in the role colour grows from 0 to full (hero_body.gdshader far_k)
 const FAR_SCALE := Vector2(12.0, 38.0)       ## metres: the drawn size grows from 1.0 to DIST_SCALE_MAX
 const DIST_SCALE_MAX := 1.35
@@ -165,6 +177,11 @@ func activate(pos: Vector3, is_aware := false, is_reinforce := false) -> void:
 	_d_unstick_t = 0.0
 	_d_last_xz = Vector2.INF
 	drone_unsticks = 0
+	ward_max = 0.0
+	ward_hp = 0.0
+	_ward_back = 0.0
+	if _ward_node != null:
+		_ward_node.visible = false
 	buff_dmg = 1.0
 	buff_speed = 1.0
 	camp = &""
@@ -342,6 +359,74 @@ func disable(seconds: float) -> void:
 	_stagger = maxf(_stagger, seconds)
 
 
+## w148: this body gets a phase ward (EnemyManager.maybe_ward, the jobs' lock guards).
+func give_ward() -> void:
+	ward_max = WARD_HP
+	ward_hp = ward_max
+	_ward_back = 0.0
+	if _ward_node == null:
+		if _ward_mesh == null:
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.albedo_texture = EnemyTells.shield_texture()
+			m.uv1_scale = Vector3(4.0, 2.0, 1.0)
+			m.albedo_color = Color(1.0, 0.35, 1.0, 0.75)
+			_ward_mesh = SphereMesh.new()
+			_ward_mesh.radius = 1.0
+			_ward_mesh.height = 2.0
+			_ward_mesh.radial_segments = 16
+			_ward_mesh.rings = 8
+			_ward_mesh.material = m
+		_ward_node = MeshInstance3D.new()
+		_ward_node.name = "Ward"
+		_ward_node.mesh = _ward_mesh
+		_ward_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ward_node)
+	_ward_node.position = Vector3(0.0, center_y, 0.0)
+	_ward_node.scale = Vector3(0.95, 1.35, 0.95)
+	_ward_node.visible = true
+
+
+func break_ward() -> void:
+	if ward_hp <= 0.0:
+		return
+	ward_hp = 0.0
+	_ward_back = WARD_BACK
+	if _ward_node != null:
+		_ward_node.visible = false
+	_burst(center(), Color(1.0, 0.4, 1.0), 24, 9.0, 0.6, 6.0, 1.6)
+	Sfx.play_at(&"boom", center(), -6.0, 1.9)
+	Game.say("WARD DOWN: SHOOT!", 1.4)
+
+
+func _ward_absorb(amount: float) -> void:
+	aware = true
+	friendly = false
+	_bar_t = BAR_SECONDS
+	ward_hp -= amount * WARD_LEAK
+	if _ward_node != null:
+		_ward_node.scale = Vector3(1.1, 1.5, 1.1)
+	Sfx.play_at(&"hit", center(), -4.0, 1.8)
+	if not ward_told:
+		ward_told = true
+		Game.say("PHASE WARD: GUNS BOUNCE. GET CLOSE AND PULSE!", 3.5)
+	if ward_hp <= 0.0:
+		ward_hp = 0.001
+		break_ward()
+
+
+func _tick_ward(delta: float) -> void:
+	if ward_hp > 0.0:
+		var k := 1.0 + 0.05 * sin(_t * 7.0)
+		_ward_node.scale = _ward_node.scale.lerp(Vector3(0.95 * k, 1.35 * k, 0.95 * k), minf(delta * 10.0, 1.0))
+		return
+	_ward_back -= delta
+	if _ward_back <= 0.0:
+		give_ward()
+
+
 func is_disabled() -> bool:
 	return _off > 0.0
 
@@ -350,6 +435,9 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 	if dead or not active:
 		return
 	_unaware_hit = not aware and not mirrored
+	if ward_hp > 0.0 and not mirrored:
+		_ward_absorb(amount)
+		return
 	hp -= amount
 	aware = true
 	friendly = false                     # provoked: an allied camp's enemy fights back
@@ -404,6 +492,8 @@ func die() -> void:
 	if dead:
 		return
 	dead = true
+	if _ward_node != null:
+		_ward_node.visible = false
 	_lod_shadow = false                    # a dissolving corpse casts no shadow: four deaths at once would cost a shadow draw per body surface in the death-spike frames
 	_apply_shadow(false)
 	_lod_parts = false
@@ -517,6 +607,8 @@ func _physics_process_body(delta: float) -> void:
 		_animate(delta)
 		_bar_t = maxf(_bar_t - delta, 0.0)
 		return
+	if ward_max > 0.0:
+		_tick_ward(delta)
 	var p := Game.player
 	_retarget -= delta
 	if _retarget <= 0.0:

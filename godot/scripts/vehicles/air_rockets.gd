@@ -56,6 +56,16 @@ func live_count() -> int:
 	return _live.size()
 
 
+## w148 WARP: every missile that tracks `v` loses it and flies on straight. Returns how many.
+func lose(v: Node3D) -> int:
+	var n := 0
+	for r in _live:
+		if r["target"] != null and is_instance_valid(r["target"]) and r["target"] == v:
+			r["target"] = null
+			n += 1
+	return n
+
+
 func _launch(shooter: Vehicle, def: Dictionary, origin: Vector3, dir: Vector3, target: Node3D) -> bool:
 	if _live.size() >= POOL:
 		return false

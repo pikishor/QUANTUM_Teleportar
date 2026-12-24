@@ -14,12 +14,31 @@ extends Node3D
 ##   arena    SURGE PAD: throws the hero up, his landing slams every Vael within SLAM_R; recharges in SURGE_COOL s
 ##   bounty   SCAN UPLINK: the mark and his guards are exposed (hurt) and jammed for SCAN_JAM s
 ##   boss     SIPHON: drains SIPHON_SHARE of the elite's hull; recharges in SIPHON_COOL s
+## w148-play (score_w146: rescue, escort, heist, stealth and demolition had no verb of their own): each of them gets one LOCK on the street, worked by the PULSE (scripts/combat/pulse.gd),
+## with a slow way round for a hero who never presses it (the step itself is unchanged and every job can still be finished without the pulse):
+##   rescue      PHASE CAGE: the freed hostage stands inside it until it is shattered (PULSE at once + CAGE_PAY and a tougher hostage; or CAGE_SLOW s of standing beside it)
+##   escort      CHECKPOINT: a laser gate across the VIP's way with two warded guards; the VIP waits at it (PULSE it down, or GATE_SLOW s)
+##   heist       BLACKOUT: a junction box by the door: PULSE it (or walk onto it) and the patrol's eyes are out: a longer getaway, less heat, and the gates round the safe
+##               inside have no power: the way to it stands open
+##   stealth     CAR ALARM: a lure box on the way: PULSE it and the guards walk off to the far side to see what wails; the quiet way opens
+##   demolition  FUEL STACK: a stack of drums at each site: PULSE it (or walk onto it) and it blows, taking the props round it (up to the step's count less FUEL_LEFT)
 ## Draws: at most 2 (gate rings, a spray arch, or the devices), none outside these jobs. W147M_OLD=1: none of it (the wave 146 jobs).
 
 static var on := OS.get_environment("W147M_OLD") != "1"
 static var by_car := OS.get_environment("W147C_OLD") != "1"   ## off: a step begun at the wheel never gets its device (the fail-first of test_w147_verbs_by_car)
 
-const TYPES: Array[StringName] = [&"courier", &"hijack", &"chase", &"convoy", &"vehicle", &"patrol", &"hack", &"defend", &"arena", &"bounty", &"boss"]
+const TYPES: Array[StringName] = [&"courier", &"hijack", &"chase", &"convoy", &"vehicle", &"patrol", &"hack", &"defend", &"arena", &"bounty", &"boss", &"rescue", &"escort", &"heist", &"stealth", &"demolition"]
+const LOCKS: Array[StringName] = [&"cage", &"gate_lock", &"fuse", &"alarm", &"fuel"]
+const CAGE_SLOW := 6.0
+const CAGE_PAY := 60
+const GATE_SLOW := 20.0
+const GATE_AT := 0.35                  ## share of the VIP's way where the checkpoint stands
+const BLACKOUT_TIME := 45.0
+const LURE_FAR := 26.0
+const FUEL_R := 14.0
+const FUEL_LEFT := 2
+const SITE_R := 45.0
+const ESCORT_HEAT := 0.9               ## the wanted level while someone is being walked out: under one star, two come looking at most
 const DEVICES: Array[StringName] = [&"core", &"relay", &"pylon", &"surge", &"uplink", &"siphon"]
 const DEVICE_R := 2.6                  ## m from a device that counts as on it
 const CORE_R := 14.0
@@ -70,6 +89,16 @@ var slams := 0
 var scans := 0
 var siphons := 0
 var hurt := 0.0                        ## hp the devices took off Vael this session
+var cages := 0                         ## w148 locks opened by any means
+var checkpoints := 0
+var blackouts := 0
+var alarms := 0
+var stacks := 0
+var lock_pulses := 0                   ## locks opened by a PULSE
+var _lock_t := 0.0                     ## seconds beside a lock (the slow way)
+var _pulse_hooked: Pulse
+var _blackout := false
+var gates_out := 0                      ## gates inside a heist's building that a blackout opened
 
 var _fly_t := 0.0                      ## the thrown core in the air
 var _air_t := 0.0                      ## the surge launch (0 = not launched)
@@ -86,6 +115,221 @@ var _arch_mesh: ArrayMesh
 
 func _ready() -> void:
 	top_level = true
+
+
+func _hook_pulse(pl: Player) -> void:
+	if _pulse_hooked == pl.pulse or pl.pulse == null:
+		return
+	_pulse_hooked = pl.pulse
+	_pulse_hooked.pulsed.connect(_on_pulsed)
+
+
+## The wave of a PULSE reaches a lock: it gives at once.
+func _on_pulsed(at: Vector3, fwd: Vector3, r: float) -> void:
+	if board == null or board.state != &"running":
+		return
+	var k := board._campaign()
+	if k == null or k.state != &"active":
+		return
+	for i in range(gates.size() - 1, -1, -1):
+		var g := gates[i]
+		if not LOCKS.has(g["kind"]):
+			continue
+		var to: Vector3 = (g["pos"] as Vector3) - at
+		to.y = 0.0
+		var d := to.length()
+		if d <= r + 1.0 and (d < 3.0 or fwd.dot(to / d) > 0.0):
+			lock_pulses += 1
+			_open_lock(g, k, true)
+
+
+func _drop_lock(g: Dictionary) -> void:
+	var n := g["node"] as MeshInstance3D
+	n.visible = false
+	n.remove_from_group(&"pulse_target")
+	gates.erase(g)
+	_lock_t = 0.0
+
+
+func _open_lock(g: Dictionary, k: CampaignRunner, by_pulse: bool) -> void:
+	var at: Vector3 = g["pos"]
+	var kind: StringName = g["kind"]
+	_drop_lock(g)
+	match kind:
+		&"cage":
+			cages += 1
+			k.escort_hold = false
+			if by_pulse:
+				Game.heat = 0.0                                       # the burst scrambles their net: the hunt for her starts over
+				k.escort_max *= 1.4
+				k.escort_hp = k.escort_max
+				_pay(CAGE_PAY)
+				Game.say("CAGE SHATTERED  +%d" % CAGE_PAY, 2.0)
+			else:
+				Game.say("LOCK CUT: MOVE!", 2.0)
+		&"gate_lock":
+			checkpoints += 1
+			k.escort_hold = false
+			Game.say("CHECKPOINT DOWN: MOVE!", 2.0)
+		&"fuse":
+			blackouts += 1
+			_blackout = true
+			if k.kind == &"heist":
+				k.step["escape_time"] = float(k.step.get("escape_time", 150.0)) + BLACKOUT_TIME
+			Game.say("BLACKOUT: THE PATROL IS BLIND", 2.5)
+			_jam(at, 40.0, 10.0)
+		&"alarm":
+			alarms += 1
+			var dir: Vector3 = g.get("lure", Vector3.FORWARD)
+			var lure: Vector3 = k.pos + dir * LURE_FAR
+			for d: Drone in k._sneak_foes:
+				if is_instance_valid(d) and d.active and not d.dead and not d.aware:
+					d.hear(lure, 1.0)
+					d.suspicion = 0.4                          # looking, not yet sure: walking past one is not an instant SPOTTED
+					d.search_t = 25.0
+			Sfx.play_at(&"horn", at, 0.0, 1.4)
+			Game.say("ALARM! THE GUARDS GO TO LOOK: SLIP PAST", 3.0)
+		&"fuel":
+			stacks += 1
+			Game.explode(at + Vector3(0.0, 1.0, 0.0), FUEL_R, {"enemy_dmg": 200.0, "car_dmg": 60.0, "player_dmg": 0.0, "color": Color(1.0, 0.5, 0.15)})
+			if Breakables.current != null:
+				Breakables.current.blast(at, FUEL_R + 4.0)
+				_take_site(at, k)
+			Game.say("FUEL STACK UP!", 2.0)
+	_boom(at, Color(0.55, 0.95, 1.0))
+	Sfx.play(&"pickup")
+
+
+## The stack takes the props round it: the nearest ones within SITE_R go, up to the step's count less FUEL_LEFT (the city's 140 props are sparse: often only one or two stand that near).
+func _take_site(at: Vector3, k: CampaignRunner) -> void:
+	var b := Breakables.current
+	if b == null or k.kind != &"smash":
+		return
+	var left := int(k.step["n"]) - FUEL_LEFT - (b.break_total - k._smash_base)
+	while left > 0:
+		var best := -1
+		var bd := SITE_R
+		for i in b.positions.size():
+			if b.broken[i] == 0 and b.positions[i].distance_to(at) < bd:
+				bd = b.positions[i].distance_to(at)
+				best = i
+		if best < 0:
+			return
+		var push := b.positions[best] - at
+		push.y = 0.0
+		b.break_prop(best, push.normalized() * 5.0)
+		left -= 1
+
+
+func _jam(at: Vector3, r: float, secs: float) -> void:
+	for n in get_tree().get_nodes_in_group(&"enemy"):
+		var d := n as Drone
+		if d != null and d.active and not d.dead and d.global_position.distance_to(at) < r:
+			d.disable(secs)
+
+
+func _lock(kind: StringName, p: Vector3, yaw := 0.0) -> Dictionary:
+	_put_device(kind, p)
+	var g := gates[gates.size() - 1]
+	var n := g["node"] as MeshInstance3D
+	n.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
+	n.add_to_group(&"pulse_target")
+	_lock_t = 0.0
+	return g
+
+
+## The lock of this step, put where it belongs.
+func _place_locks(t: StringName, k: CampaignRunner) -> void:
+	var pl := Game.player as Player
+	if not is_instance_valid(pl):
+		return
+	_blackout = false
+	if t == &"rescue" and k.kind == &"escort" and is_instance_valid(k.escortee):
+		k.escort_hold = true
+		_lock(&"cage", k.escortee.global_position)
+		Game.say("SHE IS IN A PHASE CAGE: PULSE IT", 3.5)
+	elif t == &"escort" and k.kind == &"escort":
+		var at := CampaignSteps.point_along(k._route, k._route_len * GATE_AT)
+		var p: Vector3 = at["pos"]
+		p.y = k._ground(p.x, p.z)
+		var dir: Vector3 = at.get("dir", Vector3.FORWARD)
+		var g := _lock(&"gate_lock", p, atan2(dir.x, dir.z))
+		g["s"] = k._route_len * GATE_AT - 6.0
+		var em := Game.enemies as EnemyManager
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		for sgn: float in [-4.0, 4.0]:
+			if em != null:
+				var d := em.spawn(&"operative", p + side * sgn + dir * 9.0, false, false)                  # beyond the gate, out of reach of the VIP who waits before it
+				if d != null:
+					if Pulse.on:
+						d.give_ward()
+					k.foes.append(d)
+		Game.say("CHECKPOINT AHEAD: PULSE IT DOWN", 3.5)
+	elif t == &"heist" and k.kind == &"heist":
+		var from := pl.global_position
+		var route := CampaignSteps.street_route(from, k.pos)
+		var total := CampaignSteps.route_length(route)
+		var p: Vector3 = CampaignSteps.point_along(route, maxf(total - 8.0, total * 0.5))["pos"]
+		p.y = from.y
+		_lock(&"fuse", p)
+		Game.say("JUNCTION BOX BY THE DOOR: PULSE IT FOR A BLACKOUT", 3.5)
+	elif t == &"stealth" and k.kind == &"sneak":
+		var from := pl.global_position
+		var route := CampaignSteps.street_route(from, k.pos)
+		var total := CampaignSteps.route_length(route)
+		var at := CampaignSteps.point_along(route, maxf(total - 24.0, total * 0.3))
+		var p: Vector3 = at["pos"]
+		p.y = from.y
+		var g := _lock(&"alarm", p)
+		var dir: Vector3 = at.get("dir", Vector3.FORWARD)
+		g["lure"] = Vector3(dir.x, 0.0, dir.z).normalized()
+		Game.say("CAR ALARM AHEAD: PULSE IT TO PULL THE GUARDS AWAY", 3.5)
+	elif t == &"demolition" and k.kind == &"smash":
+		var p: Vector3 = k._smash_pos if k._smash_pos.is_finite() else k.pos
+		p.y = k._ground(p.x, p.z)
+		_lock(&"fuel", p + Vector3(1.6, 0.0, 0.0))
+		Game.say("FUEL STACK: PULSE IT AND THE SITE GOES", 3.5)
+
+
+## The blackout took the gates round the safe with it.
+func dead_gates(pz: QuantumPuzzles) -> void:
+	while pz.assist():
+		gates_out += 1
+	Game.say("THE GATES INSIDE ARE DEAD: GO", 2.5)
+
+
+## The slow ways and the things that follow a lock.
+func _tick_locks(delta: float, pl: Player, k: CampaignRunner) -> void:
+	if k.kind == &"escort" and Game.heat > ESCORT_HEAT:
+		Game.heat = ESCORT_HEAT                                       # w148: every Vael shot at beside the hostage raised the hunt to five stars and it never ended
+	if _blackout and k.kind == &"heist" and InteriorGameplay.active and InteriorGameplay.instance != null:
+		var pz := InteriorGameplay.instance.missions.puzzles
+		if is_instance_valid(pz) and not pz.next_gate().is_empty():
+			dead_gates(pz)
+	if _blackout and k.kind == &"heist" and Game.heat > 1.0:
+		Game.heat = 1.0                                               # blind: the getaway is at one star at most
+	for i in range(gates.size() - 1, -1, -1):
+		var g := gates[i]
+		var kind: StringName = g["kind"]
+		if not LOCKS.has(kind):
+			continue
+		var gp: Vector3 = g["pos"]
+		var d := Vector2(pl.global_position.x - gp.x, pl.global_position.z - gp.z).length()
+		match kind:
+			&"cage":
+				if d < 4.0 and not _any_foe(k, gp, 8.0):
+					_lock_t += delta
+					if _lock_t >= CAGE_SLOW:
+						_open_lock(g, k, false)
+			&"gate_lock":
+				if k._esc_s >= float(g["s"]):
+					k.escort_hold = true
+					_lock_t += delta
+					if _lock_t >= GATE_SLOW:
+						_open_lock(g, k, false)
+			&"fuse", &"fuel":
+				if pl.vehicle == null and d < DEVICE_R and absf(pl.global_position.y - gp.y) < 3.0:
+					_open_lock(g, k, false)
 
 
 func _physics_process(delta: float) -> void:
@@ -119,6 +363,8 @@ func _physics_process(delta: float) -> void:
 	if t == &"vehicle":
 		_tick_charge(k)
 	_tick_devices(delta, pl, k)
+	_hook_pulse(pl)
+	_tick_locks(delta, pl, k)
 
 
 func _clear() -> void:
@@ -131,11 +377,15 @@ func _clear() -> void:
 	_downed.clear()
 	for n in _nodes:
 		n.visible = false
+		n.remove_from_group(&"pulse_target")
 
 
 func _begin(t: StringName, k: CampaignRunner, key: String) -> void:
 	_clear()
 	_key = key
+	if t in [&"rescue", &"escort", &"heist", &"stealth", &"demolition"]:
+		_place_locks(t, k)
+		return
 	if t == &"vehicle" and k.kind == &"chase" and k.car != null and is_instance_valid(k.car):
 		var at := k.car.global_position + k.car.forward() * CHARGE_AHEAD
 		var n := _node(0)
@@ -224,10 +474,14 @@ func _put_device(kind: StringName, p: Vector3) -> void:
 func _device_mesh(kind: StringName) -> ArrayMesh:
 	if _device_meshes.has(kind):
 		return _device_meshes[kind]
-	var col: Color = {&"core": Color(1.0, 0.45, 0.1), &"relay": Color(0.25, 1.0, 0.55), &"pylon": Color(0.25, 0.9, 1.0), &"surge": Color(0.95, 0.25, 0.85), &"uplink": Color(1.0, 0.85, 0.2), &"siphon": Color(0.6, 0.4, 1.0)}[kind]
+	var col: Color = {&"cage": Color(1.0, 0.3, 0.9), &"gate_lock": Color(1.0, 0.15, 0.15), &"fuse": Color(1.0, 0.85, 0.2), &"alarm": Color(1.0, 0.55, 0.1), &"fuel": Color(1.0, 0.35, 0.1), &"core": Color(1.0, 0.45, 0.1), &"relay": Color(0.25, 1.0, 0.55), &"pylon": Color(0.25, 0.9, 1.0), &"surge": Color(0.95, 0.25, 0.85), &"uplink": Color(1.0, 0.85, 0.2), &"siphon": Color(0.6, 0.4, 1.0)}[kind]
 	var white := Color(0.95, 1.0, 1.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if LOCKS.has(kind):
+		_lock_shape(st, kind, col)
+		_device_meshes[kind] = _finish_mesh(st)
+		return _device_meshes[kind]
 	for i in 8:
 		var a := TAU * float(i) / 8.0
 		_box(st, Vector3(cos(a) * 1.6, 0.12, sin(a) * 1.6), Vector3(0.6, 0.18, 0.6), col)
@@ -413,6 +667,157 @@ static func _box(st: SurfaceTool, c: Vector3, s: Vector3, col: Color, roll := 0.
 			st.add_vertex(v[f[i]])
 
 
+static func _finish_mesh(st: SurfaceTool) -> ArrayMesh:
+	st.set_material(_light())
+	return st.commit()
+
+
+const STEEL := Color(0.30, 0.34, 0.40)
+const DARK := Color(0.10, 0.11, 0.14)
+
+
+## A block with its shading painted in (lit from above and one side), so an unlit one-draw mesh still reads as a solid thing. `top` narrows its upper face (a cabin, a hood).
+static func _solid(st: SurfaceTool, c: Vector3, s: Vector3, col: Color, top := Vector2.ONE, yaw := 0.0) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var h := s * 0.5
+	var v: Array[Vector3] = []
+	for i in 8:
+		var up := (i & 2) != 0
+		v.append(c + b * Vector3((h.x if i & 1 else -h.x) * (top.x if up else 1.0), h.y if up else -h.y, (h.z if i & 4 else -h.z) * (top.y if up else 1.0)))
+	var f := [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
+	var k := [0.62, 0.8, 0.25, 1.25, 0.5, 0.7]
+	for n in 6:
+		_shade_quad(st, v[f[n][0]], v[f[n][1]], v[f[n][2]], v[f[n][3]], col, k[n], k[n] * (0.7 if n != 2 and n != 3 else 1.0))
+
+
+## A quad, `ka` at its first edge's side below and `kb`: the lower verts get the darker of the two (a contact shade).
+static func _shade_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, hi: float, lo: float) -> void:
+	var mid := (a.y + b.y + c.y + d.y) * 0.25
+	for p: Vector3 in [a, b, c, a, c, d]:
+		var k := hi if p.y >= mid - 0.001 else lo
+		var l := col.srgb_to_linear()
+		st.set_color(Color(minf(l.r * k, 1.0), minf(l.g * k, 1.0), minf(l.b * k, 1.0)))
+		st.add_vertex(p)
+
+
+## An upright cylinder of `n` sides from `c` (its foot), lit from one side round its body; r1 = the top radius.
+static func _drum(st: SurfaceTool, c: Vector3, r: float, h: float, col: Color, n := 12, r1 := -1.0) -> void:
+	var rt := r if r1 < 0.0 else r1
+	for i in n:
+		var a0 := TAU * float(i) / float(n)
+		var a1 := TAU * float(i + 1) / float(n)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var k := 0.62 + 0.42 * cos((a0 + a1) * 0.5 - 0.9)
+		var up := Vector3(0.0, h, 0.0)
+		_shade_quad(st, c + d0 * r, c + d1 * r, c + d1 * rt + up, c + d0 * rt + up, col, k, k * 0.7)
+		_shade_quad(st, c + up, c + d0 * rt + up, c + d1 * rt + up, c + up, col, 1.2, 1.2)
+
+
+## A thin glowing ring flat on the ground: "this can be worked", in the lock's colour.
+static func _halo(st: SurfaceTool, r: float, w: float, col: Color, y := 0.06) -> void:
+	for i in 32:
+		var a0 := TAU * float(i) / 32.0
+		var a1 := TAU * float(i + 1) / 32.0
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var up := Vector3(0.0, y, 0.0)
+		_shade_quad(st, d0 * r + up, d1 * r + up, d1 * (r + w) + up, d0 * (r + w) + up, col, 1.0, 1.0)
+
+
+## The five locks of rescue, escort, heist, stealth and demolition (LOCKS), each one mesh, one draw.
+static func _lock_shape(st: SurfaceTool, kind: StringName, col: Color) -> void:
+	var glow := func(c: Vector3, s: Vector3, k: Color) -> void: _box(st, c, s, k.srgb_to_linear())
+	var hot := Color(1.0, 0.95, 0.85)
+	match kind:
+		&"cage":
+			_halo(st, 1.75, 0.10, col)
+			_drum(st, Vector3.ZERO, 1.62, 0.16, STEEL, 20, 1.5)
+			_drum(st, Vector3(0.0, 2.9, 0.0), 1.45, 0.22, STEEL, 20, 1.1)
+			_drum(st, Vector3(0.0, 3.12, 0.0), 0.5, 0.25, DARK, 10, 0.3)
+			for i in 12:                                                     # field bars, thin, with a bright core knot
+				var a := TAU * float(i) / 12.0
+				var p := Vector3(cos(a) * 1.36, 0.0, sin(a) * 1.36)
+				glow.call(p + Vector3(0.0, 1.53, 0.0), Vector3(0.05, 2.75, 0.05), col)
+				glow.call(p + Vector3(0.0, 0.8 + 1.4 * float(i % 3) * 0.5, 0.0), Vector3(0.1, 0.22, 0.1), hot)
+			for i in 4:                                                      # the four emitters in the foot
+				var a := TAU * (float(i) + 0.5) / 4.0
+				_solid(st, Vector3(cos(a) * 1.6, 0.25, sin(a) * 1.6), Vector3(0.45, 0.5, 0.45), DARK, Vector2(0.6, 0.6), -a)
+				glow.call(Vector3(cos(a) * 1.6, 0.54, sin(a) * 1.6), Vector3(0.18, 0.08, 0.18), col)
+		&"gate_lock":
+			for sx: float in [-6.0, 6.0]:
+				_solid(st, Vector3(sx, 0.35, 0.0), Vector3(1.5, 0.7, 1.7), DARK, Vector2(0.8, 0.8))
+				for i in 4:                                                    # hazard stripes on the foot
+					glow.call(Vector3(sx, 0.36, -0.62 + 0.42 * float(i)), Vector3(1.46, 0.16, 0.16), Color(0.95, 0.72, 0.1))
+				_solid(st, Vector3(sx, 2.35, 0.0), Vector3(0.62, 3.3, 0.8), STEEL, Vector2(0.75, 0.75))
+				_solid(st, Vector3(sx, 4.2, 0.0), Vector3(0.85, 0.42, 1.0), DARK, Vector2(0.7, 0.7))
+				glow.call(Vector3(sx, 4.52, 0.0), Vector3(0.26, 0.24, 0.26), col)
+				for h: float in [0.9, 1.7, 2.5, 3.3]:
+					glow.call(Vector3(sx - signf(sx) * 0.34, h, 0.0), Vector3(0.12, 0.26, 0.34), hot)
+			for h: float in [0.9, 1.7, 2.5, 3.3]:
+				glow.call(Vector3(0.0, h, 0.0), Vector3(11.3, 0.05, 0.05), Color(1.0, 0.55, 0.5))
+				glow.call(Vector3(0.0, h - 0.07, 0.0), Vector3(11.3, 0.03, 0.03), col)
+				glow.call(Vector3(0.0, h + 0.07, 0.0), Vector3(11.3, 0.03, 0.03), col)
+			glow.call(Vector3(0.0, 0.05, 0.0), Vector3(11.0, 0.02, 0.3), col)
+		&"fuse":
+			_halo(st, 1.55, 0.09, col)
+			_solid(st, Vector3(0.0, 0.12, 0.0), Vector3(1.9, 0.24, 1.1), DARK)
+			_solid(st, Vector3(0.0, 1.2, 0.0), Vector3(1.5, 1.95, 0.7), STEEL, Vector2(0.97, 0.94))
+			_solid(st, Vector3(0.0, 2.24, 0.0), Vector3(1.66, 0.16, 0.86), DARK, Vector2(0.9, 0.8))
+			for sgn: float in [-1.0, 1.0]:                                    # both faces: two doors, a lit bolt sign, meters, a run of lamps
+				_solid(st, Vector3(-0.36, 1.2, 0.36 * sgn), Vector3(0.66, 1.6, 0.05), STEEL * 1.25)
+				_solid(st, Vector3(0.36, 1.2, 0.36 * sgn), Vector3(0.66, 1.6, 0.05), STEEL * 1.25)
+				for bolt: Array in [[Vector3(-0.32, 1.62, 0.41), Vector3(0.09, 0.3, 0.03)], [Vector3(-0.39, 1.43, 0.41), Vector3(0.22, 0.07, 0.03)], [Vector3(-0.44, 1.26, 0.41), Vector3(0.08, 0.3, 0.03)]]:
+					glow.call((bolt[0] as Vector3) * Vector3(1.0, 1.0, sgn), bolt[1], col)
+				for i in 4:
+					glow.call(Vector3(0.18 + 0.12 * float(i), 1.75, 0.41 * sgn), Vector3(0.07, 0.07, 0.03), Color(0.3, 1.0, 0.5) if i < 3 else Color(1.0, 0.2, 0.15))
+				for i in 5:
+					_solid(st, Vector3(0.36, 0.62 + 0.11 * float(i), 0.4 * sgn), Vector3(0.44, 0.05, 0.03), DARK)
+			for x: float in [-0.5, 0.0, 0.5]:                                 # insulators and the live arc over them
+				_drum(st, Vector3(x, 2.3, 0.0), 0.13, 0.16, Color(0.75, 0.78, 0.82), 8)
+				_drum(st, Vector3(x, 2.46, 0.0), 0.09, 0.3, Color(0.75, 0.78, 0.82), 8, 0.05)
+				glow.call(Vector3(x, 2.82, 0.0), Vector3(0.12, 0.12, 0.12), hot)
+			for i in 6:
+				var x := -0.42 + 0.17 * float(i)
+				_box(st, Vector3(x, 2.84 + (0.07 if i % 2 == 0 else -0.07), 0.0), Vector3(0.21, 0.035, 0.035), col.srgb_to_linear(), 0.7 if i % 2 == 0 else -0.7)
+		&"alarm":
+			_halo(st, 2.5, 0.09, col)
+			var paint := Color(0.16, 0.42, 0.72)
+			var glass := Color(0.12, 0.17, 0.24)
+			_solid(st, Vector3(0.0, 0.42, 0.0), Vector3(4.1, 0.34, 1.72), paint * 0.85)
+			_solid(st, Vector3(0.0, 0.72, 0.0), Vector3(4.1, 0.28, 1.76), paint, Vector2(0.97, 0.9))
+			_solid(st, Vector3(-0.2, 1.1, 0.0), Vector3(2.4, 0.5, 1.52), glass, Vector2(0.62, 0.84))
+			_solid(st, Vector3(-0.2, 1.37, 0.0), Vector3(1.5, 0.06, 1.28), paint, Vector2(0.94, 0.94))
+			for x: float in [-1.28, 1.28]:
+				for z: float in [-0.8, 0.8]:
+					_solid(st, Vector3(x, 0.32, z), Vector3(0.64, 0.42, 0.24), DARK)
+					_solid(st, Vector3(x, 0.32, z), Vector3(0.42, 0.64, 0.24), DARK)
+					_solid(st, Vector3(x, 0.32, z * 1.03), Vector3(0.28, 0.28, 0.24), Color(0.6, 0.62, 0.66))
+			for z: float in [-0.6, 0.6]:
+				glow.call(Vector3(2.04, 0.7, z), Vector3(0.06, 0.14, 0.34), hot)
+				glow.call(Vector3(-2.04, 0.7, z), Vector3(0.06, 0.12, 0.36), Color(1.0, 0.12, 0.1))
+				glow.call(Vector3(1.0, 0.72, z * 1.48), Vector3(0.24, 0.1, 0.05), col)
+				glow.call(Vector3(-1.5, 0.72, z * 1.48), Vector3(0.24, 0.1, 0.05), col)
+			for i in 3:                                                      # the wail over the roof: three rising bars each side
+				for sgn: float in [-1.0, 1.0]:
+					_box(st, Vector3(-0.2 + sgn * (0.42 + 0.26 * float(i)), 1.95 + 0.08 * float(i), 0.0), Vector3(0.07, 0.3 + 0.2 * float(i), 0.07), col.srgb_to_linear(), -sgn * 0.35)
+			glow.call(Vector3(-0.2, 1.5, 0.0), Vector3(0.24, 0.16, 0.24), col)
+		&"fuel":
+			_halo(st, 1.75, 0.10, col)
+			for z: float in [-0.75, 0.0, 0.75]:                               # a pallet, five drums, two on top
+				_solid(st, Vector3(0.0, 0.08, z), Vector3(2.3, 0.16, 0.34), Color(0.42, 0.30, 0.18))
+			_solid(st, Vector3(0.0, 0.2, 0.0), Vector3(2.4, 0.08, 1.9), Color(0.5, 0.36, 0.22))
+			var red := Color(0.80, 0.13, 0.08)
+			for o: Vector3 in [Vector3(-0.68, 0.24, -0.42), Vector3(0.1, 0.24, -0.45), Vector3(0.8, 0.24, -0.3), Vector3(-0.35, 0.24, 0.42), Vector3(0.5, 0.24, 0.45), Vector3(-0.28, 1.28, -0.1), Vector3(0.46, 1.28, 0.0)]:
+				_drum(st, o, 0.36, 0.98, red)
+				for h: float in [0.02, 0.34, 0.64, 0.94]:
+					_drum(st, o + Vector3(0.0, h, 0.0), 0.385, 0.05, red * 0.7)
+				_drum(st, o + Vector3(0.0, 0.42, 0.0), 0.372, 0.18, Color(0.98, 0.78, 0.12))      # the hazard band
+				_drum(st, o + Vector3(0.12, 0.98, 0.1), 0.06, 0.05, DARK, 6)
+			glow.call(Vector3(0.1, 2.42, -0.05), Vector3(0.16, 0.16, 0.16), hot)       # the charge on top, blinking hot
+			glow.call(Vector3(0.1, 2.34, -0.05), Vector3(0.5, 0.06, 0.1), col)
+
+
 ## A standing ring of 16 lit bars, 8 m across, cyan with white joints (96 triangles of bars).
 func _gate_mesh() -> ArrayMesh:
 	if _ring_mesh != null:
@@ -446,6 +851,39 @@ func _spray_mesh() -> ArrayMesh:
 	return _arch_mesh
 
 
+const FLARE_TIME := 0.9
+var _flare_n: MeshInstance3D
+var _flare_t := 0.0
+var _flare_col := Color.WHITE
+
+
+## w148 (score_w146: "the verbs are not seen in the frame"): for FLARE_TIME s a ring of light runs out over the road from the place where a driving verb happened, with a low curtain that
+## fades upward. Additive and mostly clear, so the car and the road stay readable through it. One draw, only while it lives.
+func _flare(at: Vector3, col: Color) -> void:
+	if _flare_n == null:
+		_flare_n = MeshInstance3D.new()
+		_flare_n.mesh = Pulse.wave_mesh(TAU)
+		_flare_n.material_override = Pulse.light_material()
+		_flare_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_flare_n)
+	_flare_col = col
+	_flare_n.global_position = Vector3(at.x, at.y + 0.08, at.z)
+	_flare_n.visible = true
+	_flare_t = FLARE_TIME
+	_process(0.0)
+
+
+func _process(delta: float) -> void:
+	if _flare_t <= 0.0:
+		return
+	_flare_t -= delta
+	var k := 1.0 - clampf(_flare_t / FLARE_TIME, 0.0, 1.0)
+	var r := lerpf(2.6, 8.0, sqrt(k))
+	_flare_n.scale = Vector3(r, 1.5 * (1.0 - 0.5 * k), r)
+	(_flare_n.material_override as StandardMaterial3D).albedo_color = Color(_flare_col.r, _flare_col.g, _flare_col.b, 0.95 * (1.0 - k * k))
+	_flare_n.visible = _flare_t > 0.0
+
+
 func _pay(n: int) -> void:
 	paid += n
 	var prog := Game.progress as Progress
@@ -473,6 +911,7 @@ func _tick_gates(pl: Player) -> void:
 			Game.heat = 0.0
 			_pay(SPRAY_PAY)
 			Game.say("CLEAN PLATES  +%d" % SPRAY_PAY, 2.0)
+			_flare(car.global_position, last_paint)
 			FX.burst(gp + Vector3(0.0, 2.0, 0.0), last_paint, 24, 7.0, 0.7, 5.0, 0.4)
 		else:
 			passed += 1
@@ -487,6 +926,7 @@ func _tick_gates(pl: Player) -> void:
 				pl.speed_boost = BOOST_FOOT
 				_boost_t = BOOST_SECS
 			Game.say("QUANTUM BOOST  +%d" % GATE_PAY, 1.6)
+			_flare(gp, Color(0.25, 0.95, 1.0))
 			FX.burst(gp + Vector3(0.0, 2.6, 0.0), Color(0.25, 0.95, 1.0), 20, 8.0, 0.5, 2.0, 0.35)
 		Sfx.play(&"pickup")
 		(g["node"] as MeshInstance3D).visible = false
@@ -522,6 +962,7 @@ func _tick_ram(pl: Player, k: CampaignRunner) -> void:
 		t.ai_stun = maxf(t.ai_stun, 1.5)
 		t.damage(t.max_hp * RAM_SHARE)
 		Game.say("PIT RAM!", 1.4)
+		_flare(t.global_position, Color(0.35, 0.85, 1.0))
 		FX.burst(at, Color(0.35, 0.85, 1.0), 26, 10.0, 0.6, 8.0, 0.4)
 		FX.shake(0.7)
 		Sfx.crash_at(at, 0.8, &"car", true)
@@ -550,6 +991,7 @@ func _tick_chain(k: CampaignRunner) -> void:
 		FX.burst(at, Color(0.45, 0.6, 1.0), 36, 14.0, 0.9, 6.0, 0.55)
 		Sfx.crash_at(at, 1.0, &"car", true)
 		Game.say("CORE CHAIN!", 1.6)
+		_flare(c.global_position, Color(0.55, 0.45, 1.0))
 		for o: Vehicle in k.convoy:
 			if o != c and is_instance_valid(o) and not o.dead and o.global_position.distance_to(c.global_position) < CHAIN_R:
 				o.damage(o.max_hp * CHAIN_SHARE)

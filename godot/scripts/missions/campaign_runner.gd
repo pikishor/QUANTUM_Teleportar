@@ -188,6 +188,7 @@ var _smash_base := 0                   ## smash: Breakables.break_total when the
 var _smash_pos := Vector3.INF          ## smash: the nearest prop still standing
 var _smash_t := 0.0
 var _sneak_foes: Array[Drone] = []     ## sneak: the guards
+var escort_hold := false               ## w148: the escortee is behind a lock (JobTwists: the hostage's cage, the VIP's checkpoint) and stands until it is open
 var ws: WorldSteps                     ## the step kinds of the big world: reach with a vehicle, gates, pursuit (scripts/missions/world_steps.gd)
 var air: AirSteps                      ## w126-air: the air missions' step kind air_task (scripts/missions/air_steps.gd)
 var tank: TankSteps                    ## w127-arms: the tank missions' step kind tank_task (scripts/missions/tank_steps.gd)
@@ -589,7 +590,7 @@ func waypoint() -> Dictionary:
 				return {"pos": t.global_position, "color": c}
 		&"escort":
 			var p := _ref_pos()
-			if is_instance_valid(escortee) and p.is_finite() and Vector2(escortee.global_position.x - p.x, escortee.global_position.z - p.z).length() > float(step["leash"]) * 0.6:
+			if is_instance_valid(escortee) and (escort_hold or (p.is_finite() and Vector2(escortee.global_position.x - p.x, escortee.global_position.z - p.z).length() > float(step["leash"]) * 0.6)):
 				return {"pos": escortee.global_position, "color": ContractTypes.CYAN}      # fell behind: the asset first, then the destination
 			return {"pos": pos, "color": ContractTypes.AMBER}
 		&"escape", &"survive":
@@ -1101,6 +1102,15 @@ func road_point(center: Vector3, rmin: float, rmax: float, junction := false) ->
 	return Vector3(center.x + cos(a) * (rmin + rmax) * 0.5, 0.0, center.z + sin(a) * (rmin + rmax) * 0.5)
 
 
+## w148: found by playing HEIST by finger: the nearest door could be a street shop's (walk-in) door, which has no USE prompt since wave 122 (InteriorGameplay.nearest_door skips it),
+## so the hero stood on the marker and the job could not be finished. W148D_OLD=1: the old choice.
+static var W148D := OS.get_environment("W148D_OLD") != "1"
+
+
+static func _no_use_door(d: Dictionary) -> bool:
+	return bool(d.get("tower", false)) or (W148D and bool(d.get("walk_in", false)) and ShopFronts.enabled)
+
+
 func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var ig := InteriorGameplay.instance
 	if ig == null or not is_instance_valid(ig):
@@ -1108,7 +1118,7 @@ func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var id := int(st.get("door", -1))
 	if id >= 0:
 		var d := ig.door_by_id(id)
-		if not d.is_empty() and not d.get("tower", false):       # w134: a walk-in building's door has no USE room
+		if not d.is_empty() and not _no_use_door(d):       # w134: a walk-in building's door has no USE room
 			return d
 	var type := StringName(str(st.get("interior", "")))
 	if type != &"":
@@ -1118,7 +1128,7 @@ func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var best := {}
 	var bd := INF
 	for d in ig.doors():
-		if d.get("tower", false):
+		if _no_use_door(d):
 			continue                                              # w134: a walk-in building's door has no USE room
 		var dp: Vector3 = d["pos"]
 		var dist := Vector2(dp.x - origin.x, dp.z - origin.z).length()
@@ -1280,6 +1290,7 @@ func _begin_escort() -> bool:
 	_route = CampaignSteps.street_route(from, dest)
 	_route_len = CampaignSteps.route_length(_route)
 	_esc_s = 0.0
+	escort_hold = false
 	escort_max = float(step["hp"])
 	escort_hp = escort_max
 	if escortee == null:
@@ -1688,7 +1699,7 @@ func _tick_interior(p: Vector3) -> void:
 
 func _door_matches(d: Dictionary) -> bool:
 	var id := int(step["door"])
-	if id >= 0:
+	if id >= 0 and (not W148D or _door.is_empty() or int(_door.get("id", -3)) == id):
 		return int(d.get("id", -2)) == id
 	var type: StringName = step["interior"]
 	if type != &"":
@@ -1727,7 +1738,7 @@ func _tick_escort(delta: float, p: Vector3) -> void:
 	else:
 		_threat_wait = maxf(_threat_wait - delta, 0.0)
 	_push_t = maxf(_push_t - delta, 0.0)
-	var waiting := dist_player > leash or (threats > 0 and _push_t <= 0.0)
+	var waiting := dist_player > leash or (threats > 0 and _push_t <= 0.0) or escort_hold
 	if dist_player > leash:
 		_nag_t -= delta
 		if _nag_t <= 0.0:

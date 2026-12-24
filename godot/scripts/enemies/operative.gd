@@ -651,6 +651,14 @@ func _move_aware(delta: float, ux: float, uz: float, d: float, speed: float, rng
 		_mz = uz
 		_speed = speed
 		return
+	if ward_hp > 0.0:                                          # w148: behind a ward he takes no cover and walks in on the hero (which brings him into PULSE reach)
+		if _cover_state != 0 and not _retreating:
+			_leave_cover(1.0)
+		if d > 6.0 or not los:
+			_mx = ux
+			_mz = uz
+			_speed = speed * 1.15
+		return
 	if _cover_on and _assigned_t <= 0.0 and _cover_move(delta, ux, uz, d, speed, rng):
 		return
 	if _assigned_t > 0.0 and d > rng * 0.45:                  # an assigned flank: arc round the target even while it can see us
