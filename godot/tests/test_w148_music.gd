@@ -199,6 +199,13 @@ func _fight() -> void:
 	_calm()
 	await _settle(&"glass", 16.0)
 	TestLib.check(fight == &"combat" and Sfx.music_track == &"glass", "M5 [old fails] a fight takes the combat track and the district's track comes back after it (%s, %s)" % [fight, Sfx.music_track])
+	var stream := Sfx._music.stream
+	Game.state = &"paused"
+	await L.f(40)
+	var held := Sfx._music.stream
+	Game.state = &"play"
+	await L.f(20)
+	TestLib.check(held == stream and Sfx._music.stream == stream and Sfx.music_track == &"glass", "M5 a pause keeps the district's track running, it is not swapped or restarted")
 
 
 func run(h: Node) -> void:

@@ -897,8 +897,10 @@ func _step_music_district(delta: float) -> void:
 ## Which track plays `state`: a calm one (explore, driving) goes to the district's or the ride's own track, every other as track_for_state says.
 func track_wanted(state: StringName) -> StringName:
 	var t := track_for_state(state, music_track)
-	if t != &"explore" or not tracks_w148 or not variety_w146 or not auto_music or not Game.is_playing() or not (state == &"explore" or state == &"driving"):
+	if t != &"explore" or not tracks_w148 or not variety_w146 or not auto_music or not (state == &"explore" or state == &"driving"):
 		return t
+	if not Game.is_playing():                                                 # a pause keeps the track that runs (it was restarted on resuming)
+		return music_track if AudioDirector.DISTRICT_TRACKS.has(music_track) or is_ride_track(music_track) else t
 	var at := (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.ZERO
 	return AudioDirector.calm_track(vehicle_family, _mood_clock, _music_district, maxf(absf(at.x), absf(at.z)) < AudioDirector.TRACK_CITY, t)
 
