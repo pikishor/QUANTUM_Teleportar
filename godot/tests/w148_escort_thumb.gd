@@ -58,6 +58,7 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 			_leave()
 		if OS.get_environment("W148_DBG") == "1" and clock - _dbg_at > 2.0:
 			_dbg_at = clock
+			print("DBGL leave_disc %s phase %s step %s" % [pr.L.fg.button(&"leave_building"), k.get(&"_phase"), k.step_index])
 			print("DBGI loot %s prompt '%s' target %s p %s active %s foes %d" % [k.loot, ig.prompt, t, p, ig.missions.is_active() if ig.missions != null else false, k.foes_alive()])
 		return t if t.is_finite() and Vector2(t.x - p.x, t.z - p.z).length() > 1.5 else Vector3.INF
 	if int(k.get(&"_phase")) == 3:

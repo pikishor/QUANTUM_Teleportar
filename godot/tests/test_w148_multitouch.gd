@@ -85,7 +85,10 @@ func run(h: Node) -> void:
 	TestLib.check(not Input.is_action_pressed(&"aim") and Input.is_action_pressed(&"fire") and Input.is_action_pressed(&"move_forward"), "T3 the AIM finger lifts: only AIM stops")
 	fg.up(0)
 	await a.pframes(4)
-	TestLib.check(not Input.is_action_pressed(&"move_forward") and Input.is_action_pressed(&"fire"), "T3 the stick finger lifts: he stops, FIRE goes on")
+	await h.get_tree().process_frame                  # the lift is delivered on a drawn frame; on a loaded machine several physics frames share one
+	await h.get_tree().process_frame
+	TestLib.check(not Input.is_action_pressed(&"move_forward") and Input.is_action_pressed(&"fire"),
+		"T3 the stick finger lifts: he stops, FIRE goes on (move %s, fire %s)" % [Input.is_action_pressed(&"move_forward"), Input.is_action_pressed(&"fire")])
 	# T4
 	fg.move(1, Vector2(vp.x * 0.55, vp.y * 0.25))
 	await a.pframes(6)
