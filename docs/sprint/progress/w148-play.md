@@ -12,6 +12,6 @@ Branch `w148-play`, from the Wave 147 merge 3cd62578 (main has not moved). Nothi
 | - | Found by play: the night hunt included the HOUND boss at one star (now from 4 stars, W148H_OLD=1) | fixed |
 | - | Found by play: HEIST could be sent to a walk-in shop door, which offers no ENTER (34 of 81 spots) | fixed, `test_w148_heist_door` (W148D_OLD=1 fails) |
 
-Perf (PERF_CHECK=1 tools/perf_report.sh 0 1 2), all OK: LOW 98 total draws, MED 273,697 primitives, HIGH 376,551 primitives. Measured before the verb flare ring (one draw, 0.9 s, only in driving jobs).
+Perf (PERF_CHECK=1 tools/perf_report.sh 0 1 2) on the final code, all OK: LOW 97 total draws, MED 273,697 primitives, HIGH 376,551 primitives.
 
 Open: HEIST finger run stalls inside at the safe (cause not found); demolition's stack takes only the few props near it; `test_w147_jobs_air` and `_b` pass.
