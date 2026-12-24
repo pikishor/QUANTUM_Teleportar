@@ -785,8 +785,21 @@ static func _talk_prop(b: MB, p: Kit.Pal, d: int, v: int) -> void:
 # --- the window -----------------------------------------------------------------------------------------------------------------------------------
 
 ## 2 full, 1 body, 3 the gates only, 0 nothing, for a camera at (x, z).
+## The body level (rooms, sails, washing) is for a camera on the row's own avenue, near it or above the street: from the next avenue there are buildings in between and only the gates at the
+## crossings can be seen. The camera at ground level pays for what it can see.
+static var eye_y := 0.0                  ## the camera's height (StreetDetail sets it)
+const OVER := 14.0
+const OWN_AVENUE := 24.0
+const AROUND := 75.0
+
 static func row_level(it: Dictionary, cam: Vector2) -> int:
 	var lvl := level_at(it, cam)
+	if lvl == 1 and eye_y < OVER:
+		var a: int = it["a"]
+		var lat := absf((cam.y if a == 0 else cam.x) - float(it["line"]))
+		var u := cam.x if a == 0 else cam.y
+		if lat > OWN_AVENUE and Vector2(maxf(maxf(float(it["u0"]) - u, u - float(it["u1"])), 0.0), lat).length() > AROUND:
+			return 3
 	if lvl != 0:
 		return lvl
 	return 3 if cam.distance_to(Vector2((it["mid"] as Vector3).x, (it["mid"] as Vector3).z)) <= FAR else 0

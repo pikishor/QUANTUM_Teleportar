@@ -8,6 +8,7 @@ extends RefCounted
 ##  D6 [old fails] people sit, stand and talk, and keep the shops in all four districts, and nobody who is pinned floats off his spot
 ##  D7 [old fails] the sign letters are whole (35 dots each: A, 3 and - had one too many or too few and came out cut)
 ##  D8 no facade piece of the street kit (a column, a roll shutter, a stoop) stands inside a shop room
+##  D9 from the next avenue at street level only the gates of a row are built (buildings stand between), from the air and from its own avenue all of it
 ## Old behaviour: W148W_OLD=1 (D7: the letters are data, no switch).
 
 const TIMEOUT_SECONDS := 140.0
@@ -129,6 +130,18 @@ func run(host: Node) -> void:
 		if String(StreetDetail.FONT[k]).length() != 35:
 			cut.append(k)
 	TestLib.check(cut.is_empty(), "D7 [old fails] all %d sign letters have 5 x 7 dots (cut: %s)" % [StreetDetail.FONT.size(), str(cut)])
+	# D9
+	var lv := []
+	if not dr.items.is_empty():
+		var it0: Dictionary = dr.items[0]
+		var um: float = (float(it0["u0"]) + float(it0["u1"])) * 0.5
+		var next := Rows.world(it0["a"], it0["line"], um, 95.0)
+		var own := Rows.world(it0["a"], it0["line"], um + 120.0, 0.0)
+		for q: Array in [[next, 2.0], [next, 60.0], [own, 2.0]]:
+			Rows.eye_y = q[1]
+			lv.append(Rows.row_level(it0, Vector2(q[0].x, q[0].z)))
+		Rows.eye_y = 0.0
+	TestLib.check(lv == [3, 1, 1], "D9 the next avenue at street level, above it, the own avenue: levels %s (3 = gates only, 1 = body)" % str(lv))
 	# D8
 	var kit: RefCounted = city.street_kit()
 	var rooms_n := 0

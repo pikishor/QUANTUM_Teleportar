@@ -44,6 +44,8 @@ func run(h: Node) -> void:
 	Game.state = &"play"
 	var p := Game.player as Player
 	p.global_position = HOME
+	Landscape.instance.played = Landscape.WAKE_AFTER - 1.0             # the minutes of the hour before the first trip are only waiting (W148M_OLD=1: nothing wakes)
+	VegetationWorld.instance._played = Landscape.WAKE_AFTER - 11.0
 	for k in 6:
 		await _f(150)
 		_m("home %d" % k)
@@ -66,6 +68,9 @@ func run(h: Node) -> void:
 		fresh.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 		for r: Array in fresh.slice(0, 14):
 			print("MEMFILE %6d KB %s" % [int(r[0]) / 1024, r[1]])
+	(Game.world as City)._chunks._idle = 44.0
+	await _f(300)
+	_m("home, 45 s later")
 	var c1 := _census()
 	var rows: Array = []
 	for k in c1:

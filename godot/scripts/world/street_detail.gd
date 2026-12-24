@@ -173,6 +173,10 @@ func _process(_delta: float) -> void:
 		_built_at = Vector2(1.0e9, 1.0e9)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
+		var h := cam.global_position.y
+		if (h > DistrictRows.OVER + 1.0 and DistrictRows.eye_y < DistrictRows.OVER) or (h < DistrictRows.OVER - 1.0 and DistrictRows.eye_y > DistrictRows.OVER):
+			DistrictRows.eye_y = h                                            # w148: over the roofs' edge or down again: the rows of the other avenues come into sight or go
+			_built_at = Vector2(1.0e9, 1.0e9)
 		update(Vector2(cam.global_position.x, cam.global_position.z))
 
 
@@ -1115,6 +1119,42 @@ static func _clutter(b: MB, p: Kit.Pal, variant: int) -> void:
 				b.box(Vector3(x, 0.02, 0.1), Vector3(0.34, 0.04, 0.34), Color(0.05, 0.05, 0.05, 0.0), false)
 
 
+## The dots of a letter as rectangles [x0, y0, x1, y1] (dots, y down): runs along and down, the bigger first (w148: runs along only made an upright stem of an H seven quads; the same dots
+## are covered, once each, with a third to a half fewer triangles).
+static var _letters := {}
+
+static func _letter(ch: String) -> Array:
+	if _letters.has(ch):
+		return _letters[ch]
+	var g: String = FONT.get(ch, "")
+	var out: Array = []
+	var open := {}
+	for i in g.length():
+		if g[i] == "#":
+			open[Vector2i(i % 5, i / 5)] = true
+	while not open.is_empty():
+		var best := []
+		var area := 0
+		for at: Vector2i in open:
+			var w := 5
+			for h in range(1, 8 - at.y):
+				var n := 0
+				while n < w and open.has(Vector2i(at.x + n, at.y + h - 1)):
+					n += 1
+				w = n
+				if w == 0:
+					break
+				if w * h > area:
+					area = w * h
+					best = [at.x, at.y, at.x + w, at.y + h]
+		for x in range(best[0], best[2]):
+			for y in range(best[1], best[3]):
+				open.erase(Vector2i(x, y))
+		out.append(best)
+	_letters[ch] = out
+	return out
+
+
 ## Block letters as quads (runs of lit pixels merged per row), centred on `centre`, along `right`, facing right x up (the front normal), letter height h (7 pixels).
 static func _text(b: MB, s: String, centre: Vector3, right: Vector3, h: float, col: Color) -> void:
 	var px := h / 7.0
@@ -1127,19 +1167,10 @@ static func _text(b: MB, s: String, centre: Vector3, right: Vector3, h: float, c
 		if g.length() < 35:
 			x0 += 6.0
 			continue
-		for row in 7:
-			var c := 0
-			while c < 5:
-				if g[row * 5 + c] != "#":
-					c += 1
-					continue
-				var e := c
-				while e < 5 and g[row * 5 + e] == "#":
-					e += 1
-				var xa := (x0 + float(c)) * px
-				var xb := (x0 + float(e)) * px
-				var ya := (3.5 - float(row) - 1.0) * px
-				var yb := (3.5 - float(row)) * px
-				b.quad(centre + right * xa + up * ya, centre + right * xb + up * ya, centre + right * xb + up * yb, centre + right * xa + up * yb, nrm, col)
-				c = e
+		for r: Array in _letter(s[ci]):
+			var xa := (x0 + float(r[0])) * px
+			var xb := (x0 + float(r[2])) * px
+			var ya := (3.5 - float(r[3])) * px
+			var yb := (3.5 - float(r[1])) * px
+			b.quad(centre + right * xa + up * ya, centre + right * xb + up * ya, centre + right * xb + up * yb, centre + right * xa + up * yb, nrm, col)
 		x0 += 6.0
