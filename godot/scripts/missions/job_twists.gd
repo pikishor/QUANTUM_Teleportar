@@ -291,16 +291,21 @@ func _place_locks(t: StringName, k: CampaignRunner) -> void:
 		Game.say("FUEL STACK: PULSE IT AND THE SITE GOES", 3.5)
 
 
+## The blackout took the gates round the safe with it.
+func dead_gates(pz: QuantumPuzzles) -> void:
+	while pz.assist():
+		gates_out += 1
+	Game.say("THE GATES INSIDE ARE DEAD: GO", 2.5)
+
+
 ## The slow ways and the things that follow a lock.
 func _tick_locks(delta: float, pl: Player, k: CampaignRunner) -> void:
 	if k.kind == &"escort" and Game.heat > ESCORT_HEAT:
 		Game.heat = ESCORT_HEAT                                       # w148: every Vael shot at beside the hostage raised the hunt to five stars and it never ended
 	if _blackout and k.kind == &"heist" and InteriorGameplay.active and InteriorGameplay.instance != null:
 		var pz := InteriorGameplay.instance.missions.puzzles
-		if is_instance_valid(pz) and not pz.next_gate().is_empty():      # the blackout took the gates round the safe with it
-			while pz.assist():
-				gates_out += 1
-			Game.say("THE GATES INSIDE ARE DEAD: GO", 2.5)
+		if is_instance_valid(pz) and not pz.next_gate().is_empty():
+			dead_gates(pz)
 	if _blackout and k.kind == &"heist" and Game.heat > 1.0:
 		Game.heat = 1.0                                               # blind: the getaway is at one star at most
 	for i in range(gates.size() - 1, -1, -1):

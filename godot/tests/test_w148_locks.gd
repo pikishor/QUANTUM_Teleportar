@@ -57,13 +57,16 @@ func _one(h: Node, w, tw, t: StringName, kind: StringName) -> void:
 		if i > 20 and disc != Vector2.INF:
 			break
 	var n0: int = tw.lock_pulses
+	await w.shot("%s_a_lock" % t)
 	if disc != Vector2.INF:
 		L.fg.down(7, disc)
 		for i in 4:
 			await h.get_tree().process_frame
+		await w.shot("%s_b_pulse" % t)
 		L.fg.up(7)
 		for i in 20:
 			await h.get_tree().physics_frame
+		await w.shot("%s_c_open" % t)
 	var opened: bool = tw.lock_pulses - n0 >= 1 and _lock(tw, kind).is_empty()
 	var own := ""
 	var good := false

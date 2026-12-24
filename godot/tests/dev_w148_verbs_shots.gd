@@ -72,7 +72,7 @@ func _scene(h: Node, w, tw, what: String) -> void:
 	if not at.is_finite():
 		TestLib.check(false, "%s: nothing to drive at (kind %s, %d gates)" % [what, k.kind, tw.gates.size()])
 		return
-	var back := 24.0 if target == null else 14.0
+	var back := 30.0 if target == null else 14.0
 	var heading := atan2(-dir.x, -dir.z)
 	if (Game.player as Player).vehicle != null:
 		vm.exit_vehicle()
@@ -87,13 +87,23 @@ func _scene(h: Node, w, tw, what: String) -> void:
 			return
 		car.global_position = at - dir * back + Vector3(0.0, 0.3, 0.0)
 	car.rotation.y = heading
-	vm.enter(car)
+	car.heading = heading
+	for i in 60:                                                      # (an exit still under way refuses the next ENTER)
+		if (Game.player as Player).vehicle == car:
+			break
+		if (Game.player as Player).vehicle == null:
+			(Game.player as Player).global_position = car.global_position + car.global_basis.x * 2.0
+			vm.enter(car)
+		await h.get_tree().physics_frame
 	for i in 4:
 		await h.get_tree().physics_frame
+	car.global_position = at - dir * back + Vector3(0.0, 0.3, 0.0)
 	var speed := 14.0 if target == null else 24.0
 	car.vel = car.forward() * speed
 	car.speed = speed
-	L.fg.stick(Vector2(0.0, -1.0))
+	var gas: Vector2 = L.fg.button(&"move_forward")
+	if gas != Vector2.INF:
+		L.fg.down(7, gas)
 	var n0: int = tw.passed + tw.sprays + tw.rams + tw.chains
 	var shot := 0
 	if what == "chain":
@@ -105,6 +115,7 @@ func _scene(h: Node, w, tw, what: String) -> void:
 		d.y = 0.0
 		if d.length() > 2.0:
 			car.rotation.y = atan2(-d.x, -d.z)
+			car.heading = car.rotation.y
 			car.vel = d.normalized() * speed
 			car.speed = speed
 		var to := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
@@ -116,10 +127,11 @@ func _scene(h: Node, w, tw, what: String) -> void:
 			await w.pr.shot("%s_approach" % what)
 		if tw.passed + tw.sprays + tw.rams + tw.chains > n0:
 			await w.pr.shot("%s_hit" % what)
-			for j in 12:
+			for j in 5:
 				await h.get_tree().physics_frame
 			await w.pr.shot("%s_after" % what)
 			break
-	L.fg.stick(Vector2.ZERO)
+	if gas != Vector2.INF:
+		L.fg.up(7)
 	TestLib.check(tw.passed + tw.sprays + tw.rams + tw.chains > n0, "%s happened on the frame run" % what)
 	vm.exit_vehicle()

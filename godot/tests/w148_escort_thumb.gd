@@ -171,6 +171,10 @@ func _interact(ig: InteriorGameplay, leaving: bool) -> void:
 func _foe(rad: float) -> Node3D:
 	if _camp().state == &"active" and _camp().kind == &"sneak":
 		return null                                                    # a quiet job: no trigger finger
+	if _camp().state == &"active" and _camp().kind == &"heist" and not InteriorGameplay.active:
+		if int(_camp().get(&"_phase")) == 3:
+			return null                                                # the getaway: run, do not stand and fight (every Vael dropped raises the hunt)
+		rad = minf(rad, 14.0)                                          # on the way to the door only who stands in it
 	var best: Node3D = null
 	var bd := INF
 	var p: Vector3 = pr.L.p.global_position
