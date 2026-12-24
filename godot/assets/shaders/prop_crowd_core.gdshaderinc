@@ -270,6 +270,9 @@ void vertex() {
 	if (ba >= 6 && ba <= 11) {
 		v.x = sign(v.x) * (0.206 + (abs(v.x) - 0.206) * armk);
 	}
+	if (live_look > 0.5 && tag > 0.95 && VERTEX.y > 1.86) {   // w149: the umbrella is a dome over his head, not a tray
+		v.y = 1.86 + (VERTEX.y - 1.86) * 2.3 - 0.05;
+	}
 	v_bp = VERTEX;
 	// ---- w149: people who stand or sit LIVE on top of their clip: they look at each other and round the street, nod, lean in and back, and a speaker's hands talk. Rotations in the bind pose, before
 	// the bones (so they add to whatever the clip does); each one runs on the person's own clock, and holds a pose for some seconds instead of swinging like a pendulum.

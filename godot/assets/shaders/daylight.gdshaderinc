@@ -56,10 +56,10 @@ vec3 shop_room(vec2 p, vec3 rd, float bw, float kind, float s, float px, float t
 	float t = min(min(tx, ty), tz);
 	vec3 h = ro + rd * t;
 	float hw = hash11(s * 7.7 + 2.0);
-	vec3 wallc = hw < 0.2 ? vec3(0.62, 0.52, 0.38) : (hw < 0.4 ? vec3(0.24, 0.36, 0.33) : (hw < 0.6 ? vec3(0.55, 0.27, 0.17) : (hw < 0.8 ? vec3(0.58, 0.58, 0.56) : vec3(0.20, 0.25, 0.38))));
+	vec3 wallc = hw < 0.2 ? vec3(0.40, 0.27, 0.12) : (hw < 0.4 ? vec3(0.07, 0.17, 0.15) : (hw < 0.6 ? vec3(0.36, 0.10, 0.05) : (hw < 0.8 ? vec3(0.30, 0.29, 0.27) : vec3(0.06, 0.09, 0.20))));
 	vec3 lamp = kind > 2.5 ? vec3(0.86, 0.95, 1.0) : (hash11(s * 5.1) < 0.7 ? vec3(1.0, 0.80, 0.56) : vec3(1.0, 0.92, 0.80));
 	vec3 c;
-	float lit = 0.50 + 0.34 * smoothstep(0.0, H, h.y);
+	float lit = 0.42 + 0.75 * smoothstep(0.6, H, h.y);
 	if (t == tz) {                                        // ---- back wall
 		vec2 q = h.xy;
 		c = wallc * (0.92 + 0.08 * step(0.04, fract(q.x / 0.6)));
@@ -109,7 +109,7 @@ vec3 shop_room(vec2 p, vec3 rd, float bw, float kind, float s, float px, float t
 		c = mix(c, wallc * 0.35, band(q.y, 0.0, 0.95, px) * 0.8);
 	}
 	c *= lamp * lit * 1.15;
-	c *= mix(1.0, 0.72, smoothstep(0.0, D, h.z));
+	c *= mix(1.0, 0.80, smoothstep(0.0, D, h.z)) * (0.55 + 0.45 * smoothstep(0.0, 0.5, h.x) * smoothstep(0.0, 0.5, bw - h.x)) * (0.6 + 0.4 * smoothstep(0.0, 0.5, h.y));      // dark corners
 	// ---- the counter (2.1 m in) and the keeper behind it
 	float zc = min(2.1, D - 1.0);
 	{

@@ -233,7 +233,7 @@ void fragment() {
 		hs_occ = hs_occlusion(hs_wp + hs_wn * 0.1, 0.4, length(VERTEX));
 		col *= hs_light(hs_occ, hs_ndl);
 	}
-	col = min(col * mix(1.0, 1.8, day_look * step(code, 0.1)), vec3(0.7));      // w149: day paint
+	col *= mix(1.0, 1.8 - 1.1 * smoothstep(0.08, 0.40, dot(col, vec3(0.3, 0.59, 0.11))), day_look * step(code, 0.1));      // w149: day paint
 	ALBEDO = col;
 	METALLIC = v_mr.x;
 	ROUGHNESS = rough;

@@ -444,7 +444,7 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			float glint = pow(clamp(dot(rb, normalize(city_sun.xyz + vec3(1e-4))), 0.0, 1.0), 220.0);     // the sun in the lacquer
 			newc += vec3(1.0, 0.95, 0.86) * glint * 2.2 * day_look;
 			float fl = near_hash2(floor(vec2(p.z * 190.0 + p.x * 170.0, p.y * 190.0)));                    // metallic flake, near only
-			newc += deep * step(0.93, fl) * 0.55 * (1.0 - smoothstep(3.0, 9.0, dist)) * (0.35 + 0.65 * ndv);
+			newc += deep * step(0.90, fl) * 0.16 * (1.0 - smoothstep(2.0, 5.0, dist)) * (0.35 + 0.65 * ndv);
 			oldc = newc;
 			em -= deep * aom * (pool * 0.80 + amb * 0.9) * 0.7 * day_look;                             // no street glow on the paint in the sun
 			rough = 0.32;

@@ -12,8 +12,9 @@ const PARAM := &"day_look"
 const HAZE_TOP_NIGHT := 8.0        ## metres (CityEnv: fog_height)
 const HAZE_TOP_DAY := 0.6          ## a thin film over the road, not a bath up to the third floor
 const AIR_DAY := 0.42              ## share of the distance haze left at a clear noon
-const KEY_DAY := 1.75              ## the sun's key (linear), on top of WorldMoodW145: written into the light's colour, its energy stays the published one
-const SAT_DAY := 1.10
+const KEY_DAY := 1.55              ## the sun's key (linear), on top of WorldMoodW145: written into the light's colour, its energy stays the published one
+const KEY_WHITE := 0.55            ## how far the noon key goes from the amber of the city mood towards white (the grey street read as sand)
+const SAT_DAY := 1.06
 const CON_DAY := 1.07
 
 static var _old := OS.get_environment("W149_OLD") == "1"
@@ -57,6 +58,8 @@ static func apply(e: Environment, sun: DirectionalLight3D, n: float, tw: float, 
 		return
 	if sun != null:
 		var c := sun.light_color.srgb_to_linear()
+		var g := c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+		c = c.lerp(Color(g, g, g), KEY_WHITE * k)
 		var m := lerpf(1.0, KEY_DAY, k * (1.0 - 0.8 * clampf(oc, 0.0, 1.0)))
 		sun.light_color = Color(c.r * m, c.g * m, c.b * m).linear_to_srgb()
 	if lowplus or ArtDirection.old:
