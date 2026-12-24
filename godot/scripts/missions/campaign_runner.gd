@@ -187,6 +187,7 @@ var retry_pause := RETRY_PAUSE
 var _smash_base := 0                   ## smash: Breakables.break_total when the step began
 var _smash_pos := Vector3.INF          ## smash: the nearest prop still standing
 var _smash_t := 0.0
+var smash_hold := 0.0                   ## w149: s the smash step waits before it can finish (the demolition tower is coming down)
 var _sneak_foes: Array[Drone] = []     ## sneak: the guards
 var escort_hold := false               ## w148: the escortee is behind a lock (JobTwists: the hostage's cage, the VIP's checkpoint) and stands until it is open
 var ws: WorldSteps                     ## the step kinds of the big world: reach with a vehicle, gates, pursuit (scripts/missions/world_steps.gd)
@@ -1535,6 +1536,7 @@ func _begin_smash() -> bool:
 		return fire.begin()
 	var b := Breakables.current
 	_smash_base = b.break_total if b != null else 0
+	smash_hold = 0.0
 	_smash_pos = _nearest_prop(pos)
 	_smash_t = 0.0
 	visuals.show_marker(0, pos, SMASH_AREA * 0.5, ContractTypes.AMBER, -1.0, false)
@@ -1565,7 +1567,8 @@ func _tick_smash(delta: float, p: Vector3) -> void:
 	var b := Breakables.current
 	var got := (b.break_total - _smash_base) if b != null else 0
 	progress = clampf(float(got) / float(step["n"]), 0.0, 1.0)
-	if got >= int(step["n"]) or b == null:                  # a city without breakables (a stub world) degrades to "be there"
+	smash_hold = maxf(0.0, smash_hold - delta)
+	if (got >= int(step["n"]) or b == null) and smash_hold <= 0.0:                  # a city without breakables (a stub world) degrades to "be there"
 		_complete_step(Vector3(p.x, 0.0, p.z) if p.is_finite() else pos)
 		return
 	_smash_t -= delta

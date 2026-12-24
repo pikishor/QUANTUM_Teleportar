@@ -24,6 +24,8 @@ extends Node3D
 ##   demolition  FUEL STACK: a stack of drums at each site: PULSE it (or walk onto it) and it blows, taking the props round it (up to the step's count less FUEL_LEFT)
 ## Draws: at most 2 (gate rings, a spray arch, or the devices), none outside these jobs. W147M_OLD=1: none of it (the wave 146 jobs).
 
+const FuelTower := preload("res://scripts/missions/fuel_tower.gd")
+static var tall := OS.get_environment("W149P_OLD") != "1"      ## w149: the fuel tower over each demolition stack
 static var on := OS.get_environment("W147M_OLD") != "1"
 static var by_car := OS.get_environment("W147C_OLD") != "1"   ## off: a step begun at the wheel never gets its device (the fail-first of test_w147_verbs_by_car)
 
@@ -94,6 +96,7 @@ var checkpoints := 0
 var blackouts := 0
 var alarms := 0
 var stacks := 0
+var towers: Array[Node3D] = []         ## w149: the demolition towers standing or coming down
 var lock_pulses := 0                   ## locks opened by a PULSE
 var _lock_t := 0.0                     ## seconds beside a lock (the slow way)
 var _pulse_hooked: Pulse
@@ -196,8 +199,68 @@ func _open_lock(g: Dictionary, k: CampaignRunner, by_pulse: bool) -> void:
 				Breakables.current.blast(at, FUEL_R + 4.0)
 				_take_site(at, k)
 			Game.say("FUEL STACK UP!", 2.0)
+			_fell_tower(g, k)
 	_boom(at, Color(0.55, 0.95, 1.0))
 	Sfx.play(&"pickup")
+
+
+## The chain climbs the tower and it comes down; the site is done when it lands.
+func _fell_tower(g: Dictionary, k: CampaignRunner) -> void:
+	var t: Variant = g.get("tower")
+	if t == null or not is_instance_valid(t) or k.kind != &"smash":
+		return
+	var tower := t as FuelTower
+	var step := k.step_index
+	var mission: Variant = board.active.get("id", 0)
+	tower.on_impact = func() -> void:
+		var run := board._campaign() if is_instance_valid(board) else null
+		if run == null or run.state != &"active" or run.kind != &"smash" or run.step_index != step or board.active.get("id", 0) != mission:
+			return
+		run.smash_hold = 0.0
+		if Breakables.current != null:
+			run._smash_base = Breakables.current.break_total - int(run.step["n"])     # the tower is the site: down it is, done
+		Game.say("SITE FLATTENED", 2.0)
+	k.smash_hold = tower.seconds_to_impact() + 0.3
+	tower.ignite()
+
+
+func _add_tower(at: Vector3, g: Dictionary, k: CampaignRunner) -> void:
+	var pl := Game.player as Node3D
+	var away := at - pl.global_position
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.5 else Vector3.FORWARD
+	var dir := Vector3(-away.z, 0.0, away.x)                    # across his view, to the side with the room
+	var city := Game.world as City
+	if city != null:
+		var best := INF
+		for turn: float in [0.0, PI, PI * 0.5, -PI * 0.5]:
+			var d := dir.rotated(Vector3.UP, turn)
+			var blocked := 0.0
+			for s: float in [5.0, 9.0, 13.0, 17.0]:
+				if city.is_inside_building(at + d * s + Vector3(0.0, 2.0, 0.0)):
+					blocked += 1.0
+			blocked += absf(turn) * 0.05
+			if blocked < best:
+				best = blocked
+				dir = d
+	var tower := FuelTower.new()
+	add_child(tower)
+	tower.setup(at, dir)
+	var key := _key
+	tower.on_shot_open = func() -> void:
+		var run := board._campaign() if is_instance_valid(board) else null
+		if run != null and run.state == &"active" and _key == key and gates.has(g):
+			_open_lock(g, run, false)
+	towers.append(tower)
+	g["tower"] = tower
+
+
+## The tower of the running demolition step that still stands (null: none). Tests and the minimap.
+func standing_tower() -> Node3D:
+	for t in towers:
+		if is_instance_valid(t) and (t as FuelTower).state == &"stand":
+			return t
+	return null
 
 
 ## The stack takes the props round it: the nearest ones within SITE_R go, up to the step's count less FUEL_LEFT (the city's 140 props are sparse: often only one or two stand that near).
@@ -287,8 +350,12 @@ func _place_locks(t: StringName, k: CampaignRunner) -> void:
 	elif t == &"demolition" and k.kind == &"smash":
 		var p: Vector3 = k._smash_pos if k._smash_pos.is_finite() else k.pos
 		p.y = k._ground(p.x, p.z)
-		_lock(&"fuel", p + Vector3(1.6, 0.0, 0.0))
-		Game.say("FUEL STACK: PULSE IT AND THE SITE GOES", 3.5)
+		var g := _lock(&"fuel", p + Vector3(1.6, 0.0, 0.0))
+		if tall:
+			_add_tower(p + Vector3(1.6, 0.0, 0.0), g, k)
+			Game.say("BRING DOWN THE FUEL TOWER: SHOOT OR PULSE", 3.5)
+		else:
+			Game.say("FUEL STACK: PULSE IT AND THE SITE GOES", 3.5)
 
 
 ## The blackout took the gates round the safe with it.
@@ -368,13 +435,20 @@ func _physics_process(delta: float) -> void:
 
 
 func _clear() -> void:
-	if _key == "" and gates.is_empty():
+	if _key == "" and gates.is_empty() and towers.is_empty():
 		return
 	_key = ""
 	_fly_t = 0.0
 	_air_t = 0.0
 	gates.clear()
 	_downed.clear()
+	for i in range(towers.size() - 1, -1, -1):
+		var t: Variant = towers[i]
+		if not is_instance_valid(t):
+			towers.remove_at(i)
+		elif (t as FuelTower).state == &"stand":
+			(t as Node).queue_free()                       # a tower already coming down finishes its fall
+			towers.remove_at(i)
 	for n in _nodes:
 		n.visible = false
 		n.remove_from_group(&"pulse_target")
