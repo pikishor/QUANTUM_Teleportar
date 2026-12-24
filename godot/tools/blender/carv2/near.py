@@ -30,7 +30,7 @@ CODE_TAG = {D_PLASTIC: T_TRIM, D_CHROME: T_CHROME, D_FABRIC: T_TRIM, D_LEATHER: 
 
 HI_LOD_C = dict(th=[90, 60, 28, 0], tl=[1.0], step=0.75, arch=[-90, 0, 90], win=(1, 3), glass_top=1, cap=2, under=False)           # the sedan shell of the HI mesh (about 450 triangles)
 HI_LOD_B = dict(th=[90, 78, 42, 0], tl=[1.0], step=1.2, arch=[-90, 0, 90], win=(1, 3), glass_top=1, cap=1, under=False)                # the box truck shell (about 250)
-LO_LOD = dict(th=[90, 52, 0], tl=[1.0], step=1.3, arch=[], win=(1, 2), glass_top=1, cap=1, under=False)
+LO_LOD = dict(th=[90, 50, 0], tl=[0.55, 1.0], step=1.6, arch=[], win=(1, 2), glass_top=1, cap=1, under=False)
 body.LODS[4] = HI_LOD_C
 body.LODS[5] = LO_LOD
 body.LODS[6] = HI_LOD_B
@@ -137,13 +137,15 @@ def near_wheel(R, W, seg=12, hi=True, rim_ratio=0.64):
 def _plate_patches(det, d):
     f = d["fx"]
     for plane, key, zf in (("rear", "plate_r", det.fz("rear", f.get("plate_r", 0.38))), ("front", "plate_f", det.fz("front", f.get("plate_f", 0.26)))):
-        if key not in f:
+        if key + "z" in f:
+            zf = f[key + "z"]
+        elif key not in f:
             continue
-        det.patch([(-0.30, zf - 0.09), (0.30, zf - 0.09), (0.30, zf + 0.09), (-0.30, zf + 0.09)], plane, D_PLATE, (0.82, 0.82, 0.78), offset=0.004, rings=1)
+        det.patch([(-0.30, zf - 0.09), (0.30, zf - 0.09), (0.30, zf + 0.09), (-0.30, zf + 0.09)], plane, D_PLATE, (0.82, 0.82, 0.78), offset=0.012, rings=1, flat=bool(d.get("style")))
 
 
 def _near_fx(d):
-    keep = ("head", "grille", "tail", "rev", "plate_r", "plate_f", "rect_lamps", "sweep", "tsweep", "chrome")
+    keep = ("face", "plate_rz", "plate_fz", "head", "grille", "tail", "rev", "plate_r", "plate_f", "rect_lamps", "sweep", "tsweep", "chrome")
     d2 = dict(d)
     d2["fx"] = {k: v for k, v in d["fx"].items() if k in keep}
     return d2
@@ -155,7 +157,7 @@ def _detail(d, mesh, lod=1):
     det = features.Detailer(d2, surf, lod)
     # plates are their own class here; the lamps, the grille and the mirrors come from the archetype's table
     f2 = dict(d2["fx"])
-    plate_keys = {k: f2.pop(k) for k in ("plate_r", "plate_f") if k in f2}
+    plate_keys = {k: f2.pop(k) for k in ("plate_r", "plate_f", "plate_rz", "plate_fz") if k in f2}
     d2["fx"] = f2
     archetypes.car_details(det)
     d2["fx"] = dict(f2, **plate_keys)
@@ -224,6 +226,8 @@ def _body_part(name, lod, smooth, region_fn=None, extra_fn=None, part=P_C, ao=Tr
     mesh = mesh.weld()
     det = _detail(d, mesh, 1 if lod in (4, 6) else 2)
     groups = kit.merge_groups([_surfaces(mesh, smooth), _surfaces(det.mesh, smooth)])
+    if d.get("style"):
+        groups = transfer_normals(groups, d)
     if ao:
         occ = [mesh] + list(wheel_meshes)
         kit.bake_vertex_ao({k: v for k, v in groups.items() if k == "Paint"}, occ, rays=12, dist=0.9, strength=0.9)
@@ -343,16 +347,16 @@ def count_tris(g):
 # re-proportioned by anchor tables, while the real car is its own archetype. build_kind_hi(kind) lofts THE archetype of the kind (the very profiles, belt, roof, windows, lamps,
 # grille, mirrors and extras of the real car, carv2/archetypes.py) at the HI ring density, so the near car, the parked car and the car you drive share one shape and one look.
 # Wheels: the base wheel group (part 6): the shader places them on the kind's own axles and track from the tables (same archetype numbers), so they still roll and steer like before.
-KIND_FX = ("head", "grille", "tail", "rev", "plate_r", "plate_f", "rect_lamps", "sweep", "tsweep", "chrome", "extras", "intake", "slats", "bars")
+KIND_FX = ("face", "plate_rz", "plate_fz", "head", "grille", "tail", "rev", "plate_r", "plate_f", "rect_lamps", "sweep", "tsweep", "chrome", "extras", "intake", "slats", "bars")
 
 
 def _detail_kind(d, mesh):
     surf = kit.Surface(mesh)
     d2 = dict(d)
-    d2["fx"] = {k: v for k, v in d["fx"].items() if k in KIND_FX}
+    d2["fx"] = {k: v for k, v in d["fx"].items() if k in KIND_FX and k != "extras"}
     det = features.Detailer(d2, surf, 1)
     f2 = dict(d2["fx"])
-    plate_keys = {k: f2.pop(k) for k in ("plate_r", "plate_f") if k in f2}
+    plate_keys = {k: f2.pop(k) for k in ("plate_r", "plate_f", "plate_rz", "plate_fz") if k in f2}
     d2["fx"] = f2
     archetypes.car_details(det)
     d2["fx"] = dict(f2, **plate_keys)
@@ -367,8 +371,34 @@ def _detail_kind(d, mesh):
     return det
 
 
-body.LODS[7] = dict(HI_LOD_C, top_keys=True)
+# w148: the near shell carries the new pressing (shoulder, waist, sill) in three wall slots and takes its normals from the full car (transfer_normals), so it shades like the 9k triangle car
+body.LODS[7] = dict(th=[90, 62, 24, 9, 0], tl=[0.16, 0.58, 1.0], step=1.5, arch=[-90, -38, 38, 90], win=(1, 3), glass_top=1, cap=1, under=False, top_keys=True)
 body.LODS[8] = dict(HI_LOD_B, top_keys=True)
+
+
+def transfer_normals(groups, d):
+    """w148: the shell of a light car shades like the full one: every Paint / Glass vertex takes the smooth normal of the nearest place of the LOD0 shell that faces about the same way."""
+    dense, _i = body.build_body(d, 0, with_glass=True)
+    g = kit.finalize(dense.weld(), 38.0)
+    V = np.concatenate([g[k]["V"] for k in ("Paint", "Glass") if k in g])
+    N = np.concatenate([g[k]["N"] for k in ("Paint", "Glass") if k in g])
+    for k in ("Paint", "Glass"):
+        if k not in groups:
+            continue
+        gv, gn = groups[k]["V"], groups[k]["N"].copy()
+        for i in range(len(gv)):
+            dd = ((V - gv[i]) ** 2).sum(axis=1)
+            face = N @ gn[i]
+            dd = np.where(face > 0.55, dd, 1e9)
+            j = np.argsort(dd)[:4]
+            j = j[dd[j] < 0.05]
+            if len(j) == 0:
+                continue
+            w = 1.0 / (dd[j] + 1e-4)
+            n = (N[j] * w[:, None]).sum(axis=0)
+            gn[i] = n / max(np.linalg.norm(n), 1e-9)
+        groups[k]["N"] = gn
+    return groups
 
 
 def build_kind_hi(kind):
@@ -380,8 +410,16 @@ def build_kind_hi(kind):
     mesh = mesh.weld()
     det = _detail_kind(d, mesh)
     groups = kit.merge_groups([_surfaces(mesh, 40.0), _surfaces(det.mesh, 40.0)])
+    if d.get("style"):
+        groups = transfer_normals(groups, d)
     kit.bake_vertex_ao({k: v for k, v in groups.items() if k == "Paint"}, [mesh], rays=12, dist=0.9, strength=0.9)
-    shell = _to_near(groups, part=P_C)
+    parts = [_to_near(groups, part=P_C)]
+    if "extras" in d["fx"]:                                            # the taxi sign, the light bar ...: a part of their own (P_SIGN), so the joined HI mesh holds the sedan, taxi and patrol shell once
+        d3 = dict(d, fx={"extras": d["fx"]["extras"], "doors": d["fx"].get("doors", [])})
+        dx = features.Detailer(d3, kit.Surface(mesh), 1)
+        d["fx"]["extras"](dx)
+        if len(dx.mesh.F):
+            parts.append(_to_near(kit.merge_groups([_surfaces(dx.mesh, 40.0)]), part=P_SIGN))
     L = d["L"]
     W = d["W"]
-    return _merge([shell, wg, _under_plate(W * 0.82, -L * 0.42, L * 0.42)])
+    return _merge(parts + [wg, _under_plate(W * 0.82, -L * 0.42, L * 0.42)])

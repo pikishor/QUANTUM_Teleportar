@@ -34,6 +34,11 @@ const EXPOSED_GLOVED := ["head", "neck"]                  ## the hero (gear on) 
 const FOOT_CUT_Y := 0.19                                  ## kit space: the base mesh below this height is hidden inside the boots and the shaft ring of the suit kit and is cut away (about 1.4k triangles)
 const HAND_TARGET := 0.5                                  ## the gloves keep this share of their triangles (hands are 27 % of the base body)
 const HAND_PREFIX := ["hand", "index", "middle", "ring", "pinky", "thumb"]
+## w148-look: the body under the new armour (plates, straps and shafts cover most of it) keeps this share of its triangles: the budget goes to what shows, the plates and the hair
+const TRUNK_PREFIX := ["hips", "pelvis", "spine", "torso", "clavicle", "thigh", "calf", "shin"]
+const TRUNK_TARGET := 0.3
+const LIMB_PREFIX := ["upperarm", "lowerarm", "forearm"]
+const LIMB_TARGET := 0.5
 const FINGER_PREFIX := ["index", "middle", "ring", "pinky", "thumb"]
 ## The carbine (model space, relative to the rifle pivot at the butt; the muzzle looks down -Z) and where the hands and the empties of the old model contract sit relative to it.
 const RIFLE_PIVOT := Vector3(0.085, 1.38, 0.02)
@@ -73,6 +78,9 @@ static func _scheduled_lods(im: ImporterMesh, total: int) -> Dictionary:
 		var idx := im.get_surface_lod_indices(0, l)
 		if idx.size() == 0:
 			continue
+		var share := float(idx.size() / 3) / float(maxi(total, 1))
+		if share > 0.12 and share < 0.15 and l + 1 < im.get_surface_lod_count(0):
+			continue                                 # w148-look: the denser suit halves to 12.4 %, just over the budget of the third level: the level before it is shown a little longer instead
 		var size := maxf(_lod_size(float(idx.size() / 3) / float(maxi(total, 1))), last + 0.001)
 		out[size] = idx
 		last = size
@@ -128,7 +136,7 @@ static func make_material(opts: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter(&"hero_style", 1.0)
 		var loaded := 0
 		for kv: Array in [["gear_albedo", "hero_suit_albedo.jpg"], ["gear_normal", "hero_suit_normal.png"], ["gear_orm", "hero_suit_orm.jpg"]]:
-			var gt := tex("res://assets/textures/%s" % kv[1])
+			var gt := tex("%s/%s" % [HeroSuit.tex_dir(), kv[1]])
 			if gt != null:
 				m.set_shader_parameter(StringName(kv[0]), gt)
 				loaded += 1
@@ -273,6 +281,9 @@ static func build(opts: Dictionary) -> Dictionary:
 				if is_foe:
 					_drop_bones(c, sk, FINGER_PREFIX)                         # the gloves of the kit cover the hands: no fingers underneath
 				_decimate_bones(c, sk, HAND_PREFIX, HAND_TARGET)
+				if not is_foe and HeroSuit.model_path() == HeroSuit.MODEL:
+					_decimate_bones(c, sk, TRUNK_PREFIX, TRUNK_TARGET)
+					_decimate_bones(c, sk, LIMB_PREFIX, LIMB_TARGET)
 			elif int(c["mode"]) == MODE_EYE or (int(c["mode"]) == MODE_HAIR1 and (c["idx"] as PackedInt32Array).size() / 3 >= 900):
 				_reduce(c)
 	var armed := bool(opts.get("armed", true))               # false: no carbine mesh (citizens)
@@ -319,6 +330,11 @@ static func build(opts: Dictionary) -> Dictionary:
 			var key := "body" if int(c["mode"]) == MODE_SKIN else ("weapon" if String(c.get("name", "")).begins_with("weapon_") else "kit")
 			split[key] = int(split[key]) + _tris(c)
 		info["split"] = split
+	var hair_tris := 0
+	for c: Dictionary in comps:
+		if int(c["mode"]) in [MODE_HAIR1, MODE_HAIR2]:
+			hair_tris += _tris(c)
+	info["hair_tris"] = hair_tris                              # brows and hair left after the fit
 	var merged := _merge(comps)
 	var mat: ShaderMaterial = FoeLooks.make_material(foe_look, int(opts.get("variant", 0))) if is_foe else make_material(opts.merged(o, true))
 	var hp := head_rest

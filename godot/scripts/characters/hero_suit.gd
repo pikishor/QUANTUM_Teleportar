@@ -33,7 +33,16 @@ static var _parts: Array[Dictionary] = []
 
 
 static func available() -> bool:
-	return ResourceLoader.exists(MODEL)
+	return ResourceLoader.exists(model_path())
+
+
+## w148-look: the kit with cut panels, vents, straps, hoses, a holster and boots of a human length. W148_OLD=1 = the wave 112 kit, kept in assets/models/w147/ (before / after frames).
+static func model_path() -> String:
+	return MODEL if OS.get_environment("W148_OLD") != "1" else "res://assets/models/w147/hero_suit.glb"
+
+
+static func tex_dir() -> String:
+	return TEX_DIR if OS.get_environment("W148_OLD") != "1" else TEX_DIR + "/w147"
 
 
 static func is_set(id: StringName) -> bool:
@@ -51,7 +60,7 @@ static func _load() -> void:
 	_loaded = true
 	if not available():
 		return
-	var ps := load(MODEL) as PackedScene
+	var ps := load(model_path()) as PackedScene
 	if ps == null:
 		return
 	var root := ps.instantiate()

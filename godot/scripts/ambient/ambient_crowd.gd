@@ -96,9 +96,9 @@ const BUILD_X: Array[float] = [1.0, 1.0, 1.0, 0.92, 0.97, 1.2, 0.8, 1.3, 1.0, 1.
 const BUILD_Z: Array[float] = [1.0, 1.0, 1.0, 0.92, 0.97, 1.15, 0.82, 1.25, 1.0, 1.12, 1.05, 1.12, 0.62]
 const ARCH_OPT: Array = [[0, 9, 11], [1, 12, 12], [2, 8, 8], [3, 6, 6], [4, 10, 10], [5, 7, 7]]
 const ARCH_CUT: Array = [[0.52, 0.85], [0.6, 1.0], [0.76, 1.0], [0.6, 1.0], [0.55, 1.0], [0.5, 1.0]]
-## OFF by default (W147_HI=1 turns it on): the detailed mesh needs a MultiMesh family of its own, one more than tests/test_art_library.gd allows (45). Until a family is folded, the nearest
-## people are drawn with the near mesh.
-static var hi_on := OS.get_environment("W147_HI") == "1"
+## w148-look: ON (W148_OLD=1 or W147_HI=0: off, the nearest people are drawn with the near mesh). It needs a MultiMesh family of its own; the plaza sets gave theirs up (CityKit.PLAZA), so the
+## city still has 45 (tests/test_art_library.gd).
+static var hi_on := OS.get_environment("W147_HI") != "0" and OS.get_environment("W148_OLD") != "1"
 var skinned := false
 var mm_hi: MultiMesh                     ## the nearest few people (detailed mesh); null with the old models; in the scene only with hi_on
 var _hi_n := 0                           ## people who hold a detailed slot now (they come out of the near crowd's NEAR_CAP)

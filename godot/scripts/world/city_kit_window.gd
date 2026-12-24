@@ -166,7 +166,7 @@ func _fill(cam: Vector2, everything: bool) -> void:
 				if not hidden.is_empty() and hidden.has(Vector2i(roundi(x * 20.0), roundi(z * 20.0))):
 					continue
 				var d := _district(x, z)
-				if kind >= Kit.DRESS_FIRST and scale < DRESS_MIN_SCALE:
+				if kind >= Kit.DRESS_FIRST and scale < DRESS_MIN_SCALE and kind != Kit.PLAZA:
 					continue
 				if level == 0 and kind >= Kit.KC_FIRST and dmin > (DRESS_NEAR if kind >= Kit.DRESS_FIRST else KC_NEAR) * scale and Kit.far_radius(kind) <= 0.0:
 					continue                                              # facade bands, markings and street dressing only close to the camera
@@ -184,7 +184,7 @@ func _fill(cam: Vector2, everything: bool) -> void:
 				seeds.resize(int(g["count"]))
 				seeds.fill(arr[o + 4])
 				sd.append_array(seeds)
-				if level == 0 and kind >= Kit.KC_FIRST:
+				if level == 0 and kind >= Kit.KC_FIRST and kind != Kit.PLAZA:
 					kc_props += 1
 				elif level == 0:
 					near_props += 1

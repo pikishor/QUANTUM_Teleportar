@@ -154,6 +154,7 @@ var _rim_energy := 1.0
 var _back := 0.0                              ## 0..1 how far the camera sits behind the hero (eases in; drives the trim backlight)
 var _burst: CPUParticles3D                    ## quantum motes on a hit and on death (HeroPresentation)
 var _quality := 2
+var weight := HeroWeight.new()            ## w148-look: starts, stops, turns, landings and hits move the pelvis over planted feet
 var polish: HeroAnimPolish                ## the animation polish layer (hero_anim_tuning.gd holds its numbers)
 var foot_lock: HeroFootLock               ## w147-models-anim: the planted feet stand still in the world (hero_foot_lock.gd), the last stage of the leg pose
 var clips: HeroClips                      ## the captured locomotion (Quaternius Universal Animation Library, retargeted): legs, pelvis and lower spine of the superhero (hero_clips.gd)
@@ -384,6 +385,12 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 					anim_tree.fire(&"vault")
 			anim_tree.step(adt, speed, grounded and p.air_time <= 0.14, p.aiming or _since_fire < 0.8)     # on the street FIRE is the aim (auto-aim)
 			anim_tree.apply_to(rig)
+		if polish != null and adt > 0.0:
+			var free: bool = not dying and not p.swim.active and polish.state not in [&"cover", &"peek", &"takedown", &"slam", &"glide", &"wall", &"vault", &"mantle"]
+			if free and p.snake != null and (rig.air > 0.35 or absf(rotation.x) > 0.1):
+				free = false
+			weight.update(adt, rig, Vector2(local.x, -local.z), loco.yaw_rate, p.air_time <= 0.14 and not (p.air_time > 0.0 and p.velocity.y > 2.0), p.velocity.y,
+					1.0 if p.aiming else (0.5 if _since_fire < 0.8 else 0.0), free)
 		rig.apply()
 		sync_muzzle()
 		if hero_mat != null:
@@ -551,6 +558,7 @@ func _seated_view(p: Player, adt: float, dt: float, seat: Dictionary) -> void:
 	rig.amp = 0.0
 	rig.air = 0.0
 	rig.pose_hips = Vector3.ZERO
+	rig.weight_hips = Vector3.ZERO
 	rig.head_yaw = clampf(-_seat_ctrl.x * 0.35, -0.5, 0.5)                        # the pilot looks into the turn
 	rig.breathe = sin(_clock * 2.1) * 0.006
 	rig.apply()
@@ -816,6 +824,7 @@ func flinch(strength := 1.0, from_pos := Vector3.ZERO) -> void:
 	_recoil_pitch = minf(_recoil_pitch + 0.1 * strength, 0.25)
 	_recoil_push = minf(_recoil_push + 0.06 * strength, 0.15)
 	_flinch = minf(_flinch + 0.55 * strength, 1.0)
+	weight.hit(_fdir if from_pos != Vector3.ZERO else Vector2(0.0, 1.0), strength)
 	if anim_tree != null:
 		anim_tree.fire(&"hit", clampf(_fdir.x * 2.0, -1.0, 1.0) if from_pos != Vector3.ZERO else 0.0, strength)
 	_fire_burst(global_position + Vector3(0.0, 1.3, 0.0), int(HeroPresentation.HIT_MOTES * clampf(strength, 0.4, 1.5)))
@@ -845,6 +854,7 @@ func reset_pose() -> void:
 	_recoil_pitch = 0.0
 	_kick = 0.0
 	_flinch = 0.0
+	weight.reset()
 	_since_fire = 99.0
 	_fdir = Vector2.ZERO
 	_have_last = false

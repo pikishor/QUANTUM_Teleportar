@@ -335,26 +335,32 @@ static func vent_mesh() -> ArrayMesh:
 
 
 ## Plaza furniture set: bollards with light rings around the plaza, two benches, a planter and a lit column.
-static func plaza_mesh() -> ArrayMesh:
+## `far` (w148-look): the same set for the far cells of the merged window: no posts (their light sprites stay), the seats, a box planter, the lit column.
+static func plaza_mesh(far := false) -> ArrayMesh:
 	var b := _mb(0.5, 0.5)
 	for k in 8:
 		var a := TAU * float(k) / 8.0
 		var p := Vector3(cos(a), 0.0, sin(a)) * 11.0
+		if far:                                                      # 24 cm posts are under two pixels out there: their light sprites stay
+			continue
 		b.cylinder(p, 0.12, 0.9, 5, Color(0.07, 0.075, 0.08, 0.0), -1.0, false)
 		b.uv2 = Vector2(0.0, 0.3)
-		b.cylinder(p + Vector3(0, 0.9, 0), 0.115, 0.001, 5, Color(0.3, 0.95, 1.0, EM_GLOW), -1.0, true)      # flat light disc on top
+		b._cap(p + Vector3(0, 0.901, 0), 0.115, 5, Color(0.3, 0.95, 1.0, EM_GLOW), true)      # flat light disc on top (its 1 mm rim is not drawn)
 		b.uv2 = Vector2(0.5, 0.5)
 	for sgn in [-1.0, 1.0]:
 		var c := Vector3(sgn * 4.5, 0.0, 0.0)
+		if far:
+			b.quad(c + Vector3(-0.25, 0.49, 1.3), c + Vector3(0.25, 0.49, 1.3), c + Vector3(0.25, 0.49, -1.3), c + Vector3(-0.25, 0.49, -1.3), Vector3.UP, Color(0.12, 0.10, 0.08, 0.0))
+			continue
 		b.box(c + Vector3(0, 0.45, 0), Vector3(0.5, 0.08, 2.6), Color(0.12, 0.10, 0.08, 0.0), false)
 		b.box(c + Vector3(-0.22, 0.75, 0), Vector3(0.08, 0.5, 2.6), Color(0.12, 0.10, 0.08, 0.0), false)
 		b.box(c + Vector3(0, 0.2, 1.1), Vector3(0.4, 0.4, 0.1), Color(0.05, 0.05, 0.05, 0.0), false)
 		b.box(c + Vector3(0, 0.2, -1.1), Vector3(0.4, 0.4, 0.1), Color(0.05, 0.05, 0.05, 0.0), false)
 	b.box(Vector3(0, 0.4, 5.5), Vector3(3.0, 0.8, 1.4), Color(0.1, 0.1, 0.105, 0.0), false)
 	b.uv2 = Vector2(0.0, 0.9)
-	b.sphere(Vector3(0, 1.1, 5.5), Vector3(1.3, 0.7, 0.6), 6, 2, Color(0.03, 0.08, 0.04, 0.0))
+	b.sphere(Vector3(0, 1.1, 5.5), Vector3(1.3, 0.7, 0.6), 4 if far else 6, 2, Color(0.03, 0.08, 0.04, 0.0))
 	b.uv2 = Vector2(0.4, 0.5)
-	b.cylinder(Vector3(0, 0, -5.5), 0.5, 3.6, 8, Color(0.06, 0.065, 0.07, 0.0), -1.0, false)
+	b.cylinder(Vector3(0, 0, -5.5), 0.5, 3.6, 4 if far else 8, Color(0.06, 0.065, 0.07, 0.0), -1.0, false)
 	b.uv2 = Vector2(0.0, 0.3)
 	b.quad(Vector3(-0.45, 1.0, -5.0), Vector3(0.45, 1.0, -5.0), Vector3(0.45, 3.2, -5.0), Vector3(-0.45, 3.2, -5.0), Vector3.BACK,
 			Color(1, 1, 1, EM_SCREEN), Vector2.ZERO, Vector2.ZERO, PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]))
@@ -674,7 +680,10 @@ func _place_plazas(layout: CityLayout) -> void:
 			continue                                                # wave 118: the ARMY YARD and the city helipads stand on this lot (the random stream is drawn all the same: nothing else moves)
 		items.append([Transform3D(Basis(Vector3.UP, 0.0), Vector3(p.x, 0.0, p.y)), Color(r1, 0.0, 0.0, 1.0)])
 		glow_add(Vector3(p.x, 3.6, p.y - 5.5), Color(0.5, 0.9, 1.0, 1.1), 0, 6.0, 0.0, r2)
-	add_family("Plazas", plaza_mesh(), items, false, false, 0, RADIUS_PLAZAS)
+	if OS.get_environment("W148_OLD") == "1":
+		add_family("Plazas", plaza_mesh(), items, false, false, 0, RADIUS_PLAZAS)
+	else:
+		kit.fold_family(Kit.PLAZA, plaza_mesh(), items, plaza_mesh(true))
 
 
 ## Steam vents: grates on the roads near kerbs and at alley mouths (the steam itself is built by city_misc.gd).

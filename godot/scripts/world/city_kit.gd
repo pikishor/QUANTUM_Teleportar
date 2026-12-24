@@ -46,7 +46,8 @@ const FLORA_PLANT := 20
 const FLORA_ROCK := 21
 const KC_FIRST := 22                  ## the city-kit kinds (city_kit_world.gd, Quaternius CC0 pieces): facade bands, rooftop units, street furniture, road markings
 const DRESS_FIRST := KC_FIRST + KitWorld.DRESS_FIRST  ## first of the district dressing kinds (city_kit_dress.gd)
-const TOTAL_KINDS := KC_FIRST + KitWorld.COUNT
+const PLAZA := KC_FIRST + KitWorld.COUNT              ## w148-look: the plaza furniture sets, folded like the hydrants: the MultiMesh family that frees carries the detailed people (AmbientCrowdHi)
+const TOTAL_KINDS := KC_FIRST + KitWorld.COUNT + 1
 
 const MODE_KERB := 1
 const MODE_ALLEY := 2
@@ -103,6 +104,7 @@ const KINDS: Array[Dictionary] = [
 	{"name": "DrCluster", "hw": 1.2, "hd": 0.6, "mode": 0, "far": 0.0, "w": [0, 0, 0, 0], "col": [0, Vector3(1.8, 1.0, 1.0), Vector3(0.0, 0.5, 0.0)]},
 	{"name": "DrBladeSign", "hw": 0.1, "hd": 0.6, "mode": 0, "far": 0.0, "w": [0, 0, 0, 0], "col": []},
 	{"name": "DrLedge", "hw": 2.0, "hd": 0.3, "mode": 0, "far": 0.0, "w": [0, 0, 0, 0], "col": []},
+	{"name": "PlazaSet", "hw": 0.0, "hd": 0.0, "mode": 0, "far": 240.0, "w": [0, 0, 0, 0], "fam": "Plazas", "col": []},
 ]
 
 const CELL := 20.0
@@ -534,7 +536,9 @@ static func _lantern(b: MB, p: Pal) -> void:
 
 
 ## Hand an existing family (its mesh and [Transform3D, Color(seed, ...)] items) over to the merged window instead of drawing it as a MultiMesh of its own.
-func fold_family(kind: int, mesh: ArrayMesh, items: Array) -> void:
+func fold_family(kind: int, mesh: ArrayMesh, items: Array, far_mesh: ArrayMesh = null) -> void:
+	if far_mesh != null:
+		_folded_geo[-kind] = geo_from_mesh(far_mesh)
 	_folded_geo[kind] = geo_from_mesh(mesh)
 	_folded.append([kind, items])
 
@@ -961,6 +965,8 @@ func _add_glow(props: RefCounted) -> void:
 
 ## Cached geometry of (kind, level, district, variant); {} when the kind has no far level.
 func geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
+	if kind == PLAZA:                                     # the far cells keep a simple one
+		return _folded_geo.get(kind if near else -kind, {})
 	if kind >= KC_FIRST:
 		if not near:
 			var fkey := ((kind * 4 + d) * 4 + (variant & 3)) + 200000

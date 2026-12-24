@@ -152,7 +152,7 @@ func build(kind: StringName, glow: Color) -> Node3D:
 			model_name = mn
 			break
 	uses_model = model != null
-	if model != null and model_name.begins_with("cv2_"):
+	if model != null and model_name.contains("cv2_"):
 		var v2_root := _build_v2(spec, glow)
 		if v2_root != null:
 			return v2_root
@@ -160,7 +160,7 @@ func build(kind: StringName, glow: Color) -> Node3D:
 		model = null
 		uses_model = false
 		for mn in VehicleSpecs.model_names(kind):
-			if not mn.begins_with("cv2_"):
+			if not mn.contains("cv2_"):
 				model = Game.load_model(mn)
 				if model != null:
 					model_name = mn
@@ -1214,6 +1214,31 @@ func spin(dist: float, steer: float) -> void:
 		wheels[i].rotation = Vector3(_roll, steer if _front[i] else 0.0, 0.0)
 	if v2 != null:
 		v2.set_wheel_pose(_roll, steer)                                # the wheels are vertices of the Details surface: the shader turns them
+
+
+## w148-look: the rest place of the hub of wheel `i` (model space).
+func wheel_home(i: int) -> Vector3:
+	while _wheel_home.size() < wheels.size():
+		_wheel_home.append(wheels[_wheel_home.size()].position)
+	return _wheel_home[i] if i < _wheel_home.size() else Vector3.ZERO
+
+
+## w148-look: how far each hub stands above (+) or below its rest place in the body (Vehicle._sync_wheels).
+var _wheel_home: Array[Vector3] = []
+var suspension := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+
+
+func set_suspension(off: PackedFloat32Array) -> void:
+	var far := 0.0
+	for i in 4:
+		far = maxf(far, absf(off[i] - suspension[i]))
+	if far < 0.002 or not _wheels_shown:
+		return
+	suspension = off
+	for i in 4:
+		wheels[i].position = wheel_home(i) + Vector3(0.0, off[i], 0.0)
+	if v2 != null:
+		v2.set_suspension(off)
 
 
 func set_wheels_visible(v: bool) -> void:
