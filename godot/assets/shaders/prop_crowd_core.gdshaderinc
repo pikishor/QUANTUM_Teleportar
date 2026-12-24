@@ -158,6 +158,15 @@ vec3 rot_xz(vec3 v, float a) {                          // yaw about the vertica
 }
 
 #ifdef SKINNED
+uniform float live_look = 1.0;                          // w149: 1 = the standing and seated people look round, lean, nod and gesture on top of their clips, 0 = the clips alone (W149_OLD=1)
+
+// 0..1: a value that rests for most of `per` seconds and then moves to the next one
+float live_hold(float t, float per, float s) {
+	float k = floor(t / per);
+	float f = smoothstep(0.0, 0.7 / per, fract(t / per));
+	return mix(fract(sin((k - 1.0) * 12.9898 + s * 78.233) * 43758.5453), fract(sin(k * 12.9898 + s * 78.233) * 43758.5453), f);
+}
+
 // w148: the skinned people. The bone clips sit the pelvis SIT_PELVIS over the floor (tools/citizen/build_citizen_w147.py SEAT_Y): a small or a tall build is brought back to that height
 // on a chair (a short leg hangs SIT_HANG free of the floor at most). NECK: the sylph's 0.3 m of extra neck stretched an 8 cm band of the mesh into a bare post with the head on top,
 // so the neck takes NECK_MAX of it over NECK_RAMP and the rest makes the whole figure taller.
@@ -262,6 +271,45 @@ void vertex() {
 		v.x = sign(v.x) * (0.206 + (abs(v.x) - 0.206) * armk);
 	}
 	v_bp = VERTEX;
+	// ---- w149: people who stand or sit LIVE on top of their clip: they look at each other and round the street, nod, lean in and back, and a speaker's hands talk. Rotations in the bind pose, before
+	// the bones (so they add to whatever the clip does); each one runs on the person's own clock, and holds a pose for some seconds instead of swinging like a pendulum.
+	vec3 bn = NORMAL;
+	float live_lean = 0.0;
+	float live_turn = 0.0;
+	if (live_look > 0.5 && abs(INSTANCE_CUSTOM.z) < 0.05) {
+		float lc = TIME + seed * 131.0;
+		int cl = int(COLOR.r + 0.5);
+		bool seated = flags > 3.5;
+		bool chat = seated || cl == 5 || flags > 1.5;
+		float speak = smoothstep(0.35, 0.65, live_hold(lc, 3.4 + h3 * 2.0, seed * 7.0 + 3.0));            // his turn to speak, or to listen
+		float gz = live_hold(lc, 2.3 + h2 * 1.8, seed * 5.0) * 2.0 - 1.0;
+		float gaze = gz * abs(gz) * (chat ? 0.85 : 1.15);
+		float nod = -0.10 + 0.24 * live_hold(lc, 3.1, seed * 3.0 + 9.0) + (chat ? 0.09 * sin(lc * 5.2) * (1.0 - speak) * step(0.5, live_hold(lc, 1.9, seed + 4.0)) : 0.0);
+		if (cl == 6 || cl == 16 || cl == 17) {              // on the phone or drinking: the head stays with the thing in the hand
+			gaze *= 0.45;
+			nod *= 0.3;
+		}
+		live_lean = seated ? (0.20 * live_hold(lc, 5.2 + h4 * 3.0, seed * 11.0) - 0.05) : 0.05 * live_hold(lc, 4.4, seed * 11.0);
+		live_turn = (live_hold(lc, 4.7 + h6 * 2.0, seed * 13.0) - 0.5) * (seated ? 0.42 : 0.55) + gaze * 0.18;
+		float hd = hw > 0.0 ? 1.0 : ((ba == 4 || bb == 4 || ba == 5) ? smoothstep(1.44, 1.54, VERTEX.y) : 0.0);
+		if (hd > 0.0) {
+			v = mix(v, rot_xz(rot_yz(v, 1.52, -nod), gaze), hd);
+			bn = mix(bn, rot_xz(rot_yz(bn, 0.0, -nod), gaze), hd);
+		}
+		if (chat && ba >= 6 && ba <= 11 && (cl == 4 || cl == 5 || cl == 14 || cl == 15)) {
+			float sd = v.x > 0.0 ? 1.0 : -1.0;
+			float fw = smoothstep(0.42, 0.50, abs(v.x));
+			float beat = 0.5 + 0.5 * sin(lc * (3.1 + h5) + sd * 1.1) + 0.35 * sin(lc * 5.3 + sd * 2.0);
+			float flex = speak * (sd * (h1 - 0.5) > -0.2 ? 1.0 : 0.35) * (0.25 + 0.62 * beat);
+			float ex = 0.46 * sd;
+			float cf = cos(flex * fw);
+			float sf = sin(flex * fw);
+			float dx = abs(v.x) - 0.46;
+			if (dx > -0.05) {
+				v = vec3(ex + sd * (dx * cf + v.z * sf * 1.0), v.y + 0.10 * fw * flex * max(dx, 0.0) * 4.0, v.z * cf - dx * sf);
+			}
+		}
+	}
 	// ---- the pose: two clips blended while the person changes what he does
 	float clk = TIME + seed * 97.0;
 	float wa = CUSTOM1.b;
@@ -270,7 +318,13 @@ void vertex() {
 		m = m * COLOR.b + skin_mat(ba, bb, wa, anim_row(int(COLOR.g + 0.5), clk, COLOR.a)) * (1.0 - COLOR.b);
 	}
 	v = (vec4(v, 1.0) * m).xyz;
-	vec3 n = normalize((vec4(NORMAL, 0.0) * m).xyz);
+	vec3 n = normalize((vec4(bn, 0.0) * m).xyz);
+	if (live_lean != 0.0 || live_turn != 0.0) {
+		float wy = flags > 3.5 ? 0.62 : 1.0;                // the waist of the posed body
+		float wu = (ba >= 6 && ba <= 11) ? 1.0 : smoothstep(0.98, 1.22, VERTEX.y);
+		v = mix(v, rot_xz(rot_yz(v, wy, -live_lean), live_turn), wu);
+		n = normalize(mix(n, rot_xz(rot_yz(n, 0.0, -live_lean), live_turn), wu));
+	}
 	v *= BUILD[arch];
 	v.y *= tall;
 	if (flags > 3.5) {                                     // seated: the pelvis on the chair, whatever the build and the size of the person

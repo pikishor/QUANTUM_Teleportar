@@ -22,6 +22,8 @@ const KIND_GLOW := 10.0
 const KIND_CANVAS := 11.0
 const KIND_GOLD := 12.0
 const KIND_CLOTH := 13.0
+const FLEX_Z0 := 0.050             ## w149: kit space z (towards the toe) where the boot starts to follow the toe joint ...
+const FLEX_Z1 := 0.092             ## ... and from where it is all toe (the ball of the foot, the widest place of the sole)
 const HARDPOINTS := {
 	&"emit_r": Vector3(0.705, 1.455, -0.065), &"emit_l": Vector3(-0.705, 1.455, -0.065),
 	&"core": Vector3(0.0, 1.335, -0.152), &"pack": Vector3(0.0, 1.285, 0.195),
@@ -178,6 +180,9 @@ static func pieces(set_id: StringName, bones: Dictionary) -> Array[Dictionary]:
 		var pc := PackedFloat32Array()
 		kind.resize(n)
 		pc.resize(n)
+		var ball := -1                                          # w149: the front of the boot follows the toe joint (the old rigid boot stood on its toe cap while the toes inside it bent: the "claw")
+		if not DaylightW149.old() and (bname == "foot_l" or bname == "foot_r"):
+			ball = int(bones.get("ball" + bname.substr(4), -1))
 		var ys := PackedFloat32Array()
 		var cpos := PackedVector3Array()
 		if chain_names.size() == 3:
@@ -208,6 +213,12 @@ static func pieces(set_id: StringName, bones: Dictionary) -> Array[Dictionary]:
 				else:
 					bn[i * 4] = b2
 					wt[i * 4] = 1.0
+			elif ball >= 0 and v[i].z > FLEX_Z0:
+				var tb := smoothstep(FLEX_Z0, FLEX_Z1, v[i].z)
+				bn[i * 4] = bi
+				bn[i * 4 + 1] = ball
+				wt[i * 4] = 1.0 - tb
+				wt[i * 4 + 1] = tb
 			else:
 				bn[i * 4] = bi
 				wt[i * 4] = 1.0
