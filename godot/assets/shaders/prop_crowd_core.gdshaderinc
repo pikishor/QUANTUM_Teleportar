@@ -15,6 +15,7 @@
 #include "res://assets/shaders/common.gdshaderinc"
 
 global uniform float wetness;
+global uniform float day_look;                             // w149 (DaylightW149)
 uniform sampler2D light_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 light_rect = vec4(-1104.0, -1104.0, 2208.0, 2208.0);
 uniform float lod_range_far = 100000.0;                // a person shrinks to nothing at this camera distance (the crowd ring is the real limit)
@@ -625,6 +626,8 @@ void fragment() {
 #ifdef SKINNED
 	visor *= piece == 17 ? 0.25 : 1.0;
 #endif
+	fill *= 1.0 - 0.7 * day_look;                                          // w149: by day the sun shapes them, not the glow of the street
+	rim *= 1.0 - 0.8 * day_look;
 	EMISSION = col * (v_pool * 0.8 + fill * 6.0) + vec3(0.10, 0.20, 0.28) * rim * 0.55 * v_shade + v_eye * visor * 1.6 + v_eye * mark * MARK_GLOW + vec3(0.5, 0.52, 0.55) * band * 0.25;
 #endif
 }

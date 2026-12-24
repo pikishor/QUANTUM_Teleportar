@@ -397,6 +397,7 @@ func set_quality(level: int) -> void:
 		m.set_shader_parameter(&"detail", 1.0 if quality >= 1 else 0.0)
 	_building_mat.set_shader_parameter(&"detail", 1.0 if quality >= 1 else 0.0)
 	_building_mat.set_shader_parameter(&"near_rooms", ShopFronts.near_rooms(quality))      # wave 122 (w122-shops): LOW / LOW+ windows near the street show the room behind the glass
+	_building_mat.set_shader_parameter(&"shop_look", 0.0 if DaylightW149.old() else 1.0)      # w149: the shop fronts are rooms with depth
 	_apply_surfaces()
 	_building_mat.set_shader_parameter(&"far_fade_start", 240.0 if quality >= 1 else 110.0)
 	_building_mat.set_shader_parameter(&"far_fade_end", 800.0 if quality >= 1 else 420.0)

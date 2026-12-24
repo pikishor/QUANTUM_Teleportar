@@ -80,6 +80,7 @@ uniform vec3 moon_color : source_color = vec3(0.55, 0.70, 1.0);
 varying vec3 v_wpos;
 
 #include "res://assets/shaders/city_sun_shadow.gdshaderinc"
+global uniform float day_look;                             // w149 (DaylightW149): 0 at night .. 1 at a clear noon
 
 void vertex() {
 	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -698,7 +699,8 @@ void fragment() {
 	gloss *= 1.0 - 0.3 * hs_occ;
 	// fake city bounce keeps asphalt readable between the lamps
 	float lift_var = 0.625 + 0.5 * vnoise(q * 0.035 + 13.0) + 0.25 * vnoise(q * 0.2 + 2.0);
-	emit += (albedo * 0.8 + vec3(0.030, 0.038, 0.050)) * vec3(0.55, 0.75, 1.0) * ambient_boost * lift_var * (1.0 + 0.5 * (1.0 - smoothstep(0.0, 45.0, dist)));
+	emit += (albedo * 0.8 + vec3(0.030, 0.038, 0.050)) * vec3(0.55, 0.75, 1.0) * ambient_boost * lift_var * (1.0 + 0.5 * (1.0 - smoothstep(0.0, 45.0, dist))) * (1.0 - 0.85 * day_look);
+	albedo = min(albedo * mix(1.0, 1.45, day_look), vec3(0.6));      // w149: sunlit street, no blue lift: the shade is a shade
 
 	ALBEDO = albedo * (1.0 - refl);
 	ROUGHNESS = rough;

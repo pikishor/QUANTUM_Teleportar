@@ -5,7 +5,6 @@ render_mode cull_back;
 // (a box kind gets the cabin pushed out to the width of the body), the wheels are placed by the same tables. Fragment stage: prop_nearcar_common.gdshaderinc.
 // MultiMesh INSTANCE_CUSTOM = (paint index, kind 0 .. 11, brake 0 .. 1, lamps 0 .. 1).
 #include "res://assets/shaders/prop_nearcar_common.gdshaderinc"
-#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
 
 void vertex() {
 	int kind = int(INSTANCE_CUSTOM.y + 0.5);
