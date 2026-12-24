@@ -45,3 +45,18 @@ outer city that stayed for good. When that trip falls after minute 40 the check 
 - the outer city's colliders are shape owners of one body a block (a node a box before), and spare bodies are freed after 45 s;
 - `test_w148_memory_step.gd` (old code fails M1, M3, M4, M5).
 Rendered probe at LOW: the first trip adds 4.4 MB (8.3 before).
+
+The hour with frames, two runs (`hour1_timeline.txt`, `hour2_timeline.txt`; the first trip out is a dice roll):
+- run 1, BEFORE the colliders lost their nodes: the worst case, the first trip in minute 56 to 60. Memory 676.3 -> 694.7 MB (x1.027, inside x1.03), nodes 4251 -> 4838 (x1.14, over x1.10): F8 FAILED on the nodes.
+- run 2, final world code: PASS 11 of 11, memory x1.005, nodes x1.006; its first trip (minute 25 to 30) made 13.6 MB (x1.020) and 467 nodes (x1.12 against minute 25, x1.08 against the 40-minute stamp).
+So a trip that falls into F8's window stays inside the memory limit with about 1 % to spare; the node limit is the tight one, and can still be crossed on a bad roll. No limit was changed.
+The home level went UP: 664 to 667 MB at minute 5 against 627 to 634 before; the geometry of the 20 rows is 11 MB of that (measured with `W148W_OLD=1`), the rest was not found.
+
+## 6. Perf gate (`PERF_CHECK=1 tools/perf_report.sh 0 1 2`, exit 0, airfield views included)
+| tier | total draws | triangles | before (wave 147) |
+|---|---|---|---|
+| LOW | 98 / 100 | 152,650 / 160,000 | 98 |
+| MED | 125 | 276,175 / 280,000 | 273,863 |
+| HIGH | 143 | 378,767 | |
+The first version was OVER (LOW 164,489, MED 288,194). Paid for by: sign letters in fewer rectangles (the same dots, half the triangles), a row seen from another avenue is its gates only, full detail only in the 18 m
+stretch near the camera.
