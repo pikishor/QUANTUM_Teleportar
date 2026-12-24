@@ -110,6 +110,7 @@ func _webs() -> void:
 		sp.webs.clear()
 		await b._stage(1, 14.0)
 		foe = b._foes[0]
+		foe.global_position += b._right() * 6.0          # off the line: the shot is for the street, not for him
 		p.camera_rig.aim_at(b._spot + b._dir() * 7.0)
 		await b.frames(3)
 		var g0 := sp.webs.laid

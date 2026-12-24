@@ -135,6 +135,8 @@ func _stage() -> void:
 	if FX.car_debris != null:
 		FX.car_debris.clear()
 	_war.reset()
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.webs.clear()
 	_mgr.clear()
 	_foes.clear()
 	if DamageWorld.current != null:
@@ -205,7 +207,7 @@ func _fire(id: StringName) -> void:
 		for k in SnakeBlasts.SPECIES.size():
 			var sid: StringName = SnakeBlasts.SPECIES[k]
 			var r := SnakeBlasts.row(sid)
-			var at := _spot + _dir() * 5.5 + _right() * (float(k) - float(SnakeBlasts.SPECIES.size() - 1) * 0.5) * minf(1.5, 9.0 / float(SnakeBlasts.SPECIES.size())) + Vector3(0.0, 0.25, 0.0)
+			var at := _spot + _dir() * 6.5 + _right() * (2.6 + float(k) - float(SnakeBlasts.SPECIES.size() - 1) * 0.5) * minf(1.5, 9.0 / float(SnakeBlasts.SPECIES.size())) + Vector3(0.0, 0.25, 0.0)
 			_war.swarm.spawn(&"crawl", at, {"color": r["color"], "thick": float(r["thick"]), "len": r["len"], "head": r["head"], "pattern": int(r["pattern"]), "life": 30.0, "prio": 3, "amp": 0.12,
 				"heading": Vector3.UP.lerp(-_dir(), 0.35).normalized(), "lift": 0.0, "tick": func(b: SnakeSwarm.Body, _dt: float) -> bool:
 					var ang := b.age * 2.4 + float(k)

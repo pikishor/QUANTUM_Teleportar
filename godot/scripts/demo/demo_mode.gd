@@ -555,6 +555,8 @@ static func start_story(i: int) -> String:
 	var prog := Game.progress as Progress
 	if m == null or m.board == null or prog == null or i < 0 or i >= StoryActs.count():
 		return ""
+	if not m.board.story.enabled:
+		m.board.set_story_acts(true)
 	_prepare(true, true)
 	for k in StoryActs.count():
 		var sid := str(StoryActs.mission(k)["id"])
