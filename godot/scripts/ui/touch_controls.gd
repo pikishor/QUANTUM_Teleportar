@@ -1768,9 +1768,9 @@ func _draw_ui_body() -> void:
 		down.append(b["action"])
 	rocker = _rocker_rect()
 	if rocker.has_area():
-		chips.append([rocker, Color(UiUtil.CYAN, 0.9), false])
-		var notch := Vector2(7.0 * s, rocker.size.y * 0.62)
-		chips.append([Rect2(rocker.get_center() - notch * 0.5, notch), Color(UiUtil.CYAN, 0.9), false])
+		sprites.append([rocker, Color(UiUtil.CYAN, 0.85)])              # the discs' own sprite stretched to a long oval: the same batch, no draw call more
+		var notch := Vector2(9.0 * s, rocker.size.y * 0.7)
+		sprites.append([Rect2(rocker.get_center() - notch * 0.5, notch), Color(UiUtil.CYAN, 0.85)])
 	for b: Dictionary in BUTTONS:
 		if not button_visible(b) or wheel.is_open:                 # an open wheel is the only thing on the thumb side: no button shows under or beside it
 			continue

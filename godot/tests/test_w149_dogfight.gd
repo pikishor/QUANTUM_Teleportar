@@ -57,7 +57,7 @@ func run(h: Node) -> void:
 	await L.f(20)
 	await w.shot("air")
 	# D2 the rocker
-	var tc: TouchControls = w.a.tc
+	var tc: TouchControls = w.m.a.tc
 	var rocker: Rect2 = tc.rocker
 	var y0 := v.global_position.y
 	w.j._hold_vert(&"jump")
