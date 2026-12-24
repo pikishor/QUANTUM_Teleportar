@@ -25,6 +25,8 @@ extends Node3D
 ## Draws: at most 2 (gate rings, a spray arch, or the devices), none outside these jobs. W147M_OLD=1: none of it (the wave 146 jobs).
 
 const FuelTower := preload("res://scripts/missions/fuel_tower.gd")
+const JobLandmarks := preload("res://scripts/missions/job_landmarks.gd")
+var marks_big: Node3D                  ## w149: the job's own large landmark (scripts/missions/job_landmarks.gd)
 static var tall := OS.get_environment("W149P_OLD") != "1"      ## w149: the fuel tower over each demolition stack
 static var on := OS.get_environment("W147M_OLD") != "1"
 static var by_car := OS.get_environment("W147C_OLD") != "1"   ## off: a step begun at the wheel never gets its device (the fail-first of test_w147_verbs_by_car)
@@ -118,6 +120,9 @@ var _arch_mesh: ArrayMesh
 
 func _ready() -> void:
 	top_level = true
+	if tall:
+		marks_big = JobLandmarks.new()
+		add_child(marks_big)
 
 
 func _hook_pulse(pl: Player) -> void:
@@ -422,6 +427,8 @@ func _physics_process(delta: float) -> void:
 	var pl := Game.player as Player
 	if not is_instance_valid(pl) or Game.state != &"play":
 		return
+	if marks_big != null:
+		(marks_big as JobLandmarks).tick(delta, t, k)
 	_tick_gates(pl)
 	if t == &"chase" or t == &"convoy":
 		_tick_ram(pl, k)
@@ -435,6 +442,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _clear() -> void:
+	if marks_big != null and (marks_big as JobLandmarks).kind != &"" and (board == null or board.state != &"running"):
+		(marks_big as JobLandmarks).clear()
 	if _key == "" and gates.is_empty() and towers.is_empty():
 		return
 	_key = ""

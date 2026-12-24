@@ -1466,6 +1466,27 @@ static func _clamp_to_hull(c: Vehicle, pt: Vector3) -> Vector3:
 	return Vector3(q.x, 0.0, q.z)
 
 
+## w149: THE CAR'S WEAPON MOMENT. Hit a Vael with the NITRO burning and the car's quantum charge lets go: a shock ring that hurts and throws every Vael within SHOCK_R (the driver spared).
+const SHOCK_R := 9.0
+const SHOCK_DMG := 160.0
+const SHOCK_GAP := 1.5
+var nitro_shocks := 0                  ## (tests)
+var _shock_at := -10.0
+
+
+func _nitro_shock(car: Vehicle, at: Vector3) -> void:
+	if not Spectacle.on or not car.boosting or not car.driver_is_player or _clock < _shock_at + SHOCK_GAP:
+		return
+	_shock_at = _clock
+	nitro_shocks += 1
+	Game.explode(at + Vector3(0.0, 1.0, 0.0), SHOCK_R, {"enemy_dmg": SHOCK_DMG, "car_dmg": 0.0, "player_dmg": 0.0, "spare_hero": true, "color": Color(0.45, 0.9, 1.0)})
+	Spectacle.ring(Vector3(at.x, car.global_position.y + 0.15, at.z), SHOCK_R * 1.4, Color(0.45, 0.9, 1.0), 0.6)
+	Spectacle.shatter(at + Vector3(0.0, 1.0, 0.0), car.forward(), Color(0.5, 0.95, 1.0), true, car.global_position.y)
+	FX.shake(0.8)
+	GameFeel.fire(&"slam")
+	Game.say("NITRO SHOCK!", 1.2)
+
+
 ## Running over drones and operatives: above 8 m/s everything within 2.4 m takes speed x 3.5 (a crit), once per 0.6 s per enemy.
 func _ram(car: Vehicle) -> void:
 	if absf(car.speed) <= VehicleSpecs.RAM_SPEED or car.dead or car.is_aloft():
@@ -1495,6 +1516,7 @@ func _ram_one(car: Vehicle, cp: Vector3, e: Object) -> void:
 	_ram_cd[id] = _clock + VehicleSpecs.RAM_COOLDOWN
 	n.call(&"damage", absf(car.speed) * VehicleSpecs.RAM_FACTOR, true)
 	BlastCredit.dealt(n, absf(car.speed) * VehicleSpecs.RAM_FACTOR)                  # a person run over is a hit (marker, number) and, when he dies, a kill for the side jobs and the stats
+	_nitro_shock(car, n.global_position)
 	Game.add_heat(0.05)
 
 

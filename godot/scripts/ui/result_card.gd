@@ -69,6 +69,9 @@ func _process(delta: float) -> void:
 		return
 	if W148C and _in_a_job():                    # w148: the safe inside a HEIST's building popped its own card and stopped the game in the middle of the heist, with the hunt on: it waits for the job
 		return
+	if Game.state == &"play" and hold > 0.0:
+		hold -= delta
+		return
 	if Game.state == &"play":
 		_delay -= delta
 		if _delay <= 0.0:
@@ -78,6 +81,7 @@ func _process(delta: float) -> void:
 
 
 static var W148C := OS.get_environment("W148C_OLD") != "1"
+static var hold := 0.0                   ## w149: seconds a set piece keeps the next card back (the relay spire coming down)
 
 
 ## A Mission Board job is running (the card of something finished on the way waits until it is over).

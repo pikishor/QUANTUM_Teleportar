@@ -718,6 +718,13 @@ func explode() -> void:
 	var pos := global_position
 	var mgr := manager as VehicleManager
 	var thrown := false
+	if Spectacle.on and has_meta(&"air_bandit"):              # w149: a kill in a dogfight is an event: it comes apart in shards, rings run through the air, the view jolts
+		for off: Vector3 in [Vector3.ZERO, Vector3(5, 1, 0), Vector3(-5, -1, 2)]:
+			Spectacle.shatter(pos + off, Vector3.ZERO, Color(1.0, 0.65, 0.25), true, pos.y - 30.0)
+		Spectacle.ring(pos, 45.0, Color(1.0, 0.8, 0.5), 0.9)
+		Spectacle.ring(pos, 25.0, Color(0.6, 0.95, 1.0), 0.6)
+		FX.shake(0.9)
+		GameFeel.fire(&"slam")
 	if driver_is_player:
 		thrown = VehicleManager.W137
 		if mgr != null:
