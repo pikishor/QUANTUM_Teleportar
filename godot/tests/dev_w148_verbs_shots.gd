@@ -77,6 +77,16 @@ func _scene(h: Node, w, tw, what: String) -> void:
 	if (Game.player as Player).vehicle != null:
 		vm.exit_vehicle()
 	var car := vm.spawn_parked(&"sports", at - dir * back + Vector3(0.0, 0.3, 0.0), heading)
+	if car == null:                                                   # every slot in use: a standing car is moved instead
+		for v: Vehicle in vm.list:
+			if is_instance_valid(v) and v.active and not v.dead and not v.wreck and not v.ai and v.craft == null and v != k.car and not k.convoy.has(v):
+				car = v
+				break
+		if car == null:
+			TestLib.check(false, "%s: no car to use" % what)
+			return
+		car.global_position = at - dir * back + Vector3(0.0, 0.3, 0.0)
+	car.rotation.y = heading
 	vm.enter(car)
 	for i in 4:
 		await h.get_tree().physics_frame
@@ -90,6 +100,13 @@ func _scene(h: Node, w, tw, what: String) -> void:
 		target.damage(target.max_hp * 0.93)
 	for i in 420:
 		await h.get_tree().physics_frame
+		var goal := target.global_position if target != null and is_instance_valid(target) else at      # the wheel is held on it
+		var d := goal - car.global_position
+		d.y = 0.0
+		if d.length() > 2.0:
+			car.rotation.y = atan2(-d.x, -d.z)
+			car.vel = d.normalized() * speed
+			car.speed = speed
 		var to := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
 		if target == null and shot == 0 and to < 17.0:
 			shot = 1
@@ -99,12 +116,10 @@ func _scene(h: Node, w, tw, what: String) -> void:
 			await w.pr.shot("%s_approach" % what)
 		if tw.passed + tw.sprays + tw.rams + tw.chains > n0:
 			await w.pr.shot("%s_hit" % what)
-			for j in 18:
+			for j in 12:
 				await h.get_tree().physics_frame
 			await w.pr.shot("%s_after" % what)
 			break
-		if target != null and is_instance_valid(target) and i % 40 == 39:
-			car.vel = (target.global_position - car.global_position).normalized() * speed
 	L.fg.stick(Vector2.ZERO)
 	TestLib.check(tw.passed + tw.sprays + tw.rams + tw.chains > n0, "%s happened on the frame run" % what)
 	vm.exit_vehicle()

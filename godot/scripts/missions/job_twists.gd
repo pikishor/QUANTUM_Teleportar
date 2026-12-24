@@ -713,6 +713,43 @@ func _spray_mesh() -> ArrayMesh:
 	return _arch_mesh
 
 
+const FLARE_TIME := 0.9
+var _flare_n: MeshInstance3D
+var _flare_t := 0.0
+
+
+## w148 (score_w146: "the verbs are not seen in the frame"): for FLARE_TIME s a lit ring opens round the place where a driving verb happened, with four beams standing in it. One draw, only while it lives.
+func _flare(at: Vector3, col: Color) -> void:
+	if _flare_n == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 16:
+			var a := TAU * float(i) / 16.0
+			_box(st, Vector3(cos(a), 0.06, sin(a)), Vector3(0.14, 0.05, 0.14), Color.WHITE, 0.0)
+		for o: Vector3 in [Vector3(1.0, 0.9, 0.0), Vector3(-1.0, 0.9, 0.0), Vector3(0.0, 0.9, 1.0), Vector3(0.0, 0.9, -1.0)]:
+			_box(st, o, Vector3(0.03, 1.8, 0.03), Color.WHITE)
+		_flare_n = MeshInstance3D.new()
+		_flare_n.mesh = st.commit()
+		var m := _light().duplicate() as StandardMaterial3D
+		_flare_n.material_override = m
+		_flare_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_flare_n)
+	(_flare_n.material_override as StandardMaterial3D).albedo_color = col
+	_flare_n.global_position = at
+	_flare_n.scale = Vector3.ONE
+	_flare_n.visible = true
+	_flare_t = FLARE_TIME
+
+
+func _process(delta: float) -> void:
+	if _flare_t <= 0.0:
+		return
+	_flare_t -= delta
+	var k := 1.0 - clampf(_flare_t / FLARE_TIME, 0.0, 1.0)
+	_flare_n.scale = Vector3(1.5 + 3.0 * k, 1.0 + 0.8 * k, 1.5 + 3.0 * k)
+	_flare_n.visible = _flare_t > 0.0
+
+
 func _pay(n: int) -> void:
 	paid += n
 	var prog := Game.progress as Progress
@@ -740,6 +777,7 @@ func _tick_gates(pl: Player) -> void:
 			Game.heat = 0.0
 			_pay(SPRAY_PAY)
 			Game.say("CLEAN PLATES  +%d" % SPRAY_PAY, 2.0)
+			_flare(car.global_position, last_paint)
 			FX.burst(gp + Vector3(0.0, 2.0, 0.0), last_paint, 24, 7.0, 0.7, 5.0, 0.4)
 		else:
 			passed += 1
@@ -754,6 +792,7 @@ func _tick_gates(pl: Player) -> void:
 				pl.speed_boost = BOOST_FOOT
 				_boost_t = BOOST_SECS
 			Game.say("QUANTUM BOOST  +%d" % GATE_PAY, 1.6)
+			_flare(gp, Color(0.25, 0.95, 1.0))
 			FX.burst(gp + Vector3(0.0, 2.6, 0.0), Color(0.25, 0.95, 1.0), 20, 8.0, 0.5, 2.0, 0.35)
 		Sfx.play(&"pickup")
 		(g["node"] as MeshInstance3D).visible = false
@@ -789,6 +828,7 @@ func _tick_ram(pl: Player, k: CampaignRunner) -> void:
 		t.ai_stun = maxf(t.ai_stun, 1.5)
 		t.damage(t.max_hp * RAM_SHARE)
 		Game.say("PIT RAM!", 1.4)
+		_flare(t.global_position, Color(0.35, 0.85, 1.0))
 		FX.burst(at, Color(0.35, 0.85, 1.0), 26, 10.0, 0.6, 8.0, 0.4)
 		FX.shake(0.7)
 		Sfx.crash_at(at, 0.8, &"car", true)
@@ -817,6 +857,7 @@ func _tick_chain(k: CampaignRunner) -> void:
 		FX.burst(at, Color(0.45, 0.6, 1.0), 36, 14.0, 0.9, 6.0, 0.55)
 		Sfx.crash_at(at, 1.0, &"car", true)
 		Game.say("CORE CHAIN!", 1.6)
+		_flare(c.global_position, Color(0.55, 0.45, 1.0))
 		for o: Vehicle in k.convoy:
 			if o != c and is_instance_valid(o) and not o.dead and o.global_position.distance_to(c.global_position) < CHAIN_R:
 				o.damage(o.max_hp * CHAIN_SHARE)

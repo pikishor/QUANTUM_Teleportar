@@ -53,6 +53,9 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 		elif not k.loot:
 			t = Vector3.INF
 		_interact(ig, k.loot)
+		if k.loot and not ig.busy and clock - _leave_at > 1.5 and pr.L.fg.button(&"leave_building") != Vector2.INF:      # the LEAVE disc: out from anywhere in the room
+			_leave_at = clock
+			_leave()
 		if OS.get_environment("W148_DBG") == "1" and clock - _dbg_at > 2.0:
 			_dbg_at = clock
 			print("DBGI loot %s prompt '%s' target %s p %s active %s foes %d" % [k.loot, ig.prompt, t, p, ig.missions.is_active() if ig.missions != null else false, k.foes_alive()])
@@ -70,7 +73,15 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 
 
 var _tap_at := -9.0
+var _leave_at := -9.0
 var _dbg_at := -9.0
+
+
+func _leave() -> void:
+	var L = pr.L
+	if L.fg.press(9, &"leave_building"):
+		await L.f(4)
+		L.fg.up(9)
 
 
 ## INTERACT by finger, when the game offers something to do (LEAVE only with the loot in hand).
@@ -79,7 +90,10 @@ func _interact(ig: InteriorGameplay, leaving: bool) -> void:
 		return
 	_tap_at = clock
 	var L = pr.L
-	if L.fg.press(8, &"interact"):
+	var ok: bool = L.fg.press(8, &"interact")
+	if OS.get_environment("W148_DBG") == "1":
+		print("DBGP press %s prompt '%s' active %s" % [ok, ig.prompt, InteriorGameplay.active])
+	if ok:
 		await L.f(4)
 		L.fg.up(8)
 

@@ -1102,6 +1102,15 @@ func road_point(center: Vector3, rmin: float, rmax: float, junction := false) ->
 	return Vector3(center.x + cos(a) * (rmin + rmax) * 0.5, 0.0, center.z + sin(a) * (rmin + rmax) * 0.5)
 
 
+## w148: found by playing HEIST by finger: the nearest door could be a street shop's (walk-in) door, which has no USE prompt since wave 122 (InteriorGameplay.nearest_door skips it),
+## so the hero stood on the marker and the job could not be finished. W148D_OLD=1: the old choice.
+static var W148D := OS.get_environment("W148D_OLD") != "1"
+
+
+static func _no_use_door(d: Dictionary) -> bool:
+	return bool(d.get("tower", false)) or (W148D and bool(d.get("walk_in", false)) and ShopFronts.enabled)
+
+
 func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var ig := InteriorGameplay.instance
 	if ig == null or not is_instance_valid(ig):
@@ -1109,7 +1118,7 @@ func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var id := int(st.get("door", -1))
 	if id >= 0:
 		var d := ig.door_by_id(id)
-		if not d.is_empty() and not d.get("tower", false):       # w134: a walk-in building's door has no USE room
+		if not d.is_empty() and not _no_use_door(d):       # w134: a walk-in building's door has no USE room
 			return d
 	var type := StringName(str(st.get("interior", "")))
 	if type != &"":
@@ -1119,7 +1128,7 @@ func _find_door(st: Dictionary, origin: Vector3) -> Dictionary:
 	var best := {}
 	var bd := INF
 	for d in ig.doors():
-		if d.get("tower", false):
+		if _no_use_door(d):
 			continue                                              # w134: a walk-in building's door has no USE room
 		var dp: Vector3 = d["pos"]
 		var dist := Vector2(dp.x - origin.x, dp.z - origin.z).length()
@@ -1690,7 +1699,7 @@ func _tick_interior(p: Vector3) -> void:
 
 func _door_matches(d: Dictionary) -> bool:
 	var id := int(step["door"])
-	if id >= 0:
+	if id >= 0 and (not W148D or _door.is_empty() or int(_door.get("id", -3)) == id):
 		return int(d.get("id", -2)) == id
 	var type: StringName = step["interior"]
 	if type != &"":
