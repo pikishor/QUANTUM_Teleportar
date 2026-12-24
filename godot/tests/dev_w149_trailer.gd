@@ -56,7 +56,7 @@ func _tap(finger: int, action: StringName, hold := 5) -> bool:
 
 func run(h: Node) -> void:
 	host = h
-	f0 = Engine.get_process_frames()
+	f0 = 0                                                            # Movie Maker writes a picture for every engine frame from the first one
 	Game.force_touch = true
 	Sfx.muted = false
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()

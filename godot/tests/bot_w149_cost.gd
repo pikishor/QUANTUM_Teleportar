@@ -1,6 +1,6 @@
 extends "res://tests/bot_perf.gd"
 ## w149-speed probe (not a test): what every geometry family of the staged perf view REALLY costs in the frame, shadow passes, LOD and culling included. The staged view of
-## tests/bot_perf.gd; then each family ("parent/name", digits stripped, the city's own included) is hidden for three frames and the frame's total draws and triangles
+## tests/bot_perf.gd; then each family ("parent/name", digits stripped, the city's own included) is hidden for one frame and the frame's total draws and triangles
 ## are read (PerfProbe.snapshot): the difference to the full frame is its cost. Prints the families by triangles and by draws.
 ##   QUALITY=1 tools/bot.sh res://tests/bot_w149_cost.gd /tmp/x 100000 1        (W149_MIN_TRIS=n: only families whose meshes hold at least n triangles, default 0)
 var _fam := {}                        ## key -> Array[GeometryInstance3D]
@@ -9,6 +9,8 @@ var _k := -1
 var _kf := 0
 var _base := {}
 var _rows: Array = []
+var _hidden := ""
+var _since := 0
 
 
 func step(t: float, d: float) -> bool:
@@ -22,7 +24,7 @@ func step(t: float, d: float) -> bool:
 		_kf = 0
 		return false
 	_kf += 1
-	if _keys.is_empty() or _k > _keys.size():
+	if _keys.is_empty():
 		return true
 	if _k == 0:                                                       # the full frame first (the maximum of 4 frames)
 		if _kf >= 3:
@@ -32,20 +34,25 @@ func step(t: float, d: float) -> bool:
 			_k = 1
 			_kf = 0
 		return false
-	# per family: 2 frames shown (the frame it is compared with is the one right before: the street moves on), then 2 frames hidden
-	var key: String = _keys[_k - 1]
-	if _kf == 2:
-		_base = PerfProbe.snapshot(_p.get_viewport())
-		_show(key, false)
-		return false
-	if _kf < 4:
-		return false
+	# One frame per family: at each step the frame just drawn had family k - 1 hidden; it is read, shown again, and the next one is hidden. Every 12 families a full
+	# frame is drawn and read again (the street moves on: a family is compared with the full frame nearest to it).
 	var s := PerfProbe.snapshot(_p.get_viewport())
-	_rows.append([int(_base["total_prims"]) - int(s["total_prims"]), int(_base["total_draws"]) - int(s["total_draws"]), key, (_fam[key] as Array).size()])
-	_show(key, true)
-	_k += 1
-	_kf = 0
-	if _k <= _keys.size():
+	if _hidden != "":
+		_rows.append([int(_base["total_prims"]) - int(s["total_prims"]), int(_base["total_draws"]) - int(s["total_draws"]), _hidden, (_fam[_hidden] as Array).size()])
+		_show(_hidden, true)
+		_hidden = ""
+		_since += 1
+		if _since >= 12 and _k <= _keys.size():
+			_since = 0
+			return false                                              # the next frame is a full one
+	else:
+		_base = s
+	if _k > _keys.size():
+		pass
+	else:
+		_hidden = _keys[_k - 1]
+		_show(_hidden, false)
+		_k += 1
 		return false
 	_rows.sort_custom(func(a, b): return a[0] > b[0])
 	print("W149COST by triangles (triangles, draws, family, nodes):")

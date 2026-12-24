@@ -5,7 +5,7 @@
 # Nothing is added afterwards: no other music, no captions, no effects but a 0.1 s audio fade at each cut and a fade to black at the end.
 #   godot/tools/release/trailer_w149.sh        docs/store/trailer/trailer_w149_1280x720.mp4 + trailer_w149_poster.jpg + trailer_w149.txt
 #   TRAILER_RES=1920x886   QUALITY=0|1|2 (default 1 = MED)   TRAILER_OUT=<dir>   W149_SCENES=run,fight (a subset)
-# Software Vulkan: the run takes 15 to 40 minutes. Exit 1 when a scene is missing, a frame is flat or the sound track is silent.
+# Software Vulkan: a scene takes 3 to 8 minutes, each in its own run of the game. Exit 1 when a scene is missing, a frame is flat or the sound track is silent.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 RES="${TRAILER_RES:-1280x720}"
@@ -14,22 +14,23 @@ RAW="${TRAILER_RAW:-$OUT/.raw149}"
 BIN="$(tools/get_godot.sh)"
 Q="${QUALITY:-1}"
 rm -rf "$RAW"; mkdir -p "$RAW/home" "$OUT"
-XDG_DATA_HOME="$RAW/home" flock "${W146_LOCK:-/tmp/w137_godot.lock}" timeout "${BOT_TIMEOUT:-3000}" xvfb-run -a -s "-screen 0 ${RES}x24" "$BIN" --rendering-driver vulkan --rendering-method mobile \
-  --write-movie "$RAW/raw.avi" --fixed-fps 30 --resolution "$RES" --path . res://tests/runner.tscn -- --test=res://tests/dev_w149_trailer.gd --timeout=2900 --quality="$Q" > "$RAW/run.log" 2>&1
-grep -E "^W149|FAIL|SCRIPT ERROR|^RESULT" "$RAW/run.log"
-[ -f "$RAW/raw.avi" ] || { echo "trailer_w149: FAIL no movie"; exit 1; }
-mapfile -t CUTS < <(grep "^W149CUT" "$RAW/run.log")
 want="${W149_SCENES:-run,fight,drive,blast,fly}"
-n_want=$(echo "$want" | tr ',' '\n' | wc -l)
-if [ "${#CUTS[@]}" -lt "$n_want" ]; then echo "trailer_w149: FAIL ${#CUTS[@]} of $n_want scenes"; exit 1; fi
 : > "$RAW/list.txt"
 total=0
 desc=""
-for c in "${CUTS[@]}"; do
-  read -r _ name a b <<< "$c"
+# one run of the game per scene: each holds the shared machine's lock for a few minutes only
+for name in $(echo "$want" | tr ',' ' '); do
+  W149_SCENES="$name" XDG_DATA_HOME="$RAW/home" flock "${W146_LOCK:-/tmp/w137_godot.lock}" timeout "${BOT_TIMEOUT:-1500}" xvfb-run -a -s "-screen 0 ${RES}x24" "$BIN" --rendering-driver vulkan \
+    --rendering-method mobile --write-movie "$RAW/raw_$name.avi" --fixed-fps 30 --resolution "$RES" --path . res://tests/runner.tscn -- --test=res://tests/dev_w149_trailer.gd --timeout=1400 --quality="$Q" \
+    > "$RAW/run_$name.log" 2>&1
+  grep -E "^W149|FAIL|SCRIPT ERROR|^RESULT" "$RAW/run_$name.log" | grep -v "Compile Error" | head -20
+  c="$(grep "^W149CUT $name " "$RAW/run_$name.log" | tail -1)"
+  if [ -z "$c" ] || [ ! -f "$RAW/raw_$name.avi" ]; then echo "trailer_w149: FAIL scene $name was not filmed"; exit 1; fi
+  read -r _ _ a b <<< "$c"
   ss=$(awk -v a="$a" 'BEGIN { printf "%.3f", a / 30.0 }'); d=$(awk -v a="$a" -v b="$b" 'BEGIN { printf "%.3f", (b - a) / 30.0 }')
-  ffmpeg -hide_banner -loglevel error -y -ss "$ss" -t "$d" -i "$RAW/raw.avi" -af "afade=t=in:d=0.1,afade=t=out:st=$(awk -v d="$d" 'BEGIN { printf "%.3f", d - 0.1 }'):d=0.1" \
+  ffmpeg -hide_banner -loglevel error -y -ss "$ss" -t "$d" -i "$RAW/raw_$name.avi" -af "afade=t=in:d=0.1,afade=t=out:st=$(awk -v d="$d" 'BEGIN { printf "%.3f", d - 0.1 }'):d=0.1" \
     -c:v libx264 -preset fast -crf 14 -pix_fmt yuv420p -r 30 -c:a pcm_s16le -ar 48000 -ac 2 "$RAW/seg_$name.mkv" || { echo "trailer_w149: FAIL ffmpeg cut $name"; exit 1; }
+  rm -f "$RAW/raw_$name.avi"
   echo "file 'seg_$name.mkv'" >> "$RAW/list.txt"
   total=$(awk -v t="$total" -v d="$d" 'BEGIN { printf "%.3f", t + d }')
   desc="$desc $name ${d}s,"
