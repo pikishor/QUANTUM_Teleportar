@@ -1122,6 +1122,9 @@ static func _clutter(b: MB, p: Kit.Pal, variant: int) -> void:
 ## The dots of a letter as rectangles [x0, y0, x1, y1] (dots, y down): runs along and down, the bigger first (w148: runs along only made an upright stem of an H seven quads; the same dots
 ## are covered, once each, with a third to a half fewer triangles).
 static var _letters := {}
+## w148: each rectangle is drawn this much (in dots) past its dots on every side. A stroke one dot wide was about a pixel on a LOW phone frame and dropped out in places ("SPICE BAZAAR" read
+## "SPICE 3AZAFR", "HALO WALK" lost its bars); no triangle more.
+const LETTER_PAD := 0.14
 
 static func _letter(ch: String) -> Array:
 	if _letters.has(ch):
@@ -1168,9 +1171,9 @@ static func _text(b: MB, s: String, centre: Vector3, right: Vector3, h: float, c
 			x0 += 6.0
 			continue
 		for r: Array in _letter(s[ci]):
-			var xa := (x0 + float(r[0])) * px
-			var xb := (x0 + float(r[2])) * px
-			var ya := (3.5 - float(r[3])) * px
-			var yb := (3.5 - float(r[1])) * px
+			var xa := (x0 + float(r[0]) - LETTER_PAD) * px
+			var xb := (x0 + float(r[2]) + LETTER_PAD) * px
+			var ya := (3.5 - float(r[3]) - LETTER_PAD) * px
+			var yb := (3.5 - float(r[1]) + LETTER_PAD) * px
 			b.quad(centre + right * xa + up * ya, centre + right * xb + up * ya, centre + right * xb + up * yb, centre + right * xa + up * yb, nrm, col)
 		x0 += 6.0

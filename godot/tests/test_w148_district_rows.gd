@@ -8,6 +8,8 @@ extends RefCounted
 ##  D6 [old fails] people sit, stand and talk, and keep the shops in all four districts, and nobody who is pinned floats off his spot
 ##  D7 [old fails] the sign letters are whole (35 dots each: A, 3 and - had one too many or too few and came out cut)
 ##  D8 no facade piece of the street kit (a column, a roll shutter, a stoop) stands inside a shop room
+##  D10 [old fails] nobody who sits, talks or keeps a shop is turned into a 3D actor (it stood there with its arms down, and only two looks: MED and HIGH)
+##  D11 [old fails] a sign's strokes are drawn wider than their dots (one dot was about a pixel on LOW and dropped out)
 ##  D9 from the next avenue at street level only the gates of a row are built (buildings stand between), from the air and from its own avenue all of it
 ## Old behaviour: W148W_OLD=1 (D7: the letters are data, no switch).
 
@@ -130,6 +132,15 @@ func run(host: Node) -> void:
 		if String(StreetDetail.FONT[k]).length() != 35:
 			cut.append(k)
 	TestLib.check(cut.is_empty(), "D7 [old fails] all %d sign letters have 5 x 7 dots (cut: %s)" % [StreetDetail.FONT.size(), str(cut)])
+	# D11
+	var mb := Rows.MB.new()
+	StreetDetail._text(mb, "I", Vector3.ZERO, Vector3.RIGHT, 0.7, Color.WHITE)          # dots of 0.1 m, the I is 3 dots wide
+	var lo := 9.0
+	var hi := -9.0
+	for v: Vector3 in mb.verts:
+		lo = minf(lo, v.x)
+		hi = maxf(hi, v.x)
+	TestLib.check(hi - lo > 0.32 and hi - lo < 0.36, "D11 [old fails] an I of 3 dots of 0.1 m is drawn %.3f m wide" % (hi - lo))
 	# D9
 	var lv := []
 	if not dr.items.is_empty():
@@ -201,9 +212,57 @@ func _people(host: Node, city: City, per: Array) -> void:
 						if r._slot[q] >= 0 and c.is_seated(r._slot[q], r.pin_kind):
 							var at: Vector3 = c.person_position(r._slot[q])
 							off += 1 if Vector2(at.x - st[q].x, at.z - st[q].y).length() > 0.6 else 0
+		if d == 0:
+			await _actors(host, amb, c, m)
 		got.append("%s %d sit, %d talk, %d keep shop" % [Rows.GATE_NAMES[d], best[0], best[1], best[2]])
 		ok = ok and best[0] >= 2 and best[1] >= 2 and best[2] >= 1
 	TestLib.check(ok and off == 0, "D6 [old fails] the rows are lived in: %s; %d off their spot" % ["; ".join(PackedStringArray(got)), off])
+	TestLib.check(_posed > 0 and _walkers > 0 and _posed_as_actor == 0, "D10 [old fails] of %d people posed at a place %d became 3D actors (%d walkers did)" % [_posed, _posed_as_actor, _walkers])
 	Game.state = prev
 	Game.player = null
 	hero.queue_free()
+
+
+var _posed := 0
+var _posed_as_actor := 0
+var _walkers := 0
+
+
+class Promoted extends RefCounted:                   ## the NpcLife's list, chosen by the test
+	var actors: Array = []
+
+
+## The people of the rows and the walkers near them are offered to the 3D actor pool as NpcLife would promote them.
+func _actors(host: Node, amb: Node3D, c: RefCounted, m: Vector3) -> void:
+	var pool: Node3D = amb.citizens
+	var npc: RefCounted = pool.npc
+	var cam: Camera3D = Game.camera
+	Game.camera = null                                  # nobody counts as seen
+	var list := Promoted.new()
+	var posed: Array = []
+	for r: RefCounted in amb.rows:
+		for q in r._slot.size():
+			if r._slot[q] >= 0 and c.is_seated(r._slot[q], r.pin_kind):
+				posed.append(r._slot[q])
+	var walkers: Array = []
+	for i in c.count:
+		if c.is_alive(i) and not c.is_pinned(i) and walkers.size() < 2:
+			walkers.append(i)
+	_posed = posed.size()
+	pool.npc = list
+	pool.reset()
+	pool.cap = 4
+	for who: int in posed:                               # each posed person in turn, from where it is
+		list.actors = [who]
+		pool.step(0.1, c.person_position(who))
+		for s: Dictionary in pool.slots:
+			_posed_as_actor += 1 if int(s["person"]) == who else 0
+		pool.reset()
+	for who: int in walkers:                             # the control: a walker does become one
+		list.actors = [who]
+		pool.step(0.1, c.person_position(who))
+		_walkers += pool.active_count()
+		pool.reset()
+	pool.npc = npc
+	Game.camera = cam
+	await TestLib.frames(host, 1)

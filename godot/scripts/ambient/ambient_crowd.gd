@@ -701,6 +701,11 @@ func pin_sitter(i: int, x: float, z: float, face: int, axis := 0, kind := 1) -> 
 	_sit[i] = kind
 
 
+## w148: person `i` is posed at a place (sits, talks, keeps a shop): the crowd's skinned mesh acts it, a walking 3D actor (CitizenActors) would only stand there, arms down.
+func is_posed(i: int) -> bool:
+	return is_sitting(i) or is_seated(i, 3) or is_seated(i, 4)
+
+
 ## w148: person `i` holds a place of `kind` (pin_sitter) and is alive and calm.
 func is_seated(i: int, kind: int) -> bool:
 	return i >= 0 and i < count and _sit[i] == kind and _alive[i] != 0 and _flee[i] <= 0.0
