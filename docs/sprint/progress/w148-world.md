@@ -76,4 +76,4 @@ stretch near the camera.
 - Fixed: `test_full_quick_weapons` and `test_critic_w133_med` ran under the runner's 60 s default (an inherited TIMEOUT_SECONDS is not in a script's constant map); the weapons half timed out. A half now says
   `INHERITS_TIMEOUT` (tests/runner.gd). The weapons half also repeated the interiors, tier changes and death of the first half and then passed 140 s here; it skips them now.
 - Times here: full_quick 95 s, full_quick_weapons 101 s with the machine nearly idle, both above the 70 s aim; the weapons half timed out once at 140 s while other agents were running.
-- `test_w146_first_hour` and the full suite were not run by the checker.
+- `test_w146_first_hour` passes too. The full suite and CI were not run; the hour memory run was not repeated.
