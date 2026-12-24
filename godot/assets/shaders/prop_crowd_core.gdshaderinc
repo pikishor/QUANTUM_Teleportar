@@ -157,6 +157,13 @@ vec3 rot_xz(vec3 v, float a) {                          // yaw about the vertica
 }
 
 #ifdef SKINNED
+// w148: the skinned people. The bone clips sit the pelvis SIT_PELVIS over the floor (tools/citizen/build_citizen_w147.py SEAT_Y): a small or a tall build is brought back to that height
+// on a chair (a short leg hangs SIT_HANG free of the floor at most). NECK: the sylph's 0.3 m of extra neck stretched an 8 cm band of the mesh into a bare post with the head on top,
+// so the neck takes NECK_MAX of it over NECK_RAMP and the rest makes the whole figure taller.
+const float SIT_PELVIS = 0.555;
+const float SIT_HANG = 0.12;
+const float NECK_MAX = 0.1;
+const vec2 NECK_RAMP = vec2(1.44, 1.60);
 float bump(float x, float c, float w) {
 	float t = clamp(1.0 - abs(x - c) / w, 0.0, 1.0);
 	return t * t * (3.0 - 2.0 * t);
@@ -232,9 +239,19 @@ void vertex() {
 	if (piece == 1 || piece == 4 || piece == 6 || piece == 8 || piece == 9 || piece == 13 || (piece >= 15 && piece != 17)) {
 		hw = 1.0;
 	}
-	v.x *= mix(1.0, H.x, hw);
-	v.z *= mix(1.0, H.z, hw);
-	v.y = mix(v.y, 1.58 + (v.y - 1.58) * H.y + H.w, hw);
+	float neck = min(H.w, NECK_MAX);
+	float tall = 1.0 + (H.w - neck) / 1.75;                // the sylph keeps its height
+	if (H.w > NECK_MAX && (on_head || ba == 4) && piece == 0) {
+		hw = 1.0;
+		v.x *= mix(1.0, H.x, smoothstep(1.56, 1.62, v.y));      // only the head is small: the neck keeps its width
+		v.z *= mix(1.0, H.z, smoothstep(1.56, 1.62, v.y));
+		float up = smoothstep(NECK_RAMP.x, NECK_RAMP.y, v.y);
+		v.y = mix(v.y, 1.58 + (v.y - 1.58) * H.y, smoothstep(1.56, 1.62, v.y)) + neck * up;
+	} else {
+		v.x *= mix(1.0, H.x, hw);
+		v.z *= mix(1.0, H.z, hw);
+		v.y = mix(v.y, 1.58 + (v.y - 1.58) * H.y + neck, hw);
+	}
 	if (woman && abs(v.x) < 0.2 && ba != 5) {
 		v.x *= 1.0 - 0.13 * bump(v.y, 1.10, 0.16) + 0.05 * bump(v.y, 0.90, 0.14);
 		v.z -= 0.022 * bump(v.y, 1.27, 0.09) * step(v.z, -0.02);
@@ -254,6 +271,13 @@ void vertex() {
 	v = (vec4(v, 1.0) * m).xyz;
 	vec3 n = normalize((vec4(NORMAL, 0.0) * m).xyz);
 	v *= BUILD[arch];
+	v.y *= tall;
+	if (flags > 3.5) {                                     // seated: the pelvis on the chair, whatever the build and the size of the person
+		float size = max(length(MODEL_MATRIX[1].xyz), 0.001);
+		float hip = SIT_PELVIS * BUILD[arch].y * tall;
+		float lift = SIT_PELVIS / size - hip;
+		v.y += mix(max(lift - SIT_HANG, 0.0), lift, smoothstep(0.03, hip, v.y));
+	}
 	VERTEX = show ? v * (1.0 - smoothstep(lod_range_far * 0.8, lod_range_far, distance(o.xz, CAMERA_POSITION_WORLD.xz))) : vec3(0.0);
 	NORMAL = n;
 }
@@ -475,6 +499,13 @@ void vertex() {
 	}
 	v.y += bounce;
 	v *= BUILD[arch];
+	v.y *= tall;
+	if (flags > 3.5) {                                     // seated: the pelvis on the chair, whatever the build and the size of the person
+		float size = max(length(MODEL_MATRIX[1].xyz), 0.001);
+		float hip = SIT_PELVIS * BUILD[arch].y * tall;
+		float lift = SIT_PELVIS / size - hip;
+		v.y += mix(max(lift - SIT_HANG, 0.0), lift, smoothstep(0.03, hip, v.y));
+	}
 	VERTEX = show ? v * (1.0 - smoothstep(lod_range_far * 0.8, lod_range_far, distance(o.xz, CAMERA_POSITION_WORLD.xz))) : vec3(0.0);
 	NORMAL = n;
 	v_wn = (MODEL_MATRIX * vec4(n, 0.0)).xyz;
