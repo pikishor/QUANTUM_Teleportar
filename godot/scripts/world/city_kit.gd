@@ -232,6 +232,7 @@ static func make_geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
 		return {}
 	var p := _pal(d, variant)
 	var b := _mb(0.5, 0.6)
+	MB.chamfer = 0.035 if near and not DaylightW149.old() else 0.0      # w149: bevelled edges on the near level
 	match kind:
 		STANDPIPE:
 			_standpipe(b, p)
@@ -265,6 +266,7 @@ static func make_geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
 			_crates(b, p)
 		LANTERN:
 			_lantern(b, p)
+	MB.chamfer = 0.0
 	return _flat(b)
 
 

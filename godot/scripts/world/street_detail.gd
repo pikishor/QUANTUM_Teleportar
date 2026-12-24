@@ -804,6 +804,7 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 	var p := Kit._pal(d, variant)
 	var b := MB.new()
 	b.uv2 = Vector2(0.5, 0.6)
+	MB.chamfer = 0.03 if rich and kind in [NEWS_BOX, CLUTTER, METER] else 0.0
 	match kind:
 		NEWS_BOX:
 			_news_box(b, p, variant)
@@ -833,6 +834,7 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 			_clutter(b, p, variant)
 		TERRACE:
 			_terrace(b, p, variant, rich)
+	MB.chamfer = 0.0
 	return Kit._flat(b)
 
 

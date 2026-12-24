@@ -61,6 +61,9 @@ const F_ENDS := F_PZ | F_NZ
 
 ## Axis-aligned box with all six faces (or without the bottom); `skip` is a mask of F_* bits for faces to leave out.
 func box(center: Vector3, size: Vector3, c: Color = color, bottom := true, u2: Vector2 = uv2, skip := 0) -> void:
+	if chamfer > 0.0 and skip == 0 and c.a < 0.1 and minf(size.x, minf(size.y, size.z)) > 0.24 and maxf(size.x, maxf(size.y, size.z)) < 3.3:
+		_box_chamfer(center, size, c, bottom, u2)
+		return
 	var h := size * 0.5
 	var x0 := center.x - h.x
 	var x1 := center.x + h.x
@@ -80,6 +83,50 @@ func box(center: Vector3, size: Vector3, c: Color = color, bottom := true, u2: V
 		quad(Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3.FORWARD, c, uv, u2)
 	if bottom and skip & F_BOTTOM == 0:
 		quad(Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3.DOWN, c, uv, u2)
+
+
+## w149: metres the visible edges of a solid box (over 24 cm every way) are cut by while it is set: the street furniture near the camera gets a bevel that catches the light, so a cabinet reads
+## as pressed metal and not as a cube. Set and cleared by the caller (CityKit.make_geo). 32 triangles for a box of 10.
+static var chamfer := 0.0
+
+
+func _box_chamfer(center: Vector3, size: Vector3, c: Color, bottom: bool, u2: Vector2) -> void:
+	var h := size * 0.5
+	var k := minf(chamfer, minf(h.x, minf(h.y, h.z)) * 0.3)
+	var y0 := center.y - h.y
+	var y1 := center.y + h.y
+	var yk := y1 - k
+	var px: Array[Vector2] = []                                # the footprint: eight corners, counter-clockwise seen from above (x, z)
+	for q: Vector2 in [Vector2(h.x, h.z - k), Vector2(h.x, -h.z + k), Vector2(h.x - k, -h.z), Vector2(-h.x + k, -h.z), Vector2(-h.x, -h.z + k), Vector2(-h.x, h.z - k), Vector2(-h.x + k, h.z), Vector2(h.x - k, h.z)]:
+		px.append(q)
+	var nr: Array[Vector3] = [Vector3.RIGHT, Vector3(0.707, 0, -0.707), Vector3.FORWARD, Vector3(-0.707, 0, -0.707), Vector3.LEFT, Vector3(-0.707, 0, 0.707), Vector3.BACK, Vector3(0.707, 0, 0.707)]
+	var hi := Color(minf(c.r * 1.25, 1.0), minf(c.g * 1.25, 1.0), minf(c.b * 1.25, 1.0), c.a)      # a worn edge is a little lighter
+	var o := Vector3(center.x, 0, center.z)
+	for i in 8:
+		var a := px[i]
+		var b := px[(i + 1) % 8]
+		var pa := o + Vector3(a.x, 0, a.y)
+		var pb := o + Vector3(b.x, 0, b.y)
+		var cc := c if i % 2 == 0 else hi
+		quad(pa + Vector3(0, y0, 0), pb + Vector3(0, y0, 0), pb + Vector3(0, yk, 0), pa + Vector3(0, yk, 0), nr[i], cc, uv, u2)
+	var tp: Array[Vector3] = [Vector3(h.x - k, y1, h.z - k), Vector3(h.x - k, y1, -h.z + k), Vector3(-h.x + k, y1, -h.z + k), Vector3(-h.x + k, y1, h.z - k)]
+	for i in 4:                                                # the top edges and the little corner between two of them
+		var a2 := px[i * 2]
+		var b2 := px[i * 2 + 1]
+		var d2 := px[(i * 2 + 2) % 8]
+		var n1 := (nr[i * 2] + Vector3.UP).normalized()
+		quad(o + Vector3(a2.x, yk, a2.y), o + Vector3(b2.x, yk, b2.y), o + tp[(i + 1) % 4], o + tp[i], n1, hi, uv, u2)
+		var n2 := (nr[i * 2 + 1] + Vector3.UP).normalized()
+		var i0 := vertex(o + Vector3(b2.x, yk, b2.y), n2, hi, uv, u2)
+		var i1 := vertex(o + Vector3(d2.x, yk, d2.y), n2, hi, uv, u2)
+		var i2 := vertex(o + tp[(i + 1) % 4], n2, hi, uv, u2)
+		if (Vector3(d2.x - b2.x, 0, d2.y - b2.y)).cross(tp[(i + 1) % 4] - Vector3(b2.x, yk, b2.y)).dot(n2) > 0.0:
+			tri(i0, i2, i1)
+		else:
+			tri(i0, i1, i2)
+	quad(o + tp[0], o + tp[1], o + tp[2], o + tp[3], Vector3.UP, c, uv, u2)
+	if bottom:
+		quad(Vector3(center.x - h.x, y0, center.z - h.z), Vector3(center.x + h.x, y0, center.z - h.z), Vector3(center.x + h.x, y0, center.z + h.z), Vector3(center.x - h.x, y0, center.z + h.z), Vector3.DOWN, c, uv, u2)
 
 
 ## Box rotated about Y (yaw, radians) around its own centre.

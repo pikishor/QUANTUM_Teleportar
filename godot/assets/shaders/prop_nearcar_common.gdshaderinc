@@ -436,9 +436,13 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 		if (w149 > 0.5) {
 			// the coat is a mirror over the colour: about a tenth of the street head-on, most of it along the flanks. The panels are pressed: the bonnet, the roof and the flank each get a slow curve,
 			// so the skyline bends over the car instead of filling a flat facet with one tone.
-			vec3 rb = normalize(rw + vec3(0.10 * sin(p.z * 2.1), 0.16 * (p.y - 0.72) * step(0.55, abs(n.x)) + 0.05 * cos(p.x * 2.6) * step(0.6, n.y), 0.10 * sin(p.x * 3.0)));
-			float mir = 0.11 + 0.89 * pow(1.0 - ndv, 3.2);
-			vec3 dayc = day_reflection(rb, 0.5, 0.0) * mir * 0.95;
+			vec3 rb = normalize(rw + vec3(0.10 * sin(p.z * 2.1), (boxy ? 0.18 : 0.62) * (p.y - (boxy ? 1.2 : 0.66)) * step(0.55, abs(n.x)) + 0.45 * (p.y - 0.70) * step(0.55, abs(n.z)) + 0.05 * cos(p.x * 2.6) * step(0.6, n.y), 0.10 * sin(p.x * 3.0)));
+			float mir = 0.20 + 0.80 * pow(1.0 - ndv, 2.6);
+			vec3 dayr = day_reflection(rb, 0.5, 0.0);
+			float bright = smoothstep(0.10, 0.62, dot(dayr, vec3(0.30, 0.59, 0.11)));
+			dayr += vec3(0.9, 0.93, 1.0) * smoothstep(0.05, 0.0, abs(rb.y - 0.015)) * 0.35 * step(0.55, abs(n.x));      // the horizon drawn along the doors
+			vec3 dayc = dayr * mir * 0.90;
+			albedo *= mix(1.0, mix(0.42, 1.12, bright), day_look);                                      // the colour lives where the sky stands in the coat and sinks where the road does
 			vec3 nightc = street_env(rb, 0.02) * (0.16 + 0.95 * pow(1.0 - ndv, 3.0)) * (1.0 + 0.5 * wet);
 			vec3 newc = mix(nightc, dayc, clamp(day_look * 1.25, 0.0, 1.0));
 			float glint = pow(clamp(dot(rb, normalize(city_sun.xyz + vec3(1e-4))), 0.0, 1.0), 220.0);     // the sun in the lacquer
