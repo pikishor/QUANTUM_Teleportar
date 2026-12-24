@@ -61,7 +61,7 @@ const F_ENDS := F_PZ | F_NZ
 
 ## Axis-aligned box with all six faces (or without the bottom); `skip` is a mask of F_* bits for faces to leave out.
 func box(center: Vector3, size: Vector3, c: Color = color, bottom := true, u2: Vector2 = uv2, skip := 0) -> void:
-	if chamfer > 0.0 and skip == 0 and c.a < 0.1 and minf(size.x, minf(size.y, size.z)) > 0.24 and maxf(size.x, maxf(size.y, size.z)) < 3.3:
+	if chamfer > 0.0 and skip == 0 and c.a < 0.1 and minf(size.x, minf(size.y, size.z)) > 0.45 and maxf(size.x, maxf(size.y, size.z)) < 3.3:
 		_box_chamfer(center, size, c, bottom, u2)
 		return
 	var h := size * 0.5
@@ -85,7 +85,7 @@ func box(center: Vector3, size: Vector3, c: Color = color, bottom := true, u2: V
 		quad(Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3.DOWN, c, uv, u2)
 
 
-## w149: metres the visible edges of a solid box (over 24 cm every way) are cut by while it is set: the street furniture near the camera gets a bevel that catches the light, so a cabinet reads
+## w149: metres the visible edges of a solid box (over 45 cm every way) are cut by while it is set: the street furniture near the camera gets a bevel that catches the light, so a cabinet reads
 ## as pressed metal and not as a cube. Set and cleared by the caller (CityKit.make_geo). 32 triangles for a box of 10.
 static var chamfer := 0.0
 
