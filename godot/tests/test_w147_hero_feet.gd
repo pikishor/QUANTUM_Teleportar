@@ -39,6 +39,10 @@ func run(h: Node) -> void:
 		print("  standing: ankle %.1f deg, ball over heel %.3f m, toe over heel %.3f, heel-ball %.3f" % [ankle(k), fp[1].y - fp[0].y, fp[2].y - fp[0].y, (fp[1] - fp[0]).length()])
 	var from := _open_street()
 	var res := {}
+	# w148: one physics tick per sampled frame. A slow machine ran several ticks between two samples, so a sprinter's 2 to 3 tick contacts fell between them and F4 counted 5 to 11
+	# foot-frames (score_w147: "failed once, passed on a rerun"). The game then runs slower, not coarser: every limit below is unchanged.
+	var steps_was := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1
 	for g: Array in [["F1 walk", 0.32, 1.0, 2.4], ["F2 brisk walk", 0.55, 2.4, 4.4], ["F3 run", 0.85, 4.4, 7.0], ["F4 sprint", 1.0, 7.0, 13.0]]:
 		if g[0] == "F4 sprint":
 			from = await _sprint_lane(from)
@@ -87,6 +91,7 @@ func run(h: Node) -> void:
 		var fl: HeroFootLock = b.foot_lock
 		TestLib.check(fl.off[0].length() < 0.05 and fl.off[1].length() < 0.05, "F5 standing again, both feet are back on their spots (%.1f / %.1f cm), %d settle steps" % [fl.off[0].length() * 100.0, fl.off[1].length() * 100.0, fl.steps])
 	print("W147 FEET slide cm/m: ", res)
+	Engine.max_physics_steps_per_frame = steps_was
 	await L.finish()
 
 
