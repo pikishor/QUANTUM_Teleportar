@@ -621,6 +621,8 @@ func _detonate(it: Dictionary, at: Vector3, _collider: Node = null) -> void:
 	if float(e.get("cone", 0.0)) > 0.0 and it.has("face"):
 		opts["dir"] = it["face"]
 	BlastTable.apply(id, at, src, opts)
+	if StringName(e.get("cat", &"")) != SnakeRows.CAT and BlastTable._is_hero(src, {}) and not (Game.player as Player).vehicle:
+		SnakeSpecies.launched(at, float(e.get("radius", 4.0)))                 # w149: the hero's launchers carry the snake type: a web where the round went off
 	detonated.emit(id, at)
 	it["alive"] = false
 

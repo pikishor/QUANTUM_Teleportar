@@ -32,6 +32,9 @@ static func begin(at: Vector3) -> int:
 		sw.spawn(&"coil", at + Vector3(0.6, 0.0, -0.8), {"radius": 0.6, "len": 5.0, "y0": 0.1, "y1": 1.8, "turns": 2.0, "life": 30.0})
 		sw.spawn(&"ring", at + Vector3(-0.6, 0.1, -0.8), {"radius": 0.8, "len": 6.0, "life": 30.0})
 		n += 3
+	if SnakeSpecies.live():                                          # w149: the web disc (its own shader)
+		SnakeSpecies.instance.webs.add(at + Vector3(0.0, 1.0, -0.8), Vector3(0.0, 0.0, 1.0), 0.8, &"sp_fire", {"life": 30.0})
+		n += 1
 	# 3 the speed lines and the anchor marker (made lazily in play: an idle hero carries neither)
 	var fx := p.get_node_or_null("SnakeFx") as SnakeFx
 	if fx != null:
@@ -67,6 +70,8 @@ static func end() -> void:
 		SnakeTendrilPool.current.clear()
 	if SnakeSwarm.current != null:
 		SnakeSwarm.current.clear()
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.webs.clear()
 	var fx := p.get_node_or_null("SnakeFx") as SnakeFx
 	if fx != null:
 		fx.warm_end()

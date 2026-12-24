@@ -15,7 +15,7 @@ extends Node
 ## the aim ring: one MeshInstance3D shown only while the button is held. Hook: SnakeWar._ready (attach); TouchControls (the BLAST label, the arc, the SNAKE TYPE disc); SnakeUi (the disc state).
 ## Counters (tests): thrown, bursts, by_id[id], corroded, last {id pos radius res}; flying.size() and corrode.size() go back to 0.
 
-const SPECIES: Array[StringName] = [&"sp_fire", &"sp_frost", &"sp_shock", &"sp_acid", &"sp_swarm", &"sp_gravity"]
+const SPECIES: Array[StringName] = [&"sp_fire", &"sp_frost", &"sp_shock", &"sp_acid", &"sp_swarm", &"sp_gravity", &"sp_venom", &"sp_void"]
 const CAT := &"snake_species"
 const KIND_ACTION := &"snake_kind"                     ## the ABILITY wheel disc that opens the ring of species
 const ACTION := &"snake_blast"
@@ -45,7 +45,7 @@ const ROWS := {
 		"entry": {"name": "ACID SNAKE", "tag": "ACD", "radius": 5.0, "core": 1.5, "enemy": 40.0, "vehicle": 320.0, "element": &"toxic", "knock": 1.0, "lift": 1.0, "curve": &"linear", "edge": 0.5,
 			"fx": &"snake", "debris": &"none", "crater": 0.0, "scorch": 1.0, "shake": 0.4, "level": 0, "snd": &"snw_burst",
 			"snake": {"dps_enemy": 16.0, "dps_vehicle": 90.0}}},
-	&"sp_swarm": {"name": "SWARM SNAKE", "short": "SWARM", "color": Color(0.45, 1.0, 0.3), "pattern": 5, "thick": 0.065, "len": 1.5, "head": 0.8,
+	&"sp_swarm": {"name": "SWARM SNAKE", "short": "SWARM", "color": Color(0.1, 0.95, 0.42), "pattern": 5, "thick": 0.065, "len": 1.5, "head": 0.8,
 		"note": "SPLITS INTO SMALL BITERS THAT HUNT EVERYONE IN REACH",
 		"entry": {"name": "SWARM SNAKE", "tag": "SWS", "radius": 8.0, "core": 0.0, "enemy": 20.0, "vehicle": 20.0, "element": &"toxic", "knock": 0.0, "lift": 0.0, "curve": &"linear", "edge": 0.4,
 			"fx": &"snake", "debris": &"none", "crater": 0.0, "scorch": 0.0, "shake": 0.3, "level": 0, "snd": &"snw_burst",
@@ -54,10 +54,19 @@ const ROWS := {
 		"note": "PULLS FOES AND CARS INTO ONE KNOT  THEN BURSTS",
 		"entry": {"name": "GRAVITY SNAKE", "tag": "GRS", "radius": 8.0, "core": 0.0, "enemy": 110.0, "vehicle": 140.0, "element": &"quantum", "knock": 3.0, "lift": 7.0, "curve": &"quad", "edge": 0.35,
 			"status": {"k": &"pull", "t": 1.4, "p": 9.0}, "hold": 1.4, "fx": &"well", "wave": &"implode", "snd": &"collapse", "shake": 1.0, "level": 1, "snake": {"knots": 5}}},
+	&"sp_venom": {"name": "VENOM SNAKE", "short": "VENOM", "color": Color(1.0, 0.16, 0.52), "pattern": 7, "thick": 0.11, "len": 2.9, "head": 1.5,
+		"note": "POISON IN STACKS  WHEN THE POISONED FALL IT JUMPS TO THE NEXT",
+		"entry": {"name": "VENOM SNAKE", "tag": "VNM", "radius": 6.0, "core": 2.0, "enemy": 30.0, "vehicle": 30.0, "element": &"toxic", "knock": 0.0, "lift": 0.0, "curve": &"linear", "edge": 0.5,
+			"fx": &"snake", "debris": &"none", "crater": 0.0, "scorch": 0.0, "shake": 0.4, "level": 0, "snd": &"sn_venom_burst",
+			"snake": {"stacks": 3}}},
+	&"sp_void": {"name": "VOID SNAKE", "short": "VOID", "color": Color(0.24, 0.36, 1.0), "pattern": 8, "thick": 0.13, "len": 2.7, "head": 1.3,
+		"note": "TAKES THE GUNS  ERASES THE WEAK  TEARS THE STRONG",
+		"entry": {"name": "VOID SNAKE", "tag": "VOI", "radius": 5.0, "core": 1.0, "enemy": 95.0, "vehicle": 180.0, "element": &"quantum", "knock": -4.0, "lift": 1.0, "curve": &"linear", "edge": 0.4,
+			"fx": &"well", "wave": &"implode", "debris": &"none", "crater": 0.0, "scorch": 0.0, "shake": 0.8, "level": 1, "snd": &"sn_void_burst", "snake": {}}},
 }
 
 ## w139-snakes (spec 3.8): every species has its own voice (tools/audio/make_snake_voice.py): sn_<voice>_throw as it leaves the hand, sn_<voice>_burst layered on its bang.
-const VOICE := {&"sp_fire": "blaze", &"sp_frost": "frost", &"sp_shock": "shock", &"sp_acid": "acid", &"sp_swarm": "swarm", &"sp_gravity": "gravity"}
+const VOICE := {&"sp_fire": "blaze", &"sp_frost": "frost", &"sp_shock": "shock", &"sp_acid": "acid", &"sp_swarm": "swarm", &"sp_gravity": "gravity", &"sp_venom": "venom", &"sp_void": "void"}
 ## w139-snakes (spec 3.4 / row 6): the species changes with ONE gesture: a swipe up (next) or down (back) on the BLAST button (TouchControls). The new name pops above the thumb.
 const POP_TIME := 1.1
 
@@ -154,10 +163,20 @@ func reset() -> void:
 	_show_ring(false)
 
 
+## w149: this type is in use: the ring of all types, opened by a flick to the LEFT on BLAST (TouchControls): flick, tap = any of the eight in two touches.
+func open_ring() -> void:
+	_swipe_hold = true
+	aiming = false
+	_show_ring(false)
+
+
 func select(id: StringName) -> bool:
 	if not ROWS.has(id):
 		return false
 	species = id
+	pop_t = POP_TIME                                          # w149: the name pops above BLAST for a pick from the ring too
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.choose(id)
 	Sfx.play(&"ui_tap")
 	return true
 
@@ -172,6 +191,8 @@ func cycle(dir: int) -> StringName:
 	_swipe_hold = true
 	aiming = false
 	_show_ring(false)
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.choose(id)
 	Sfx.play(&"ui_tap", -2.0, 1.1 if dir >= 0 else 0.9)
 	Sfx.play(StringName("sn_%s_throw" % VOICE[id]), -10.0)
 	UiSettings.buzz(12)
@@ -354,6 +375,14 @@ func burst(id: StringName, pos: Vector3) -> Dictionary:
 			bombs._swarm_burst(id, pos)
 		&"sp_gravity":
 			bombs._gravity(id, pos)
+		&"sp_venom", &"sp_void":                                     # w149: the bite of the type on everyone in the ring, and its web left on the street
+			bombs._burst_snakes(pos, col, 6, radius, 0.6)
+			if SnakeSpecies.live():
+				var pw := 2.0 if id == &"sp_venom" else 1.0
+				for en: Node3D in Gear.living_enemies(get_tree()):
+					if en.get(&"friendly") != true and en.global_position.distance_to(pos) <= radius:
+						SnakeSpecies.instance.touch(en, pw, &"burst", id)
+				SnakeSpecies.instance.webs.add(pos, Vector3.UP, radius * 0.7, id, {"life": 6.0, "src": &"burst", "ground": true})
 	return res
 
 

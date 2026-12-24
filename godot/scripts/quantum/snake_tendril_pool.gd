@@ -150,6 +150,7 @@ func _build(level: int) -> void:
 	_mm.instance_count = _inst
 	_mm.mesh = _tube_mesh(body_rings + int(row[5]), sides)
 	_mat.set_shader_parameter("body_split", float(body_rings) / float(body_rings + int(row[5])))
+	_mat.set_shader_parameter("ring_n", float(body_rings + int(row[5])))
 	for i in _inst:
 		_mm.set_instance_transform(i, Transform3D.IDENTITY)
 	_mm.visible_instance_count = 0
@@ -274,11 +275,11 @@ func _upload() -> void:
 			_buf[base + 19] = t._ref.z
 			for s in strands:
 				_mm.set_instance_color(k, Color(c.r, c.g, c.b, t.head_scale))
-				_mm.set_instance_custom_data(k, Color(float(r + SnakeSwarm.STRAND_STRIDE * (s + 1)), t.thickness * SnakeTendril.BRAID_STRAND, ten, vis))
+				_mm.set_instance_custom_data(k, Color(float(r + SnakeSwarm.STRAND_STRIDE * (s + 1)), t.thickness * SnakeTendril.BRAID_STRAND, ten + 2.0 * float(t.pattern), vis))
 				k += 1
 		else:
 			_mm.set_instance_color(k, Color(c.r, c.g, c.b, t.head_scale))
-			_mm.set_instance_custom_data(k, Color(float(r), t.thickness, ten, vis))
+			_mm.set_instance_custom_data(k, Color(float(r), t.thickness, ten + 2.0 * float(t.pattern), vis))
 			k += 1
 	instances = k
 	_mm.visible_instance_count = k

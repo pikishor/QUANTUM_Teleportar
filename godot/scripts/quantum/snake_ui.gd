@@ -8,7 +8,7 @@ extends RefCounted
 const TAB_VERBS := &"snake_verbs"
 const TAB_BOMBS := &"snake_bombs"
 const RING := 8
-const SHORT := {&"sv_pull": "PULL", &"sv_grab": "GRAB", &"sv_disarm": "DISARM", &"sv_yank": "YANK", &"sv_net": "NET", &"sv_lash": "LASH", &"sv_shield": "SHIELD", &"sv_decoy": "DECOY", &"sv_trap": "TRAP",
+const SHORT := {&"sv_pull": "PULL", &"sv_grab": "GRAB", &"sv_disarm": "DISARM", &"sv_yank": "YANK", &"sv_net": "NET", &"sv_web": "WEB", &"sv_lash": "LASH", &"sv_shield": "SHIELD", &"sv_decoy": "DECOY", &"sv_trap": "TRAP",
 	&"sv_guard": "GUARD", &"sb_coil": "COIL", &"sb_swarm": "SWARM", &"sb_flare": "FLARE", &"sb_freeze": "FREEZE", &"sb_seeker": "SEEKER", &"sb_chain": "CHAIN", &"sb_cluster": "CLUSTER", &"sb_constrict": "MINE",
 	&"sb_burrow": "BURROW", &"sb_gravity": "GRAVITY", &"sb_storm": "STORM", &"sb_mega": "MEGA"}
 const QUICK := {&"snake_pull": &"sv_pull", &"snake_net": &"sv_net", &"snake_shield": &"sv_shield"}
@@ -19,7 +19,7 @@ static func is_tab(tab: StringName) -> bool:
 
 
 static func ids_of(tab: StringName) -> Array[StringName]:
-	return SnakeRows.VERB_IDS if tab == TAB_VERBS else SnakeRows.BOMB_IDS
+	return SnakeRows.VERB_IDS + (SnakeRows.WEB_IDS if SnakeSpecies.on else [] as Array[StringName]) if tab == TAB_VERBS else SnakeRows.BOMB_IDS
 
 
 static func short_name(id: StringName) -> String:
@@ -153,7 +153,7 @@ static func weapon_text() -> String:
 	if id == &"":
 		return ""
 	var row := SnakeRows.row(id)
-	return "%s  %s  COST %d" % [String(row["name"]), String(row["tag"]), roundi(SnakePower.cost(float(row["cost"])))]
+	return "%s%s  %s  COST %d" % [SnakeSpecies.short_name() + "  " if SnakeSpecies.live() and not SnakeRows.is_bomb(id) else "", String(row["name"]), String(row["tag"]), roundi(SnakePower.cost(float(row["cost"])))]
 
 
 static func alt_text() -> String:

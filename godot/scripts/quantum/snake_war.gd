@@ -99,6 +99,7 @@ func _ready() -> void:
 	Game.quality_changed.connect(func(_l: int) -> void: swarm = SnakeSwarm.get_swarm(p))
 	bombs.connect_ops()
 	SnakeBlasts.attach(self)                                           # wave 119: the six snake species of the SNAKE BLAST button (scripts/quantum/snake_blasts.gd)
+	SnakeSpecies.attach(self)                                          # w149-freedom: the chosen type drives every web, whip, shield, rope and round (scripts/quantum/snake_species.gd)
 	if p.weapon != null and not p.weapon.weapon_changed.is_connected(_on_weapon_changed):
 		p.weapon.weapon_changed.connect(_on_weapon_changed)                    # any equip (a pickup, the shop, a mission, the auto swap) brings the gun back
 

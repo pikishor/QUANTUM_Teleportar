@@ -13,7 +13,7 @@ static var on := OS.get_environment("W137S_OLD") != "1"
 
 ## The module files (the save, its backups, map.cfg, interiors.cfg and activities.cfg are handled by Progress / DemoMode as before).
 const FILES: Array[String] = ["user://alien_world.cfg", "user://roam_world.cfg", "user://world_roam.cfg", "user://freedom.cfg", "user://outskirts.cfg",
-	"user://snake_traversal.cfg", "user://snake_war.cfg"]
+	"user://snake_traversal.cfg", "user://snake_war.cfg", SnakeSpecies.SAVE]
 const SIDE := FILES
 
 
@@ -62,6 +62,7 @@ static func reload_all() -> void:
 	OutskirtsSites.forget()
 	SnakeMissions.forget()
 	SnakeWarMissions.forget()
+	SnakeSpecies.reload_profile()
 	var rw := RoamWorld.instance
 	if rw != null:
 		rw.reload_profile()
