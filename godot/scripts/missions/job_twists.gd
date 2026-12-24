@@ -478,40 +478,14 @@ func _device_mesh(kind: StringName) -> ArrayMesh:
 	var white := Color(0.95, 1.0, 1.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if kind != &"gate_lock":
-		for i in 8:
-			var a := TAU * float(i) / 8.0
-			_box(st, Vector3(cos(a) * 1.6, 0.12, sin(a) * 1.6), Vector3(0.6, 0.18, 0.6), col)
+	if LOCKS.has(kind):
+		_lock_shape(st, kind, col)
+		_device_meshes[kind] = _finish_mesh(st)
+		return _device_meshes[kind]
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		_box(st, Vector3(cos(a) * 1.6, 0.12, sin(a) * 1.6), Vector3(0.6, 0.18, 0.6), col)
 	match kind:
-		&"cage":
-			for i in 10:
-				var a := TAU * float(i) / 10.0
-				_box(st, Vector3(cos(a) * 1.3, 1.5, sin(a) * 1.3), Vector3(0.12, 3.0, 0.12), col)
-			for i in 10:
-				var a := TAU * (float(i) + 0.5) / 10.0
-				_box(st, Vector3(cos(a) * 1.3, 3.0, sin(a) * 1.3), Vector3(0.5, 0.16, 0.5), white)
-		&"gate_lock":
-			for sx: float in [-6.0, 6.0]:
-				_box(st, Vector3(sx, 2.0, 0.0), Vector3(0.7, 4.0, 0.7), white)
-				_box(st, Vector3(sx, 4.3, 0.0), Vector3(1.0, 0.5, 1.0), col)
-			for h: float in [0.7, 1.5, 2.3, 3.1]:
-				_box(st, Vector3(0.0, h, 0.0), Vector3(11.6, 0.14, 0.14), col)
-		&"fuse":
-			_box(st, Vector3(0.0, 1.2, 0.0), Vector3(1.4, 2.0, 0.6), Color(0.25, 0.28, 0.34))
-			for h: float in [0.8, 1.3, 1.8]:
-				_box(st, Vector3(0.0, h, 0.34), Vector3(1.0, 0.16, 0.08), col)
-			_box(st, Vector3(0.0, 2.8, 0.0), Vector3(0.14, 1.2, 0.14), white)
-			_box(st, Vector3(0.0, 3.5, 0.0), Vector3(0.45, 0.45, 0.45), col, 0.785)
-		&"alarm":
-			_box(st, Vector3(0.0, 0.7, 0.0), Vector3(2.4, 0.8, 1.2), Color(0.2, 0.55, 0.9))
-			_box(st, Vector3(-0.2, 1.35, 0.0), Vector3(1.3, 0.55, 1.1), Color(0.6, 0.85, 1.0))
-			_box(st, Vector3(0.0, 2.0, 0.0), Vector3(0.6, 0.35, 0.5), col)
-			for sx: float in [-1.0, 1.0]:
-				_box(st, Vector3(sx, 2.4, 0.0), Vector3(0.6, 0.1, 0.1), col, sx * 0.6)
-		&"fuel":
-			for o: Vector3 in [Vector3(-0.7, 0.75, 0.0), Vector3(0.7, 0.75, 0.0), Vector3(0.0, 0.75, 0.9), Vector3(0.0, 2.0, 0.25)]:
-				_box(st, o, Vector3(1.0, 1.3, 1.0), Color(0.85, 0.12, 0.08), 0.0)
-				_box(st, o, Vector3(1.08, 0.18, 1.08), col)
 		&"core":
 			_box(st, Vector3(0.0, 1.0, 0.0), Vector3(1.0, 1.0, 1.0), col, 0.785)
 			_box(st, Vector3(0.0, 1.0, 0.0), Vector3(1.6, 0.18, 0.18), white)
@@ -691,6 +665,157 @@ static func _box(st: SurfaceTool, c: Vector3, s: Vector3, col: Color, roll := 0.
 		for i: int in [0, 1, 2, 0, 2, 3]:
 			st.set_color(col)
 			st.add_vertex(v[f[i]])
+
+
+static func _finish_mesh(st: SurfaceTool) -> ArrayMesh:
+	st.set_material(_light())
+	return st.commit()
+
+
+const STEEL := Color(0.30, 0.34, 0.40)
+const DARK := Color(0.10, 0.11, 0.14)
+
+
+## A block with its shading painted in (lit from above and one side), so an unlit one-draw mesh still reads as a solid thing. `top` narrows its upper face (a cabin, a hood).
+static func _solid(st: SurfaceTool, c: Vector3, s: Vector3, col: Color, top := Vector2.ONE, yaw := 0.0) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var h := s * 0.5
+	var v: Array[Vector3] = []
+	for i in 8:
+		var up := (i & 2) != 0
+		v.append(c + b * Vector3((h.x if i & 1 else -h.x) * (top.x if up else 1.0), h.y if up else -h.y, (h.z if i & 4 else -h.z) * (top.y if up else 1.0)))
+	var f := [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
+	var k := [0.62, 0.8, 0.25, 1.25, 0.5, 0.7]
+	for n in 6:
+		_shade_quad(st, v[f[n][0]], v[f[n][1]], v[f[n][2]], v[f[n][3]], col, k[n], k[n] * (0.7 if n != 2 and n != 3 else 1.0))
+
+
+## A quad, `ka` at its first edge's side below and `kb`: the lower verts get the darker of the two (a contact shade).
+static func _shade_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, hi: float, lo: float) -> void:
+	var mid := (a.y + b.y + c.y + d.y) * 0.25
+	for p: Vector3 in [a, b, c, a, c, d]:
+		var k := hi if p.y >= mid - 0.001 else lo
+		var l := col.srgb_to_linear()
+		st.set_color(Color(minf(l.r * k, 1.0), minf(l.g * k, 1.0), minf(l.b * k, 1.0)))
+		st.add_vertex(p)
+
+
+## An upright cylinder of `n` sides from `c` (its foot), lit from one side round its body; r1 = the top radius.
+static func _drum(st: SurfaceTool, c: Vector3, r: float, h: float, col: Color, n := 12, r1 := -1.0) -> void:
+	var rt := r if r1 < 0.0 else r1
+	for i in n:
+		var a0 := TAU * float(i) / float(n)
+		var a1 := TAU * float(i + 1) / float(n)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var k := 0.62 + 0.42 * cos((a0 + a1) * 0.5 - 0.9)
+		var up := Vector3(0.0, h, 0.0)
+		_shade_quad(st, c + d0 * r, c + d1 * r, c + d1 * rt + up, c + d0 * rt + up, col, k, k * 0.7)
+		_shade_quad(st, c + up, c + d0 * rt + up, c + d1 * rt + up, c + up, col, 1.2, 1.2)
+
+
+## A thin glowing ring flat on the ground: "this can be worked", in the lock's colour.
+static func _halo(st: SurfaceTool, r: float, w: float, col: Color, y := 0.06) -> void:
+	for i in 32:
+		var a0 := TAU * float(i) / 32.0
+		var a1 := TAU * float(i + 1) / 32.0
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var up := Vector3(0.0, y, 0.0)
+		_shade_quad(st, d0 * r + up, d1 * r + up, d1 * (r + w) + up, d0 * (r + w) + up, col, 1.0, 1.0)
+
+
+## The five locks of rescue, escort, heist, stealth and demolition (LOCKS), each one mesh, one draw.
+static func _lock_shape(st: SurfaceTool, kind: StringName, col: Color) -> void:
+	var glow := func(c: Vector3, s: Vector3, k: Color) -> void: _box(st, c, s, k.srgb_to_linear())
+	var hot := Color(1.0, 0.95, 0.85)
+	match kind:
+		&"cage":
+			_halo(st, 1.75, 0.10, col)
+			_drum(st, Vector3.ZERO, 1.62, 0.16, STEEL, 20, 1.5)
+			_drum(st, Vector3(0.0, 2.9, 0.0), 1.45, 0.22, STEEL, 20, 1.1)
+			_drum(st, Vector3(0.0, 3.12, 0.0), 0.5, 0.25, DARK, 10, 0.3)
+			for i in 12:                                                     # field bars, thin, with a bright core knot
+				var a := TAU * float(i) / 12.0
+				var p := Vector3(cos(a) * 1.36, 0.0, sin(a) * 1.36)
+				glow.call(p + Vector3(0.0, 1.53, 0.0), Vector3(0.05, 2.75, 0.05), col)
+				glow.call(p + Vector3(0.0, 0.8 + 1.4 * float(i % 3) * 0.5, 0.0), Vector3(0.1, 0.22, 0.1), hot)
+			for i in 4:                                                      # the four emitters in the foot
+				var a := TAU * (float(i) + 0.5) / 4.0
+				_solid(st, Vector3(cos(a) * 1.6, 0.25, sin(a) * 1.6), Vector3(0.45, 0.5, 0.45), DARK, Vector2(0.6, 0.6), -a)
+				glow.call(Vector3(cos(a) * 1.6, 0.54, sin(a) * 1.6), Vector3(0.18, 0.08, 0.18), col)
+		&"gate_lock":
+			for sx: float in [-6.0, 6.0]:
+				_solid(st, Vector3(sx, 0.35, 0.0), Vector3(1.5, 0.7, 1.7), DARK, Vector2(0.8, 0.8))
+				for i in 4:                                                    # hazard stripes on the foot
+					glow.call(Vector3(sx, 0.36, -0.62 + 0.42 * float(i)), Vector3(1.46, 0.16, 0.16), Color(0.95, 0.72, 0.1))
+				_solid(st, Vector3(sx, 2.35, 0.0), Vector3(0.62, 3.3, 0.8), STEEL, Vector2(0.75, 0.75))
+				_solid(st, Vector3(sx, 4.2, 0.0), Vector3(0.85, 0.42, 1.0), DARK, Vector2(0.7, 0.7))
+				glow.call(Vector3(sx, 4.52, 0.0), Vector3(0.26, 0.24, 0.26), col)
+				for h: float in [0.9, 1.7, 2.5, 3.3]:
+					glow.call(Vector3(sx - signf(sx) * 0.34, h, 0.0), Vector3(0.12, 0.26, 0.34), hot)
+			for h: float in [0.9, 1.7, 2.5, 3.3]:
+				glow.call(Vector3(0.0, h, 0.0), Vector3(11.3, 0.05, 0.05), Color(1.0, 0.55, 0.5))
+				glow.call(Vector3(0.0, h - 0.07, 0.0), Vector3(11.3, 0.03, 0.03), col)
+				glow.call(Vector3(0.0, h + 0.07, 0.0), Vector3(11.3, 0.03, 0.03), col)
+			glow.call(Vector3(0.0, 0.05, 0.0), Vector3(11.0, 0.02, 0.3), col)
+		&"fuse":
+			_halo(st, 1.55, 0.09, col)
+			_solid(st, Vector3(0.0, 0.12, 0.0), Vector3(1.9, 0.24, 1.1), DARK)
+			_solid(st, Vector3(0.0, 1.2, 0.0), Vector3(1.5, 1.95, 0.7), STEEL, Vector2(0.97, 0.94))
+			_solid(st, Vector3(0.0, 2.24, 0.0), Vector3(1.66, 0.16, 0.86), DARK, Vector2(0.9, 0.8))
+			for sgn: float in [-1.0, 1.0]:                                    # both faces: two doors, a lit bolt sign, meters, a run of lamps
+				_solid(st, Vector3(-0.36, 1.2, 0.36 * sgn), Vector3(0.66, 1.6, 0.05), STEEL * 1.25)
+				_solid(st, Vector3(0.36, 1.2, 0.36 * sgn), Vector3(0.66, 1.6, 0.05), STEEL * 1.25)
+				for bolt: Array in [[Vector3(-0.32, 1.62, 0.41), Vector3(0.09, 0.3, 0.03)], [Vector3(-0.39, 1.43, 0.41), Vector3(0.22, 0.07, 0.03)], [Vector3(-0.44, 1.26, 0.41), Vector3(0.08, 0.3, 0.03)]]:
+					glow.call((bolt[0] as Vector3) * Vector3(1.0, 1.0, sgn), bolt[1], col)
+				for i in 4:
+					glow.call(Vector3(0.18 + 0.12 * float(i), 1.75, 0.41 * sgn), Vector3(0.07, 0.07, 0.03), Color(0.3, 1.0, 0.5) if i < 3 else Color(1.0, 0.2, 0.15))
+				for i in 5:
+					_solid(st, Vector3(0.36, 0.62 + 0.11 * float(i), 0.4 * sgn), Vector3(0.44, 0.05, 0.03), DARK)
+			for x: float in [-0.5, 0.0, 0.5]:                                 # insulators and the live arc over them
+				_drum(st, Vector3(x, 2.3, 0.0), 0.13, 0.16, Color(0.75, 0.78, 0.82), 8)
+				_drum(st, Vector3(x, 2.46, 0.0), 0.09, 0.3, Color(0.75, 0.78, 0.82), 8, 0.05)
+				glow.call(Vector3(x, 2.82, 0.0), Vector3(0.12, 0.12, 0.12), hot)
+			for i in 6:
+				var x := -0.42 + 0.17 * float(i)
+				_box(st, Vector3(x, 2.84 + (0.07 if i % 2 == 0 else -0.07), 0.0), Vector3(0.21, 0.035, 0.035), col.srgb_to_linear(), 0.7 if i % 2 == 0 else -0.7)
+		&"alarm":
+			_halo(st, 2.5, 0.09, col)
+			var paint := Color(0.16, 0.42, 0.72)
+			var glass := Color(0.12, 0.17, 0.24)
+			_solid(st, Vector3(0.0, 0.42, 0.0), Vector3(4.1, 0.34, 1.72), paint * 0.85)
+			_solid(st, Vector3(0.0, 0.72, 0.0), Vector3(4.1, 0.28, 1.76), paint, Vector2(0.97, 0.9))
+			_solid(st, Vector3(-0.2, 1.1, 0.0), Vector3(2.4, 0.5, 1.52), glass, Vector2(0.62, 0.84))
+			_solid(st, Vector3(-0.2, 1.37, 0.0), Vector3(1.5, 0.06, 1.28), paint, Vector2(0.94, 0.94))
+			for x: float in [-1.28, 1.28]:
+				for z: float in [-0.8, 0.8]:
+					_solid(st, Vector3(x, 0.32, z), Vector3(0.64, 0.42, 0.24), DARK)
+					_solid(st, Vector3(x, 0.32, z), Vector3(0.42, 0.64, 0.24), DARK)
+					_solid(st, Vector3(x, 0.32, z * 1.03), Vector3(0.28, 0.28, 0.24), Color(0.6, 0.62, 0.66))
+			for z: float in [-0.6, 0.6]:
+				glow.call(Vector3(2.04, 0.7, z), Vector3(0.06, 0.14, 0.34), hot)
+				glow.call(Vector3(-2.04, 0.7, z), Vector3(0.06, 0.12, 0.36), Color(1.0, 0.12, 0.1))
+				glow.call(Vector3(1.0, 0.72, z * 1.48), Vector3(0.24, 0.1, 0.05), col)
+				glow.call(Vector3(-1.5, 0.72, z * 1.48), Vector3(0.24, 0.1, 0.05), col)
+			for i in 3:                                                      # the wail over the roof: three rising bars each side
+				for sgn: float in [-1.0, 1.0]:
+					_box(st, Vector3(-0.2 + sgn * (0.42 + 0.26 * float(i)), 1.95 + 0.08 * float(i), 0.0), Vector3(0.07, 0.3 + 0.2 * float(i), 0.07), col.srgb_to_linear(), -sgn * 0.35)
+			glow.call(Vector3(-0.2, 1.5, 0.0), Vector3(0.24, 0.16, 0.24), col)
+		&"fuel":
+			_halo(st, 1.75, 0.10, col)
+			for z: float in [-0.75, 0.0, 0.75]:                               # a pallet, five drums, two on top
+				_solid(st, Vector3(0.0, 0.08, z), Vector3(2.3, 0.16, 0.34), Color(0.42, 0.30, 0.18))
+			_solid(st, Vector3(0.0, 0.2, 0.0), Vector3(2.4, 0.08, 1.9), Color(0.5, 0.36, 0.22))
+			var red := Color(0.80, 0.13, 0.08)
+			for o: Vector3 in [Vector3(-0.68, 0.24, -0.42), Vector3(0.1, 0.24, -0.45), Vector3(0.8, 0.24, -0.3), Vector3(-0.35, 0.24, 0.42), Vector3(0.5, 0.24, 0.45), Vector3(-0.28, 1.28, -0.1), Vector3(0.46, 1.28, 0.0)]:
+				_drum(st, o, 0.36, 0.98, red)
+				for h: float in [0.02, 0.34, 0.64, 0.94]:
+					_drum(st, o + Vector3(0.0, h, 0.0), 0.385, 0.05, red * 0.7)
+				_drum(st, o + Vector3(0.0, 0.42, 0.0), 0.372, 0.18, Color(0.98, 0.78, 0.12))      # the hazard band
+				_drum(st, o + Vector3(0.12, 0.98, 0.1), 0.06, 0.05, DARK, 6)
+			glow.call(Vector3(0.1, 2.42, -0.05), Vector3(0.16, 0.16, 0.16), hot)       # the charge on top, blinking hot
+			glow.call(Vector3(0.1, 2.34, -0.05), Vector3(0.5, 0.06, 0.1), col)
 
 
 ## A standing ring of 16 lit bars, 8 m across, cyan with white joints (96 triangles of bars).
