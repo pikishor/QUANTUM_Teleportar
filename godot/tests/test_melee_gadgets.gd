@@ -300,7 +300,8 @@ func _throwables() -> void:
 		wary.suspicion = 0.0
 		var l0 := t.lured
 		var drawn := await _until(func() -> bool: return t.lured > l0 and wary.suspicion > 0.0, 3.0)
-		TestLib.check(drawn, "the decoy raises the suspicion of an unaware enemy near it")
+		TestLib.check(drawn, "the decoy raises the suspicion of an unaware enemy near it (lured %d -> %d, suspicion %.2f, aware %s, active %s, dead %s, %.1f m from the decoy, decoy state %s, in group %s)" % [l0, t.lured, wary.suspicion,
+			wary.aware, wary.active, wary.dead, wary.global_position.distance_to(live["pos"]), live.get("state"), wary.is_in_group(&"enemy")])
 	else:
 		TestLib.check(false, "the decoy lands")
 	# phase shroud: an aware enemy inside it loses the hero
