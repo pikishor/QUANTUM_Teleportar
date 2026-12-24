@@ -132,6 +132,7 @@ func update(dt: float, rig: CharacterRig, vel: Vector2, yaw_rate: float, grounde
 	hips = _last.move_toward(hips, pace * minf(dt, 0.034))
 	hips.y = move_toward(_last.y, want_y, minf(pace, DROP_RATE if pace == STEP_RATE else 5.0) * minf(dt, 0.034))
 	_last = hips
+	rig.weight_step = (DROP_RATE if pace == STEP_RATE else 5.0) * minf(dt, 0.034)
 	var q := 1.0 - 0.6 * calm
 	torso = Vector3(-go * 0.17 + stop * 0.16 - clampf(dip, -0.2, 1.0) * 0.38 + knock.y * 0.2,
 			knock.x * 0.22 + _side * _knock_k * 0.0,

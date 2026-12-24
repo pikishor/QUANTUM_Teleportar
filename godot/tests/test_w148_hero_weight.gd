@@ -94,6 +94,7 @@ func run(h: Node) -> void:
 			var s0 := [rig.sole_now(0), rig.sole_now(1)]
 			var h0 := rig.hips_now()
 			rig.weight_hips = w
+			rig.set(&"weight_step", INF)                    # the whole offset at once: this part measures the leg solver
 			rig.apply()
 			moved = maxf(moved, rig.hips_now().distance_to(h0))
 			for k in 2:

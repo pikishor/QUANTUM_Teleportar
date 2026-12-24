@@ -119,6 +119,8 @@ var grip_off_r := Vector3.ZERO
 var hand_off_l := Vector3.ZERO
 var hand_off_r := Vector3.ZERO
 var weight_hips := Vector3.ZERO          ## w148-look: a pelvis offset the LEGS answer (model axes, metres): the feet stay where the gait put them, the knees bend (HeroWeight)
+var weight_step := INF                   ## m the height of that offset may change this frame (HeroWeight): the reach of a long stride cuts and frees it from one frame to the next, the pelvis does not follow in a jump
+var _wh_y := 0.0                         ## the height it was given last frame
 var pose_hips := Vector3.ZERO            ## extra pelvis offset (model axes, metres) for crouches, landings and vaults
 var sec_pitch := PackedFloat32Array([0.0, 0.0, 0.0])
 var sec_side := PackedFloat32Array([0.0, 0.0, 0.0])
@@ -544,9 +546,10 @@ func apply() -> void:
 	hips_pos += pose_hips * (1.0 - sw)
 	hips_pos.z += recoil * 0.012
 	var wh := weight_hips * (1.0 - d) * (1.0 - sw)
-	if ik and wh.length_squared() > 0.000004:
+	if ik and (wh.length_squared() > 0.000004 or absf(_wh_y) > 0.002):
 		_weight_legs(hips_basis, hips_pos, wh)
 	else:
+		_wh_y = 0.0
 		_pose(HIPS, hips_basis, hips_pos)
 	var lean_eff := lean * (1.0 - cw)
 	var tp := aim_pitch * 0.55 + lean_eff + breathe + recoil * 0.05 + fl_pitch + extra_torso.x + 0.05 * tw
@@ -831,6 +834,9 @@ func _weight_legs(hb: Basis, hpos: Vector3, w: Vector3) -> void:
 				else:
 					lo = m
 			off *= lo
+	if is_finite(weight_step):
+		off.y = move_toward(_wh_y, off.y, weight_step)
+	_wh_y = off.y
 	_pose(HIPS, hb, hpos + _to_model.basis * off)
 	var hips_g := skeleton.get_bone_global_pose(_idx[HIPS])
 	for k in 2:
