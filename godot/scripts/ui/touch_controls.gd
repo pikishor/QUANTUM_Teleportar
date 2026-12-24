@@ -169,10 +169,10 @@ var _more_fold_t := -1.0
 ## rare extras (VIEW, ARMS, SHELL: VEH_EXTRAS) when the hero boards it, so they are seen and learned, and they fold into MORE. A finger on MORE brings every one of them back.
 ## FIRE, the second arm, UP / DOWN or BRAKE, EXIT and the FLARE / SMOKE defence never fold: nothing a fight needs is behind MORE. A car and a boat keep their set (the owner's
 ## seven circles). W146V_OLD=1: wave 145.
-## w148-play (score_w146: "tray folds only on a timer"): NO CLOCK. The extras stay until the hero DRIVES (a new push of the stick, a pedal, UP or FIRE), and a tray opened at
+## w148-play (score_w146: "tray folds only on a timer"): NO CLOCK. The extras stay until the hero DRIVES (a new push of the stick, a pedal or FIRE; lifting off with UP is not yet flying: ARMS is still there to pick from), and a tray opened at
 ## the wheel or in the cockpit stays until he taps MORE again or starts a new drive input: what is on screen changes only when a finger does something. A held stick is not new.
 static var W146V := OS.get_environment("W146V_OLD") != "1"
-const VEH_DRIVE: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"fire", &"jump"]
+const VEH_DRIVE: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"fire"]
 const VEH_EXTRAS: Array[StringName] = [&"view_ground", &"view_air", &"shell", &"arms_cycle", &"tank_arms"]
 var _veh_folded := false
 var _veh_driving_now := false

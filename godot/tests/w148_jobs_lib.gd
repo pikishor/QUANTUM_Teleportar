@@ -72,6 +72,7 @@ static func _thumb(h: Node, w, tw, out: Dictionary, running: Array) -> void:
 						line += " | %s %.0f/%.0f m reinf %s hp %.0f" % [e.type, e.global_position.distance_to(k.escortee.global_position), e.global_position.distance_to(p.global_position), e.reinforce, e.hp]
 			if k.kind == &"heist":
 				line += " loot %s phase %s inside %s busy %s state %s hp %.0f at %s" % [k.loot, k.get(&"_phase"), InteriorGameplay.active, InteriorGameplay.instance.busy, Game.state, p.hp, p.global_position]
+				line += " fwd %.1f back %.1f side %.1f run_to %s vel %s held %s stick_id %s veh %s" % [Input.get_action_strength(&"move_forward"), Input.get_action_strength(&"move_back"), Input.get_action_strength(&"move_left") + Input.get_action_strength(&"move_right"), w.m._run_to, p.velocity, L.fg.held, L.fg.tc._stick_id, p.vehicle]
 				for e in (Game.enemies as EnemyManager).list:
 					if e.active and not e.dead and e.aware and e.global_position.distance_to(p.global_position) < 60.0:
 						line += " | %s %s %.0f m hp %.0f ward %.0f sees %s" % [e.type, e.global_position, e.global_position.distance_to(p.global_position), e.hp, e.ward_hp, w.m._sees(e.global_position + Vector3(0.0, 1.1, 0.0))]

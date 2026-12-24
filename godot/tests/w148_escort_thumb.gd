@@ -32,6 +32,8 @@ func _goal() -> Vector3:
 			return Vector3.INF
 	if kc.state == &"active" and kc.kind == &"heist":
 		return _heist_goal(kc)
+	if kc.state == &"active" and kc.kind == &"escape":
+		return _run_goal(kc, pr.L.p.global_position)
 	if not _escorting():
 		return super._goal()
 	var k := _camp()
@@ -64,16 +66,7 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 			return Vector3.INF
 		return t if t.is_finite() and Vector2(t.x - p.x, t.z - p.z).length() > 1.5 else Vector3.INF
 	if int(k.get(&"_phase")) == 3:
-		if not _run_to.is_finite() or Vector2(_run_to.x - p.x, _run_to.z - p.z).length() < 8.0:       # down the streets, not at the nearest wall: a road point well away from the door
-			var best := -INF
-			for i in 12:
-				var a := TAU * float(i) / 12.0
-				var q := (Game.world as City).road_point_near(p + Vector3(cos(a), 0.0, sin(a)) * 90.0, 0.0, 25.0)
-				var gain := Vector2(q.x - k.pos.x, q.z - k.pos.z).length() + (20.0 if Vector2(q.x - p.x, q.z - p.z).length() > 40.0 else 0.0)
-				if gain > best and Vector2(q.x - p.x, q.z - p.z).length() > 12.0:
-					best = gain
-					_run_to = q
-		return _run_to
+		return _run_goal(k, p)
 	if ig != null:
 		_interact(ig, false)
 	if OS.get_environment("W148_DBG") == "1" and clock - _dbg_at > 4.0:
@@ -81,6 +74,22 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 		var door: Variant = k.get(&"_door")
 		print("DBGH phase %s d_pos %.1f prompt '%s' busy %s door %s veh %s p %s pos %s" % [k.get(&"_phase"), Vector2(p.x - k.pos.x, p.z - k.pos.z).length(), ig.prompt if ig != null else "-", ig.busy if ig != null else false, door, pr.L.p.vehicle != null, p, k.pos])
 	return k.pos if Vector2(k.pos.x - p.x, k.pos.z - p.z).length() > 1.6 else Vector3.INF
+
+
+## Down the streets, not at the nearest wall: a road point well away from where the hunt began.
+func _run_goal(k: CampaignRunner, p: Vector3) -> Vector3:
+	if not _run_to.is_finite() or Vector2(_run_to.x - p.x, _run_to.z - p.z).length() < 8.0:
+		var best := -INF
+		for i in 12:
+			var a := TAU * float(i) / 12.0
+			var q := (Game.world as City).road_point_near(p + Vector3(cos(a), 0.0, sin(a)) * 90.0, 0.0, 25.0)
+			if not q.is_finite():
+				continue
+			var gain := Vector2(q.x - k.pos.x, q.z - k.pos.z).length() + (20.0 if Vector2(q.x - p.x, q.z - p.z).length() > 40.0 else 0.0)
+			if gain > best and Vector2(q.x - p.x, q.z - p.z).length() > 12.0:
+				best = gain
+				_run_to = q
+	return _run_to
 
 
 ## Indoors the way is found on the room's own walk grid, round the furniture and into the open end of a gate corridor (the street routes of the wave 145 player know nothing of a room:
@@ -175,6 +184,10 @@ func _foe(rad: float) -> Node3D:
 		if int(_camp().get(&"_phase")) == 3:
 			return null                                                # the getaway: run, do not stand and fight (every Vael dropped raises the hunt)
 		rad = minf(rad, 14.0)                                          # on the way to the door only who stands in it
+	if _camp().state == &"active" and _camp().kind == &"escape":
+		return null                                                    # losing the hunt: run
+	if _camp().state == &"active" and _camp().kind == &"smash":
+		rad = minf(rad, 14.0)                                          # the props are the job: only who stands close is shot
 	var best: Node3D = null
 	var bd := INF
 	var p: Vector3 = pr.L.p.global_position
