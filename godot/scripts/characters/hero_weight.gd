@@ -17,6 +17,7 @@ const LAND_W := 10.5
 const LAND_Z := 0.62
 const LAND_MIN := 2.2               ## m/s of fall below which a landing is a step
 const LAND_REF := 13.0
+const STEP_RATE := 0.9              ## m/s the pelvis moves under a start, a stop or a turn
 const HIT_W := 11.0
 const HIT_Z := 0.5
 
@@ -39,6 +40,7 @@ var _air := false
 var _fall := 0.0
 var _since_land := 0.0
 var _side := 1.0
+var _last := Vector3.ZERO
 
 
 func reset() -> void:
@@ -51,6 +53,7 @@ func reset() -> void:
 	_knock_v = Vector2.ZERO
 	_knock_k = 0.0
 	_have = false
+	_last = Vector3.ZERO
 	_air = false
 	_fall = 0.0
 	hips = Vector3.ZERO
@@ -113,6 +116,7 @@ func update(dt: float, rig: CharacterRig, vel: Vector2, yaw_rate: float, grounde
 	sway = sway.limit_length(1.25)
 	_knock_k = move_toward(_knock_k, 0.0, dt * 1.8)
 	if not free or not grounded:
+		_last = Vector3.ZERO
 		return
 	var s := sway
 	var stop := maxf(-s.y, 0.0)
@@ -122,6 +126,9 @@ func update(dt: float, rig: CharacterRig, vel: Vector2, yaw_rate: float, grounde
 			-(go * 0.055 + stop * 0.10 + absf(s.x) * 0.05 + absf(bank) * 0.03 + clampf(dip, -0.12, 1.0) * 0.26 + hk * 0.07),
 			-go * 0.05 + stop * 0.085 + knock.y * 0.08)
 	hips.y = clampf(hips.y, -0.30, 0.025)
+	var pace := STEP_RATE if maxf(absf(dip), hk) < 0.04 else 5.0      # a start or a stop never snaps the pelvis (at most 1.5 cm a frame at 60 fps); a landing and a blow may
+	hips = _last.move_toward(hips, pace * minf(dt, 0.034))
+	_last = hips
 	var q := 1.0 - 0.6 * calm
 	torso = Vector3(-go * 0.17 + stop * 0.16 - clampf(dip, -0.2, 1.0) * 0.38 + knock.y * 0.2,
 			knock.x * 0.22 + _side * _knock_k * 0.0,

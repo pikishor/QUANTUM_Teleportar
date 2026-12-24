@@ -46,7 +46,7 @@ def modern_face(det):
     for pl in ("fr", "fl"):
         phis = _lin(p0, p1, n)
         if low:
-            det.band(pl, phis, zlo, zhi, kit.D_HEAD, (0.82, 0.86, 0.95), offset=0.009)
+            det.stack(pl, phis, [(zlo, 0, None), (zhi, kit.D_HEAD, (0.82, 0.86, 0.95))])
         else:                                        # a dark bezel, the projector chamber, the light guide over it, the bezel's upper lip: one patch
             white = (0.82, 0.86, 0.95)
             at = det.stack(pl, phis, [(lambda p: zlo(p) - 0.012, 0, None), (lambda p: zlo(p) + (zhi(p) - zlo(p)) * 0.58, kit.D_PLASTIC, dark), (zhi, kit.D_HEAD, white),
@@ -56,7 +56,10 @@ def modern_face(det):
                     at(k + 1, 1, 0.24, 0.88, kit.D_WHITE_LAMP, (0.85, 0.9, 1.0))
         duct = f.get("duct")
         if duct and det.lod < 2:
-            det.band(pl, _lin(duct[0], duct[1], 6 if not low else 2), duct[2], duct[3], kit.D_PLASTIC, dark, offset=0.016 if not low else 0.02, rows=2 if not low else 1)
+            if low:
+                det.stack(pl, _lin(duct[0], duct[1], 3), [(duct[2], 0, None), (duct[3], kit.D_PLASTIC, dark)])
+            else:
+                det.band(pl, _lin(duct[0], duct[1], 6), duct[2], duct[3], kit.D_PLASTIC, dark, offset=0.016, rows=2)
             if not low:
                 det.band(pl, _lin(duct[0], duct[1], 5), lambda p: duct[2] + (duct[3] - duct[2]) * 0.44, lambda p: duct[2] + (duct[3] - duct[2]) * 0.56, kit.D_PAINTED, (0.5, 0.5, 0.5), offset=0.024)
     gx, g0, g1, bars = f["grille"]
@@ -89,7 +92,7 @@ def modern_face(det):
     for pl in ("rr", "rl"):
         red, deep = (0.55, 0.015, 0.02), (0.16, 0.003, 0.005)
         if low:
-            det.band(pl, _lin(q0, q1, n), tlo, thi, kit.D_TAIL, red, offset=0.010)
+            det.stack(pl, _lin(q0, q1, n), [(tlo, 0, None), (thi, kit.D_TAIL, red)])
         else:
             tz = lambda t: (lambda p: tlo(p) + (thi(p) - tlo(p)) * t)
             at = det.stack(pl, _lin(q0, q1, n), [(lambda p: tlo(p) - 0.012, 0, None), (tlo, kit.D_PLASTIC, dark), (tz(0.32), kit.D_TAIL, red), (tz(0.64), kit.D_TAIL, deep), (thi, kit.D_TAIL, red),
