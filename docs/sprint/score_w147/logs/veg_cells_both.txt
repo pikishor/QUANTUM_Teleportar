@@ -1,0 +1,2 @@
+CNT veg_floats_per_layer [17440, 12128, 647072, 2824, 184, 6128, 512] checksum -62917.79
+(identical on 02857b3d and 3cd62578)
