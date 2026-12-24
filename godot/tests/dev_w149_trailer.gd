@@ -98,15 +98,15 @@ func run(h: Node) -> void:
 	await _f(2)
 
 
-## The hero sprints up the market street at dusk under the lantern row.
+## The hero sprints up the avenue's sidewalk at dusk.
 func _s_run() -> void:
-	await _place(Vector3(-8.0, 0.5, 12.6), PI * 0.5, 19.0)
+	await _place(Vector3(12.5, 0.5, 66.0), 0.0, 18.8)
 	fg.stick(Vector2(0.0, -1.0))                                      # a full push of the stick is the sprint
 	await _f(26)
 	var a := _frame()
-	await _f(60)
-	fg.look(-70.0, 0.0, 10)
-	await _f(60)
+	await _f(50)
+	fg.look(-50.0, 0.0, 10)
+	await _f(55)
 	_cut("run", a)
 	fg.up_all()
 
