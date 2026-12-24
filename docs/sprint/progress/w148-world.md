@@ -8,7 +8,7 @@ Branch `w148-world` from 3cd62578. Nothing pushed.
 - `district_life.gd`: the people (pooled crowd slots, nothing new is drawn), nobody appears in view.
 - Frames `w148-world/`: the same spots before (`before_*`) and after on LOW, MED and HIGH, 844 x 390.
 - Seen on the frames and fixed: burnt-out back walls; the braces of roll shutters standing in the back wall of rooms; sign letters A, 3 and - with a wrong number of dots.
-- Still true: on HIGH the two people nearest the camera are the detailed crowd models (two looks) and stand still while they "talk"; on LOW and MED they gesture.
+- (Fixed by the checker, below) on MED and HIGH the two people nearest the camera were the detailed 3D actors (two looks) and stood still while they "talk".
 
 ## 2. Music
 Nine tracks (docs/MUSIC.md), one per district and per kind of ride, composed by code. Measured, **not listened to by any person**.
@@ -64,5 +64,13 @@ stretch near the camera.
 ## Open
 - A slow phone (x4) still has 81 to 98 ms a frame on average and 170 to 200 ms in the slow ones.
 - `test_full_quick_weapons` takes 111 to 118 s here on the shared machine; a further split by weapon broke the bot's node-growth limit when it was tried.
-- The music has no human ear on it yet; on HIGH the nearest talkers stand still.
+- The music has no human ear on it yet.
 - After a change of the road, river, terrain or map sources: `tools/bake_world.sh`, or the start is slow again (`test_w148_world_bake.gd` says so).
+
+## Checker
+- Fixed: MED and HIGH turned the people who talk or keep a shop into 3D actors (two looks, arms down, no gesture): 7 of 13 in the test's street. `AmbientCrowd.is_posed` keeps them in the crowd (D10).
+- Fixed: on LOW the gate signs lost strokes ("SPICE 3AZAFR", "HALO WALK" without its bars). Every letter rectangle is drawn 0.14 dot wider; no triangle more (D11). Frames `checker_*.jpg`.
+- Old code: each new test fails (rows 9 of 11 with `W148W_OLD=1`, cpu 5 of 10, memory 4 of 7, music 8 of 13, bake B2); D10 and D11 fail on the builder's scripts.
+- Perf gate after the fixes: exit 0. LOW 96 draws / 147,530 triangles, MED 125 / 276,175, HIGH 143 / 378,767.
+- Frames seen and still weak: the shop rooms are flat and sparse close up (the arcade most of all); from the avenue a row is small beyond its gate.
+- This machine was shared with other agents (waits of up to an hour for the Godot lock), so test wall times say nothing about the 140 s limit.
