@@ -48,7 +48,7 @@ func run(h: Node) -> void:
 		await _f(150)
 		_m("home %d" % k)
 	var c0 := _census()
-	for spot in TOUR:
+	for spot in ([] as Array[Vector3]) if OS.get_environment("MEM_NOTOUR") == "1" else TOUR:
 		var r0 := _cached()
 		p.global_position = spot
 		p.velocity = Vector3.ZERO
@@ -91,15 +91,19 @@ func run(h: Node) -> void:
 	host.get_tree().paused = true
 	host.process_mode = Node.PROCESS_MODE_ALWAYS
 	var world: Node = host.get_tree().root.find_child("World", true, false)
+	var kids: Array = []
 	for n in world.get_children() + world.get_parent().get_children():
-		if n == world or not is_instance_valid(n):
+		kids.append(weakref(n))
+	for wr: WeakRef in kids:
+		var n: Node = wr.get_ref()
+		if n == null or n == world:
 			continue
 		var nm := String(n.name)
 		n.queue_free()
 		await host.get_tree().process_frame
 		await host.get_tree().process_frame
 		var m := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
-		if absf(m - last) > 0.5:
+		if absf(m - last) > 0.3:
 			_m("freed node " + nm)
 	SettlementKit.reset_cache()
 	_m("settlement kit cache dropped")

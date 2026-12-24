@@ -108,8 +108,7 @@ func _dress(it: Dictionary, sd: Node3D) -> void:
 			var u := um + v
 			var f := _facade_at(a, line, u, sg)
 			if f >= ROOM_FACE and f < 17.5 and _room_ok(it, u, sg, f, sd):
-				if _piece_near(world(a, line, u, sg * (f - 0.1)), ROOM_W * 0.5 + 1.1) == 1:
-					f -= THIN
+				f -= _cover(a, line, u, sg, f)
 				rm.append([u, sg, f, (n + rm.size()) % 3])
 				var c := world(a, line, u, sg * (f - ROOM_D * 0.5), 1.5)
 				solid.append([c, Vector3(ROOM_W * 0.5, 1.5, ROOM_D * 0.5 - 0.02) if a == 0 else Vector3(ROOM_D * 0.5 - 0.02, 1.5, ROOM_W * 0.5)])
@@ -191,6 +190,20 @@ func _piece_near(c: Vector3, r: float) -> int:
 				if maxf(absf(q.x - c.x), absf(q.z - c.z)) < r:
 					worst = maxi(worst, int(q.y))
 	return worst
+
+
+## How far a room at `u` stands off its facade to cover the thin pieces there (a few hang in front of the wall itself).
+func _cover(a: int, line: float, u: float, sg: float, f: float) -> float:
+	var c := world(a, line, u, sg * f)
+	var out := 0.0
+	for ix in range(floori((c.x - 4.0) / 8.0), floori((c.x + 4.0) / 8.0) + 1):
+		for iz in range(floori((c.z - 4.0) / 8.0), floori((c.z + 4.0) / 8.0) + 1):
+			for q: Vector3 in _pieces.get(Vector2i(ix, iz), PackedVector3Array()):
+				var du := absf((q.x if a == 0 else q.z) - u)
+				var before := f - sg * ((q.z if a == 0 else q.x) - line)
+				if q.y < 1.5 and du < ROOM_W * 0.5 + 1.1 and absf(before) < 1.0:
+					out = maxf(out, before + THIN)
+	return out
 
 
 func _room_ok(it: Dictionary, u: float, sg: float, f: float, sd: Node3D) -> bool:
@@ -501,9 +514,9 @@ static func _room(b: MB, p: Kit.Pal, d: int, type: int, level: int) -> void:
 	var neon := _lit(p.accent if type % 2 == 0 else p.accent2, 1.0)
 	# the shell: roof with a sign band, two cheeks, a low sill, the lit back wall
 	b.uv2 = Vector2(0.4, 0.6)
-	b.box(Vector3(0.0, ROOM_H - 0.3, (z1 - THIN) * 0.5), Vector3(ROOM_W + 0.2, 0.6, z1 + THIN), frame, true, b.uv2, MB.F_NZ)
+	b.box(Vector3(0.0, ROOM_H - 0.3, (z1 - 2.0 * THIN) * 0.5), Vector3(ROOM_W + 0.2, 0.6, z1 + 2.0 * THIN), frame, true, b.uv2, MB.F_NZ)
 	for sx: float in [-1.0, 1.0]:
-		b.box(Vector3(sx * (hw - 0.05), 1.25, (z1 - THIN) * 0.5), Vector3(0.1, 2.5, z1 + THIN), _flatc(wall, 0.8), false, b.uv2, MB.F_NZ)
+		b.box(Vector3(sx * (hw - 0.05), 1.25, (z1 - 2.0 * THIN) * 0.5), Vector3(0.1, 2.5, z1 + 2.0 * THIN), _flatc(wall, 0.8), false, b.uv2, MB.F_NZ)
 	b.box(Vector3(0.0, 0.2, z1 - 0.06), Vector3(ROOM_W, 0.4, 0.12), frame, false)
 	b.uv2 = Vector2(0.0, 0.7)
 	for q in 3:                                                          # lit from the lamp above: bright at the top, dim at the floor
