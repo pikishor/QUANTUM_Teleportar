@@ -167,6 +167,10 @@ func _rides() -> void:
 	await L.tp(SPOTS[3], 0.0)
 	TestMode.no_heat = true                                        # a passer-by who saw the car taken called the patrol once: alert music for 4 s, rightly
 	Game.heat = 0.0
+	_calm()
+	var t1 := Time.get_ticks_msec()
+	while not Sfx.music_state in [&"explore", &"driving"] and Time.get_ticks_msec() - t1 < 12000:       # set-up: an alert of the walk before is held for MUSIC_MIN_HOLD (6 s)
+		await L.f(1)
 	var bad: Array[String] = []
 	var full := true
 	for kind: StringName in RIDES:
