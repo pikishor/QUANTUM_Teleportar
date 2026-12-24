@@ -19,6 +19,11 @@ func groups() -> Array[String]:
 	return GROUPS
 
 
+## The bot's own parts besides the groups (bot_soak `only`): empty = all of them (the interiors, the tier changes, the death).
+func parts() -> Array[String]:
+	return []
+
+
 func ran() -> Array[String]:
 	return RAN
 
@@ -41,6 +46,7 @@ func run(h: Node) -> void:
 	bot.speed = 4
 	bot.seed_value = 4
 	bot.group_filter = PackedStringArray(groups())
+	bot.only = PackedStringArray(parts())
 	bot.limits["static_mb"]["abs"] = 128.0                      # two checkpoints only: the lazy loads of a short run are not a trend
 	bot.limits["nodes"]["abs"] = 300
 	bot.limits["objects"]["abs"] = 2500

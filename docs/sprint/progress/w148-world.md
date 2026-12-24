@@ -73,4 +73,7 @@ stretch near the camera.
 - Old code: each new test fails (rows 9 of 11 with `W148W_OLD=1`, cpu 5 of 10, memory 4 of 7, music 8 of 13, bake B2); D10 and D11 fail on the builder's scripts.
 - Perf gate after the fixes: exit 0. LOW 96 draws / 147,530 triangles, MED 125 / 276,175, HIGH 143 / 378,767.
 - Frames seen and still weak: the shop rooms are flat and sparse close up (the arcade most of all); from the avenue a row is small beyond its gate.
-- This machine was shared with other agents (waits of up to an hour for the Godot lock), so test wall times say nothing about the 140 s limit.
+- Fixed: `test_full_quick_weapons` and `test_critic_w133_med` ran under the runner's 60 s default (an inherited TIMEOUT_SECONDS is not in a script's constant map); the weapons half timed out. A half now says
+  `INHERITS_TIMEOUT` (tests/runner.gd). The weapons half also repeated the interiors, tier changes and death of the first half and then passed 140 s here; it skips them now.
+- Times here: full_quick 95 s, full_quick_weapons 101 s with the machine nearly idle, both above the 70 s aim; the weapons half timed out once at 140 s while other agents were running.
+- `test_w146_first_hour` and the full suite were not run by the checker.
