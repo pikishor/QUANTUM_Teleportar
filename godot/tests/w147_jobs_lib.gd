@@ -301,6 +301,7 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 	var n_shot := 0
 	var t_shot: float = m.clock
 	var stuck := 0.0
+	var close_until := 0.0                  # w148: after a back-off the thumb follows the street's OWN next corner for a few seconds
 	while (b.is_running()) and m.clock - t0 < limit:
 		if Game.state == &"dead":
 			st["deaths"] += 1
@@ -344,7 +345,9 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 			var v := p.vehicle as Vehicle
 			var goal := _wheel_goal(far)
 			var direct: bool = j.Lib_flat(v.global_position, goal) < 24.0 or (k.kind == &"chase" and j.Lib_flat(v.global_position, goal) < 40.0)
-			var at := goal if direct else Wheel.corner(v, goal)
+			# w148 (CI run 51516660828, "LOSE THE AUTHORITY CARS" 247 s): the 14 m skip passes over a junction the car stands beside, so the thumb cut across the pavement into the same
+			# wall and backed off it for ever. After a back-off it takes the junction itself (skip 4 m), which is what a player does.
+			var at := goal if direct else Wheel.corner(v, goal, 4.0 if m.clock < close_until else 14.0)
 			var err: float = Wheel.err_to(v, at)
 			var spd := v.vel.length()
 			var want := 17.0
@@ -365,6 +368,7 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 					await m.gs(1.4)
 					j._pedal(false, false)
 					stuck = 0.0
+					close_until = m.clock + 8.0
 			else:
 				stuck = 0.0
 			continue
@@ -382,6 +386,17 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 				await _fire_at_car(k.car)
 			else:
 				await m.gs(0.2)
+			continue
+		if k.kind == &"escape" and st["entered"]:
+			# w148 (CI run 51516660828, the same 247 s step): the car was wrecked mid-chase and the step went to the foot player, who has no escape verb and stood where he was while the
+			# patrol stayed on him. A player takes a car that is near, else he runs on the same way.
+			var car2 := _car_at_hand()
+			if car2 != null and j.Lib_flat(car2.global_position, p.global_position) < 20.0 and await j._enter(car2, 8.0):
+				continue
+			var away: Vector3 = m._next_corner(_wheel_goal(far))
+			m._face(away, 0.25)
+			L.fg.stick(Vector2(0.0, -1.0))
+			await m.gs(0.4)
 			continue
 		var pre := steps.size()
 		# a job with no step at the wheel is left to the foot player in one go: handing it over every 8 s reset its stuck handling and it could circle a wall for good
