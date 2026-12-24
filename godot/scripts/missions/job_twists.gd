@@ -35,6 +35,8 @@ const GATE_AT := 0.35                  ## share of the VIP's way where the check
 const BLACKOUT_TIME := 45.0
 const LURE_FAR := 26.0
 const FUEL_R := 14.0
+const FUEL_LEFT := 2
+const SITE_R := 45.0
 const ESCORT_HEAT := 0.9               ## the wanted level while someone is being walked out: under one star, two come looking at most
 const DEVICES: Array[StringName] = [&"core", &"relay", &"pylon", &"surge", &"uplink", &"siphon"]
 const DEVICE_R := 2.6                  ## m from a device that counts as on it
@@ -181,6 +183,7 @@ func _open_lock(g: Dictionary, k: CampaignRunner, by_pulse: bool) -> void:
 			for d: Drone in k._sneak_foes:
 				if is_instance_valid(d) and d.active and not d.dead and not d.aware:
 					d.hear(lure, 1.0)
+					d.suspicion = 0.4                          # looking, not yet sure: walking past one is not an instant SPOTTED
 					d.search_t = 25.0
 			Sfx.play_at(&"horn", at, 0.0, 1.4)
 			Game.say("ALARM! THE GUARDS GO TO LOOK: SLIP PAST", 3.0)
@@ -189,9 +192,31 @@ func _open_lock(g: Dictionary, k: CampaignRunner, by_pulse: bool) -> void:
 			Game.explode(at + Vector3(0.0, 1.0, 0.0), FUEL_R, {"enemy_dmg": 200.0, "car_dmg": 60.0, "player_dmg": 0.0, "color": Color(1.0, 0.5, 0.15)})
 			if Breakables.current != null:
 				Breakables.current.blast(at, FUEL_R + 4.0)
+				_take_site(at, k)
 			Game.say("FUEL STACK UP!", 2.0)
 	_boom(at, Color(0.55, 0.95, 1.0))
 	Sfx.play(&"pickup")
+
+
+## The stack takes most of the site with it: the nearest props (within SITE_R) go until only FUEL_LEFT of the step's count are left to the hero's own gun.
+func _take_site(at: Vector3, k: CampaignRunner) -> void:
+	var b := Breakables.current
+	if b == null or k.kind != &"smash":
+		return
+	var left := int(k.step["n"]) - FUEL_LEFT - (b.break_total - k._smash_base)
+	while left > 0:
+		var best := -1
+		var bd := SITE_R
+		for i in b.positions.size():
+			if b.broken[i] == 0 and b.positions[i].distance_to(at) < bd:
+				bd = b.positions[i].distance_to(at)
+				best = i
+		if best < 0:
+			return
+		var push := b.positions[best] - at
+		push.y = 0.0
+		b.break_prop(best, push.normalized() * 5.0)
+		left -= 1
 
 
 func _jam(at: Vector3, r: float, secs: float) -> void:
@@ -227,12 +252,12 @@ func _place_locks(t: StringName, k: CampaignRunner) -> void:
 		p.y = k._ground(p.x, p.z)
 		var dir: Vector3 = at.get("dir", Vector3.FORWARD)
 		var g := _lock(&"gate_lock", p, atan2(dir.x, dir.z))
-		g["s"] = k._route_len * GATE_AT - 3.0
+		g["s"] = k._route_len * GATE_AT - 6.0
 		var em := Game.enemies as EnemyManager
 		var side := Vector3(-dir.z, 0.0, dir.x)
 		for sgn: float in [-4.0, 4.0]:
 			if em != null:
-				var d := em.spawn(&"operative", p + side * sgn + dir * 3.0, false, false)
+				var d := em.spawn(&"operative", p + side * sgn + dir * 9.0, false, false)                  # beyond the gate, out of reach of the VIP who waits before it
 				if d != null:
 					if Pulse.on:
 						d.give_ward()

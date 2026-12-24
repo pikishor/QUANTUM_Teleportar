@@ -64,12 +64,20 @@ static func _thumb(h: Node, w, tw, out: Dictionary, running: Array) -> void:
 		for g: Dictionary in tw.gates:
 			if tw.LOCKS.has(g["kind"]):
 				lock = g
-		if lock.is_empty():
+		var warded: Drone = null                              # a person pulses a warded guard too
+		for e in (Game.enemies as EnemyManager).list:
+			if e.active and not e.dead and e.ward_hp > 0.0 and e.global_position.distance_to(p.global_position) < 9.0:
+				warded = e
+		if lock.is_empty() and warded == null:
 			continue
-		out["lock_seen"] = true
-		var at: Vector3 = lock["pos"]
+		if not lock.is_empty():
+			out["lock_seen"] = true
+		var at: Vector3 = lock["pos"] if not lock.is_empty() else warded.global_position
 		var d := Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length()
-		if not shot_lock and d < 20.0 and w.frames_on:
+		if d > REACH and warded != null:
+			at = warded.global_position
+			d = Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length()
+		if not lock.is_empty() and not shot_lock and d < 20.0 and w.frames_on:
 			shot_lock = true
 			w.m._face(at, 0.12)
 			await w.shot("%s_lock" % str(out.get("tag", lock["kind"])))
@@ -89,7 +97,7 @@ static func _thumb(h: Node, w, tw, out: Dictionary, running: Array) -> void:
 		for i in 3:
 			await h.get_tree().physics_frame
 		if w.frames_on:
-			await w.shot("%s_pulse" % str(lock["kind"]))
+			await w.shot("%s_pulse" % (str(lock["kind"]) if not lock.is_empty() else "ward"))
 		L.fg.up(FINGER)
 		for i in 20:
 			await h.get_tree().physics_frame

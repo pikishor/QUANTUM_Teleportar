@@ -17,8 +17,37 @@ func run(h: Node) -> void:
 			continue
 		for i in 90:
 			await h.get_tree().physics_frame
+		await _advance(h, w, tw, str(item[1]))
 		await _scene(h, w, tw, str(item[1]))
 	w.close()
+
+
+## STAGED: the steps before the verb's own are walked over by setting the hero down on their waypoint (or into the car they ask for), the runner's own rules complete them.
+func _advance(h: Node, w, tw, what: String) -> void:
+	var k: CampaignRunner = w._camp()
+	var vm := Game.vehicles as VehicleManager
+	for tries in 8:
+		var ready := false
+		if what == "gate" or what == "spray":
+			for g: Dictionary in tw.gates:
+				ready = ready or g["kind"] == StringName(what)
+		elif what == "ram":
+			ready = k.state == &"active" and k.kind == &"chase" and k.car != null
+		else:
+			ready = k.state == &"active" and k.kind == &"convoy_intercept" and k._nearest_moving_car() != null
+		if ready:
+			return
+		var p := Game.player as Player
+		var wp := k.waypoint()
+		if k._take_the_car() and p.vehicle == null:
+			vm.enter(k._chase_car)
+		elif wp.has("pos") and p.vehicle == null:
+			await w.pr.L.tp((wp["pos"] as Vector3) + Vector3(0.0, 0.5, 0.0), 0.0)
+		elif wp.has("pos"):
+			(p.vehicle as Vehicle).global_position = (wp["pos"] as Vector3) + Vector3(0.0, 0.5, 0.0)
+		for i in 150:
+			await h.get_tree().physics_frame
+		print("advance %s try %d: kind %s state %s step %d gates %d" % [what, tries, k.kind, k.state, k.step_index, tw.gates.size()])
 
 
 func _scene(h: Node, w, tw, what: String) -> void:
@@ -45,6 +74,8 @@ func _scene(h: Node, w, tw, what: String) -> void:
 		return
 	var back := 24.0 if target == null else 14.0
 	var heading := atan2(-dir.x, -dir.z)
+	if (Game.player as Player).vehicle != null:
+		vm.exit_vehicle()
 	var car := vm.spawn_parked(&"sports", at - dir * back + Vector3(0.0, 0.3, 0.0), heading)
 	vm.enter(car)
 	for i in 4:
