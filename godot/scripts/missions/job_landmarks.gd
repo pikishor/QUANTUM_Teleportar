@@ -135,7 +135,7 @@ func _stand(want: StringName, k: CampaignRunner) -> void:
 			_main.global_position = at
 			_main.visible = true
 			_spin_mi.mesh = _cached(&"dish")
-			_spin.global_position = at + Vector3(0.0, 8.2, 0.0)
+			_spin.global_position = at + Vector3(0.0, 5.9, 0.0)
 			_spin.visible = true
 			_make_lamps(_cached(&"lamp"), LAMPS, at, 2.6, 0.0)
 		&"core":
@@ -177,7 +177,7 @@ func _tick_sight(k: CampaignRunner) -> void:
 		var at := d.global_position
 		at.y = k._ground(at.x, at.z) + 0.12
 		_zones.set_instance_transform(n, Transform3D(Basis(Vector3.UP, _t * 1.6 + float(n) * 2.1).scaled(Vector3(r, 1.0, r)), at))
-		var col := Color(1.0, 0.12, 0.08) if d.aware or d.search_t > 0.0 else (Color(1.0, 0.6, 0.1) if d.suspicion > 0.05 else Color(0.75, 0.9, 1.0))
+		var col := Color(1.0, 0.12, 0.08) if d.aware or d.search_t > 0.0 else (Color(1.0, 0.45, 0.05) if d.suspicion > 0.05 else Color(1.0, 0.82, 0.12))
 		_zones.set_instance_color(n, col)
 		n += 1
 	zones = n
@@ -218,16 +218,17 @@ static func _cached(key: StringName) -> ArrayMesh:
 				var t1 := TAU * float(i + 1) / N
 				var a := Vector3(cos(t0), 0.0, sin(t0))
 				var b := Vector3(cos(t1), 0.0, sin(t1))
-				_quad(st, [Vector3.ZERO, a * 0.94, b * 0.94, Vector3.ZERO], [0.05, 0.13, 0.13, 0.05])
-				_quad(st, [a * 0.94, a, b, b * 0.94], [0.95, 0.95, 0.95, 0.95])
+				_quad(st, [Vector3.ZERO, a * 0.86, b * 0.86, Vector3.ZERO], [0.1, 0.3, 0.3, 0.1])
+				_quad(st, [a * 0.86, a, b, b * 0.86], [1.0, 1.0, 1.0, 1.0])
+				_quad(st, [a, b, b + Vector3(0.0, 1.5, 0.0), a + Vector3(0.0, 1.5, 0.0)], [0.6, 0.6, 0.0, 0.0])          # a low wall of light: a flat ring is a sliver at the camera's height
 				if i < 6:
 					_quad(st, [Vector3.ZERO, a, b, Vector3.ZERO], [0.3, 0.32, 0.32 if i > 0 else 0.6, 0.3])
 			_quad(st, [Vector3.ZERO, Vector3(1.0, 0.0, 0.0), Vector3(1.0, 0.55, 0.0), Vector3(0.0, 2.6, 0.0)], [0.5, 0.35, 0.0, 0.0])
 			mat = Spectacle._light(false)
 		&"mast":
 			Twists._solid(st, Vector3(0.0, 0.3, 0.0), Vector3(2.2, 0.6, 2.2), Color(0.14, 0.16, 0.2), Vector2(0.7, 0.7))
-			Twists._drum(st, Vector3(0.0, 0.6, 0.0), 0.4, 7.4, steel, 10, 0.24)
-			for h: float in [2.0, 4.0, 6.0]:
+			Twists._drum(st, Vector3(0.0, 0.6, 0.0), 0.4, 5.1, steel, 10, 0.24)
+			for h: float in [1.6, 3.0, 4.4]:
 				Twists._drum(st, Vector3(0.0, h, 0.0), 0.62 - h * 0.04, 0.22, Color(0.2, 1.0, 0.6), 10)
 		&"dish":                                    # a bowl tipped up, its feed on three struts
 			const N := 18

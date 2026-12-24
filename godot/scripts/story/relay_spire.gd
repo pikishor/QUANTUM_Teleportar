@@ -216,11 +216,15 @@ func _tick_eye(step: int) -> void:
 	var pl := Game.player as Node3D
 	var at := global_position + Vector3(0.0, EYE_AT, 0.0)
 	var yaw := 0.0
+	var size := 0.9
 	if pl != null and is_instance_valid(pl):
 		var d := pl.global_position - at
 		yaw = atan2(d.x, d.z)
+		var away := Vector2(d.x, d.z).length()                # it hangs where the phone's camera can see it: lower and smaller the nearer the hero stands
+		at.y = global_position.y + clampf(3.0 + away * 0.36, 8.0, EYE_AT)
+		size = clampf(away / 30.0, 0.42, 0.9)
 	var open := _eye_k * (1.0 if fmod(_t, 4.3) > 0.16 else 0.15)          # it blinks
-	_eye.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3(1.0, maxf(open, 0.05), 1.0)), at + Vector3(sin(yaw), 0.0, cos(yaw)) * 6.5)
+	_eye.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3(size, maxf(open, 0.05) * size, size)), at + Vector3(sin(yaw), 0.0, cos(yaw)) * 2.0)
 	_eye_mat.albedo_color = (Color(1.0, 0.18, 0.2) if step >= 2 else Color(0.78, 0.4, 1.0)) * Color(1, 1, 1, 0.8 * _eye_k)
 
 
