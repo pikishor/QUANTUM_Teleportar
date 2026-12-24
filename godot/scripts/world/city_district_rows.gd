@@ -223,19 +223,46 @@ func _room_ok(it: Dictionary, u: float, sg: float, f: float, sd: Node3D) -> bool
 	return true
 
 
+const SEGMENTS := 3                       ## the rooms and tables of a row come in three stretches of 18 m, each at its own level: only the stretch near the camera is in full detail
+const SEG_FULL := 50.0
+
 func _make(it: Dictionary) -> void:
-	for lvl: Array in [["full", 2], ["near", 1], ["far", 3]]:
-		it[lvl[0]] = row_geo(it, int(lvl[1]))
-		it["tris_" + String(lvl[0])] = int((it[lvl[0]] as Dictionary)["count"]) / 3
+	var tris := [0, 0]
+	var segs: Array = []
+	for k in SEGMENTS:
+		var sg := []
+		for lvl: int in [2, 1]:
+			sg.append(row_geo(it, lvl, k))
+			tris[2 - lvl] += int((sg[-1] as Dictionary)["count"]) / 3
+		segs.append(sg)
+	it["segs"] = segs
+	for lvl: Array in [["full", 2], ["near", 1], ["far", 3]]:              # what hangs over the road, and the gates
+		it[lvl[0]] = row_geo(it, int(lvl[1]), -1)
+		it["tris_" + String(lvl[0])] = int((it[lvl[0]] as Dictionary)["count"]) / 3 + (int(tris[2 - int(lvl[1])]) if int(lvl[1]) < 3 else 0)
+
+
+static func _segment_of(it: Dictionary, u: float) -> int:
+	return clampi(int((u - float(it["u0"])) / maxf(float(it["u1"]) - float(it["u0"]), 1.0) * float(SEGMENTS)), 0, SEGMENTS - 1)
+
+
+## Is stretch k of the row in full detail for this camera?
+static func seg_full(it: Dictionary, k: int, cam: Vector2) -> bool:
+	var a: int = it["a"]
+	var step := (float(it["u1"]) - float(it["u0"])) / float(SEGMENTS)
+	var u := cam.x if a == 0 else cam.y
+	var lat := (cam.y if a == 0 else cam.x) - float(it["line"])
+	var c := clampf(u, float(it["u0"]) + step * float(k), float(it["u0"]) + step * float(k + 1))
+	return Vector2(u - c, lat).length() <= SEG_FULL
 
 
 # --- meshes --------------------------------------------------------------------------------------------------------------------------------------
 
-static func row_geo(it: Dictionary, level: int) -> Dictionary:
+## part -1: what hangs over the road and the gates; 0 .. SEGMENTS - 1: the rooms and tables of that stretch.
+static func row_geo(it: Dictionary, level: int, part: int) -> Dictionary:
 	var d: int = it["district"]
 	var p := Kit._pal(d, int(it["road"]) + int(it["span"]))
 	var b := MB.new()
-	if level != 3:
+	if part < 0 and level != 3:
 		var strings: Array = it["strings"]
 		for si in strings.size():
 			if si == 0 or si == strings.size() - 1:
@@ -245,19 +272,25 @@ static func row_geo(it: Dictionary, level: int) -> Dictionary:
 				1: _gantry(b, p, it, strings[si], si, level)
 				2: _washing(b, p, it, strings[si], si, level)
 				_: _halo(b, p, it, strings[si], si, level)
+	if part >= 0:
 		for r: Array in it["rooms"]:
+			if _segment_of(it, float(r[0])) != part:
+				continue
 			var start := b.verts.size()
 			_room(b, p, d, int(r[3]), level)
 			b.xform_from(start, _frame(it, float(r[0]), float(r[1]), float(r[2])))
 		if level == 2:
 			for s: Array in it["sets"]:
+				if _segment_of(it, float(s[0])) != part:
+					continue
 				var start2 := b.verts.size()
 				if bool(s[2]):
 					_talk_prop(b, p, d, int(s[3]))
 				else:
 					_sit_set(b, p, d, int(s[3]))
 				b.xform_from(start2, _frame(it, float(s[0]), float(s[1]), SET_LAT))
-	_gates(b, p, it, d, level)
+	else:
+		_gates(b, p, it, d, level)
 	return Kit._flat(b)
 
 
@@ -792,6 +825,15 @@ const OVER := 14.0
 const OWN_AVENUE := 24.0
 const AROUND := 75.0
 
+## A number that changes when any part of the row changes its level.
+static func row_sig(it: Dictionary, cam: Vector2) -> int:
+	var n := row_level(it, cam)
+	if n == 2:
+		for k in SEGMENTS:
+			n = n * 2 + (1 if seg_full(it, k, cam) else 0)
+	return n
+
+
 static func row_level(it: Dictionary, cam: Vector2) -> int:
 	var lvl := level_at(it, cam)
 	if lvl == 1 and eye_y < OVER:
@@ -813,16 +855,22 @@ static func append_rows(items_in: Array, cam: Vector2, everything: bool, v: Pack
 		var lvl := 2 if everything else row_level(it, cam)
 		if lvl == 0:
 			continue
-		var g: Dictionary = it[["", "near", "full", "far"][lvl]]
-		v.append_array(Transform3D(Basis.IDENTITY, it["pos"]) * (g["v"] as PackedVector3Array))
-		nr.append_array(g["n"])
-		uv.append_array(g["uv"])
-		uv2.append_array(g["uv2"])
-		col.append_array(g["c"])
-		var ss := PackedFloat32Array()
-		ss.resize(int(g["count"]))
-		ss.fill(float(it["seed"]))
-		sd.append_array(ss)
-		out[0] = int(out[0]) + int(g["count"]) / 3
+		var gs: Array = [it[["", "near", "full", "far"][lvl]]]
+		if lvl != 3:
+			for k in SEGMENTS:
+				gs.append(((it["segs"] as Array)[k] as Array)[0 if everything or (lvl == 2 and seg_full(it, k, cam)) else 1])
+		for g: Dictionary in gs:
+			if int(g["count"]) == 0:
+				continue
+			v.append_array(Transform3D(Basis.IDENTITY, it["pos"]) * (g["v"] as PackedVector3Array))
+			nr.append_array(g["n"])
+			uv.append_array(g["uv"])
+			uv2.append_array(g["uv2"])
+			col.append_array(g["c"])
+			var ss := PackedFloat32Array()
+			ss.resize(int(g["count"]))
+			ss.fill(float(it["seed"]))
+			sd.append_array(ss)
+			out[0] = int(out[0]) + int(g["count"]) / 3
 		out[[0, 2, 1, 3][lvl]] = int(out[[0, 2, 1, 3][lvl]]) + 1
 	return out

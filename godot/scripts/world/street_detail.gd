@@ -643,7 +643,7 @@ func update(cam: Vector2, force := false) -> void:
 	for it: Dictionary in lanterns:
 		s = s * 1000003 + LanternRow.level_at(it, cam) + 29
 	for it: Dictionary in district_rows.items:
-		s = s * 1000003 + DistrictRows.row_level(it, cam) + 41
+		s = s * 1000003 + DistrictRows.row_sig(it, cam) + 41
 	if s == _sig and not force:
 		return
 	_sig = s
