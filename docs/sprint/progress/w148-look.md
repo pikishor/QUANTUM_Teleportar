@@ -18,8 +18,8 @@ Branch `w148-look` from 3cd62578. `W148_OLD=1` in the environment brings back ev
 `tools/w148_film.sh TAG QUALITY OUTDIR` (844x390); before = the same with `W148_OLD=1`.
 
 ## Frames (`w148-look/`, 844x390, left or top = wave 147, right or bottom = wave 148)
-`low_*`, `med_*`, `high_*`: hero front and back, two crashed cars (LOW and MED), traffic. `med_*_strip`: 8 frames each of stop, turn, landing, hit, corner, brake. The stop, turn and landing
-strips were filmed just before the pelvis height was limited to 0.36 m/s for starts and stops, so those two movements are now a little softer than in the strips. `med_people` differs only in small things (hands): the gain
+`low_*`, `med_*`, `high_*`: hero front and back, two crashed cars (LOW and MED), traffic. `med_*_strip`: 8 frames each of stop, turn, landing, hit, corner, brake.
+The strips look over the hero's shoulder, so a start or a stop reads less there than a landing or a hit. `med_people` differs only in small things (hands): the gain
 of the detailed people is small in that frame.
 
 ## Tests
