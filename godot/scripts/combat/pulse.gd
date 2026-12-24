@@ -5,7 +5,8 @@ extends Node
 ##   on foot, indoors, on the snakes   a shockwave cone RANGE m ahead (he turns to the best target): every Vael in it is stopped, thrown and hurt; a PHASE WARD (Drone.ward) and a shield
 ##                                     collapse; bolts in the air are wiped; cars are shoved
 ##   at the wheel (car, boat, tank)    a ring VEH_RANGE m round the vehicle, the same effects
-##   in a helicopter or a plane        WARP: the craft jumps WARP_DIST m ahead in WARP_TIME s (over a gate, past a missile, up to a rescue)
+##   in a helicopter or a plane        WARP: the craft jumps WARP_DIST m ahead in WARP_TIME s (over a gate, up to a rescue): every missile that tracked it loses it, and its WAKE rips
+##                                     into a job's bandits it passes within WAKE_R m of (WAKE_DMG each, once a warp)
 ## The warded troopers are what forces the change of tactics: a gun cannot hurt them until the ward is down (about WARD_HP of fire), a pulse takes it down at once but only from close.
 ## Draws: one flat ring while it expands (nothing otherwise). Numbers are constants here. W148P_OLD=1: no pulse, no wards (the wave 147 game).
 
@@ -18,6 +19,8 @@ const COOL := 4.0
 const WARP_COOL := 5.0
 const WARP_DIST := 130.0
 const WARP_TIME := 0.5
+const WAKE_R := 40.0
+const WAKE_DMG := 90.0
 const ENERGY := 10.0
 const DMG := 40.0
 const THROW_UP := 6.0
@@ -33,6 +36,8 @@ var hits := 0
 var wards_broken := 0
 var warps := 0
 var cool := 0.0
+var wakes := 0                         ## bandits hurt by a warp's wake
+var shaken := 0                        ## missiles a warp shook off
 
 var _p: Player
 var _near := false
@@ -45,6 +50,7 @@ var _ring_r := RANGE
 var _warp_t := 0.0
 var _warp_v: Vehicle
 var _warp_dir := Vector3.ZERO
+var _waked: Array[Vehicle] = []
 
 
 func _ready() -> void:
@@ -95,7 +101,7 @@ func _physics_process(delta: float) -> void:
 func _scan() -> bool:
 	if _craft() != null:
 		var b: Variant = (Game.missions as Missions).board if is_instance_valid(Game.missions) else null
-		return b != null and b.is_running() and bool(b.active.get("air", false))
+		return b != null and b.is_running()                       # any job flown: a big-world job (AIR RACE, HELI EXTRACTION) is one too
 	var at := _origin()
 	for n in get_tree().get_nodes_in_group(&"enemy"):
 		var e := n as Drone
@@ -250,6 +256,9 @@ func _warp() -> void:
 	_warp_dir.y = 0.0
 	_warp_dir = _warp_dir.normalized()
 	_warp_t = WARP_TIME
+	_waked.clear()
+	if is_instance_valid(AirRockets.instance):
+		shaken += AirRockets.instance.lose(v)
 	_show_ring(v.global_position, 9.0)
 	FX.burst(v.global_position, Color(0.55, 0.95, 1.0), 40, 20.0, 0.6, 0.0, 0.8)
 	Sfx.play(&"melee_blade", 0.0, 0.45)
@@ -271,8 +280,20 @@ func _tick_warp(delta: float) -> void:
 		return
 	np.y = maxf(np.y, Hunters.ground_at(np.x, np.z) + 4.0) if v.craft.airborne else np.y
 	v.global_position = np
+	_wake(np)
 	if _warp_t <= 0.0:
 		_show_ring(np, 9.0)
+
+
+func _wake(at: Vector3) -> void:
+	for n: Vehicle in (Game.vehicles as VehicleManager).list.duplicate():
+		if not is_instance_valid(n) or n.dead or not n.active or not n.has_meta(&"air_bandit") or _waked.has(n) or n.global_position.distance_to(at) > WAKE_R:
+			continue
+		_waked.append(n)
+		wakes += 1
+		FX.burst(n.global_position, Color(0.55, 0.95, 1.0), 30, 18.0, 0.7, 0.0, 0.8)
+		Game.say("WAKE HIT", 1.0)
+		n.damage(WAKE_DMG)
 
 
 func _show_ring(at: Vector3, r: float) -> void:

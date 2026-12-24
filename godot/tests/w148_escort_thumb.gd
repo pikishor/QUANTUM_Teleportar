@@ -50,8 +50,8 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 		var t: Vector3 = InteriorGameplay.exit_point(ig.interior)
 		if not k.loot and ig.missions != null and ig.missions.is_active() and ig.missions.target_pos.is_finite():
 			t = ig.missions.target_pos
-		elif not k.loot:
-			t = Vector3.INF
+		elif not k.loot:                                            # a room without a job of its own: the data lies at the game's own loot marker
+			t = ig.tasks.loot_pos if ig.tasks.loot_pos.is_finite() else Vector3.INF
 		_interact(ig, k.loot)
 		if k.loot and not ig.busy and clock - _leave_at > 1.5 and pr.L.fg.button(&"leave_building") != Vector2.INF:      # the LEAVE disc: out from anywhere in the room
 			_leave_at = clock
@@ -60,10 +60,20 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 			_dbg_at = clock
 			print("DBGL leave_disc %s phase %s step %s" % [pr.L.fg.button(&"leave_building"), k.get(&"_phase"), k.step_index])
 			print("DBGI loot %s prompt '%s' target %s p %s active %s foes %d" % [k.loot, ig.prompt, t, p, ig.missions.is_active() if ig.missions != null else false, k.foes_alive()])
+		if ig.missions != null and (ig.missions.state == &"cracking" or ig.missions.hacking):       # stand by it while it is worked on
+			return Vector3.INF
 		return t if t.is_finite() and Vector2(t.x - p.x, t.z - p.z).length() > 1.5 else Vector3.INF
 	if int(k.get(&"_phase")) == 3:
-		var away := Vector3(p.x - k.pos.x, 0.0, p.z - k.pos.z)
-		return p + (away.normalized() if away.length() > 0.5 else Vector3.RIGHT) * 24.0
+		if not _run_to.is_finite() or Vector2(_run_to.x - p.x, _run_to.z - p.z).length() < 8.0:       # down the streets, not at the nearest wall: a road point well away from the door
+			var best := -INF
+			for i in 12:
+				var a := TAU * float(i) / 12.0
+				var q := (Game.world as City).road_point_near(p + Vector3(cos(a), 0.0, sin(a)) * 90.0, 0.0, 25.0)
+				var gain := Vector2(q.x - k.pos.x, q.z - k.pos.z).length() + (20.0 if Vector2(q.x - p.x, q.z - p.z).length() > 40.0 else 0.0)
+				if gain > best and Vector2(q.x - p.x, q.z - p.z).length() > 12.0:
+					best = gain
+					_run_to = q
+		return _run_to
 	if ig != null:
 		_interact(ig, false)
 	if OS.get_environment("W148_DBG") == "1" and clock - _dbg_at > 4.0:
@@ -73,6 +83,65 @@ func _heist_goal(k: CampaignRunner) -> Vector3:
 	return k.pos if Vector2(k.pos.x - p.x, k.pos.z - p.z).length() > 1.6 else Vector3.INF
 
 
+## Indoors the way is found on the room's own walk grid, round the furniture and into the open end of a gate corridor (the street routes of the wave 145 player know nothing of a room:
+## he pushed against the corridor's side wall for good, which was the "stalls at the safe" of the heist). The corner given is the farthest cell of the way he can walk to in a straight line.
+func _next_corner(goal: Vector3, skip := 5.0) -> Vector3:
+	var ig := InteriorGameplay.instance
+	if not InteriorGameplay.active or ig == null or ig.interior == null:
+		return super._next_corner(goal, skip)
+	var g := InteriorGrid.of(ig.interior)
+	var pz := ig.missions.puzzles
+	if is_instance_valid(pz):
+		for w: Rect2 in QuantumPuzzles.layout(pz.room, pz.origin, pz.fwd)["walls"]:
+			g.stamp(w)
+	var p: Vector3 = pr.L.p.global_position
+	var from := g._free_near(g.cell_of(Vector2(goal.x, goal.z)))
+	var at := g._free_near(g.cell_of(Vector2(p.x, p.z)))
+	if from < 0 or at < 0:
+		return goal
+	var prev := PackedInt32Array()
+	prev.resize(g.cols * g.rows)
+	prev.fill(-1)
+	prev[from] = from
+	var queue: Array[int] = [from]
+	var head := 0
+	while head < queue.size() and prev[at] < 0:
+		var i := queue[head]
+		head += 1
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var x := i % g.cols + d.x
+			var y := i / g.cols + d.y
+			if x < 0 or y < 0 or x >= g.cols or y >= g.rows or g.solid[y * g.cols + x] != 0 or prev[y * g.cols + x] >= 0:
+				continue
+			prev[y * g.cols + x] = i
+			queue.append(y * g.cols + x)
+	if prev[at] < 0:
+		return goal
+	var c := at
+	var best := prev[at]
+	for i in 30:
+		c = prev[c]
+		if not _clear_line(g, at, c):
+			break
+		best = c
+		if c == from:
+			break
+	var q := g.centre(best % g.cols, best / g.cols)
+	return Vector3(q.x, p.y, q.y)
+
+
+static func _clear_line(g: InteriorGrid, a: int, b: int) -> bool:
+	var pa := g.centre(a % g.cols, a / g.cols)
+	var pb := g.centre(b % g.cols, b / g.cols)
+	var n := maxi(int(ceilf(pa.distance_to(pb) / 0.15)), 1)
+	for i in n + 1:
+		var c := g.cell_of(pa.lerp(pb, float(i) / float(n)))
+		if g.solid[c.y * g.cols + c.x] != 0:
+			return false
+	return true
+
+
+var _run_to := Vector3.INF
 var _tap_at := -9.0
 var _leave_at := -9.0
 var _dbg_at := -9.0

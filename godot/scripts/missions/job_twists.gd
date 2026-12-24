@@ -18,7 +18,8 @@ extends Node3D
 ## with a slow way round for a hero who never presses it (the step itself is unchanged and every job can still be finished without the pulse):
 ##   rescue      PHASE CAGE: the freed hostage stands inside it until it is shattered (PULSE at once + CAGE_PAY and a tougher hostage; or CAGE_SLOW s of standing beside it)
 ##   escort      CHECKPOINT: a laser gate across the VIP's way with two warded guards; the VIP waits at it (PULSE it down, or GATE_SLOW s)
-##   heist       BLACKOUT: a junction box by the door: PULSE it (or walk onto it) and the patrol's eyes are out: a longer getaway, less heat, the guards inside stunned
+##   heist       BLACKOUT: a junction box by the door: PULSE it (or walk onto it) and the patrol's eyes are out: a longer getaway, less heat, and the gates round the safe
+##               inside have no power: the way to it stands open
 ##   stealth     CAR ALARM: a lure box on the way: PULSE it and the guards walk off to the far side to see what wails; the quiet way opens
 ##   demolition  FUEL STACK: a stack of drums at each site: PULSE it (or walk onto it) and it blows, taking the props round it (up to the step's count less FUEL_LEFT)
 ## Draws: at most 2 (gate rings, a spray arch, or the devices), none outside these jobs. W147M_OLD=1: none of it (the wave 146 jobs).
@@ -97,6 +98,7 @@ var lock_pulses := 0                   ## locks opened by a PULSE
 var _lock_t := 0.0                     ## seconds beside a lock (the slow way)
 var _pulse_hooked: Pulse
 var _blackout := false
+var gates_out := 0                      ## gates inside a heist's building that a blackout opened
 
 var _fly_t := 0.0                      ## the thrown core in the air
 var _air_t := 0.0                      ## the surge launch (0 = not launched)
@@ -293,6 +295,12 @@ func _place_locks(t: StringName, k: CampaignRunner) -> void:
 func _tick_locks(delta: float, pl: Player, k: CampaignRunner) -> void:
 	if k.kind == &"escort" and Game.heat > ESCORT_HEAT:
 		Game.heat = ESCORT_HEAT                                       # w148: every Vael shot at beside the hostage raised the hunt to five stars and it never ended
+	if _blackout and k.kind == &"heist" and InteriorGameplay.active and InteriorGameplay.instance != null:
+		var pz := InteriorGameplay.instance.missions.puzzles
+		if is_instance_valid(pz) and not pz.next_gate().is_empty():      # the blackout took the gates round the safe with it
+			while pz.assist():
+				gates_out += 1
+			Game.say("THE GATES INSIDE ARE DEAD: GO", 2.5)
 	if _blackout and k.kind == &"heist" and Game.heat > 1.0:
 		Game.heat = 1.0                                               # blind: the getaway is at one star at most
 	for i in range(gates.size() - 1, -1, -1):
@@ -716,29 +724,46 @@ func _spray_mesh() -> ArrayMesh:
 const FLARE_TIME := 0.9
 var _flare_n: MeshInstance3D
 var _flare_t := 0.0
+var _flare_col := Color.WHITE
 
 
-## w148 (score_w146: "the verbs are not seen in the frame"): for FLARE_TIME s a lit ring opens round the place where a driving verb happened, with four beams standing in it. One draw, only while it lives.
+## w148 (score_w146: "the verbs are not seen in the frame"): for FLARE_TIME s a ring of light runs out over the road from the place where a driving verb happened, with a low curtain that
+## fades upward. Additive and mostly clear, so the car and the road stay readable through it. One draw, only while it lives.
 func _flare(at: Vector3, col: Color) -> void:
 	if _flare_n == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 16:
-			var a := TAU * float(i) / 16.0
-			_box(st, Vector3(cos(a), 0.06, sin(a)), Vector3(0.14, 0.05, 0.14), Color.WHITE, 0.0)
-		for o: Vector3 in [Vector3(1.0, 0.9, 0.0), Vector3(-1.0, 0.9, 0.0), Vector3(0.0, 0.9, 1.0), Vector3(0.0, 0.9, -1.0)]:
-			_box(st, o, Vector3(0.03, 1.8, 0.03), Color.WHITE)
+		for i in 40:
+			var a0 := TAU * float(i) / 40.0
+			var a1 := TAU * float(i + 1) / 40.0
+			var d0 := Vector3(cos(a0), 0.0, sin(a0))
+			var d1 := Vector3(cos(a1), 0.0, sin(a1))
+			var up := Vector3(0.0, 1.0 if i % 2 == 0 else 0.45, 0.0)       # a broken upper edge: energy, not a fence
+			_fade_quad(st, d0 * 0.55, d1 * 0.55, d1 * 0.94, d0 * 0.94, 0.0, 0.4)
+			_fade_quad(st, d0 * 0.94, d1 * 0.94, d1, d0, 1.0, 1.0)
+			_fade_quad(st, d0, d1, d1 + up, d0 + up, 0.6, 0.0)
 		_flare_n = MeshInstance3D.new()
 		_flare_n.mesh = st.commit()
-		var m := _light().duplicate() as StandardMaterial3D
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.vertex_color_use_as_albedo = true
 		_flare_n.material_override = m
 		_flare_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_flare_n)
-	(_flare_n.material_override as StandardMaterial3D).albedo_color = col
-	_flare_n.global_position = at
-	_flare_n.scale = Vector3.ONE
+	_flare_col = col
+	_flare_n.global_position = Vector3(at.x, at.y + 0.08, at.z)
 	_flare_n.visible = true
 	_flare_t = FLARE_TIME
+	_process(0.0)
+
+
+static func _fade_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, near_a: float, far_a: float) -> void:
+	for v: Array in [[a, near_a], [b, near_a], [c, far_a], [a, near_a], [c, far_a], [d, far_a]]:
+		st.set_color(Color(1.0, 1.0, 1.0, float(v[1])))
+		st.add_vertex(v[0])
 
 
 func _process(delta: float) -> void:
@@ -746,7 +771,9 @@ func _process(delta: float) -> void:
 		return
 	_flare_t -= delta
 	var k := 1.0 - clampf(_flare_t / FLARE_TIME, 0.0, 1.0)
-	_flare_n.scale = Vector3(1.5 + 3.0 * k, 1.0 + 0.8 * k, 1.5 + 3.0 * k)
+	var r := lerpf(2.6, 8.0, sqrt(k))
+	_flare_n.scale = Vector3(r, 1.5 * (1.0 - 0.5 * k), r)
+	(_flare_n.material_override as StandardMaterial3D).albedo_color = Color(_flare_col.r, _flare_col.g, _flare_col.b, 0.95 * (1.0 - k * k))
 	_flare_n.visible = _flare_t > 0.0
 
 

@@ -24,7 +24,7 @@ static func play_one(h: Node, w, t: StringName, limit: float) -> Dictionary:
 	var out := {"done": false, "lock_seen": false, "pulse_taps": 0, "disc": false, "opened": 0, "by_pulse": 0, "res": {}, "paid": 0, "card": false}
 	var prog := Game.progress as Progress
 	var c0 := prog.credits
-	if not await w.start(t, Vector3(14.0, 0.5, 120.0), String(t)):
+	if not await w.start(t, start_spot(), String(t)):
 		return out
 	var tw = (Game.missions as Missions).board.twists
 	var p0: int = tw.lock_pulses
@@ -43,6 +43,19 @@ static func play_one(h: Node, w, t: StringName, limit: float) -> Dictionary:
 	return out
 
 
+## Where the job is started: DOOR=lobby|apartment|club|checkpoint|bar... puts it 40 m from the first ENTER door of that kind (the heist takes the nearest one), else the usual street.
+static func start_spot() -> Vector3:
+	var want := OS.get_environment("DOOR")
+	var ig := InteriorGameplay.instance
+	if want == "" or ig == null:
+		return Vector3(14.0, 0.5, 120.0)
+	for d: Dictionary in ig.doors():
+		if str(d["type"]) == want and not CampaignRunner._no_use_door(d):
+			var at: Vector3 = (d["pos"] as Vector3) + (d["normal"] as Vector3) * 8.0
+			return Vector3(at.x, 0.5, at.z)
+	return Vector3(14.0, 0.5, 120.0)
+
+
 static func _thumb(h: Node, w, tw, out: Dictionary, running: Array) -> void:
 	var L = w.pr.L
 	var p := L.p as Player
@@ -57,6 +70,16 @@ static func _thumb(h: Node, w, tw, out: Dictionary, running: Array) -> void:
 				for e in (Game.enemies as EnemyManager).list:
 					if e.active and not e.dead and e.aware and e.global_position.distance_to(k.escortee.global_position) < 20.0:
 						line += " | %s %.0f/%.0f m reinf %s hp %.0f" % [e.type, e.global_position.distance_to(k.escortee.global_position), e.global_position.distance_to(p.global_position), e.reinforce, e.hp]
+			if k.kind == &"heist":
+				line += " loot %s phase %s inside %s busy %s state %s hp %.0f at %s" % [k.loot, k.get(&"_phase"), InteriorGameplay.active, InteriorGameplay.instance.busy, Game.state, p.hp, p.global_position]
+				for e in (Game.enemies as EnemyManager).list:
+					if e.active and not e.dead and e.aware and e.global_position.distance_to(p.global_position) < 60.0:
+						line += " | %s %s %.0f m hp %.0f ward %.0f sees %s" % [e.type, e.global_position, e.global_position.distance_to(p.global_position), e.hp, e.ward_hp, w.m._sees(e.global_position + Vector3(0.0, 1.1, 0.0))]
+			if Game.state == &"paused":
+				var hud: Hud = h.get_tree().root.find_children("*", "Hud", true, false)[0]
+				for pd: Dictionary in hud.get_property_list():
+					if pd["type"] == TYPE_BOOL and int(pd["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and bool(hud.get(pd["name"])):
+						line += " hud.%s" % pd["name"]
 			print(line, " heat %.1f foes %d" % [Game.heat, k.foes_alive()])
 		if Game.state != &"play" or p.vehicle != null:
 			continue

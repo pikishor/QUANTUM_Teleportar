@@ -67,12 +67,23 @@ func _process(delta: float) -> void:
 		return
 	if queue.is_empty():
 		return
+	if W148C and _in_a_job():                    # w148: the safe inside a HEIST's building popped its own card and stopped the game in the middle of the heist, with the hunt on: it waits for the job
+		return
 	if Game.state == &"play":
 		_delay -= delta
 		if _delay <= 0.0:
 			open(queue.pop_front())
 	elif Game.state == &"menu":
 		queue.clear()
+
+
+static var W148C := OS.get_environment("W148C_OLD") != "1"
+
+
+## A Mission Board job is running (the card of something finished on the way waits until it is over).
+func _in_a_job() -> bool:
+	var m := Game.missions as Missions
+	return Game.state == &"play" and m != null and m.board != null and m.board.is_running()
 
 
 func _on_result(result: Dictionary) -> void:

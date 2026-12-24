@@ -217,7 +217,7 @@ func activate(act: StringName, pp: Vector3) -> bool:
 
 # --- the way out ---------------------------------------------------------------------------------------------------------------
 
-## True while a job is under way that leaving would throw away (progress made, the hostage fight started, a stealth run, the heist data in hand).
+## True while a job is under way that leaving would throw away (progress made, the hostage fight started, a stealth run).
 func job_in_progress() -> bool:
 	if gameplay == null:
 		return false
@@ -227,8 +227,7 @@ func job_in_progress() -> bool:
 	var st := _stealth()
 	if st != null and st.is_running() and (st.progress > 0.01 or st.working):
 		return true
-	var camp := _campaign()
-	return camp != null and camp.state == &"active" and camp.kind == &"heist" and camp.loot
+	return false                                              # w148: with the heist's data in hand LEAVE is the way on, not giving up (it said "TAP LEAVE AGAIN TO GIVE UP THE JOB")
 
 
 ## The LEAVE button / key: out from anywhere in the room. A job in progress asks once ("TAP LEAVE AGAIN") before it is thrown away; at the door, or with nothing to lose, it just goes.
