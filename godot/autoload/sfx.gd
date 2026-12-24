@@ -899,6 +899,8 @@ func track_wanted(state: StringName) -> StringName:
 	var t := track_for_state(state, music_track)
 	if t != &"explore" or not tracks_w148 or not variety_w146 or not auto_music or not (state == &"explore" or state == &"driving"):
 		return t
+	if not muted and (_radio_hold >= 0.5 or radio_on_air) and (music_track == &"explore" or AudioDirector.DISTRICT_TRACKS.has(music_track) or is_ride_track(music_track)):
+		return music_track                                                    # silent under the car radio: nothing is loaded or swapped that nobody hears
 	if not Game.is_playing():                                                 # a pause keeps the track that runs (it was restarted on resuming)
 		return music_track if AudioDirector.DISTRICT_TRACKS.has(music_track) or is_ride_track(music_track) else t
 	var at := (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.ZERO
@@ -1348,7 +1350,7 @@ func _poll_music_state() -> void:
 		return
 	var want := wanted_music_state()
 	music_mood = wanted_mood()                                # w146: before the stems are aimed (a state change and a mood change land together)
-	if want != music_state or (not _legacy_music and _xfade >= 1.0 and (_radio_hold < 0.5 or muted) and track_wanted(want) != music_track):      # w148: the calm score also changes its track inside one state (not under the radio: nobody would hear it)
+	if want != music_state or (not _legacy_music and _xfade >= 1.0 and track_wanted(want) != music_track):      # w148: the calm score also changes its track inside one state
 		set_music_state(want)
 	else:
 		_refresh_director()
