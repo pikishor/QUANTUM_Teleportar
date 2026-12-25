@@ -24,13 +24,13 @@ func run(h: Node) -> void:
 	var tw = (Game.missions as Missions).board.twists
 	for row: Array in [[&"courier", &"way", "R1"], [&"hijack", &"way", "R2"], [&"chase", &"ram", "R3"], [&"convoy", &"ram", "R4"], [&"vehicle", &"way", "R6"]]:
 		var t: StringName = row[0]
-		if not await w.start(t, Vector3(14.0, 0.5, 120.0), str(t)):
+		if not await w.start(t, Vector3(11.0, 0.5, 300.0) if t == &"hijack" else Vector3(14.0, 0.5, 120.0), str(t)):
 			TestLib.check(false, "%s [old fails] the card starts %s" % [row[2], t])
 			continue
 		var k: CampaignRunner = w._camp()
 		var lm: Node3D = null
 		for i in 8:                                        # set-up: skip the steps before the one with the device
-			for j in 40:
+			for j in (6 if t == &"vehicle" else 40):
 				await h.get_tree().physics_frame
 				lm = tw.marks_big
 				if lm != null and lm.kind == row[1]:
@@ -41,9 +41,16 @@ func run(h: Node) -> void:
 				await _board_a_car(L, p)
 				continue
 			var at: Vector3 = k.pos
+			if t == &"vehicle" and k.car != null and is_instance_valid(k.car):
+				tw._key = ""                                   # set-up: the charge sprung while the card closed; it is laid again ahead of the car
+				continue
 			if at.is_finite():
-				await L.tp(Vector3(at.x, at.y + 0.5, at.z), 0.0)
+				if p.vehicle != null:
+					(p.vehicle as Vehicle).global_position = Vector3(at.x, at.y + 0.5, at.z)
+				else:
+					await L.tp(Vector3(at.x, at.y + 0.5, at.z), 0.0)
 		var kind: StringName = lm.kind if lm != null else &""
+		print("%s step %d %s %s, in a car %s, road devices %d" % [t, k.step_index, k.kind, k.state, p.vehicle != null, tw.gates.size()])
 		var want_n := 1
 		if t == &"courier":
 			want_n = 2

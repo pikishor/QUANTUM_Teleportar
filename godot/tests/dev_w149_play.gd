@@ -1,6 +1,6 @@
 extends RefCounted
 ## w149-play, run by hand (not in the suite: one job takes 30 to 150 s): jobs never yet played by finger, from the card to the result by REAL fingers on the phone.
-## JOBS=arena|bounty|boss|heli_rescue|heli_extraction|firestorm (default arena), one per run is safest. M_LIMIT=game seconds. Frames: C_SHOTS=<dir> under xvfb, C_Q=0|1|2.
+## JOBS=arena|bounty|boss|vehicle|air_rescue (HELI RESCUE)|heli_extract|firestorm (default arena), one per run is safest. M_LIMIT=game seconds. Frames: C_SHOTS=<dir> under xvfb, C_Q=0|1|2.
 ## Run: JOBS=boss tools/test.sh tests/dev_w149_play.gd
 const TIMEOUT_SECONDS := 140
 const Lib := preload("res://tests/w147_jobs_lib.gd")
@@ -20,14 +20,20 @@ func run(h: Node) -> void:
 	var limit := float(OS.get_environment("M_LIMIT")) if OS.get_environment("M_LIMIT") != "" else 260.0
 	for name in pick:
 		var t := StringName(name)
-		var air := name.begins_with("heli")
+		var air := name.begins_with("heli") or name.begins_with("air_")
 		var at := Vector3(14.0, 0.5, 120.0)
 		board.world_offers = air
 		if air:
-			var site := WorldMissions.site_of(t, Vector3.ZERO)
+			var site: Vector3 = AirMissions.site_of(t, Vector3.ZERO) if name.begins_with("air_") else WorldMissions.site_of(t, Vector3.ZERO)
 			if site.is_finite():
 				at = site + Vector3(-6.0, 0.0, -6.0)
 				at.y = TerrainHeight.height_at(at.x, at.z) + 0.5
+		if t == &"heli_extract":                                          # set-up: a car to take (the step to the zone counts only at the wheel)
+			await L.tp(at, 0.0)
+			var vm := Game.vehicles as VehicleManager
+			vm._fixed_n += 1
+			vm.spawn_parked(&"suv", at + Vector3(7.0, 0.0, 0.0), 0.0)
+			vm._count_fixed()
 		if t == &"firestorm":
 			QuantumJobs.on = true
 		if not await w.start(t, at, name):
@@ -35,7 +41,11 @@ func run(h: Node) -> void:
 			continue
 		var c0 := (Game.progress as Progress).credits
 		var pulses := Pulse.of_hero()
-		var res: Dictionary = await (w.fly(name, limit) if air else w.play(name, limit))
+		var res: Dictionary
+		if air:
+			res = await w.fly(name, limit)
+		else:
+			res = await w.play(name, limit)
 		var card: Dictionary = await w.payoff(name)
 		for i in 4:
 			await h.get_tree().create_timer(0.5, false).timeout
