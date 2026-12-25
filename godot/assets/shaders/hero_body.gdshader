@@ -345,7 +345,7 @@ void fragment() {
 						float fr = pow(1.0 - ndv2, 4.0);
 						float gl = 1.0 - smoothstep(0.25, 0.75, rough);
 						if (w149 > 0.5) {
-							env = mix(env, day_reflection(rw, 0.5, 0.0) * 1.15, day_look);
+							env = mix(env, day_reflection(rw, 0.5, 0.0, 0.0) * 1.15, day_look);
 						}
 						emis += env * mix(vec3(0.05), alb * 1.5 + 0.03, 0.55) * (0.35 + 0.9 * gl) * o.r;
 						emis += env * fr * 0.22 * (0.4 + gl) * o.r;

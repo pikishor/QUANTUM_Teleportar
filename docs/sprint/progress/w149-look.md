@@ -54,3 +54,25 @@ MED: 10,510 triangles freed against the first cut; Wave 148 was 275,979, so MED 
 - Dusk and night are almost unchanged on purpose. Rain (the game starts in it) keeps part of its haze, so the first minutes gain less than a clear noon.
 - LOW hero has no cast shadow (as before). Bollards, street boxes and far trees are still plain.
 - Not run on a real phone: all frames are the software renderer.
+
+## Checker
+
+Reviewed against 7c939821, frames looked at side by side, software Vulkan, 844x390.
+
+**The first ten minutes (not in the report above).** A new game starts at 21:00 in rain (`DayNight.START_HOUR`, `CYCLE` 720 s = 30 s a game hour). `day_look` is 0 until about 05:00 (minute 4) and full at about
+07:30 (minute 5.3), and the weather then walks on from rain, so a clear noon is not something a new player is sure to see. At the start, Wave 148 and this branch look nearly alike
+(`checker_low_start_night_w148_vs_now.jpg`): the narrower stance, the shop rooms and the near chairs differ; the hero's surface, the road, the sky and the cars do not read as different. **Open.**
+
+**Fixed here.**
+- Hero's face at a clear noon was a burnt, saturated orange with black shadows, worse than Wave 148. The skin now keeps 0.72 of its saturation, gets a bluish fill of 0.42 and no back light by day.
+- The road at a clear noon was near-white sand (about 200 of 255) and the crosswalk paint about the same: the markings were gone. The asphalt now keeps half its night albedo by day; paint and pavement as before.
+- White and silver vans and cars showed a brick pattern in the sun (the window rows of the reflected skyline aliasing on a curved coat). `day_reflection` takes `floors`; 0 on cars and on the hero.
+- Main's Wave 148 CI round 3 merged.
+- `test_w149_look` #8: the two controls (`asphalt_day`, `skin_day_fill` / `skin_day_sat`) exist and hold; both fail on 7e959dd7. These are checks of the shader controls, not of pixels: the frames are the proof.
+  The brick pattern has no test.
+
+**Tried and dropped.** A stronger night flank shading and mirror on the close cars: the two frames looked the same, so it is not in.
+
+**Confirmed.** `test_w149_look` on the old look (`W149_OLD=1`): 23 of 29 fail. `test_w149_roofs` with `W149R_OLD=1`: 2 of 3 fail. No file deleted since 7c939821.
+
+**Frames.** `checker_low_noon_w148_vs_now.jpg` (left Wave 148, right with the face and road fixes, before the van fix). The other frames of this folder predate these fixes.
