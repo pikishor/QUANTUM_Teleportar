@@ -4,7 +4,7 @@
 # Maker (--write-movie, fixed 30 fps) records the picture and the mixed audio of the same run; ffmpeg keeps the stretches the script names (W149CUT) and joins them.
 # Nothing is added afterwards: no other music, no captions, no effects but a 0.1 s audio fade at each cut and a fade to black at the end.
 #   godot/tools/release/trailer_w149.sh        docs/store/trailer/trailer_w149_1280x720.mp4 + trailer_w149_poster.jpg + trailer_w149.txt
-#   TRAILER_RES=1920x886   QUALITY=0|1|2 (default 1 = MED)   TRAILER_OUT=<dir>   W149_SCENES=run,fight (a subset)
+#   TRAILER_RES=1920x886   QUALITY=0|1|2 (default 1 = MED)   TRAILER_OUT=<dir>   W149_SCENES=run,fight (a subset)   TRAILER_REUSE=1 TRAILER_RAW=<dir> (keep the scenes already there)
 # Software Vulkan: a scene takes 3 to 8 minutes, each in its own run of the game. Exit 1 when a scene is missing, a frame is flat or the sound track is silent.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -13,13 +13,21 @@ OUT="$(realpath -m "${TRAILER_OUT:-../docs/store/trailer}")"
 RAW="${TRAILER_RAW:-$OUT/.raw149}"
 BIN="$(tools/get_godot.sh)"
 Q="${QUALITY:-1}"
-rm -rf "$RAW"; mkdir -p "$RAW/home" "$OUT"
+[ -n "${TRAILER_REUSE:-}" ] || rm -rf "$RAW"; mkdir -p "$RAW/home" "$OUT"
 want="${W149_SCENES:-run,fight,drive,blast,fly}"
 : > "$RAW/list.txt"
 total=0
 desc=""
 # one run of the game per scene: each holds the shared machine's lock for a few minutes only
 for name in $(echo "$want" | tr ',' ' '); do
+  if [ -n "${TRAILER_REUSE:-}" ] && [ -s "$RAW/seg_$name.mkv" ]; then                 # TRAILER_REUSE=1: a scene already filmed into $RAW by an earlier run is kept (one scene failed: only that one is filmed again)
+    d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$RAW/seg_$name.mkv" | awk '{ printf "%.3f", $1 }')
+    echo "trailer_w149: scene $name kept from the earlier run ($d s)"
+    echo "file 'seg_$name.mkv'" >> "$RAW/list.txt"
+    total=$(awk -v t="$total" -v d="$d" 'BEGIN { printf "%.3f", t + d }')
+    desc="$desc $name ${d}s,"
+    continue
+  fi
   W149_SCENES="$name" XDG_DATA_HOME="$RAW/home" flock "${W146_LOCK:-/tmp/w137_godot.lock}" timeout "${BOT_TIMEOUT:-1500}" xvfb-run -a -s "-screen 0 ${RES}x24" "$BIN" --rendering-driver vulkan \
     --rendering-method mobile --write-movie "$RAW/raw_$name.avi" --fixed-fps 30 --resolution "$RES" --path . res://tests/runner.tscn -- --test=res://tests/dev_w149_trailer.gd --timeout=1400 --quality="$Q" \
     > "$RAW/run_$name.log" 2>&1

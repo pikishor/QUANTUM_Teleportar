@@ -180,10 +180,15 @@ func _s_fight() -> void:
 ## A car at the kerb: ENTER by finger, GAS held, the thumb steers down the avenue at dusk.
 func _s_drive() -> void:
 	await _place(Vector3(4.0, 0.5, 150.0), 0.0, 18.6)
+	vm._fixed_n += 1                                                  # the street's cars fill the cap: this one stands outside it, as a car the hero called in does
 	var car := vm.spawn_parked(&"sports", Vector3(1.5, 0.3, 146.0), 0.0)
 	TestLib.check(car != null, "a car stands at the kerb")
 	if car == null:
+		vm._count_fixed()
 		return
+	car.set_meta(&"hold", true)
+	car.set_meta(&"called", true)
+	vm._count_fixed()
 	await _f(20)
 	var a := _frame()
 	for i in 120:
@@ -250,6 +255,8 @@ func _s_fly() -> void:
 	if heli == null:
 		return
 	heli.set_meta(&"hold", true)
+	heli.set_meta(&"called", true)
+	vm._count_fixed()
 	await _f(20)
 	var dd := heli.global_position - p.global_position
 	p.camera_rig.reset_view(atan2(-dd.x, -dd.z), -0.1)
