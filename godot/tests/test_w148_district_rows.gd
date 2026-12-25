@@ -26,6 +26,7 @@ func run(host: Node) -> void:
 	var sd := StreetDetail.instance
 	if not sd.built:
 		sd.build()
+	sd.finish_rows()                                                     # the rows are built one a frame (test_w148_rows_spread.gd)
 	var dr: Rows = sd.district_rows
 	var per := [[], [], [], []]
 	for it: Dictionary in dr.items:
