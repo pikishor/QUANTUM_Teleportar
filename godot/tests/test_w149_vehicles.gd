@@ -47,18 +47,33 @@ func run(h: Node) -> void:
 				d.max_hp = 900.0
 				d.hp = 900.0
 				d.aware_dist = 0.0
+				d.set_physics_process(false)                              # set-up: they stand where they were put (they walked to cover, out of the car's line)
 				foes.append(d)
+			for o: Vehicle in vm.list.duplicate():                     # set-up: the run is down a clear street (a passing car must not stop it short)
+				if is_instance_valid(o) and o != v and o.global_position.distance_to(v.global_position + ahead * 25.0) < 40.0:
+					vm._release(o)
 			await L.f(6)
 			var n0: int = vm.nitro_shocks
-			var nitro: Vector2 = L.fg.button(&"sprint")
+			var from := v.global_position
 			w.j._pedal(true, false)
 			await w.m.gs(0.6)
+			var nitro: Vector2 = L.fg.button(&"sprint")                 # (the NITRO circle shows only while GAS is held)
 			if nitro != Vector2.INF:
 				L.fg.down(7, nitro)
 			var t0: float = w.m.clock
 			var shot := false
+			var closest := INF
+			var burned := 0.0
+			var hit_v := 0.0
 			while w.m.clock - t0 < 8.0 and vm.nitro_shocks == n0:
 				await h.get_tree().physics_frame
+				if v.boosting:
+					burned += 1.0 / 60.0
+				if is_instance_valid(foes[0]) and v.global_position.distance_to(foes[0].global_position) < closest:
+					closest = v.global_position.distance_to(foes[0].global_position)
+					hit_v = v.speed
+					if closest < 4.0:
+						print("near: speed %.1f boosting %s nitro %.2f sprint %s foe hp %.0f" % [v.speed, v.boosting, v.nitro, Input.is_action_pressed(&"sprint"), foes[0].hp])
 			await L.f(4)
 			if vm.nitro_shocks > n0:
 				shot = true
@@ -71,7 +86,7 @@ func run(h: Node) -> void:
 			for d: Drone in foes:
 				if not is_instance_valid(d) or d.dead or d.hp < 899.0:
 					hurt += 1
-			TestLib.check(vm.nitro_shocks - n0 >= 1 and hurt >= 2 and shot, "R1 [old fails] NITRO into the Vael: %d shock, %d of 3 troopers hurt" % [vm.nitro_shocks - n0, hurt])
+			TestLib.check(vm.nitro_shocks - n0 >= 1 and hurt >= 2 and shot, "R1 [old fails] NITRO into the Vael: %d shock, %d of 3 troopers hurt (the car ran %.0f m, %.1f m from the middle one at the closest at %.0f m/s, nitro button %s, burned %.1f s)" % [vm.nitro_shocks - n0, hurt, v.global_position.distance_to(from), closest, hit_v, nitro != Vector2.INF, burned])
 		elif kind == &"gunship":
 			v.global_position = Vector3(STREET.x, 22.0, STREET.z)
 			v.craft.airborne = true
