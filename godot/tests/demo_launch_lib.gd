@@ -74,6 +74,11 @@ func _runs(kind: StringName, id: Variant) -> bool:
 			return bool(m.contracts.is_active())
 		&"interior":
 			return InteriorGameplay.active
+		&"event":
+			if String(id).begins_with("street:"):                          # w149: the street's happenings run as StreetHappenings' event
+				var sh := StreetHappenings.current
+				return sh != null and not sh.event.is_empty() and sh.event["kind"] == StringName(String(id).trim_prefix("street:"))
+			return true
 		&"chase":
 			return m.chases.is_running()
 		&"stealth":

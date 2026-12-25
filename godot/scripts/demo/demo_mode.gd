@@ -243,6 +243,8 @@ static func catalog() -> Array[Dictionary]:
 	var ev: Array[Dictionary] = []
 	for k: StringName in CityEventsScript.KINDS:
 		ev.append({"id": k, "label": String(CityEventsScript.DEF[k]["label"])})
+	for k: StringName in StreetHappenings.KINDS:                       # w149-freedom: the street's own happenings
+		ev.append({"id": StringName("street:%s" % k), "label": String(StreetHappenings.TITLES[k])})
 	out.append({"kind": &"event", "title": "EVENTS", "items": ev})
 	var cons: Array[Dictionary] = []
 	for k: StringName in TestMode.CONTRACTS:
@@ -967,6 +969,8 @@ static func start_activity(id: StringName) -> String:
 
 ## Spawns a city event of `kind` near the player (running events are cleared first so the cap and the cooldown never refuse).
 static func start_event(kind: StringName) -> String:
+	if String(kind).begins_with("street:"):
+		return _start_happening(StringName(String(kind).trim_prefix("street:")))
 	var ev := Game.get_tree().get_first_node_in_group(&"city_events")
 	var p := Game.player as Player
 	if ev == null or p == null:
@@ -974,6 +978,24 @@ static func start_event(kind: StringName) -> String:
 	ev.call(&"reset")
 	var e: Dictionary = ev.call(&"spawn_near", p.global_position, kind)
 	return "EVENT  %s" % String(kind).to_upper() if not e.is_empty() else ""
+
+
+## w149-freedom: a robbery, gang fight, chase or crash on the street by the hero (from a room he is put back on the street first).
+static func _start_happening(kind: StringName) -> String:
+	var sh := StreetHappenings.current
+	var p := Game.player as Player
+	if sh == null or p == null:
+		return ""
+	_prepare()
+	sh.reset()
+	var em := Game.enemies as EnemyManager
+	if em != null:
+		em.clear()
+	var at := p.global_position
+	if absf(at.x) > Game.HALF or absf(at.z) > Game.HALF or at.y > 12.0:      # the streets' things happen in the city's streets
+		p.teleport_to(Vector3(Game.SPAWN.x, 0.3, Game.SPAWN.z))
+		at = p.global_position
+	return "EVENT  %s" % String(kind).to_upper() if sh.start(kind, at) else ""
 
 
 ## RECRUIT puts the Vael defector next to the hero (it stays until DISMISS, a new run or the title); DISMISS sends it away.
