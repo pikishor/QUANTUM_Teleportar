@@ -20,6 +20,18 @@ const FALL_TIME := 1.8
 
 static var zapped := 0                  ## bolts that hit (tests)
 static var fallen := 0
+static var looks := 0                   ## wide shots shown (tests)
+
+## The spire stands over the hero's head: from his camera only its legs are seen. So its two moments are shown from down the street, a wide shot each: the eye opening, and the fall.
+## The hero cannot be hurt meanwhile; after LOOK_KEEP s a tap on FIRE or JUMP hands the view back.
+const LOOK_R := 36.0
+const LOOK_MIN := 15.0                  ## m: with less open street than this no shot is taken
+const LOOK_EYE := 2.6
+const LOOK_KEEP := 0.8
+var _look_t := 0.0
+var _look_from := Vector3.INF
+var _look_len := 0.0
+var _looked := false
 
 var runner: StoryRunner
 var board: MissionBoard
@@ -59,6 +71,7 @@ func eye_open() -> bool:
 func _process(delta: float) -> void:
 	_t += delta
 	_tick_bolt(delta)
+	_tick_look(delta)
 	if state == &"falling" or state == &"down":
 		_tick_fall(delta)
 		return
@@ -79,6 +92,9 @@ func _process(delta: float) -> void:
 		_rings[n].position.y = RING_AT[n] + sin(_t * 2.0 + n * 2.1) * 0.4 * charge
 	_beam.scale = Vector3(1.0 + 0.3 * sin(_t * 9.0) * charge, maxf(0.02, charge), 1.0 + 0.3 * sin(_t * 9.0) * charge)
 	_eye_k = move_toward(_eye_k, 1.0 if i >= 1 else 0.0, delta * 0.9)
+	if i == 1 and not _looked:
+		_looked = true
+		_look(LOOK_EYE)
 	_tick_eye(i)
 	if i == 1:
 		_zap_t -= delta
@@ -172,6 +188,72 @@ func _ring_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+## A wide shot of the spire for `secs`, from the direction with the longest open street (side on to the fall).
+func _look(secs: float) -> void:
+	var pl := Game.player as Player
+	if pl == null or not is_instance_valid(pl) or pl.camera_rig == null or pl.vehicle != null or Game.state == &"dead" or InteriorGameplay.active:
+		return
+	var space := get_world_3d().direct_space_state
+	var top := global_position + Vector3(0.0, 11.0, 0.0)
+	var best := -1.0
+	for i in 24:
+		var a := TAU * float(i) / 24.0
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var want := global_position + d * LOOK_R + Vector3(0.0, 3.2, 0.0)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(top, want, Game.L_WORLD))
+		var low := space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 3.2, 0.0), want, Game.L_WORLD))
+		var free := LOOK_R
+		for h: Dictionary in [hit, low]:
+			if not h.is_empty():
+				free = minf(free, Vector2(h["position"].x - global_position.x, h["position"].z - global_position.z).length() - 1.5)
+		var score := free + 5.0 * absf(d.cross(fall_dir).y)
+		if free >= LOOK_MIN and score > best:
+			best = score
+			_look_from = global_position + d * free + Vector3(0.0, 3.2, 0.0)
+	if best < 0.0:
+		return
+	looks += 1
+	add_to_group(&"wide_shot")
+	_look_t = secs
+	_look_len = secs
+	pl.invuln = maxf(pl.invuln, secs + 0.6)
+
+
+func looking() -> bool:
+	return _look_t > 0.0
+
+
+func _end_look(pl: Player) -> void:
+	_look_t = 0.0
+	if is_in_group(&"wide_shot"):
+		remove_from_group(&"wide_shot")
+	if pl != null:
+		pl.camera_rig.cine_clear()
+
+
+func _tick_look(delta: float) -> void:
+	if _look_t <= 0.0:
+		return
+	_look_t -= delta
+	var pl := Game.player as Player
+	if pl == null or not is_instance_valid(pl) or pl.camera_rig == null:
+		_end_look(null)
+		return
+	if Game.state != &"play" and state == &"stand":                   # a menu, a death: the view is not ours
+		_look_t = 0.0
+	if _look_t <= 0.0 or (_look_len - _look_t > LOOK_KEEP and (Input.is_action_just_pressed(&"fire") or Input.is_action_just_pressed(&"jump"))):
+		_end_look(pl)
+		return
+	var away := _look_from - global_position
+	away.y = 0.0
+	var k := smoothstep(0.0, 1.0, 1.0 - _look_t / _look_len)
+	var cam := _look_from - away.normalized() * 3.0 * k                  # a slow push in
+	var at := global_position + Vector3(0.0, 11.0, 0.0)
+	if state != &"stand":                                                # the view follows the mast down
+		at = global_position + (fall_dir * 9.0 * angle + Vector3(0.0, 12.0 - 5.0 * angle, 0.0))
+	pl.camera_rig.cine_set(Transform3D(Basis.looking_at(at - cam, Vector3.UP), cam), clampf(88.0 + (LOOK_R - away.length()) * 0.9, 88.0, 108.0))
+
+
 ## The Vael eye: a lidded iris of light, 15 m wide.
 func _eye_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -217,7 +299,9 @@ func _tick_eye(step: int) -> void:
 	var at := global_position + Vector3(0.0, EYE_AT, 0.0)
 	var yaw := 0.0
 	var size := 0.9
-	if pl != null and is_instance_valid(pl):
+	if _look_t > 0.0:                                             # in the wide shot it hangs high over the spire and looks into the lens
+		yaw = atan2(_look_from.x - at.x, _look_from.z - at.z)
+	elif pl != null and is_instance_valid(pl):
 		var d := pl.global_position - at
 		yaw = atan2(d.x, d.z)
 		var away := Vector2(d.x, d.z).length()                # it hangs where the phone's camera can see it: lower and smaller the nearer the hero stands
@@ -293,6 +377,7 @@ func overload() -> void:
 	_t = 0.0
 	angle = 0.0
 	ResultCard.hold = FALL_AT + FALL_TIME + 1.2
+	_look(FALL_AT + FALL_TIME + 0.9)
 	Game.say("THE SPIRE OVERLOADS!", 2.5)
 
 

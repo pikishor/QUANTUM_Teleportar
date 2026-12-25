@@ -57,10 +57,15 @@ func run(h: Node) -> void:
 			&"hack":
 				var lit0: int = lm.lit if lm != null else -1
 				await L.tp(Vector3(goal.x + 2.0, goal.y + 0.5, goal.z), 0.0)
-				await w.m.gs(7.0)
+				var top := lit0
+				for j in 70:                                   # until two more lamps are lit, 7 s at most (a slow frame uploads far: a job that ended here took the landmark and the next card with it)
+					top = maxi(top, lm.lit if lm != null else -1)
+					if top >= lit0 + 2 or k.kind != &"hack":
+						break
+					await w.m.gs(0.1)
 				w.m._face(goal, 0.03)
 				await w.shot("hack_upload")
-				TestLib.check(kind == row[2] and lm.lit > lit0, "M2 [old fails] the dish stands (%s) and %d of 8 lamps are lit after 7 s of upload (%d before)" % [kind, lm.lit if lm != null else 0, lit0])
+				TestLib.check(kind == row[2] and top > lit0, "M2 [old fails] the dish stands (%s) and %d of 8 lamps are lit by the upload (%d before)" % [kind, top, lit0])
 			&"arena":
 				await w.m.gs(10.0)
 				await w.shot("arena_later")
