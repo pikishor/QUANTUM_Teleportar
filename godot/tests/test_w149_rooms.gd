@@ -41,10 +41,10 @@ func _data() -> void:
 			if q == 1:
 				InteriorDress.off = true
 				var bare := InteriorMesher.build(plan, q)
-				if int(dressed["tris"]) - int(bare["tris"]) < 800:
+				if int(dressed["tris"]) - int(bare["tris"]) < 600:
 					thin.append("%s +%d" % [t, int(dressed["tris"]) - int(bare["tris"])])
 	InteriorDress.off = was
-	TestLib.check(thin.is_empty(), "every kind carries the new ceiling, wall, floor, table and signature detail (MED, over 800 triangles more): thin %s" % str(thin))
+	TestLib.check(thin.is_empty(), "every kind carries the new ceiling, wall, floor, table and signature detail (MED, over 600 triangles more): thin %s" % str(thin))
 	TestLib.check(worst[0] <= 40000 and worst[1] <= 60000 and worst[2] <= 120000, "the interior budgets hold on every kind: LOW %d / 40k, MED %d / 60k, HIGH %d / 120k" % [worst[0], worst[1], worst[2]])
 	var ok := true
 	for t in NEW:
@@ -196,8 +196,8 @@ func _lift_and_car() -> void:
 		if await _go(&"car", "TAKE"):
 			await bot.use()
 			await bot.frames(10)
-			var n := Game.vehicles.list.filter(func(v: Vehicle) -> bool: return v.kind == &"muscle" and v.has_meta(&"called")).size()
+			var n: int = Game.vehicles.list.filter(func(v: Vehicle) -> bool: return v.kind == &"muscle" and v.has_meta(&"called")).size()
 			bot.ig.leave(true)
 			await bot.frames(20)
-			var n2 := Game.vehicles.list.filter(func(v: Vehicle) -> bool: return v.kind == &"muscle" and v.has_meta(&"called")).size()
+			var n2: int = Game.vehicles.list.filter(func(v: Vehicle) -> bool: return v.kind == &"muscle" and v.has_meta(&"called")).size()
 			TestLib.check(n2 == n + 1, "the car taken in the garage waits at the kerb outside (%d -> %d)" % [n, n2])

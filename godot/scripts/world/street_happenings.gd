@@ -16,6 +16,7 @@ const GAP_MAX := 40.0
 const FILM_SECS := 5.0            ## a witness films this long, then calls
 const CALL_HEAT := 0.5
 const CALL_COOLDOWN := 30.0
+const HOLD_UP_R := 9.0
 
 static var on := OS.get_environment("W149H_OLD") != "1"
 static var current: StreetHappenings
@@ -30,6 +31,8 @@ var calls := 0
 var _call_cd := 0.0
 var _heat_was := 0.0
 var _rng := RandomNumberGenerator.new()
+var _hooked: Object
+var robbed := 0                   ## walk-in shops held up (tests)
 
 
 func _ready() -> void:
@@ -64,7 +67,35 @@ func _crowd() -> Object:
 	return a.get(&"crowd") if a != null else null
 
 
+## A shot beside a walk-in shop's keeper is a hold-up: he ducks and pays out the till, once, and the alarm goes.
+func _on_fired() -> void:
+	if not active() or InteriorGameplay.active or not is_instance_valid(Game.player):
+		return
+	var pp := (Game.player as Node3D).global_position
+	for owner: Object in [ShopFronts.instance, TowerFloors.instance]:
+		var k: Variant = owner.get(&"_keeper") if owner != null else null
+		if k is InteriorCivilian and is_instance_valid(k) and (k as InteriorCivilian).active and not (k as InteriorCivilian).hands_up and (k as Node3D).global_position.distance_to(pp) < HOLD_UP_R:
+			hold_up(k)
+			return
+
+
+func hold_up(keeper: InteriorCivilian) -> void:
+	keeper.hands_up = true
+	var body: Variant = keeper.get(&"_body")
+	if body is MeshInstance3D:
+		(body as MeshInstance3D).scale = Vector3(1.0, 0.7, 1.0)
+	var cash := _rng.randi_range(InteriorDeeds.ROB_CREDITS[0], InteriorDeeds.ROB_CREDITS[1])
+	if Game.progress is Progress:
+		(Game.progress as Progress).add_credits(cash)
+	robbed += 1
+	Game.say("HOLD-UP  THE KEEPER PAYS OUT  +%d CR" % cash, 2.4)
+	Game.add_heat(1.2)
+
+
 func _process(delta: float) -> void:
+	if is_instance_valid(Game.player) and Game.player != _hooked and Game.player.has_signal(&"fired"):
+		_hooked = Game.player
+		Game.player.connect(&"fired", _on_fired)
 	if not Game.is_playing() or InteriorGameplay.active or not active() or not is_instance_valid(Game.player):
 		return
 	tick(delta, (Game.player as Node3D).global_position)

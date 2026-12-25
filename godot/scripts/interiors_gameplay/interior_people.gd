@@ -40,7 +40,7 @@ func setup(tier: int, light: Color) -> void:
 		_light_tex = ImageTexture.create_from_image(img)
 	# the crowd shader lights a person from a baked light map of the streets: in a room it is one flat warm value of the room's own key colour
 	var tint := Image.create(2, 2, false, Image.FORMAT_RGBA8)
-	tint.fill(Color(light.r * 0.34, light.g * 0.34, light.b * 0.34))
+	tint.fill(Color(light.r * 0.14, light.g * 0.14, light.b * 0.14))
 	m.set_shader_parameter(&"light_map", ImageTexture.create_from_image(tint))
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

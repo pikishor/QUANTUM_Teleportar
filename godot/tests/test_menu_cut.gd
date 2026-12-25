@@ -120,7 +120,7 @@ func run(h: Node) -> void:
 func _counts(tag: String) -> void:
 	_state(&"menu")
 	var ids := _ids()
-	TestLib.check(ids.size() == 3 and ids.has(&"options") and ids.has(&"menu_gear") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title has 3 buttons: PLAY / CONTINUE, OPTIONS, EXTRAS (%s)" % [tag, str(ids)])
+	TestLib.check(ids.size() == 4 and ids.has(&"options") and ids.has(&"menu_gear") and ids.has(&"freeroam") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title has 4 buttons: PLAY / CONTINUE, FREE ROAM (w149), OPTIONS, EXTRAS (%s)" % [tag, str(ids)])
 	TestLib.check(String(_btn(&"menu_gear")["label"]) == "EXTRAS", "%s: the old MORE button is called EXTRAS" % tag)
 	_sane(tag + " title")
 	_state(&"paused")

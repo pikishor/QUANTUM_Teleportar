@@ -203,7 +203,7 @@ func _on_new_game() -> void:
 	_ending_id = &""
 	var prog := Game.progress
 	var cont: bool = prog != null and prog.get(&"_continue_pending") == true     # CONTINUE re-uses start_new_game(): no intro
-	if cont or not scenes_allowed():
+	if cont or FreeRoam.on or not scenes_allowed():          # w149-freedom: FREE ROAM starts in the street, no intro
 		return
 	var s := _settings()
 	if force or s == null or not s.intro_seen:

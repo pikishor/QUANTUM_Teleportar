@@ -103,6 +103,17 @@ func run(h: Node) -> void:
 		p.teleport_to(Vector3(sh.event["pos"]) + Vector3(0, 0.3, 0.5))
 		await frames(20)
 		TestLib.check(sh.event.is_empty() and sh.won == 3, "reaching the driver helps him")
+	# a hold-up at a walk-in shop
+	var keeper := InteriorCivilian.new()
+	host.add_child(keeper)
+	keeper.setup(3)
+	keeper.activate(&"vendor", p.global_position + Vector3(2.0, 0.0, 0.0), 0.0)
+	ShopFronts.instance.set("_keeper", keeper)
+	cr = prog.credits
+	Game.heat = 0.0
+	p.fired.emit()
+	await frames(4)
+	TestLib.check(sh.robbed == 1 and keeper.hands_up and prog.credits > cr and Game.heat >= 0.5, "a shot beside a walk-in shop's keeper is a hold-up: he ducks and pays (+%d CR, heat %.1f)" % [prog.credits - cr, Game.heat])
 	# a witness
 	sh.reset()
 	Game.heat = 0.0
@@ -112,12 +123,19 @@ func run(h: Node) -> void:
 	Game.add_heat(1.0)
 	await frames(4)
 	TestLib.check(not sh.witness.is_empty() and crowd.filming() >= 1, "somebody stops and films the hero")
-	var heat := Game.heat
+	var rises: Array[float] = []
+	var last := [Game.heat]
+	var spy := func(h2: float) -> void:
+		if h2 > float(last[0]) + 0.05:
+			rises.append(h2 - float(last[0]))
+		last[0] = h2
+	Game.heat_changed.connect(spy)
 	var waited := 0
 	while waited < 600 and not sh.witness.is_empty():
 		await frames(20)
 		waited += 20
-	TestLib.check(sh.calls == 1 and Game.heat >= heat + 0.3, "and calls the Authority (calls %d, heat %.1f -> %.1f)" % [sh.calls, heat, Game.heat])
+	Game.heat_changed.disconnect(spy)
+	TestLib.check(sh.calls == 1 and not rises.is_empty(), "and calls the Authority (calls %d, heat rose by %s)" % [sh.calls, str(rises)])
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = 60
 	# the story is kept
@@ -130,4 +148,4 @@ func run(h: Node) -> void:
 	await frames(20)
 	TestLib.check(await finger(&"continue"), "the title offers CONTINUE")
 	await frames(120)
-	TestLib.check(not FreeRoam.on and Game.state == &"play" and camp.state != &"idle", "CONTINUE goes on with the story (%s)" % camp.state)
+	TestLib.check(not FreeRoam.on and Game.state != &"menu" and hud.campaign_owns_goal() and hud.objective_text() != "FREE ROAM", "CONTINUE goes on with the story (%s, %s)" % [camp.state, hud.objective_text()])

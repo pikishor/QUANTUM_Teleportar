@@ -58,6 +58,8 @@ static func up_price(prog: Progress, id: StringName, up: StringName) -> int:
 
 
 static func chapter_ok(prog: Progress, id: StringName) -> bool:
+	if FreeRoam.on:
+		return prog != null                                 # w149-freedom: every safehouse is for sale in FREE ROAM
 	return prog != null and prog.unlocked - 1 >= int(Economy.SAFEHOUSE_CHAPTER[id])
 
 
