@@ -102,6 +102,7 @@ void fragment() {
 	float metal = 0.0;
 	float spec = 0.5;
 	vec3 emis = vec3(0.0);
+	float skin_k = 0.0;                                                           // 1 on bare skin: the face, the neck
 	if (v_mode < 0.5) {
 		alb = texture(skin_albedo, UV).rgb * skin_mult;
 		nm = texture(skin_normal, UV).rgb;
@@ -114,6 +115,7 @@ void fragment() {
 		float ndv0 = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		// subsurface-lite skin: a warm red grazing falloff, back-scatter for lights behind (BACKLIGHT) and a little sheen
 		float sk = 1.0 - suit;
+		skin_k = sk;
 		alb *= 1.0 + sk * pow(1.0 - ndv0, 2.2) * vec3(0.3, 0.16, 0.1);          // (was 0.55, 0.2, 0.08: in a lamp-lit room the neck and the head glowed orange-red, director review 3 #5)
 		BACKLIGHT = sk * alb * vec3(0.32, 0.2, 0.15);
 		emis += sk * alb * 0.26 * (0.6 + 0.4 * v_nrm.y);                       // a skin fill: the face reads in a dark street instead of going black
@@ -428,7 +430,9 @@ void fragment() {
 	NORMAL_MAP_DEPTH = nd;
 	float far_rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 1.4);
 	if (hero_style > 0.5 && w149 > 0.5) {                                          // by day the sun and the sky light him: the night fill is off, or every fold is washed flat
-		emis = mix(emis, max(emis - alb * 0.20, vec3(0.0)) * 0.85, day_look);
+		vec3 day_emis = max(emis - alb * 0.20, vec3(0.0)) * 0.85;
+		day_emis = mix(day_emis, alb * vec3(0.52, 0.47, 0.42) * (0.75 + 0.25 * v_nrm.y), skin_k);       // bare skin takes the light the street throws back: the face reads in his own shadow
+		emis = mix(emis, day_emis, day_look);
 	}
 	EMISSION = emis + far_k * (trim_color * (0.3 + 1.4 * far_rim) + alb * 0.35) + hit_k * vec3(1.6, 1.4, 1.2) + dmg_emis;
 }
