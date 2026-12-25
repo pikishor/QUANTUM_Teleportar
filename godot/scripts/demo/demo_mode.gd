@@ -620,16 +620,10 @@ static func use_power(key: String) -> String:
 			var war := SnakeWar.of(p)
 			if war == null or not SnakeRows.has(id):
 				return ""
-			if id in TARGETED:
-				_target(p, 4.0 if id == &"sv_lash" else 8.0)
-			elif id == &"sv_yank" and is_instance_valid(Game.vehicles):
-				TestMode.spawn_vehicle(&"sedan")
-				for v: Vehicle in (Game.vehicles as VehicleManager).list:
-					if v.active and v.global_position.distance_to(p.global_position) < 16.0:
-						p.camera_rig.aim_at(v.global_position + Vector3(0.0, 0.7, 0.0))
+			_power_target(p, id, true)
 			war.cd.clear()
 			war.arm(id)
-			_cast_soon(war, id, id in TARGETED)
+			_cast_soon(war, id)
 			return String(SnakeRows.row(id)["name"])
 		"throw":
 			Gear.give(id)
@@ -651,15 +645,34 @@ const TARGETED: Array[StringName] = [&"sv_pull", &"sv_grab", &"sv_disarm", &"sv_
 
 
 ## The view turns to the target first (the camera follows a frame later), then the power goes off: it is tried again for a second, then it stays armed for FIRE.
-static func _cast_soon(war: SnakeWar, id: StringName, target := false) -> void:
+static func _cast_soon(war: SnakeWar, id: StringName) -> void:
 	for i in 60:
 		if not is_instance_valid(war) or war.armed != id or not active:
 			return
 		if i >= 3 and war.cast(id, true):
 			return
-		if target and i % 12 == 11:                                # he walked out of the aim, or the last power has him: the view goes to him, or to a new one
-			_target(war.p, 4.0 if id == &"sv_lash" else 8.0)
+		if i % 12 == 11:                                # he walked out of the aim, or the last power has him: the view goes to him, or to a new one
+			_power_target(war.p, id, i == 35)
 		await war.get_tree().physics_frame
+
+
+## What a snake power needs in front of him: a foe, or for YANK COVER a car (`fresh`: a new one is put there when none stands near).
+static func _power_target(p: Player, id: StringName, fresh := false) -> void:
+	if id in TARGETED:
+		_target(p, 4.0 if id == &"sv_lash" else 8.0)
+	elif id == &"sv_yank" and is_instance_valid(Game.vehicles):
+		if fresh:
+			TestMode.spawn_vehicle(&"sedan")
+		var best := 24.0
+		var at := Vector3.INF
+		for v: Vehicle in (Game.vehicles as VehicleManager).list:
+			if is_instance_valid(v) and v.active and not v.dead and v != p.vehicle:
+				var d := v.global_position.distance_to(p.global_position)
+				if d < best and d > 2.0:
+					best = d
+					at = v.global_position + Vector3(0.0, 0.7, 0.0)
+		if at.is_finite():
+			p.camera_rig.aim_at(at)
 
 
 ## A target in front of the hero for a power that needs one, the camera on it. The street keeps him.

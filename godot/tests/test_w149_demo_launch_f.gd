@@ -36,7 +36,7 @@ func run(h: Node) -> void:
 			await L.frames(3)
 			var ok := dp.status != "" or it.get("on") != null
 			for word in ["COULD NOT", "NO ROOM", "LOCKED", "FAILED", "NO SPACE"]:
-				ok = ok and not dp.status.contains(word)
+				ok = ok and not dp.status.replace("UNLOCKED", "").contains(word)
 			if it.get("kind") == &"vehicle":
 				var v: Vehicle = null
 				for k: Vehicle in vm.list:

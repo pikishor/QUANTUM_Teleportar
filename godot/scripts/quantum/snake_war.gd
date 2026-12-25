@@ -291,6 +291,8 @@ func reset() -> void:
 		bombs.reset()
 	if react != null:
 		react.reset()
+	if SnakeSpecies.live():                                          # w149: the webs, poisons and biters of the fight before
+		SnakeSpecies.instance.reset()
 	_holster(false)
 	_hide_preview()
 	armed_changed.emit(&"")
