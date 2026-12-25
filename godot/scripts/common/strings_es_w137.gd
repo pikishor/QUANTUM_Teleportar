@@ -39,6 +39,8 @@ const S := {
 	"ULT": "ULT",
 	"DETONATE": "DETONAR",
 	"ARMS": "ARMAS",
+	"PULSE": "PULSO",
+	"WARP": "SALTO",
 	"SMOKE": "HUMO",
 	"SNAKE TYPE": "TIPO SIERPE",
 	"BUY": "COMPRAR",

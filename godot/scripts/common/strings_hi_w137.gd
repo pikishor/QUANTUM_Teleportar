@@ -39,6 +39,8 @@ const S := {
 	"ULT": "अल्ट",
 	"DETONATE": "धमाका",
 	"ARMS": "हथियार",
+	"PULSE": "पल्स",
+	"WARP": "वार्प",
 	"SMOKE": "धुआँ",
 	"SNAKE TYPE": "साँप रूप",
 	"BUY": "खरीदो",

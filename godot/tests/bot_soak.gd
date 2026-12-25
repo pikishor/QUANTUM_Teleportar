@@ -855,6 +855,10 @@ func _run_system(sys: String) -> void:
 func probe_slope(sys: String, rounds := SLOPE_ROUNDS_MIN) -> Dictionary:
 	rounds = maxi(rounds, SLOPE_ROUNDS_MIN)
 	await _run_system(sys)
+	# w148: the far ground streams in one tile a frame after a start (now that the start is quick it is still coming in here): all of it first, so the rounds measure the system, not the fill
+	var ground := _tree.root.get_node_or_null(^"Runner/Main/World/Terrain") as TerrainWorld
+	if ground != null:
+		ground.settle(Game.SPAWN)
 	var first := await _settle()
 	var ca := Lib.census(_tree, 4)
 	var sa := _subtree_sizes(4)
