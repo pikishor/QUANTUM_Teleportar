@@ -687,11 +687,14 @@ func press_hud_frame(ctx: String, skip: Array = []) -> Array[String]:
 	var ids: Array[String] = []
 	for c: Dictionary in list:
 		ids.append(c["id"])
+	var tray := tc.more_open
 	for id in ids:
 		if skip.has(id) or id in ["pause", "minimap", "more", "ability", "swap", "interact", "leave_building", "garage_open", "garage_call", "skip_piece"]:
 			continue
 		if Game.state != &"play":
 			break
+		if tray and not tc.more_open:          # w148: the tray folded under this sweep (GAS at the wheel, C4 a moment ago): a finger on MORE, so its other buttons are still pressed
+			await tap_hud("more")
 		var c := find(touch_controls(), id, "touch")
 		if c.is_empty():
 			continue
@@ -734,6 +737,9 @@ func press_hud_frame(ctx: String, skip: Array = []) -> Array[String]:
 		ck(down_ok, "%s: a finger on %s '%s' presses %s" % [ctx, id, c["label"], action])
 		ck(up_ok, "%s: lifting the finger from %s '%s' lets %s go" % [ctx, id, c["label"], action])
 		pressed.append(id)
+	if tray and not tc.more_open and Game.state == &"play":       # ... and it ends as it began, with the tray open
+		await tap_hud("more")
+		await pframes(30)                                          # the tap's own click has played out: the next tap's is heard (Sfx keeps a gap between two)
 	return pressed
 
 
