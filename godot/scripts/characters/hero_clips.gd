@@ -29,6 +29,7 @@ const BOB_KEEP := 1.0                  ## fraction of the captured pelvis bounce
 
 const READY_REST := 0.15                ## w149: share of the wide shooting stance he keeps while he holds the gun ready but does not aim
 const STAND_TALL := 0.66              ## w149: how far a standing hero comes up out of the captured combat idle (feet 0.6 m apart, knees bent, whatever he does) towards straight legs under his hips
+const TALL_RATE := 2.2                 ## 1/s: up or down in 0.3 s
 static var upright := OS.get_environment("W149_OLD") != "1"
 
 static var _data := {}
@@ -283,10 +284,12 @@ func update(dt: float, loco: Locomotion, dist: float, grounded: bool, vy: float,
 					acc_q[i] = tmp[i]
 				acc_h = h2
 				acc_w = lw
-	if upright and grounded:
-		var st: float = (_w[&"idle"] + _w[&"ready"]) * ground_w * STAND_TALL * (1.0 - clampf(rig.ads * 1.2, 0.0, 1.0))
+	if upright:
+		var want: float = STAND_TALL * (1.0 - clampf(rig.ads * 1.2, 0.0, 1.0)) if grounded else 0.0
 		if _land_t >= 0.0:                                         # a landing keeps its bent legs
-			st *= smooth(0.25, 0.55, _land_t)
+			want *= smooth(0.25, 0.55, _land_t)
+		_tall = move_toward(_tall, want, dt * TALL_RATE)           # he sinks into the aim, he does not drop
+		var st: float = (_w[&"idle"] + _w[&"ready"]) * ground_w * _tall
 		if st > 0.01:
 			acc_h = _stand(acc_q, acc_h, st)
 	_q = acc_q
@@ -314,6 +317,7 @@ func _stand(q: Array, h: Vector3, k: float) -> Vector3:
 
 
 var _leg_o: Array[Vector3] = []
+var _tall := STAND_TALL
 
 
 ## Height of the lower ankle under the pelvis for a set of clip rotations.
