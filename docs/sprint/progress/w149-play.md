@@ -32,3 +32,18 @@ Branch `w149-play` from `7c939821` (Wave 148 merged, local main). Not pushed.
 | FIRESTORM | paid, result card; also rendered LOW with frames (85 game s) | 49 |
 
 The dev driver cannot fly HELI RESCUE (it times out); the w146 test is the proof for that job.
+
+## Perf (PERF_CHECK=1, merged code; "off" = W149P_OLD=1 on the same merge)
+| Tier | staged total draws / prims, on | off | 4-death draws, on / off |
+|---|---|---|---|
+| LOW (100 / 160k / 115) | 97 / 154,086 | 97 / 153,678 | 107 / 105 |
+| MED (140 / 280k / 150) | 125 / 278,635 | 125 / 279,643 | 140 / 136 |
+| HIGH (160 / 430k / 170) | 143 / 382,011 | not run | 155 / - |
+
+Staged view: nothing spent, nothing freed (differences are run-to-run). Death spike: the shards and rings cost 2 (LOW) to 4 (MED) draws while they live. MED's 280k is nearly full WITHOUT this branch (279,643).
+Air views PASS on LOW and MED; on HIGH 7 of 9 views measured and inside budget (the run was stopped by hand before the tank and flight views to free the lock).
+
+## Not fixed / open
+- Vehicle handling physics is unchanged; only the weapon moments and views are new.
+- Road marks are only on the driving jobs' devices; the respray bay frame at close range was not taken with its beam.
+- HELI RESCUE: the dev driver cannot fly it; proof is `test_w146_more_jobs` J_PARTS=air.
