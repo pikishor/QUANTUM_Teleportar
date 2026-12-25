@@ -54,7 +54,6 @@ const SEAT_X := 0.8                    ## m from the table centre to a chair (lo
 
 const CELL := 40.0
 const STEP := 8.0
-const RICH_R := 16.0                   ## w149: m from the camera to a cell: its trees, terraces and awnings are built from the round shapes (StreetShapesW149), beyond it from the light ones
 const NEAR_BASE := 34.0                ## m, times the quality scale (LOW 0.65, MED 0.85, HIGH 1.0)
 const FAR_BILLBOARD := 230.0
 const CROWN_LIFT := 1.2               ## m the street tree crowns are raised (underside 3.45 m: over the follow camera)
@@ -104,7 +103,8 @@ var row_levels := [0, 0, 0]               ## rows in the window at [full, body, 
 var rebuilds := 0
 var _built_at := Vector2(1.0e9, 1.0e9)
 var _sig := -1
-var _rich: Array[int] = []             ## w149: the cells drawn with the round shapes
+var _rich_all := false                 ## w149: every prop with the round shapes (show_all); else the ones within StreetShapesW149.PROP_R
+var rich_props := 0
 var _geo := {}
 var _space := {}                        ## own spacing grid: key -> Array[Vector3(x, z, r)]
 var _city: Node3D
@@ -621,7 +621,6 @@ func update(cam: Vector2, force := false) -> void:
 	var rf := FAR_BILLBOARD * q_scale
 	var sel_near: Array[int] = []
 	var sel_far: Array[int] = []
-	var rich: Array[int] = []
 	var s := 7
 	var k0 := _key(cam.x - rf, cam.y - rf)
 	var k1 := _key(cam.x + rf, cam.y + rf)
@@ -638,9 +637,8 @@ func update(cam: Vector2, force := false) -> void:
 			if dd <= rn:
 				sel_near.append(k)
 				s = s * 1000003 + k * 2 + 1
-				if dd <= RICH_R and not DaylightW149.old():
-					rich.append(k)
-					s = s * 1000003 + 5
+				if dd < StreetShapesW149.PROP_R:
+					s = StreetShapesW149.ring_sig(cells[k], 8, 3, cam, s)
 			elif dd <= rf:
 				sel_far.append(k)
 				s = s * 1000003 + k * 2
@@ -653,7 +651,7 @@ func update(cam: Vector2, force := false) -> void:
 	if s == _sig and not force:
 		return
 	_sig = s
-	_rich = rich
+	_rich_all = false
 	_fill(sel_near, sel_far)
 
 
@@ -664,7 +662,7 @@ func show_all() -> void:
 	for k: int in cells.keys():
 		all.append(k)
 	_sig = -1
-	_rich = [] as Array[int] if DaylightW149.old() else all
+	_rich_all = not DaylightW149.old()
 	_fill(all, [])
 
 
@@ -677,15 +675,19 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 	var col := PackedColorArray()
 	var sd := PackedFloat32Array()
 	near_props = 0
+	rich_props = 0
 	for level in 2:
 		var list := sel_near if level == 0 else sel_far
 		for k in list:
 			var arr: PackedFloat32Array = cells[k]
-			var near_v := (2 if k in _rich else 1) if level == 0 else 0
 			for o in range(0, arr.size(), 8):
 				var kind := int(arr[o])
 				if level == 1 and kind != BILLBOARD:
 					continue
+				var near_v := 1 - level
+				if level == 0 and (_rich_all or StreetShapesW149.near_enough(arr[o + 1], arr[o + 3], _built_at)):
+					near_v = 2
+					rich_props += 1
 				var g := _geo_of(kind, int(arr[o + 6]), int(arr[o + 7]), Districts.look_at(arr[o + 1], arr[o + 3]), near_v)
 				if g.is_empty():
 					continue

@@ -1,10 +1,25 @@
 class_name StreetShapesW149
 extends RefCounted
 ## w149-look: the round and curved shapes of the street furniture close to the camera (score_w147: "boxy props, umbrellas and furniture"). Pure mesh code on top of MeshBuilder, no texture and no
-## extra draw: the parts go into the same merged mesh as before. StreetDetail uses them for the cells within RICH_R of the camera (its third detail level), the city kit for its cafe umbrella.
+## extra draw: the parts go into the same merged mesh as before. StreetDetail uses them for the props within PROP_R of the camera (its third detail level), the city kit for its cafe umbrella.
 ## Own work. W149_OLD=1 = the wave 148 shapes.
 
 const MB := preload("res://scripts/world/mesh_builder.gd")
+
+const PROP_R := 20.0               ## m from the camera's last rebuild: a PROP nearer than this wears its round shapes and bevels. Per prop, not per cell: a 40 m cell carried them 56 m away
+static var rich := false           ## set by CityKit while it builds a kind for that ring
+
+
+static func near_enough(x: float, z: float, cam: Vector2) -> bool:
+	return not DaylightW149.old() and (x - cam.x) * (x - cam.x) + (z - cam.y) * (z - cam.y) < PROP_R * PROP_R
+
+
+## A rebuild key of the props inside the ring: `arr` holds them `stride` floats each, x and z at offsets 1 and `zo`.
+static func ring_sig(arr: PackedFloat32Array, stride: int, zo: int, cam: Vector2, s: int) -> int:
+	for o in range(0, arr.size(), stride):
+		if near_enough(arr[o + 1], arr[o + zo], cam):
+			s = s * 1000003 + o + 1
+	return s
 
 
 ## Both faces of a triangle-pair with one normal per side.

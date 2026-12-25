@@ -443,6 +443,7 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			dayr += vec3(0.9, 0.93, 1.0) * smoothstep(0.05, 0.0, abs(rb.y - 0.015)) * 0.35 * step(0.55, abs(n.x));      // the horizon drawn along the doors
 			vec3 dayc = dayr * mir * 0.90;
 			albedo *= mix(1.0, mix(0.42, 1.12, bright), clamp(day_look * 1.5, 0.0, 1.0));                                      // the colour lives where the sky stands in the coat and sinks where the road does
+			albedo = min(albedo, vec3(mix(1.0, 0.42, day_look)));                                       // white and silver paint keeps its shape in the sun
 			vec3 nightc = street_env(rb, 0.02) * (0.16 + 0.95 * pow(1.0 - ndv, 3.0)) * (1.0 + 0.5 * wet);
 			vec3 newc = mix(nightc, dayc, clamp(day_look * 1.7, 0.0, 1.0));
 			float glint = pow(clamp(dot(rb, normalize(city_sun.xyz + vec3(1e-4))), 0.0, 1.0), 220.0);     // the sun in the lacquer

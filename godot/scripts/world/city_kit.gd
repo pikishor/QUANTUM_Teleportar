@@ -227,12 +227,12 @@ static func _flat(b: MB) -> Dictionary:
 
 
 ## Geometry of one kind: near (full detail) or far (simplified, only for kinds with a far radius). Returns {} when the kind has no far level.
-static func make_geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
+static func make_geo(kind: int, near: bool, d: int, variant: int, rich := false) -> Dictionary:
 	if not near and far_radius(kind) <= 0.0:
 		return {}
 	var p := _pal(d, variant)
 	var b := _mb(0.5, 0.6)
-	MB.chamfer = 0.035 if near and not DaylightW149.old() else 0.0      # w149: bevelled edges on the near level
+	MB.chamfer = 0.035 if near and rich and not DaylightW149.old() else 0.0      # w149: bevelled edges on the props close to the camera
 	match kind:
 		STANDPIPE:
 			_standpipe(b, p)
@@ -966,7 +966,7 @@ func _add_glow(props: RefCounted) -> void:
 # --- the geometry cache ------------------------------------------------------------------------------------------------------
 
 ## Cached geometry of (kind, level, district, variant); {} when the kind has no far level.
-func geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
+func geo(kind: int, near: bool, d: int, variant: int, rich := false) -> Dictionary:
 	if kind == PLAZA:                                     # the far cells keep a simple one
 		return _folded_geo.get(kind if near else -kind, {})
 	if kind >= KC_FIRST:
@@ -975,17 +975,20 @@ func geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
 			if not _geo.has(fkey):
 				_geo[fkey] = KitWorld.make_far(kind - KC_FIRST, d, variant & 3)
 			return _geo[fkey]
-		var ckey := ((kind * 4 + d) * 4 + (variant & 3)) + 100000
+		var round_one := rich and kind == DRESS_FIRST + KitWorld.Dress.CLUSTER      # w149: the cafe umbrella of the set
+		var ckey := ((kind * 4 + d) * 4 + (variant & 3)) + (300000 if round_one else 100000)
 		if not _geo.has(ckey):
+			StreetShapesW149.rich = round_one
 			_geo[ckey] = KitWorld.make_geo(kind - KC_FIRST, d, variant & 3, Districts.palette(d)["tint"])
+			StreetShapesW149.rich = false
 		return _geo[ckey]
 	if kind >= FLORA_TREE:
 		return CreatureKit.geo(kind, variant) if near else {}
 	if kind >= KIND_COUNT:
 		return _folded_geo.get(kind, {}) if near else {}
-	var key := ((kind * 2 + (1 if near else 0)) * 4 + d) * 4 + variant
+	var key := ((kind * 2 + (1 if near else 0)) * 4 + d) * 4 + variant + (400000 if rich else 0)
 	if not _geo.has(key):
-		_geo[key] = make_geo(kind, near, d, variant)
+		_geo[key] = make_geo(kind, near, d, variant, rich)
 	return _geo[key]
 
 

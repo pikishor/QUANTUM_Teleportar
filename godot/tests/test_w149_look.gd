@@ -4,6 +4,7 @@ extends RefCounted
 ##  #2 cars     the close traffic runs the mirror coat on LOW, over deeper paint                                                                                                    [old fails]
 ##  #3 props    near trees are leaf sprays, parasols are curved with a scalloped edge, chairs have a bent back; the far set keeps the light shapes                                [old fails]
 ##  #4 boots    the front of the boot hangs on the toe joint                                                                                                                        [old fails]
+##  #4 shaft    the boot shaft follows the shin, so it does not stand off the calf like a flap when the foot points                                                                    [old fails]
 ##  #5 hero     he walks with the chest up; a stop from a run turns the shoulders 9 degrees or more (what reads from behind)                                                        [old fails]
 ##  #6 people   the standing and seated people look round and talk with their hands on every tier                                                                                   [old fails]
 ##  #7 shops    the shop fronts are rooms with depth on every tier                                                                                                                   [old fails]
@@ -34,6 +35,7 @@ func run(h: Node) -> void:
 		(n as AutoQuality).enabled = false
 	p = L.p
 	await _day()
+	_ring()
 	await _tiers()
 	await _hero()
 	await L.finish()
@@ -61,6 +63,19 @@ func _day() -> void:
 	Weather.current = w0
 	dn.set_hour(h0)
 	dn.apply()
+
+
+## The round shapes and the bevels belong to the props in the ring round the camera, not to whole 40 m cells (that cost MED 6,000 triangles nobody could see).
+func _ring() -> void:
+	var sd := L.main.get_tree().root.find_children("*", "StreetDetail", true, false)[0] as StreetDetail
+	var near := 0
+	var cam := sd._built_at
+	for k: int in sd.cells.keys():
+		var arr: PackedFloat32Array = sd.cells[k]
+		for o in range(0, arr.size(), 8):
+			if Vector2(arr[o + 1], arr[o + 3]).distance_to(cam) < StreetShapesW149.PROP_R:
+				near += 1
+	ok(sd.rich_props == near and near > 0, "#3 the %d props within %.0f m wear the round shapes, and only they (%d)" % [near, StreetShapesW149.PROP_R, sd.rich_props])
 
 
 func _on(m: ShaderMaterial, param: StringName) -> bool:
@@ -129,6 +144,20 @@ func _boots() -> void:
 				toe += 1
 			if v[i].z < 0.0 and w > 0.01:
 				heel_bad += 1
+	var hi := 0
+	var hi_n := 0
+	for pc: Dictionary in HeroSuit.pieces(&"vanguard", {"foot_l": 0, "ball_l": 1, "calf_l": 2}):
+		if not String(pc["name"]).begins_with("boot_shaft"):
+			continue
+		var v2: PackedVector3Array = pc["v"]
+		for i in v2.size():
+			if v2[i].y < 0.22:
+				continue
+			hi_n += 1
+			for k in 4:
+				if (pc["bones"] as PackedInt32Array)[i * 4 + k] == 2 and (pc["weights"] as PackedFloat32Array)[i * 4 + k] > 0.95:
+					hi += 1
+	ok(hi_n > 20 and hi == hi_n, "#4 the boot shaft follows the shin (%d of %d points)" % [hi, hi_n])
 	ok(toe > 20 and heel_bad == 0, "#4 the toe of the sole bends with the toe joint (%d points), the heel does not (%d)" % [toe, heel_bad])
 
 
