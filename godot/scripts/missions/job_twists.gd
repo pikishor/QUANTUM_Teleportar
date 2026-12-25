@@ -428,7 +428,7 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(pl) or Game.state != &"play":
 		return
 	if marks_big != null:
-		(marks_big as JobLandmarks).tick(delta, t, k)
+		(marks_big as JobLandmarks).tick(delta, t, k, gates)
 	_tick_gates(pl)
 	if t == &"chase" or t == &"convoy":
 		_tick_ram(pl, k)

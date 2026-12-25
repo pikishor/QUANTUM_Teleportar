@@ -5,14 +5,24 @@ extends Node3D
 ##   defend    THE CORE to be held: a tall turning crystal under a shield dome
 ##   arena     THE ARENA: a ring of twelve pylons closes round the ground, one lights for each twelfth of the fight
 ##   bounty    the MARK is under a hunter drone's spotlight: a ship hangs over him with a beam down, seen from far off
+##   the road jobs (delivery, hijack, destroy vehicle)   each gate, respray bay and quantum charge sends a BEAM into the sky (seen over the roofs) with arrows on the road into it
+##   chase / convoy   a big ARROW hangs over each car to be rammed, a ring round it: amber, green when the hero's car closes fast enough for the PIT RAM
 ## W149P_OLD=1: none of it.
 
 const Twists := preload("res://scripts/missions/job_twists.gd")
+const ROAD: Array[StringName] = [&"gate", &"spray", &"charge"]      ## JobTwists' road devices that get a beam
+const RAM_NEAR := 22.0                   ## the arrow turns green inside this, at ram speed
 const ARENA_R := 20.0
 const PYLONS := 12
 const LAMPS := 8
 
-var kind: StringName = &""              ## what stands now (tests): sight | dish | core | arena | spot
+var kind: StringName = &""              ## what stands now (tests): sight | dish | core | arena | spot | way | ram
+var marks := 0                          ## beams / arrows drawn (tests)
+var ready_ram := false                  ## the arrows show green (tests)
+var _way: MultiMesh
+var _way_i: MultiMeshInstance3D
+var _ram: MultiMesh
+var _ram_i: MultiMeshInstance3D
 var lit := 0                            ## lamps / pylons lit (tests)
 var zones := 0                          ## sight zones drawn (tests)
 var _zones: MultiMesh
@@ -34,16 +44,24 @@ func clear() -> void:
 	kind = &""
 	lit = 0
 	zones = 0
-	for n: Node3D in [_zones_i, _main, _spin, _lamps_i]:
+	marks = 0
+	ready_ram = false
+	for n: Node3D in [_zones_i, _main, _spin, _lamps_i, _way_i, _ram_i]:
 		if n != null:
 			n.visible = false
 
 
 ## Called every physics frame by JobTwists while a Mission Board job runs.
-func tick(delta: float, t: StringName, k: CampaignRunner) -> void:
+func tick(delta: float, t: StringName, k: CampaignRunner, gates: Array = []) -> void:
 	_t += delta
 	var want := &""
-	if t == &"stealth" and k.kind == &"sneak":
+	var road := gates.filter(func(g: Dictionary) -> bool: return g["kind"] in ROAD)
+	var cars := _ram_cars(t, k)
+	if not cars.is_empty():
+		want = &"ram"
+	elif not road.is_empty():
+		want = &"way"
+	elif t == &"stealth" and k.kind == &"sneak":
 		want = &"sight"
 	elif t == &"hack" and k.kind == &"hack":
 		want = &"dish"
@@ -62,6 +80,10 @@ func tick(delta: float, t: StringName, k: CampaignRunner) -> void:
 		kind = want
 		_stand(want, k)
 	match kind:
+		&"ram":
+			_tick_ram_marks(cars)
+		&"way":
+			_tick_way(road)
 		&"sight":
 			_tick_sight(k)
 		&"dish":
@@ -76,6 +98,61 @@ func tick(delta: float, t: StringName, k: CampaignRunner) -> void:
 			var at := (k.target as Node3D).global_position
 			_main.global_position = Vector3(at.x, k._ground(at.x, at.z), at.z)
 			_main.rotation.y = _t * 0.5
+
+
+## The cars the hero may ram now: the fleeing car of a chase, the moving cars of a convoy.
+func _ram_cars(t: StringName, k: CampaignRunner) -> Array[Vehicle]:
+	var out: Array[Vehicle] = []
+	if t == &"chase" and k.kind == &"chase" and k.car != null and is_instance_valid(k.car) and not k.car.dead:
+		out.append(k.car)
+	elif t == &"convoy" and k.kind == &"convoy_intercept":
+		for c: Vehicle in k.convoy:
+			if is_instance_valid(c) and c.active and not c.dead and not k.stopped.has(c):
+				out.append(c)
+	return out
+
+
+func _tick_ram_marks(cars: Array[Vehicle]) -> void:
+	var pl := Game.player as Player
+	var car := pl.vehicle as Vehicle if pl != null and is_instance_valid(pl) else null
+	var eye := pl.global_position if pl != null and is_instance_valid(pl) else Vector3.ZERO
+	var n := 0
+	ready_ram = false
+	for c in cars:
+		if n >= _ram.instance_count:
+			break
+		var at := c.global_position
+		var go := false
+		if car != null and at.distance_to(car.global_position) < RAM_NEAR:
+			var to := at - car.global_position
+			to.y = 0.0
+			go = (car.vel - c.vel).dot(to.normalized()) >= Twists.RAM_SPEED
+		ready_ram = ready_ram or go
+		var big := clampf(at.distance_to(eye) / 28.0, 1.0, 2.2)
+		var bob := 1.0 + 0.04 * sin(_t * (14.0 if go else 4.0))
+		_ram.set_instance_transform(n, Transform3D(Basis(Vector3.UP, _t * 2.0).scaled(Vector3(big * bob, big, big * bob)), at))
+		_ram.set_instance_color(n, Color(0.25, 1.0, 0.55) if go else Color(1.0, 0.62, 0.08))
+		n += 1
+	marks = n
+	_ram.visible_instance_count = n
+	_ram_i.visible = n > 0
+
+
+func _tick_way(road: Array) -> void:
+	var n := 0
+	for g: Dictionary in road:
+		if n >= _way.instance_count:
+			break
+		var node := g["node"] as Node3D
+		var yaw := node.global_rotation.y if is_instance_valid(node) else 0.0
+		_way.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw), g["pos"] as Vector3))
+		var col := Color(1.0, 0.2, 0.75) if g["kind"] == &"spray" else (Color(1.0, 0.25, 0.15) if g["kind"] == &"charge" else Color(0.25, 0.95, 1.0))
+		var pulse := 0.8 + 0.2 * sin(_t * 5.0 + float(n))
+		_way.set_instance_color(n, Color(col.r, col.g, col.b, pulse))
+		n += 1
+	marks = n
+	_way.visible_instance_count = n
+	_way_i.visible = n > 0
 
 
 func _light(f: float, n: int) -> void:
@@ -124,6 +201,18 @@ func _stand(want: StringName, k: CampaignRunner) -> void:
 	if _lamps_i != null:
 		_lamps_i.queue_free()
 		_lamps_i = null
+	if want == &"way":
+		if _way == null:
+			var w := _multi(_cached(&"way"), 4)
+			_way = w[0]
+			_way_i = w[1]
+		return
+	if want == &"ram":
+		if _ram == null:
+			var r := _multi(_cached(&"ram"), 6)
+			_ram = r[0]
+			_ram_i = r[1]
+		return
 	match want:
 		&"sight":
 			if _zones == null:
@@ -291,6 +380,45 @@ static func _cached(key: StringName) -> ArrayMesh:
 					load("res://scripts/missions/fuel_tower.gd")._strut(st, p + Vector3(0.0, h, 0.0), q + Vector3(0.0, h, 0.0), 0.09, Color(0.95, 0.3, 0.85))
 		&"flame":
 			Twists._solid(st, Vector3(0.0, 0.5, 0.0), Vector3(0.9, 1.1, 0.9), Color.WHITE, Vector2(0.1, 0.1))
+		&"way":                                     # a beam from the top of the gate into the sky, and three arrows flat on the road into it (+Z = the way through)
+			for axis: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)]:
+				for seg: Array in [[0.9, 8.0, 0.75, 0.55], [0.3, 8.0, 1.0, 0.85]]:
+					var w: Vector3 = axis * float(seg[0])
+					var lo := Vector3(0.0, float(seg[1]), 0.0)
+					var hi := Vector3(0.0, 55.0, 0.0)
+					_quad(st, [lo - w, lo + w, hi + w, hi - w], [seg[2], seg[2], 0.0, 0.0])
+			for i in 3:
+				var z := -7.0 - 4.5 * float(i)
+				var al := 0.85 - 0.18 * float(i)
+				for sx: float in [-1.0, 1.0]:
+					var y := 0.14
+					_quad(st, [Vector3(0.0, y, z + 2.0), Vector3(sx * 2.6, y, z - 0.2), Vector3(sx * 2.6, y, z - 1.5), Vector3(0.0, y, z + 0.6)], [al, al, al, al])
+			mat = _glow(0.999)
+		&"ram":                                     # a fat arrow pointing down at the car, and a ring on the road round it
+			var tip := Vector3(0.0, 3.0, 0.0)
+			for i in 4:
+				var a := TAU * float(i) / 4.0
+				var b := TAU * float(i + 1) / 4.0
+				var p := Vector3(cos(a) * 1.35, 4.7, sin(a) * 1.35)
+				var q := Vector3(cos(b) * 1.35, 4.7, sin(b) * 1.35)
+				var k := 0.55 + 0.45 * float(i % 2)
+				for v: Array in [[tip, p, q, k], [Vector3(0.0, 4.7, 0.0), q, p, 1.0]]:
+					for j in 3:
+						st.set_color(Color(float(v[3]), float(v[3]), float(v[3])))
+						st.add_vertex(v[j])
+			Twists._solid(st, Vector3(0.0, 5.4, 0.0), Vector3(0.9, 1.4, 0.9), Color.WHITE)
+			for i in 28:
+				if i % 7 >= 5:
+					continue                             # four gaps: it is seen to turn
+				var a0 := TAU * float(i) / 28.0
+				var a1 := TAU * float(i + 1) / 28.0
+				var d0 := Vector3(cos(a0), 0.0, sin(a0))
+				var d1 := Vector3(cos(a1), 0.0, sin(a1))
+				for quad: Array in [[d0 * 3.4 + Vector3(0, 0.12, 0), d1 * 3.4 + Vector3(0, 0.12, 0), d1 * 4.2 + Vector3(0, 0.12, 0), d0 * 4.2 + Vector3(0, 0.12, 0)],
+						[d0 * 4.2, d1 * 4.2, d1 * 4.2 + Vector3(0, 0.6, 0), d0 * 4.2 + Vector3(0, 0.6, 0)]]:
+					for j: int in [0, 1, 2, 0, 2, 3]:
+						st.set_color(Color.WHITE)
+						st.add_vertex(quad[j])
 		&"spot":                                    # over the mark: a hunter ship high up, its cone of light down to him
 			const S := 16
 			for i in S:
@@ -305,7 +433,7 @@ static func _cached(key: StringName) -> ArrayMesh:
 			mat.albedo_color = Color(1.0, 0.75, 0.2, 0.8)
 	st.set_material(mat)
 	var mesh := st.commit()
-	if key == &"zone" or key == &"lamp" or key == &"flame":
+	if key == &"zone" or key == &"lamp" or key == &"flame" or key == &"ram" or key == &"way":
 		(mat as StandardMaterial3D).vertex_color_use_as_albedo = true
 	_cache[key] = mesh
 	return mesh
