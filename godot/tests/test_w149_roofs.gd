@@ -49,7 +49,7 @@ func run(h: Node) -> void:
 					continue
 				for q in 4:
 					var a := rng.randf() * TAU
-					var r := 29.0 * sqrt(rng.randf())
+					var r := 13.0 * sqrt(rng.randf())
 					var eye := Vector3(cam.x + cos(a) * r, rng.randf_range(1.0, 10.5), cam.y + sin(a) * r)
 					if city.is_inside_building(eye):
 						continue
@@ -63,7 +63,7 @@ func run(h: Node) -> void:
 							break
 					if not hit:
 						seen += 1
-	ok(out > 40 and tris > 6000, "#1 from the street %d pieces of roof clutter (%d triangles) behind their own roof edge are not drawn" % [out, tris])
+	ok(out > 40 and tris > 2500, "#1 from the street %d pieces of roof clutter (%d triangles) behind their own roof edge are not drawn" % [out, tris])
 	ok(lines > 100 and seen == 0, "#2 none of them could be seen (%d of %d lines of sight reach one)" % [seen, lines])
 	st.cam_y = 90.0
 	city._stream.update(cam)

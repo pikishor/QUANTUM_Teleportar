@@ -80,7 +80,8 @@ var _sel := PackedInt32Array()
 ## GPU (about 27,000 triangles in the MED frame). `roof_info` gives every instance its height over the roof and its distance to the four roof edges; `rebuild` leaves out the ones whose line of
 ## sight passes under the edge for EVERY camera position the window is good for (ROOF_MOVE metres sideways, ROOF_RISE up). Nothing that can be seen goes: the test shoots rays. W149R_OLD=1: off.
 const ROOF_N := 5
-const ROOF_MOVE := 30.0
+const ROOF_MOVE := 14.0            ## (their windows are rebuilt after ROOF_STEP metres, at the latest after ROOF_MOVE - 1)
+const ROOF_STEP := 7.0
 const ROOF_RISE := 9.0
 const ROOF_TOP := 70.0             ## a camera higher than this looks down on most roofs: everything is drawn
 static var roof_on := OS.get_environment("W149R_OLD") != "1"
@@ -109,6 +110,8 @@ static func roof_blind(x: float, z: float, h: float, i: PackedFloat32Array, k: i
 ## Hand a family the roofs its instances stand on. `edges` (x, z) -> [x0, x1, z0, z1] of the roof plate, [] = unknown (never hidden). `top` / `reach`: the mesh's height and horizontal radius.
 func roof_info(f: Family, edges: Callable, top: float, reach: float) -> void:
 	f.roof.resize(f.cells.size())
+	if roof_on:
+		f.step = ROOF_STEP + 0.5 * float(families.size() % 7)
 	for c in f.cells.size():
 		var arr: PackedFloat32Array = f.cells[c]
 		var out := PackedFloat32Array()
@@ -200,7 +203,7 @@ func update(cam: Vector2, force := false) -> void:
 			rebuild(f, cam)
 			rebuilt += 1
 			continue
-		if force or moved > f.step + 14.0 or (moved > f.step and rebuilt < MAX_PER_FRAME):
+		if force or moved > (f.step + 14.0 if f.roof.is_empty() else ROOF_MOVE - 1.0) or (moved > f.step and rebuilt < MAX_PER_FRAME):
 			rebuild(f, cam)
 			rebuilt += 1
 
