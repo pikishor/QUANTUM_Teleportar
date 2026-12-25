@@ -64,6 +64,7 @@ func run(h: Node) -> void:
 			picked += 1
 	_ck(picked == SnakeBlasts.SPECIES.size(), "a flick left and one tap pick any of the %d types; the button names it (%d) [old fails]" % [SnakeBlasts.SPECIES.size(), picked])
 	_ck(sb.thrown == thrown, "choosing throws nothing")
+	_ck(SnakeBlasts.ring_items().all(func(it: Dictionary) -> bool: return it.get("color") == SnakeBlasts.color_of(it["id"])), "every type of the ring wears its own colour [old fails]")
 	if SnakeSpecies.live():
 		var laid := SnakeSpecies.instance.webs.laid
 		p.camera_rig.reset_view(p.yaw, -0.5)

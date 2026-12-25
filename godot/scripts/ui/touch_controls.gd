@@ -1306,6 +1306,10 @@ func _draw_wheel(c: Control, font: Font, s: float) -> void:
 			tint = UiUtil.AMBER
 		elif not bool(it["ready"]):
 			dim = 0.45
+		if it.has("color") and i != wheel.sel:                                    # w149: a snake type wears its own colour; the one in use glows
+			tint = it["color"]
+			if bool(it["active"]):
+				c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 1.16, Vector2.ONE * r * 2.32), false, Color(tint, 0.6))
 		if i == wheel.sel:
 			c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 1.12, Vector2.ONE * r * 2.24), false, Color(tint, 0.35))
 		c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 0.98, Vector2.ONE * r * 1.96), false, Color(0.02, 0.05, 0.08, 0.97))      # opaque: RELOAD / ABILITY never show through a disc

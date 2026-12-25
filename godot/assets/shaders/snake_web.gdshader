@@ -3,7 +3,7 @@ shader_type spatial;
 // SHAPE before its colour: BLAZE flame tongues, FROST a six-armed snow crystal, SHOCK broken lightning, ACID a melted sheet with holes, SWARM a honeycomb of eggs, GRAVITY spiral arms,
 // VENOM the hanging orb web of a spider with drops, VOID a black hole in a cracked rim.
 //   COLOR rgb = the type's colour, a = fade;  INSTANCE_CUSTOM x = the type 1..8 (SnakeBlasts pattern), y = seed, z = flash 0..1 (it caught somebody), w = radius in metres
-render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_never;
+render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_never, skip_vertex_transform;
 
 varying vec4 v_col;
 varying vec4 v_cd;
@@ -13,8 +13,8 @@ void vertex() {
 	v_cd = INSTANCE_CUSTOM;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w += normalize(CAMERA_POSITION_WORLD - w) * 0.05;         // off the wall a hair, so a rough facade does not eat the threads
-	VERTEX = w;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;                 // view space (the fog reads it): a world position here is transformed twice and the street webs went black far from the origin
+	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 float hash(vec2 p) {

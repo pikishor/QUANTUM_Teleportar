@@ -620,7 +620,7 @@ static func use_power(key: String) -> String:
 			var war := SnakeWar.of(p)
 			if war == null or not SnakeRows.has(id):
 				return ""
-			if id in [&"sv_pull", &"sv_grab", &"sv_disarm", &"sv_lash", &"sb_seeker"]:
+			if id in TARGETED:
 				_target(p, 4.0 if id == &"sv_lash" else 8.0)
 			elif id == &"sv_yank" and is_instance_valid(Game.vehicles):
 				TestMode.spawn_vehicle(&"sedan")
@@ -629,7 +629,7 @@ static func use_power(key: String) -> String:
 						p.camera_rig.aim_at(v.global_position + Vector3(0.0, 0.7, 0.0))
 			war.cd.clear()
 			war.arm(id)
-			_cast_soon(war, id)
+			_cast_soon(war, id, id in TARGETED)
 			return String(SnakeRows.row(id)["name"])
 		"throw":
 			Gear.give(id)
@@ -647,13 +647,18 @@ static func use_power(key: String) -> String:
 	return ""
 
 
+const TARGETED: Array[StringName] = [&"sv_pull", &"sv_grab", &"sv_disarm", &"sv_lash", &"sb_seeker"]      ## snake powers that need a foe in front of him
+
+
 ## The view turns to the target first (the camera follows a frame later), then the power goes off: it is tried again for a second, then it stays armed for FIRE.
-static func _cast_soon(war: SnakeWar, id: StringName) -> void:
+static func _cast_soon(war: SnakeWar, id: StringName, target := false) -> void:
 	for i in 60:
 		if not is_instance_valid(war) or war.armed != id or not active:
 			return
 		if i >= 3 and war.cast(id, true):
 			return
+		if target and i % 12 == 11:                                # he walked out of the aim, or the last power has him: the view goes to him, or to a new one
+			_target(war.p, 4.0 if id == &"sv_lash" else 8.0)
 		await war.get_tree().physics_frame
 
 
@@ -663,7 +668,8 @@ static func _target(p: Player, dist := 8.0) -> Drone:
 	if mgr == null:
 		return null
 	for e: Drone in mgr.list:
-		if is_instance_valid(e) and not e.dead and e.active and e.global_position.distance_to(p.global_position) < dist + 2.0:
+		var far := e.global_position.distance_to(p.global_position) if is_instance_valid(e) and not e.dead and e.active and e.is_inside_tree() else INF
+		if far < dist + 2.0 and (dist < 6.0 or far > 3.5) and not SnakeAim.is_boss(e):             # not the one PULL has just laid at his feet, and nobody too big to lift
 			p.camera_rig.aim_at(SnakeAim.center_of(e))
 			return e
 	if mgr.alive_count() >= mgr.cap() and not mgr.list.is_empty():

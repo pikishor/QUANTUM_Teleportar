@@ -154,6 +154,9 @@ func stick_mark(en: Node3D, id: StringName, secs: float) -> void:
 	for w in list:
 		if bool(w["mark"]) and w["host"] == en:
 			w["life"] = maxf(float(w["life"]), float(w["age"]) + secs)
+			if w["id"] != id:                                          # bitten by another type: the body wears the web of the last one
+				w["id"] = id
+				w["flash"] = 1.0
 			return
 	add(SnakeAim.center_of(en), Vector3.UP, 0.75, id, {"life": secs, "mark": true, "host": en})
 

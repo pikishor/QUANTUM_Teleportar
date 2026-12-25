@@ -510,6 +510,8 @@ static func ring_items() -> Array:
 	for id: StringName in SPECIES:
 		out.append({"id": id, "label": String((ROWS[id] as Dictionary)["short"]), "ready": true, "active": is_instance_valid(instance) and instance.species == id, "cd": 0.0,
 				"current": is_instance_valid(instance) and instance.species == id})
+		if SnakeSpecies.on:
+			out[out.size() - 1]["color"] = color_of(id)
 	return out
 
 

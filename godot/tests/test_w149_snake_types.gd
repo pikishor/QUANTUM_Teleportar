@@ -212,6 +212,12 @@ func _bites() -> void:
 				await b.until(func() -> bool: return sp.spread > s0, 1.0)
 				_ck(st == 2 and sp.spread > s0, "VENOM stacks (%d) and jumps to the next when he falls (%d)" % [st, sp.spread - s0])
 			&"sp_void": _ck(sp.erased == er0 + 1 and foe.dead, "VOID erases the weak")
+	# two types one after the other: the body wears the web of the last one
+	await b._stage(1, 9.0)
+	sp.touch(b._foes[0], 1.0, &"test", &"sp_frost")
+	sp.touch(b._foes[0], 1.0, &"test", &"sp_fire")
+	var worn: Array = sp.webs.list.filter(func(w: Dictionary) -> bool: return bool(w["mark"]) and w["host"] == b._foes[0]).map(func(w: Dictionary) -> StringName: return w["id"])
+	_ck(worn == [&"sp_fire"], "a foe bitten by FROST, then BLAZE wears the BLAZE web (%s)" % str(worn))
 	# the strong is not erased
 	_type(&"sp_void")
 	await b._stage(1, 9.0)
