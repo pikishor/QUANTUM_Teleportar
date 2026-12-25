@@ -58,7 +58,7 @@ static func tank_step(v: Vehicle) -> void:
 ## A light street vehicle that belongs to nobody: never the hero's own cars, a mission's car or an armoured one.
 static func can_crush(mgr: VehicleManager, c: Vehicle) -> bool:
 	return c.active and not c.dead and c.craft == null and not c.has_meta(&"flat") and VehicleSpecs.mass_of(c.kind) <= CRUSH_MASS and not c.garage_car and not c.is_starter \
-			and not c.driver_is_player and not c.scripted and not c.has_meta(&"tank_puppet") and not c.has_meta(&"tank_target") and not c.has_meta(&"called") and not mgr.keeps(c)
+			and not c.driver_is_player and not c.scripted and not c.has_meta(&"tank_puppet") and not c.has_meta(&"tank_target") and not c.has_meta(&"called") and not c.has_meta(&"hold") and not mgr.keeps(c)
 
 
 static func crush(v: Vehicle, c: Vehicle) -> void:
