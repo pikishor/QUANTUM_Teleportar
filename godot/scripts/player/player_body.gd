@@ -263,6 +263,16 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 	var state := Game.state
 	var adt := 0.0 if state == &"paused" else dt          # a pause freezes the pose; the flash and light timers at the end run on real time
 	var dying := _dead_t >= 0.0
+	if rig != null and not dying and not room_pose.is_empty() and p.vehicle == null:      # w149-freedom: sitting on a chair or dancing in a room
+		_room_view(p, adt, dt)
+		return
+	if _room_posed:
+		_room_posed = false
+		if rig != null:
+			rig.seat = 0.0
+			rig.seat_hand_w = Vector2.ZERO
+		_gun_hide(false)
+		_have_last = false
 	if rig != null and not dying:                         # w128-anim: in a vehicle seat the hero sits at the controls (SeatPose); elsewhere the pose below
 		var seat := SeatPose.for_vehicle(p.vehicle) if p.vehicle != null else {}
 		if not seat.is_empty():
@@ -473,6 +483,64 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 			else:
 				var f := _light_t[i] / LIGHT_TIME
 				_lights[i].light_energy = LIGHT_ENERGY * f * f
+
+
+# --- w149-freedom: the hero in a chair or on a dance floor ---------------------------------------------------------------
+var room_pose := {}                          ## {mode &"sit" / &"dance", at (floor point), yaw, seat_y}; InteriorDeeds sets and clears it
+var _room_posed := false
+var _room_t := 0.0
+
+
+func _room_view(p: Player, adt: float, dt: float) -> void:
+	if not _room_posed:
+		_room_posed = true
+		_room_t = 0.0
+		_gun_hide(true)
+		if _seat_v != null:
+			_leave_seat()
+	_room_t += adt
+	visible = true
+	var dance: bool = room_pose["mode"] == &"dance"
+	var yaw := float(room_pose["yaw"])
+	var hip_y := float(room_pose["seat_y"]) + 0.06
+	var beat := sin(_room_t * 7.3)
+	if dance:
+		hip_y = rig._hips_rest_y - 0.09 - 0.07 * absf(beat)
+		yaw += sin(_room_t * 1.9) * 0.9
+	var origin := Vector3(0.0, hip_y - rig._hips_rest_y, 0.0)
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), room_pose["at"]) * Transform3D(Basis.IDENTITY, origin) * CharacterRig.chain_to(rig.model, self).affine_inverse()
+	rig.seat = 1.0
+	rig.seat_hips = Vector3(0.0, rig._hips_rest_y, 0.0)
+	rig.seat_recline = 0.0 if dance else 0.08
+	if dance:
+		rig.seat_feet[0] = Vector3(-0.17, 0.02 + maxf(beat, 0.0) * 0.08, -0.04) - origin
+		rig.seat_feet[1] = Vector3(0.17, 0.02 + maxf(-beat, 0.0) * 0.08, 0.04) - origin
+		rig.seat_hands[0] = Vector3(-0.34 - 0.08 * beat, 1.55 + 0.25 * beat, -0.12) - origin
+		rig.seat_hands[1] = Vector3(0.34 - 0.08 * beat, 1.55 - 0.25 * beat, -0.12) - origin
+	else:
+		rig.seat_feet[0] = Vector3(-0.14, 0.02, -0.46) - origin
+		rig.seat_feet[1] = Vector3(0.14, 0.02, -0.46) - origin
+		rig.seat_hands[0] = Vector3(-0.17, float(room_pose["seat_y"]) + 0.14, -0.24) - origin
+		rig.seat_hands[1] = Vector3(0.17, float(room_pose["seat_y"]) + 0.14, -0.24) - origin
+	rig.seat_hand_w = Vector2.ONE
+	rig.hand_w = Vector2.ZERO
+	rig.clip_w = 0.0
+	rig.aim_pitch = 0.0
+	rig.recoil = 0.0
+	rig.flinch = 0.0
+	rig.reload = -1.0
+	rig.ready = 0.75
+	rig.dead = 0.0
+	rig.amp = 0.0
+	rig.air = 0.0
+	rig.pose_hips = Vector3.ZERO
+	rig.weight_hips = Vector3.ZERO
+	rig.head_yaw = sin(_room_t * 0.7) * 0.25
+	rig.breathe = sin(_room_t * 2.1) * 0.006
+	rig.apply()
+	sync_muzzle()
+	update_glow(dt)
+	update_character_lights(1.0, p.camera_rig.yaw if p.camera_rig != null else NAN)
 
 
 # --- w128-anim: the seated hero ----------------------------------------------------------------------------------------------------------------------------

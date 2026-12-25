@@ -125,6 +125,7 @@ func _is_active(it: Dictionary, now_kind: StringName) -> bool:
 		&"heist": return it["kind"] == &"heist"
 		&"vendor": return it["kind"] == &"vendor"
 		&"exit": return it["kind"] == &"exit"
+		&"deed": return it["kind"] == &"deed"
 	return false
 
 

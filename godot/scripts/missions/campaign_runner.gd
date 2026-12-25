@@ -444,7 +444,7 @@ func get_checkpoint() -> Dictionary:
 ## Advance by `delta` seconds (the physics process calls it while playing; tests call it directly).
 func tick(delta: float) -> void:
 	_clock += delta
-	if guide != null and guide_enabled:
+	if guide != null and guide_enabled and not FreeRoam.holds_story():
 		guide.tick(delta)
 	match state:
 		&"idle":
@@ -760,6 +760,8 @@ func _death_restart() -> void:
 
 ## Idle: arm the story chapter when it has steps and nothing covers the screen.
 func _poll_start() -> void:
+	if FreeRoam.on:
+		return                                                        # w149-freedom: in FREE ROAM no chapter starts by itself
 	if not auto_story or not Game.is_playing() or not is_instance_valid(Game.player) or not _gate_open():
 		return
 	var ch := chapter()

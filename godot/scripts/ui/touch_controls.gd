@@ -1074,7 +1074,8 @@ func _label_of(b: Dictionary) -> String:
 
 ## The English label of a button: USE reads ENTER on foot and EXIT in a car. DYNAMIC_LABELS lists every word this can return beside the table's own labels.
 const DYNAMIC_LABELS: Array[String] = ["USE", "BUY", "LAND FIRST", "EXIT", "ENTER", "JAMMED", "NO ANCHOR", "UP", "BRAKE", "HAND BRAKE", "SKIP STEP", "FLY", "LAND", "LET GO", "CLIMB", "BOOST", "SWING", "PULSE", "WARP",
-	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "MINIGUN", "QUANTUM", "QBOMB", "SMOKE", "FLARE", "COPIED", "SEND REPORT"]
+	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "MINIGUN", "QUANTUM", "QBOMB", "SMOKE", "FLARE", "COPIED", "SEND REPORT",
+	"WATCH", "DANCE", "HEAL", "FRESHEN", "REST", "CHANGE", "HACK", "WIPE", "ROB", "BREAK", "PICK", "PLAY", "LIFT", "STOP"]          # w149-freedom: the things to do in a room
 
 
 func label_en(b: Dictionary) -> String:

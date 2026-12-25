@@ -436,7 +436,8 @@ func _show_offer() -> void:
 	_ensure_visuals()
 	visuals.hide_all()
 	visuals.show_marker(0, pos, ACCEPT_RADIUS, ContractTypes.CYAN)
-	Game.say("CONTRACT AVAILABLE  %s" % ContractTypes.title(kind), 2.5)
+	if not FreeRoam.on:                                              # w149-freedom: no nagging in FREE ROAM
+		Game.say("CONTRACT AVAILABLE  %s" % ContractTypes.title(kind), 2.5)
 
 
 func _re_offer_same() -> void:

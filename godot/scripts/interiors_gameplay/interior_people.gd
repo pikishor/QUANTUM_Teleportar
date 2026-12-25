@@ -1,0 +1,170 @@
+class_name InteriorPeople
+extends MultiMeshInstance3D
+## w149-freedom: the people of a room are the street's skinned people (AmbientCrowd's near / detailed mesh and clips), all of them in ONE MultiMesh (one draw call). Two sorts:
+##   actors   the room's InteriorCivilian (vendor, civilians, hostage): they keep their own logic and place; only their box body is replaced by this drawing
+##   patrons  the people who USE the room: they sit on its chairs and couches, dance on its floor, stand at its bar, watch its screens (placed from the room's own plan, InteriorDeeds.patron_spots)
+## W149R_OLD=1 (or no skinned files / W147_OLD=1): nothing is made, the actors keep the box bodies and there are no patrons.
+
+const CAP := 20
+const AmbientCrowd := preload("res://scripts/ambient/ambient_crowd.gd")
+const PATRONS_BY_TIER: Array[int] = [5, 9, 12]
+const MB := preload("res://scripts/world/mesh_builder.gd")
+
+static var off := OS.get_environment("W149R_OLD") == "1"
+static var _light_tex: ImageTexture
+
+var actors: Array = []              ## InteriorCivilian
+var patrons: Array[Dictionary] = []  ## {pos, yaw, mode, seed, size, t, scared}
+var drawn := 0
+var _buf := PackedFloat32Array()
+var _ph := {}                       ## actor instance id -> {clip, was, blend, ph, last}
+var _time := 0.0
+
+
+static func available() -> bool:
+	return not off and not AmbientCrowd.skin_files().is_empty()
+
+
+func setup(tier: int, light: Color) -> void:
+	var sk := AmbientCrowd.skin_files()
+	var mesh: Mesh = sk["hi"] if tier >= 1 else sk["near"]
+	multimesh = MB.new_multimesh(mesh, CAP, true, true)
+	multimesh.visible_instance_count = 0
+	_buf = MB.new_buffer(CAP, true, true)
+	var m := ShaderMaterial.new()
+	m.shader = load(AmbientCrowd.SKIN_SHADER)
+	AmbientCrowd.skin_params(m)
+	if _light_tex == null:
+		var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		_light_tex = ImageTexture.create_from_image(img)
+	# the crowd shader lights a person from a baked light map of the streets: in a room it is one flat warm value of the room's own key colour
+	var tint := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	tint.fill(Color(light.r * 0.34, light.g * 0.34, light.b * 0.34))
+	m.set_shader_parameter(&"light_map", ImageTexture.create_from_image(tint))
+	material_override = m
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layers = Interior.LIGHT_LAYER
+	custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 10, 80))
+
+
+func add_actor(c: InteriorCivilian) -> void:
+	actors.append(c)
+	c.drawn_by_people = true
+
+
+func add_patron(at: Vector3, yaw: float, mode: StringName, seed_value: int) -> void:
+	if patrons.size() + actors.size() >= CAP:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	patrons.append({"pos": at, "yaw": yaw, "mode": mode, "seed": (float(rng.randi() % 6) + 0.02 + 0.96 * rng.randf()) / 6.0, "size": 0.94 + 0.1 * rng.randf(), "t": rng.randf() * 20.0, "scared": 0.0})
+
+
+## Gunfire, a robbery, a fight: every patron ducks for `seconds` (a dancer stops).
+func scare(seconds := 8.0) -> void:
+	for p in patrons:
+		p["scared"] = maxf(float(p["scared"]), seconds)
+
+
+func scared_count() -> int:
+	var n := 0
+	for p in patrons:
+		if float(p["scared"]) > 0.0:
+			n += 1
+	return n
+
+
+## {clip, seated, dance, phone} of one patron now.
+func patron_pose(p: Dictionary) -> Dictionary:
+	var mode: StringName = p["mode"]
+	var t := float(p["t"]) + _time
+	var k := int(t / 7.0)
+	if float(p["scared"]) > 0.0:
+		# some duck, some hold a phone up to film it or to call the Authority
+		if fposmod(float(p["seed"]) * 17.3, 1.0) < 0.35:
+			return {"clip": AmbientCrowd.C_PHONE, "flags": 0.0, "amp": 0.0}
+		return {"clip": AmbientCrowd.C_COWER, "flags": 0.0, "amp": 0.0}
+	match mode:
+		&"sit", &"watch":
+			return {"clip": [AmbientCrowd.C_SIT, AmbientCrowd.C_SIT, AmbientCrowd.C_SIT_TALK, AmbientCrowd.C_SIT_PHONE][k % 4] if mode == &"sit" else AmbientCrowd.C_SIT, "flags": 4.0, "amp": 0.0}
+		&"sit_drink":
+			return {"clip": [AmbientCrowd.C_SIT_DRINK, AmbientCrowd.C_SIT_TALK, AmbientCrowd.C_SIT_DRINK][k % 3], "flags": 4.0, "amp": 0.0}
+		&"dance":
+			return {"clip": AmbientCrowd.C_WALK, "flags": 0.0, "amp": -2.0}
+		&"talk":
+			return {"clip": AmbientCrowd.C_TALK if (int(t / 4.0) + int(float(p["seed"]) * 100.0)) % 2 == 0 else AmbientCrowd.C_NOD, "flags": 2.0, "amp": 0.0}
+		&"phone":
+			return {"clip": AmbientCrowd.C_PHONE, "flags": 0.0, "amp": 0.0}
+	return {"clip": [AmbientCrowd.C_IDLE, AmbientCrowd.C_FOLD, AmbientCrowd.C_IDLE, AmbientCrowd.C_PHONE][k % 4], "flags": 0.0, "amp": 0.0}
+
+
+func tick(delta: float) -> void:
+	_time += delta
+	var n := 0
+	for c: InteriorCivilian in actors:
+		if not is_instance_valid(c) or not c.active or n >= CAP:
+			continue
+		var clip := AmbientCrowd.C_IDLE
+		var moving := 0.0
+		match c.state:
+			&"wander":
+				clip = AmbientCrowd.C_STROLL
+				moving = InteriorCivilian.WALK
+			&"flee", &"freed":
+				clip = AmbientCrowd.C_RUN
+				moving = InteriorCivilian.RUN
+			&"cower":
+				clip = AmbientCrowd.C_COWER
+			_:
+				if c.hands_up:
+					clip = AmbientCrowd.C_COWER
+				elif c.role == &"hostage" and not c.freed:
+					clip = AmbientCrowd.C_COWER
+				elif c.role == &"vendor":
+					clip = [AmbientCrowd.C_TRAY, AmbientCrowd.C_TALK, AmbientCrowd.C_IDLE, AmbientCrowd.C_FOLD][int(_time / 6.0) % 4]
+				else:
+					var h := int(c.get_instance_id() % 7)
+					clip = [AmbientCrowd.C_IDLE, AmbientCrowd.C_PHONE, AmbientCrowd.C_FOLD, AmbientCrowd.C_TALK][(int(_time / 8.0) + h) % 4]
+		var id := c.get_instance_id()
+		var st: Dictionary = _ph.get(id, {})
+		if st.is_empty():
+			st = {"clip": clip, "was": clip, "blend": 1.0, "ph": 0.0}
+			_ph[id] = st
+		if int(st["clip"]) != clip:
+			st["was"] = st["clip"]
+			st["clip"] = clip
+			st["blend"] = 0.0
+		st["blend"] = minf(1.0, float(st["blend"]) + delta / 0.3)
+		if moving > 0.0:
+			st["ph"] = fposmod(float(st["ph"]) + moving * delta / (1.9 if moving > 2.0 else 1.25), 1.0)
+		var size := c.person_size
+		_write(n, c.global_position, c.rotation.y, size, clip, int(st["was"]), float(st["blend"]), float(st["ph"]), c.person_seed, 0.0, 0.0)
+		n += 1
+	var i := 0
+	for p in patrons:
+		if n >= CAP:
+			break
+		p["scared"] = maxf(float(p["scared"]) - delta, 0.0)
+		var pose := patron_pose(p)
+		var at: Vector3 = p["pos"]
+		var yaw := float(p["yaw"])
+		var ph := 0.0
+		var amp := float(pose["amp"])
+		if amp < -1.5:
+			var t := _time * 3.6 + float(p["seed"]) * 30.0
+			at.y += absf(sin(t)) * 0.09
+			at.x += sin(t * 0.5) * 0.18
+			yaw += sin(t * 0.37) * 1.1
+			ph = fposmod(_time * 1.3 + float(p["seed"]), 1.0)
+		_write(n, at, yaw, float(p["size"]), int(pose["clip"]), int(pose["clip"]), 1.0, ph, float(p["seed"]), amp, float(pose["flags"]))
+		n += 1
+		i += 1
+	drawn = n
+	multimesh.buffer = _buf
+	multimesh.visible_instance_count = n
+
+
+func _write(n: int, at: Vector3, yaw: float, size: float, clip: int, was: int, blend: float, ph: float, seed_v: float, amp: float, flags: float) -> void:
+	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at - global_position)
+	MB.write_instance(_buf, n, xf, true, Color(float(clip), float(was), blend * blend * (3.0 - 2.0 * blend), ph), true, Color(seed_v, ph * TAU, amp, flags))

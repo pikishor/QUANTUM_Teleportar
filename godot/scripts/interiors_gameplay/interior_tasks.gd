@@ -19,6 +19,7 @@ const SHOW_RANGE := 15.0                   ## metres: labels over objects farthe
 
 const COL_JOB := Color(0.45, 0.95, 1.0)
 const COL_VENDOR := Color(1.0, 0.72, 0.25)
+const COL_DEED := Color(0.55, 0.85, 1.0)
 const COL_EXIT := Color(0.4, 1.0, 0.6)
 const COL_GATE := Color(1.0, 0.25, 0.75)
 
@@ -130,6 +131,20 @@ func _refresh(pp: Vector3) -> void:
 	if v != null and v.active:
 		_add({"id": &"vendor", "pos": v.global_position, "label": "TALK  " + InteriorData.title(gameplay.actors.type), "height": 2.3, "objective": false}, COL_VENDOR, &"vendor")
 	_add({"id": &"exit", "pos": InteriorGameplay.exit_point(gameplay.interior), "label": "EXIT", "height": 2.3, "objective": job_done}, COL_EXIT, &"exit")
+	if gameplay.deeds != null:                  # w149-freedom: a plate over the one or two nearest things to do (not over every chair of the room)
+		var near: Array = []
+		for s: Dictionary in gameplay.deeds.spots:
+			var d := _flat(pp, s["pos"])
+			if not s["used"] and d < 3.5:
+				near.append([d, s])
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var shown := {}
+		for e: Array in near:
+			var deed: StringName = e[1]["deed"]
+			if shown.has(deed) or shown.size() >= 2:
+				continue
+			shown[deed] = true
+			_add({"id": e[1]["id"], "pos": e[1]["pos"], "label": InteriorDeeds.LABELS[deed], "height": 1.5, "objective": false}, COL_DEED, &"deed")
 	_status = _make_status(pp)
 
 
@@ -180,6 +195,10 @@ func best(pp: Vector3) -> Dictionary:
 	if v != null and v.active:
 		near_v = _flat(pp, v.global_position) / InteriorGameplay.REACH_VENDOR
 	var near_e := _flat(pp, InteriorGameplay.exit_point(gameplay.interior)) / InteriorGameplay.REACH_EXIT
+	# w149-freedom: the things to do (InteriorDeeds): the one the hero is relatively closest to wins; the door and the vendor on a tie
+	var deed := gameplay.deeds.best(pp) if gameplay.deeds != null else {}
+	if not deed.is_empty() and float(deed["near"]) < minf(minf(near_e, near_v), 1.0):
+		return {"action": &"deed", "prompt": str(deed["prompt"]), "spot": deed["spot"]}
 	if near_e < 1.0 and near_e <= near_v:
 		return {"action": &"exit", "prompt": "LEAVE  %s" % str(gameplay.door.get("name", ""))}
 	if near_v < 1.0:
@@ -190,6 +209,9 @@ func best(pp: Vector3) -> Dictionary:
 ## Do what `best` named. Returns true when something happened.
 func activate(act: StringName, pp: Vector3) -> bool:
 	match act:
+		&"deed":
+			var d := gameplay.deeds.best(pp)
+			return not d.is_empty() and gameplay.deeds.perform(d["spot"])
 		&"gate":
 			var pz := gameplay.missions.puzzles
 			if is_instance_valid(pz) and pz.assist():

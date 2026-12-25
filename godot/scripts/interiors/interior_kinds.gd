@@ -20,7 +20,7 @@ extends RefCounted
 ##   ["anchor", kind, n0, n1]           anchors (civilian, guard, ...) at free reachable floor spots
 ## Colours are linear and dark on purpose: the light comes from the neon, the pools and the emissive strips.
 
-const TYPES: Array[StringName] = [&"weapons", &"clinic", &"tech", &"bar", &"club", &"lobby", &"apartment", &"checkpoint", &"bodega", &"warehouse", &"corridor_lab", &"teleporter_hall", &"server_room", &"cargo_bay", &"med_bay", &"control_room"]
+const TYPES: Array[StringName] = [&"weapons", &"clinic", &"tech", &"bar", &"club", &"lobby", &"apartment", &"checkpoint", &"bodega", &"warehouse", &"corridor_lab", &"teleporter_hall", &"server_room", &"cargo_bay", &"med_bay", &"control_room", &"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
 
 ## Anchors every type guarantees (docs/interiors_interface.md): kind -> minimum count.
 const GUARANTEED := {
@@ -40,9 +40,76 @@ const GUARANTEED := {
 	&"cargo_bay": {&"civilian": 4, &"guard": 4},
 	&"med_bay": {&"civilian": 4, &"guard": 4},
 	&"control_room": {&"civilian": 4, &"guard": 4, &"terminal": 1},
+	&"office": {&"civilian": 4, &"guard": 4, &"terminal": 1},
+	&"bank": {&"civilian": 4, &"guard": 4, &"safe": 1},
+	&"police": {&"civilian": 4, &"guard": 4, &"terminal": 1},
+	&"arcade": {&"civilian": 4, &"guard": 4},
+	&"garage": {&"civilian": 4, &"guard": 4, &"safe": 1},
+	&"penthouse": {&"civilian": 4, &"guard": 4, &"safe": 1},
 }
 
 const SPECS := {
+	# w149-freedom: six more places to walk into
+	&"office": {
+		"name": "OFFICE FLOOR", "ceil": [3.4, 3.7], "windows": 1.0, "hostile": false, "style": 0, "fstyle": 1,
+		"pal": {"wall": Color(0.20, 0.23, 0.27), "wall2": Color(0.13, 0.17, 0.22), "floor": Color(0.10, 0.12, 0.16), "ceil": Color(0.16, 0.17, 0.19), "trim": Color(0.45, 0.5, 0.56),
+			"neon": [Color(0.25, 0.75, 1.0), Color(1.0, 0.6, 0.2), Color(0.5, 1.0, 0.7)], "key": Color(0.86, 0.92, 1.0), "amb": Color(0.115, 0.125, 0.145)},
+		"rooms": [
+			{"role": "open", "w": [10.0, 13.0], "d": [8.0, 10.0], "prog": [["wall", "elevator", 1, 1, "left"], ["sets", "desk", "chair", 3, 4, 1], ["free", "desk", 1, 2], ["wall", "water_cooler", 1, 1, "any"], ["wall", "bookcase_wide", 1, 2, "right"],
+				["free", "plant", 2, 3], ["wm", "screen", 2, 3, "back"], ["hang", 3], ["detail", "bin", 2, 3], ["anchor", "civilian", 4, 6], ["anchor", "guard", 2, 3]]},
+			{"role": "meeting", "w": [5.0, 6.0], "d": [4.0, 5.0], "prog": [["terminal"], ["sets", "table", "chair", 1, 1, 4], ["wm", "screen", 1, 1, "any"], ["wall", "cabinet", 1, 2, "any"], ["anchor", "guard", 1, 2], ["anchor", "civilian", 1, 2]]},
+		],
+	},
+	&"bank": {
+		"name": "CITY BANK", "ceil": [4.2, 4.6], "windows": 0.9, "hostile": false, "style": 0, "fstyle": 1,
+		"pal": {"wall": Color(0.26, 0.24, 0.20), "wall2": Color(0.12, 0.14, 0.16), "floor": Color(0.20, 0.19, 0.17), "ceil": Color(0.14, 0.13, 0.12), "trim": Color(0.72, 0.56, 0.24),
+			"neon": [Color(1.0, 0.78, 0.3), Color(0.3, 0.9, 0.6), Color(0.35, 0.7, 1.0)], "key": Color(1.0, 0.9, 0.7), "amb": Color(0.12, 0.11, 0.09)},
+		"rooms": [
+			{"role": "hall", "w": [11.0, 13.0], "d": [8.0, 10.0], "prog": [["counter", "counter"], ["wall", "atm", 2, 3, "left"], ["free", "couch", 1, 2], ["free", "plant", 2, 3], ["wm", "screen", 1, 2, "right"],
+				["wm", "clock", 1, 1, "any"], ["hang", 4], ["detail", "rug", 1, 2], ["detail", "bin", 1, 2], ["anchor", "civilian", 4, 6], ["anchor", "guard", 3, 4]]},
+			{"role": "vault", "w": [5.0, 6.0], "d": [4.0, 5.0], "prog": [["wall", "vault_door", 1, 1, "back"], ["safe"], ["free", "crate", 1, 2], ["wall", "cabinet", 1, 2, "any"], ["anchor", "guard", 2, 3], ["anchor", "civilian", 1, 1]]},
+		],
+	},
+	&"police": {
+		"name": "AUTHORITY STATION", "ceil": [3.2, 3.5], "windows": 0.7, "hostile": false, "style": 1, "styles": {"cells": 3}, "fstyle": 0,
+		"pal": {"wall": Color(0.19, 0.23, 0.30), "wall2": Color(0.15, 0.16, 0.19), "floor": Color(0.14, 0.16, 0.19), "ceil": Color(0.15, 0.16, 0.18), "trim": Color(0.36, 0.46, 0.66),
+			"neon": [Color(0.25, 0.5, 1.0), Color(1.0, 0.2, 0.2), Color(0.8, 0.9, 1.0)], "key": Color(0.8, 0.88, 1.0), "amb": Color(0.10, 0.115, 0.14)},
+		"rooms": [
+			{"role": "front", "w": [9.0, 11.0], "d": [7.0, 9.0], "prog": [["counter", "counter"], ["terminal"], ["wall", "locker", 2, 3, "right"], ["free", "desk", 1, 2], ["sets", "table", "chair", 1, 1, 3], ["wall", "vending", 1, 1, "left"],
+				["wm", "screen", 2, 3, "any"], ["wm", "poster", 2, 3, "any"], ["detail", "bin", 1, 2], ["anchor", "civilian", 3, 4], ["anchor", "guard", 3, 4]]},
+			{"role": "cells", "w": [5.0, 6.0], "d": [4.0, 5.0], "prog": [["wall", "cell_bars", 1, 1, "back"], ["wall", "cot", 1, 2, "left"], ["wall", "locker", 1, 1, "any"], ["anchor", "guard", 1, 2], ["anchor", "civilian", 1, 1]]},
+		],
+	},
+	&"arcade": {
+		"name": "ARCADE", "ceil": [3.2, 3.6], "windows": 0.6, "hostile": false, "style": 0, "fstyle": 1,
+		"pal": {"wall": Color(0.14, 0.08, 0.24), "wall2": Color(0.06, 0.13, 0.24), "floor": Color(0.09, 0.06, 0.15), "ceil": Color(0.06, 0.05, 0.09), "trim": Color(0.3, 0.2, 0.55),
+			"neon": [Color(1.0, 0.2, 0.75), Color(0.15, 0.95, 1.0), Color(1.0, 0.85, 0.15)], "key": Color(0.75, 0.55, 1.0), "amb": Color(0.10, 0.075, 0.15)},
+		"rooms": [
+			{"role": "floor", "w": [9.0, 12.0], "d": [8.0, 10.0], "prog": [["wall", "arcade_cab", 4, 5, "back"], ["wall", "arcade_cab", 2, 3, "left"], ["wall", "arcade_cab", 1, 2, "right"], ["free", "pool_table", 1, 1], ["wall", "vending", 1, 1, "any"],
+				["sets", "table_round", "stool", 1, 2, 2], ["wm", "screen", 1, 2, "any"], ["wm", "poster", 2, 3, "any"], ["hang", 3], ["detail", "bin", 1, 2], ["anchor", "civilian", 4, 6], ["anchor", "guard", 2, 2]]},
+			{"role": "prizes", "w": [4.0, 5.0], "d": [3.5, 4.5], "prog": [["wall", "shelf", 2, 3, "any"], ["free", "box_pile", 1, 2], ["anchor", "civilian", 1, 1], ["anchor", "guard", 1, 2]]},
+		],
+	},
+	&"garage": {
+		"name": "GARAGE", "ceil": [3.8, 4.3], "windows": 0.5, "hostile": false, "style": 2, "styles": {"office": 4}, "fstyle": 3,
+		"pal": {"wall": Color(0.23, 0.21, 0.18), "wall2": Color(0.15, 0.17, 0.19), "floor": Color(0.13, 0.13, 0.13), "ceil": Color(0.12, 0.12, 0.12), "trim": Color(0.62, 0.42, 0.10),
+			"neon": [Color(1.0, 0.55, 0.1), Color(0.3, 0.8, 1.0), Color(1.0, 0.2, 0.15)], "key": Color(1.0, 0.86, 0.62), "amb": Color(0.12, 0.11, 0.095)},
+		"rooms": [
+			{"role": "bay", "w": [9.5, 12.0], "d": [8.0, 10.0], "prog": [["free", "car_lift", 1, 1], ["wall", "workbench", 1, 2, "back"], ["wall", "shelf", 1, 2, "left"], ["wall", "locker", 1, 1, "right"], ["free", "barrel", 2, 3], ["free", "crate", 1, 2],
+				["wm", "rack", 1, 2, "back"], ["wm", "hazard_sign", 1, 2, "any"], ["pipes", 2], ["detail", "crate_small", 2, 3], ["anchor", "civilian", 3, 4], ["anchor", "guard", 3, 4]]},
+			{"role": "office", "w": [4.0, 5.0], "d": [3.5, 4.5], "prog": [["safe"], ["free", "desk", 1, 1], ["wall", "couch", 1, 1, "any"], ["wm", "screen", 1, 1, "any"], ["anchor", "guard", 1, 2], ["anchor", "civilian", 1, 1]]},
+		],
+	},
+	&"penthouse": {
+		"name": "PENTHOUSE", "ceil": [3.6, 4.0], "windows": 1.0, "hostile": false, "style": 0, "fstyle": 2,
+		"pal": {"wall": Color(0.24, 0.20, 0.22), "wall2": Color(0.11, 0.13, 0.19), "floor": Color(0.20, 0.14, 0.09), "ceil": Color(0.13, 0.11, 0.11), "trim": Color(0.66, 0.50, 0.26),
+			"neon": [Color(1.0, 0.45, 0.3), Color(0.35, 0.7, 1.0), Color(0.9, 0.3, 0.8)], "key": Color(1.0, 0.8, 0.6), "amb": Color(0.13, 0.105, 0.095)},
+		"rooms": [
+			{"role": "lounge", "w": [11.0, 14.0], "d": [8.0, 10.0], "prog": [["wall", "elevator", 1, 1, "left"], ["wall", "tv_unit", 1, 1, "back"], ["wall", "bar_cart", 1, 1, "right"], ["free", "couch", 2, 3], ["free", "armchair", 1, 2],
+				["free", "pool_table", 1, 1], ["free", "plant", 3, 4], ["free", "lamp_floor", 2, 2], ["detail", "coffee_table", 1, 2], ["detail", "rug", 2, 3], ["anchor", "civilian", 4, 5], ["anchor", "guard", 2, 3]]},
+			{"role": "bedroom", "w": [5.0, 6.0], "d": [4.0, 5.0], "prog": [["wall", "bed", 1, 1, "back"], ["wall", "locker", 1, 1, "right"], ["safe"], ["wall", "bookcase", 1, 1, "any"], ["free", "armchair", 1, 1], ["anchor", "civilian", 1, 2], ["anchor", "guard", 1, 2]]},
+		],
+	},
 	&"weapons": {
 		"name": "PAWN AND ARMS", "ceil": [3.0, 3.4], "windows": 0.9, "hostile": false, "style": 4, "styles": {"office": 0}, "fstyle": 2, "fstyles": {"office": 3},
 		"pal": {"wall": Color(0.30, 0.20, 0.15), "wall2": Color(0.17, 0.16, 0.18), "floor": Color(0.19, 0.15, 0.11), "ceil": Color(0.14, 0.13, 0.13), "trim": Color(0.42, 0.32, 0.22),
@@ -218,6 +285,12 @@ const SPECS := {
 ## `dedicated` is the name of a loop the audio layer prefers once the file exists (assets/audio/interior_<type>.ogg). `loops` run while inside: [name, volume_db];
 ## `oneshots` fire at random: [name, min_seconds, max_seconds, volume_db]; `muffle` 0..1 is how far the street ambience (rain, traffic) is closed while inside.
 const AMBIENCE := {
+	&"office": {"dedicated": &"interior_lobby", "loops": [[&"drone_hum", -26.0], [&"rain_awning", -30.0]], "oneshots": [[&"ui_tick", 8.0, 20.0, -28.0]], "muffle": 0.9},
+	&"bank": {"dedicated": &"interior_lobby", "loops": [[&"city_hum", -26.0], [&"babble", -28.0]], "oneshots": [[&"ui_tick", 12.0, 30.0, -28.0]], "muffle": 0.85},
+	&"police": {"dedicated": &"interior_checkpoint", "loops": [[&"drone_hum", -22.0], [&"radio_static", -28.0]], "oneshots": [[&"radio_glitch", 6.0, 14.0, -24.0]], "muffle": 0.85},
+	&"arcade": {"dedicated": &"interior_club", "loops": [[&"music_pulse", -16.0], [&"babble", -24.0]], "oneshots": [[&"ui_tick", 2.0, 6.0, -22.0], [&"radio_glitch", 8.0, 18.0, -26.0]], "muffle": 0.9},
+	&"garage": {"dedicated": &"interior_warehouse", "loops": [[&"city_hum", -24.0], [&"rain_metal", -26.0]], "oneshots": [[&"impact_metal", 4.0, 10.0, -20.0]], "muffle": 0.65},
+	&"penthouse": {"dedicated": &"interior_apartment", "loops": [[&"rain_awning", -24.0], [&"city_hum", -28.0]], "oneshots": [[&"impact_glass", 25.0, 50.0, -30.0]], "muffle": 0.85},
 	&"weapons": {"dedicated": &"interior_weapons", "loops": [[&"drone_hum", -24.0], [&"rain_awning", -26.0]], "oneshots": [[&"dry_fire", 14.0, 30.0, -22.0], [&"reload", 20.0, 40.0, -24.0]], "muffle": 0.8},
 	&"clinic": {"dedicated": &"interior_clinic", "loops": [[&"drone_hum", -22.0], [&"rain_awning", -28.0]], "oneshots": [[&"heartbeat", 12.0, 24.0, -26.0], [&"radio_static", 20.0, 40.0, -28.0]], "muffle": 0.85},
 	&"tech": {"dedicated": &"interior_tech", "loops": [[&"drone_hum", -20.0], [&"radio_static", -30.0], [&"rain_awning", -27.0]], "oneshots": [[&"impact_metal", 6.0, 14.0, -26.0], [&"radio_glitch", 10.0, 22.0, -26.0]], "muffle": 0.8},

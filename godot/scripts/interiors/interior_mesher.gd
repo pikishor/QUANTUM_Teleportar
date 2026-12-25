@@ -62,6 +62,7 @@ static func build(plan: InteriorPlan, quality: int) -> Dictionary:
 			continue
 		InteriorProps.build(sb, gb, p)
 		drawn += 1
+	InteriorDress.build(sb, gb, wb, plan, quality)          # w149-freedom: ceiling, wall, floor and table detail and each kind's signature piece (same meshes, same draws)
 	var out := {"surface": sb.build(null, false, true), "window": null, "glow": null, "tris": sb.idx.size() / 3, "props_drawn": drawn, "props_total": plan.props.size()}
 	if not wb.is_empty():
 		out["window"] = wb.build(null, false, true)

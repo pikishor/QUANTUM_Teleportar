@@ -1,0 +1,133 @@
+extends RefCounted
+## w149-freedom: FREE ROAM. The title card pressed by a REAL finger, no story step or nag, the story kept for CONTINUE, the street's own happenings (robbery, gang fight, chase,
+## crash), a witness who films and calls the Authority, and every activity open. Fails with W149H_OLD=1 and on the wave 148 code (no FREE ROAM card).
+
+const TIMEOUT_SECONDS := 140.0
+var host: Node
+var hud: Hud
+
+
+func frames(n: int) -> void:
+	await TestLib.frames(host, n)
+
+
+func finger(id: StringName) -> bool:
+	hud._layout_key = ""
+	hud._ensure_layout()
+	for b: Dictionary in hud.buttons:
+		if b["id"] == id:
+			var at: Vector2 = host.get_tree().root.get_final_transform() * (b["rect"] as Rect2).get_center()
+			for down in [true, false]:
+				var e := InputEventScreenTouch.new()
+				e.index = 3
+				e.position = at
+				e.pressed = down
+				Input.parse_input_event(e)
+				await frames(3)
+			return true
+	return false
+
+
+func run(h: Node) -> void:
+	host = h
+	Sfx.muted = true
+	Game.force_touch = true
+	Game.autostart = false
+	for f in ["user://progress.cfg", "user://save.cfg", "user://save.cfg.bak", "user://save.cfg.old", "user://map.cfg", "user://interiors.cfg"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	var win := h.get_window()
+	win.size = Vector2i(844, 390)
+	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	host.add_child(main)
+	await frames(40)
+	hud = host.get_tree().root.find_child("Hud", true, false) as Hud
+	var prog := Game.progress as Progress
+	TestLib.check(await finger(&"freeroam"), "the title has a FREE ROAM card beside the story")
+	await frames(30)
+	TestLib.check(Game.state == &"play" and FreeRoam.on, "a finger on it starts free roam (%s)" % Game.state)
+	var camp: Object = FreeRoam.campaign()
+	Engine.physics_ticks_per_second = 240
+	Engine.time_scale = 4.0
+	for i in 40:
+		await frames(20)
+	TestLib.check(camp != null and camp.state == &"idle" and camp.hud_line() == "", "after a minute no story step has started by itself (%s)" % (camp.state if camp != null else "none"))
+	TestLib.check(not hud.campaign_owns_goal() and hud.objective_text() == "FREE ROAM", "no objective nags (%s)" % hud.objective_text())
+	TestLib.check(MenuFlags.show_cut() and HeistScripts.unlocked(HeistScripts.IDS[-1], 0), "side jobs, heists and safehouses are open")
+	var sh := StreetHappenings.current
+	TestLib.check(sh != null and sh.started >= 1, "the streets started something by themselves (%d)" % (sh.started if sh != null else 0))
+	if sh == null:
+		return
+	var p := Game.player as Player
+	p.invuln = 600.0
+	var em := Game.enemies as EnemyManager
+	# join: stop a robbery
+	sh.reset()
+	em.clear()
+	TestLib.check(sh.start(&"robbery", p.global_position) and sh.markers().size() == 1, "a robbery starts and is on the radar")
+	var at: Vector3 = sh.event.get("pos", p.global_position)
+	p.teleport_to(at + Vector3(0, 0.3, 14.0))
+	var cr := prog.credits
+	for d in (sh.event.get("foes", []) as Array).duplicate():
+		d.damage(100000.0)
+	await frames(30)
+	TestLib.check(sh.event.is_empty() and sh.won == 1 and prog.credits >= cr + StreetHappenings.PAY[&"robbery"], "stopping it pays (%d -> %d CR)" % [cr, prog.credits])
+	# ignore: it ends by itself
+	em.clear()
+	TestLib.check(sh.start(&"gang", p.global_position), "a gang fight starts")
+	var hp0 := 0.0
+	for d in sh.event.get("foes", []):
+		hp0 += d.hp
+	p.teleport_to(Vector3(sh.event["pos"]) + Vector3(0, 0.3, 45.0))
+	await frames(400)
+	var hp1 := 0.0
+	for d in sh.event.get("foes", []):
+		hp1 += d.hp
+	TestLib.check(hp1 < hp0, "the gangs shoot each other (%.0f -> %.0f hp)" % [hp0, hp1])
+	sh.event["ttl"] = 0.1
+	await frames(10)
+	TestLib.check(sh.event.is_empty() and sh.ignored >= 1, "left alone it ends")
+	em.clear()
+	Game.heat = 0.0
+	TestLib.check(sh.start(&"chase", p.global_position), "a car chase starts")
+	if not sh.event.is_empty():
+		var runner: Vehicle = sh.event["cars"][0]
+		var from := runner.global_position
+		await frames(120)
+		TestLib.check(runner.global_position.distance_to(from) > 8.0, "the runner drives (%.0f m)" % runner.global_position.distance_to(from))
+		p.teleport_to(runner.global_position + Vector3(20, 0.3, 0))
+		runner.damage(runner.max_hp * 0.8 / VehicleSpecs.EXTERNAL_DAMAGE)
+		await frames(6)
+		TestLib.check(sh.event.is_empty() and sh.won == 2, "wrecking the runner ends the chase")
+	TestLib.check(sh.start(&"crash", p.global_position), "a crash happens")
+	if not sh.event.is_empty():
+		p.teleport_to(Vector3(sh.event["pos"]) + Vector3(0, 0.3, 0.5))
+		await frames(20)
+		TestLib.check(sh.event.is_empty() and sh.won == 3, "reaching the driver helps him")
+	# a witness
+	sh.reset()
+	Game.heat = 0.0
+	var crowd: Object = Game.world.ambient.crowd
+	p.teleport_to(Vector3(Game.SPAWN.x, 0.3, Game.SPAWN.z))
+	await frames(240)
+	Game.add_heat(1.0)
+	await frames(4)
+	TestLib.check(not sh.witness.is_empty() and crowd.filming() >= 1, "somebody stops and films the hero")
+	var heat := Game.heat
+	var waited := 0
+	while waited < 600 and not sh.witness.is_empty():
+		await frames(20)
+		waited += 20
+	TestLib.check(sh.calls == 1 and Game.heat >= heat + 0.3, "and calls the Authority (calls %d, heat %.1f -> %.1f)" % [sh.calls, heat, Game.heat])
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+	# the story is kept
+	Game.heat = 0.0
+	var spot := p.global_position
+	Game.state = &"paused"
+	await frames(5)
+	prog.save_file()
+	Game.state = &"menu"
+	await frames(20)
+	TestLib.check(await finger(&"continue"), "the title offers CONTINUE")
+	await frames(120)
+	TestLib.check(not FreeRoam.on and Game.state == &"play" and camp.state != &"idle", "CONTINUE goes on with the story (%s)" % camp.state)

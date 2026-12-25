@@ -192,6 +192,8 @@ func markers() -> Array:
 	var out: Array = []
 	for e in events:
 		out.append({"kind": e["kind"], "pos": e["pos"], "radius": DEF[e["kind"]]["radius"], "ttl": e["ttl"]})
+	if StreetHappenings.current != null:                 # w149-freedom: the street's own happenings are on the same radar
+		out.append_array(StreetHappenings.current.markers())
 	return out
 
 

@@ -29,7 +29,7 @@ static var all_extras := false
 
 ## True when the cut screens are offered: the saved option, the DEMO (Upgrades.show_all) or a test that sets the option.
 static func show_cut() -> bool:
-	return all_extras or Upgrades.show_all
+	return all_extras or Upgrades.show_all or FreeRoam.on          # w149-freedom: every activity is open in FREE ROAM
 
 
 ## Is the button id offered in the menus right now?

@@ -269,6 +269,14 @@ void vertex() {
 	float armk = clamp(LIMBS[arch].x, 0.94, 1.1);
 	if (ba >= 6 && ba <= 11) {
 		v.x = sign(v.x) * (0.206 + (abs(v.x) - 0.206) * armk);
+		if (INSTANCE_CUSTOM.z < -1.5) {                    // w149-freedom: a DANCER (InteriorPeople): both arms up, pumping to the beat (turned about the shoulder before the bones)
+			float side = sign(v.x);
+			float beat = 0.5 + 0.5 * sin(TIME * 7.3 + seed * 40.0 + side * 1.4);
+			float lift_a = (1.05 + 1.25 * beat) * side;
+			vec2 q = vec2(v.x - side * 0.206, v.y - 1.42);
+			v.x = side * 0.206 + q.x * cos(lift_a) - q.y * sin(lift_a);
+			v.y = 1.42 + q.x * sin(lift_a) + q.y * cos(lift_a);
+		}
 	}
 	if (live_look > 0.5 && tag > 0.95 && VERTEX.y > 1.86) {   // w149: the umbrella is a dome over his head, not a tray
 		v.y = 1.86 + (VERTEX.y - 1.86) * 2.3 - 0.05;
