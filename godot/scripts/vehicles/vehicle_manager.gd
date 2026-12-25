@@ -1396,6 +1396,8 @@ func _separate_lane_cars(a: Vehicle, b: Vehicle) -> void:
 
 ## One pair: SAT on the four hull axes. Returns the closing speed (m/s) when the cars hit, 0 when they only touch or are apart.
 func collide_cars(a: Vehicle, b: Vehicle) -> float:
+	if a.has_meta(&"flat") or b.has_meta(&"flat"):               # w149: a car a tank pressed flat is no obstacle
+		return 0.0
 	var pa := a.global_position
 	var pb := b.global_position
 	var axes: Array[Vector3] = [a.right(), a.forward(), b.right(), b.forward()]

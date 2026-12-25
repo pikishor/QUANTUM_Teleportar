@@ -22,6 +22,7 @@ var heading := 0.0                  ## radians, = rotation.y
 ## the shop), the street's traffic kept running while the hero was in a USE-door room (AmbientCity) and promoted a passing car into a real one INSIDE the room (the room stands on the
 ## city's east boundary road), and a tier change inside showed the cars within 140 m of the room.
 const DOOR_BLOCK := 1 << 11
+const RideCharacter := preload("res://scripts/vehicles/ride_character.gd")
 static var SEAL_ON := OS.get_environment("W133S_OLD") != "1"
 var driver_is_player := false
 var active := false                 ## in play (a pooled car is inactive, hidden, out of the group and its collider is off)
@@ -219,6 +220,7 @@ func publish_hull(standing := false) -> void:
 ## Put the car into play at `pos` (ground position), parked and repaired. Call set_traffic() afterwards for a moving one.
 func activate(pos: Vector3, h: float) -> void:
 	if visual != null:
+		RideCharacter.restore(self)
 		visual.restore_wheels()
 		var tur := visual.parts.get("Turret") as Node3D
 		if tur != null:
@@ -2004,6 +2006,9 @@ func _sync_body(dt: float, yaw_est: float) -> void:
 		var kr := 1.0 if visual.wheels.size() == 4 else 0.65                    # (a body without wheels of its own leans as before)
 		tp = clampf(acc * VehicleSpecs.BODY_PITCH_148 * kr, -VehicleSpecs.BODY_PITCH_MAX_148, VehicleSpecs.BODY_PITCH_MAX_148)
 		tr = clampf(-lat * VehicleSpecs.BODY_ROLL_148 * kr, -VehicleSpecs.BODY_ROLL_MAX_148, VehicleSpecs.BODY_ROLL_MAX_148)
+	var sway := RideCharacter.sway(self)                          # w149: a tall body sways, a low one stays flat; the nitro lifts the nose
+	tp = clampf(tp * sway + RideCharacter.nose_lift(self), -0.13, 0.13)
+	tr = clampf(tr * sway, -0.15, 0.15)
 	body_spring(dt, tp, tr, cls == &"car")
 	visual.model.rotation = Vector3(_pitch + ground_pitch, 0.0, _roll - 0.02 * visual.deform + ground_roll)
 	visual.model.position = Vector3(0.0, _heave - 0.05 * visual.deform, 0.0)

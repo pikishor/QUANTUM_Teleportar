@@ -144,16 +144,17 @@ func _shoot() -> void:
 	FX.tracer(origin, end, def["color"])
 	WeaponAudio.vehicle_fire(WeaponAudio.vehicle_gun_kind(def), origin, car.driver_is_player)
 	MachAnim.gun_fired(car, origin, dir)                         # w129-machanim: recoil, muzzle flash, blast smoke and ground dust (tanks)
-	_big_gun(origin)
+	_big_gun(origin, dir)
 
 
 ## w149: THE TANK'S WEAPON MOMENT. The main gun kicks a shock ring off the street, punches the view and shakes it.
-func _big_gun(origin: Vector3) -> void:
+func _big_gun(origin: Vector3, dir: Vector3) -> void:
 	if not Spectacle.on or car.cls != &"tank" or not car.driver_is_player or float(def.get("blast", 0.0)) <= 0.0:
 		return
 	Spectacle.ring(Vector3(origin.x, AircraftFlight.ground_y(car) + 0.15, origin.z), 10.0, Color(1.0, 0.75, 0.4), 0.5)
 	Spectacle.ring(Vector3(car.global_position.x, AircraftFlight.ground_y(car) + 0.2, car.global_position.z), 7.0, Color(1.0, 0.9, 0.7), 0.35)
 	GameFeel.fire(&"explosion")
+	Vehicle.RideCharacter.recoil(car, dir)
 
 
 ## HOWITZER: the shell lands where the crosshair is (inside the range), `delay` seconds later; the blast is big (blast radius, dmg at the centre) and breaks cover, cars and props like any other.

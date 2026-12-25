@@ -602,7 +602,7 @@ func _air_roll() -> float:
 		return 0.0
 	var cr: Variant = _follow.get(&"craft")
 	var ap: Variant = (cr as Object).get(&"air") if cr != null else null
-	return float((ap as Object).get(&"roll")) * 0.32 if ap != null else 0.0
+	return float((ap as Object).get(&"roll")) * Vehicle.RideCharacter.view_roll() if ap != null else 0.0
 
 
 ## The sliding car's travel direction pulls the view round (yaw offset, radians): in a drift you look where the car is going, not where its nose points.
