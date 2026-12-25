@@ -297,7 +297,7 @@ func _step(delta: float, pp: Vector3) -> void:
 				_end(dist < 45.0, true)
 				return
 			for d in event["foes"]:
-				if is_instance_valid(d) and d.active and d.aware:
+				if dist < 60.0 and is_instance_valid(d) and d.active and d.aware:
 					event["hero"] = true
 					event["ttl"] = maxf(float(event["ttl"]), 8.0)       # a fight the hero is in does not end under him
 			if kind == &"gang" and not bool(event["hero"]):

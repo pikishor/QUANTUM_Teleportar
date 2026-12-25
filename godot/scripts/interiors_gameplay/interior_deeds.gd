@@ -13,6 +13,7 @@ const DRINK_PRICE := 15
 const HEAL_PRICE := 40
 const PLAY_PRICE := 10
 const PLAY_WIN := 30
+const HOT_SECS := 30.0
 const ALARM_SECS := 5.0             ## seconds from a robbery to the first hunter at the door
 const SEATS: Array[String] = ["chair", "stool", "couch", "armchair"]
 const DRINK_ROOMS: Array[StringName] = [&"bar", &"club", &"penthouse", &"tavern", &"cafe", &"lodge_hall"]
@@ -39,6 +40,7 @@ var people: InteriorPeople
 var busy_with: StringName = &""            ## &"sit" / &"dance" while the hero is at it
 var busy_t := 0.0
 var alarm_t := -1.0
+var hot_t := 0.0                           ## w149: after a crime the room is no hiding place for this long (Wanted)
 var done_log: Array[StringName] = []       ## deeds done this visit (tests)
 var _room: Node3D
 var _spot := {}
@@ -84,6 +86,7 @@ func end() -> void:
 	spots.clear()
 	done_log.clear()
 	alarm_t = -1.0
+	hot_t = 0.0
 	_spot = {}
 	if is_instance_valid(people):
 		people.queue_free()
@@ -244,6 +247,7 @@ func tick(delta: float, pp: Vector3) -> void:
 			s["used"] = g == null
 			if g != null:
 				s["pos"] = g.global_position
+	hot_t = maxf(hot_t - delta, 0.0)
 	if alarm_t > 0.0:
 		alarm_t -= delta
 		if alarm_t <= 0.0:
@@ -434,6 +438,7 @@ func _provoke_guards() -> void:
 func _crime(heat: float, line: String, loud: bool) -> void:
 	Game.add_heat(heat)
 	Game.say(line, 2.4)
+	hot_t = HOT_SECS
 	if loud:
 		Sfx.play(&"warning" if false else &"radio_glitch", -6.0)
 		_scare(14.0)

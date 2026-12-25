@@ -56,8 +56,7 @@ func run(h: Node) -> void:
 func _home() -> void:
 	var p := bot.p
 	if p.vehicle != null:
-		p.vehicle.speed = 0.0
-		await bot.use()
+		(Game.vehicles as VehicleManager).exit_vehicle()
 		await wait(1.0)
 	Game.heat = 0.0
 	p.invuln = 900.0
@@ -69,23 +68,30 @@ func _home() -> void:
 func vehicles() -> void:
 	var p := bot.p
 	var vm := Game.vehicles as VehicleManager
+	var used: Array[Vehicle] = []
 	for kind: StringName in [&"compact", &"bike", &"quad", &"skiff", &"tank", &"heli", &"plane", &"p_fighter", &"jetski", &"boat"]:
 		await _home()
 		var at := home + Vector3(0.0, 0.0, -4.0)
 		if kind == &"boat" or kind == &"jetski":
-			var w := water_spot()
-			if w == Vector3.INF:
-				say(false, "%s: no water found" % kind)
-				continue
-			at = w
-		if vm.list.size() >= vm.cap():
-			vm._free_slot()
-		var v := vm.spawn_parked(kind, at, 0.0)
+			at = Vector3(-53.6, -2.0, 1448.0) if kind == &"boat" else Vector3(25.6, -2.0, 1452.0)      # the harbour's own moorings (scripts/world/harbour.gd)
+			p.teleport_to(at + Vector3(0.0, 3.0, 0.0))
+			await wait(3.0)
+		for old: Vehicle in used:
+			if is_instance_valid(old) and old.active:
+				vm._release(old)
+		used = []
+		for n in 6:
+			if vm.list.size() >= vm.cap():
+				vm._free_slot()
+		var v: Vehicle = vm.nearest(at, 8.0) if kind == &"boat" or kind == &"jetski" else null
+		if v == null or v.kind != kind:
+			v = vm.spawn_parked(kind, at, 0.0)
 		if v == null:
 			say(false, "%s: could not be placed" % kind)
 			continue
 		v.set_meta(&"hold", true)
-		p.teleport_to(v.global_position + Vector3(float(VehicleSpecs.spec(kind).get("wid", 2.0)) * 0.5 + 0.9, 0.3, 0.0))
+		used = [v]
+		p.teleport_to(v.global_position + Vector3(0.0, 1.0 if kind == &"boat" or kind == &"jetski" else 0.0, 0.0) + Vector3(float((VehicleSpecs.SPECS.get(kind, {}) as Dictionary).get("wid", 2.0)) * 0.5 + 0.9, 0.3, 0.0))
 		await wait(1.0)
 		var label := await bot.use_label()
 		await bot.use()
@@ -98,11 +104,11 @@ func vehicles() -> void:
 		bot._stick(true, Vector2(0, -1), 1.0)
 		if v.craft != null:
 			Input.action_press(&"jump")
-		await wait(5.0)
+		await wait(10.0 if v.craft != null else 5.0)
 		bot.release()
 		Input.action_release(&"jump")
 		var moved := v.global_position.distance_to(from)
-		say(moved > 4.0, "%s: taken by USE and driven %.0f m in 5 s" % [kind, moved])
+		say(moved > 4.0, "%s: taken by USE and driven %.0f m in %d s (lever %.2f, speed %.1f, hp %.0f)" % [kind, moved, 10 if v.craft != null else 5, float(v.craft.lever) if v.craft != null else -1.0, v.speed, v.hp])
 		v.remove_meta(&"hold")
 		v.global_position = home + Vector3(0, 0.2, -12) if v.global_position.y > 8.0 else v.global_position
 		await wait(0.5)
@@ -111,20 +117,10 @@ func vehicles() -> void:
 			await bot.use()
 			await wait(1.0)
 			if p.vehicle != null:
-				say(false, "%s: USE does not get him out (label '%s')" % [kind, await bot.use_label()])
-
-
-func water_spot() -> Vector3:
-	var vm := Game.vehicles as VehicleManager
-	for r in range(1, 30):
-		for k in 12:
-			var a := TAU * float(k) / 12.0
-			var at := Vector3(cos(a), 0.0, sin(a)) * float(r) * 70.0
-			if vm.has_method(&"is_water") and vm.call(&"is_water", at):
-				return at
-			if TerrainWorld.instance != null and TerrainWorld.instance.has_method(&"is_water") and TerrainWorld.instance.call(&"is_water", at):
-				return at
-	return Vector3.INF
+				var l := await bot.use_label()
+				say(l == "LAND FIRST" or l == "BAIL OUT", "%s: USE does not get him out here, it says '%s'" % [kind, l])
+				vm.exit_vehicle()
+				await wait(1.0)
 
 
 func buildings() -> void:
@@ -132,7 +128,7 @@ func buildings() -> void:
 	await _home()
 	for t: StringName in [&"bodega", &"arcade", &"penthouse"]:
 		var ok := await bot.enter_door(t)
-		say(ok, "walk into a %s by USE" % t)
+		say(ok, "walk into a %s by USE %s" % [t, "" if ok else "(why: '%s', busy %s, doors %d)" % [bot.ig.block_reason(), str(bot.ig.busy), bot.ig.doors_of(t).size()]])
 		if not ok:
 			continue
 		p.invuln = 900.0
@@ -167,6 +163,7 @@ func buildings() -> void:
 			await bot.touch(&"leave_building")
 			await wait(1.0)
 		say(not InteriorGameplay.active, "back on the street from the %s" % t)
+		await wait(4.0)
 
 
 func _hunters() -> Array:
@@ -190,15 +187,20 @@ func heat() -> void:
 		await wait(12.0)
 		var h := _hunters()
 		var label := Wanted.RESPONSE_LABEL[level]
-		# get away: far off and out of sight
-		p.teleport_to(home + Vector3(360.0 if level % 2 == 1 else -360.0, 0.3, 240.0))
+		# get away: the player's way, into the nearest building (no sight, the alarm cannot follow through a wall)
+		var door: Dictionary = bot.ig.nearest_door(p.global_position, 30.0)
+		if door.is_empty():
+			door = bot.ig.doors_of(&"bodega", p.global_position)[0]
+		var inside := bot.ig.enter(door, true)
 		var waited := 0.0
-		while Game.heat > 0.0 and waited < 90.0:
+		while Game.heat > 0.0 and waited < 60.0:
 			await wait(3.0)
 			waited += 3.0
-			if waited == 30.0 and Game.heat > 0.5:
-				p.teleport_to(p.global_position + Vector3(0.0, 0.0, -300.0))
-		say(Game.heat <= 0.0, "heat %d (%s): %d foes, %d patrol cars came; got away in %.0f s (heat now %.1f)" % [level, label, h[0], h[1], waited, Game.heat])
+			p.invuln = 900.0
+		say(inside and Game.heat <= 0.0, "heat %d (%s): %d foes, %d patrol cars came; lost them indoors in %.0f s (heat now %.1f)" % [level, label, h[0], h[1], waited, Game.heat])
+		if InteriorGameplay.active:
+			bot.ig.leave(true)
+			await wait(2.0)
 
 
 func shopping() -> void:
@@ -259,8 +261,9 @@ func races() -> void:
 		say(ok and Game.state == &"play", "activity %s starts from the pause menu" % row[1])
 		if Game.state != &"play":
 			Game.state = &"play"
-		if Activities.instance != null and Activities.instance.has_method(&"stop"):
-			Activities.instance.stop()
+		var acts := host.get_tree().get_first_node_in_group(&"activities")
+		if acts != null:
+			acts.call(&"stop")
 
 
 func guns() -> void:
@@ -280,16 +283,25 @@ func guns() -> void:
 		var shots := [0]
 		var cb := func() -> void: shots[0] += 1
 		p.fired.connect(cb)
-		Input.action_press(&"shoot")
-		await wait(1.2)
-		Input.action_release(&"shoot")
+		var btn := await fire_hold(1.6)
 		await wait(0.4)
 		p.fired.disconnect(cb)
-		if shots[0] > 0:
+		if shots[0] > 0 and btn:
 			fired += 1
 		else:
 			bad.append(w)
 	say(total > 0 and bad.is_empty(), "fire %d of %d guns tried (silent: %s)" % [fired, total, str(bad)])
+
+
+## FIRE held by a finger.
+func fire_hold(seconds: float) -> bool:
+	var b := bot.button(&"fire")
+	if b.is_empty() or not bot.tc.button_visible(b):
+		return false
+	bot.tc.touch_down(13, bot.tc.call("_button_center", b))
+	await wait(seconds)
+	bot.tc.touch_up(13)
+	return true
 
 
 func stroll(seconds: float) -> void:

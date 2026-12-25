@@ -211,6 +211,8 @@ func tick(delta: float) -> void:
 	if hide_mode == &"decoy" and _clone_id != _clone_instance():
 		_clone_id = _clone_instance()
 		decoys_used += 1
+	if hide_mode == &"interior" and InteriorDeeds.instance != null and InteriorDeeds.instance.hot_t > 0.0:
+		hide_mode = &""                              # w149-freedom: the alarm the hero just set off is ringing in this very room: it hides nobody yet
 	if hide_mode != &"" and heat > 0.0:
 		Game.heat = maxf(0.0, heat - rate_for(hide_mode) * delta)
 	if _was_hot and Game.heat <= 0.0:
