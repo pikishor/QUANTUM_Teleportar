@@ -14,3 +14,7 @@ Owner words: demo mode where everything works and can be set, unlimited ammo; sn
 - `test_touch_audit` fails 5 checks (MORE, BACK, GARAGE) on this branch: the same ones fail on the Wave 148 code this branch starts from; main has the fix (278169ec). Not touched here.
 - Perf (`PERF_CHECK=1`, staged and air views): LOW 97 / 100 draws, MED 125 draws and 278,845 / 280,000 triangles, HIGH 143 draws and 382.0k: OK, the same as the base (98 / 125 / -). A web costs one draw and only while one is out.
 - Frames: `docs/shots/w149-freedom/`.
+- main (Wave 148 finished, 70a1fd30) is merged into the branch; with it `test_touch_audit`, `test_w142_air_fire` and `test_tank_arms_w127` pass here too.
+- The new sounds put the audio folder 11 KB over its 27 MB budget: they are shorter now (4 KB under it). The next sound needs room first.
+- The aim ring and the hands of a verb also take the type's colour (BLAZE TRAP still had a green ring).
+- Flaky, not a clean pass: `test_blast_arsenal` (3 of 5 runs passed; the two others failed different checks, both before the merge of main), `test_w128_open`, `test_swing_w117`, `test_hud_declutter` (failed once each, passed the rerun).

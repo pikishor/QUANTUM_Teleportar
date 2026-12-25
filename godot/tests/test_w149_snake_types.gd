@@ -259,6 +259,7 @@ func _verbs() -> void:
 	var s0 := int(sp.by_src.get(&"shield", 0))
 	war.verbs.shield_absorb(20.0, SnakeAim.center_of(b._foes[0]))
 	_ck(int(sp.by_src.get(&"shield", 0)) > s0, "SNAKE SHIELD answers a hit with the bite of the type")
+	_ck(SnakeWar.look_color(&"sv_trap") == SnakeBlasts.color_of(&"sp_frost") and SnakeWar.look_color(&"sb_coil") == SnakeRows.color_of(&"sb_coil"), "the aim ring and the hands of a verb shine in the type's colour, a bomb keeps its own")
 	_ck(SnakeSpecies.tint(Color.WHITE) == SnakeBlasts.color_of(&"sp_frost"), "the swing and zip ropes take the colour of the type")
 
 
