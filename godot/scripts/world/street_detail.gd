@@ -833,7 +833,7 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 		SHUTTER:
 			_shutter(b, p, variant)
 		CLUTTER:
-			_clutter(b, p, variant)
+			_clutter(b, p, variant, rich)
 		TERRACE:
 			_terrace(b, p, variant, rich)
 	MB.chamfer = 0.0
@@ -1127,8 +1127,23 @@ static func _shutter(b: MB, p: Kit.Pal, variant: int) -> void:
 		_text(b, ["CLOSED", "TO LET"][variant % 3], Vector3(0, 1.3, 0.075), Vector3.RIGHT, 0.06, Color(0.5, 0.48, 0.44, 0.0))
 
 
-static func _clutter(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _clutter(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	b.uv2 = Vector2(0.3, 0.7)
+	if rich and variant % 4 < 2:                                                # w149: bins on wheels with a bowed lid; slatted crates, one full of oranges
+		if variant % 4 == 0:
+			StreetShapesW149.wheelie(b, Vector3(-0.36, 0, 0), p.t(Color(0.03, 0.09, 0.045, 0.0)))
+			StreetShapesW149.wheelie(b, Vector3(0.36, 0, 0.03), p.t(Color(0.04, 0.05, 0.08, 0.0)))
+			return
+		var wd := Color(0.30, 0.20, 0.10, 0.0)
+		for k in 3:
+			b.box(Vector3(0, 0.045, -0.42 + 0.42 * float(k)), Vector3(1.2, 0.09, 0.09), wd * 0.6, false)
+		for k in 5:
+			b.box(Vector3(-0.48 + 0.24 * float(k), 0.115, 0), Vector3(0.17, 0.03, 1.0), wd * (0.8 + 0.08 * float(k % 3)), false)
+		StreetShapesW149.crate(b, Vector3(-0.25, 0.43, 0.05), Vector3(0.6, 0.6, 0.6), 0.0, wd)
+		StreetShapesW149.crate(b, Vector3(0.33, 0.35, -0.1), Vector3(0.5, 0.44, 0.5), 0.12, wd * 0.85)
+		StreetShapesW149.crate(b, Vector3(-0.22, 0.90, 0.05), Vector3(0.45, 0.32, 0.45), 0.4, wd * 1.1)
+		StreetShapesW149.fruit_tray(b, Vector3(0.33, 0.575, -0.1), 0.48, 0.44, Color(0.75, 0.24, 0.02, 0.0), wd, variant)
+		return
 	match variant % 4:
 		0:                                                              # two wheelie bins
 			for x in [-0.36, 0.36]:

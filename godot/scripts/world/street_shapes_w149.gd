@@ -192,3 +192,94 @@ static func awning(b: MB, hw: float, a: Color, c2: Color, metal: Color, phase: i
 	b.strut(Vector3(-hw, y1 - 0.01, z1), Vector3(hw, y1 - 0.01, z1), 0.035, metal)
 	for sx: float in [-hw + 0.05, hw - 0.05]:
 		b.strut(Vector3(sx, 2.72, 0.04), Vector3(sx, y1 - 0.03, z1 - 0.04), 0.03, metal, false)
+
+
+## A slatted fruit crate: a dark inside, boards with gaps between them, four corner posts, a brace. About 60 triangles.
+static func crate(b: MB, c: Vector3, size: Vector3, yaw: float, wood: Color) -> void:
+	var start := b.verts.size()
+	var h := size * 0.5
+	b.uv2 = Vector2(0.0, 0.85)
+	var gap := Color(wood.r * 0.22, wood.g * 0.20, wood.b * 0.18, 0.0)
+	b.box(Vector3.ZERO, size - Vector3(0.05, 0.05, 0.05), gap, false)
+	var post := Color(wood.r * 0.72, wood.g * 0.70, wood.b * 0.66, 0.0)
+	for f in 4:                                                                        # the four sides: x runs along the side, `d` out of it
+		var a := TAU * float(f) / 4.0
+		var d := Vector3(sin(a), 0, cos(a))
+		var r := Vector3(cos(a), 0, -sin(a))
+		var hw := h.x if f % 2 == 0 else h.z
+		var hd := h.z if f % 2 == 0 else h.x
+		for i in 3:
+			var y0 := -h.y + size.y * (float(i) + 0.08) / 3.0
+			var y1 := -h.y + size.y * (float(i) + 0.86) / 3.0
+			var tone := 0.86 + 0.28 * _h(i + f * 3, int(size.x * 100.0))
+			b.quad(d * hd - r * hw + Vector3(0, y0, 0), d * hd + r * hw + Vector3(0, y0, 0), d * hd + r * hw + Vector3(0, y1, 0), d * hd - r * hw + Vector3(0, y1, 0), d, Color(wood.r * tone, wood.g * tone, wood.b * tone, 0.0))
+		for sg: float in [-1.0, 1.0]:                                                    # the posts stand a little proud of the boards
+			var x := sg * (hw - 0.03)
+			var q := d * (hd + 0.012) + r * x
+			b.quad(q - r * 0.03 + Vector3(0, -h.y, 0), q + r * 0.03 + Vector3(0, -h.y, 0), q + r * 0.03 + Vector3(0, h.y, 0), q - r * 0.03 + Vector3(0, h.y, 0), d, post)
+	for i in 4:                                                                        # the lid boards
+		var x0 := -h.x + size.x * (float(i) + 0.05) / 4.0
+		var x1 := -h.x + size.x * (float(i) + 0.90) / 4.0
+		var t2 := 0.95 + 0.25 * _h(i + 40, int(size.z * 100.0))
+		b.quad(Vector3(x0, h.y, h.z), Vector3(x1, h.y, h.z), Vector3(x1, h.y, -h.z), Vector3(x0, h.y, -h.z), Vector3.UP, Color(wood.r * t2, wood.g * t2, wood.b * t2, 0.0))
+	b.xform_from(start, Transform3D(Basis(Vector3.UP, yaw), c))
+
+
+## A wheelie bin: a body that widens upwards, a lid that slopes to the front with a grip, two wheels on an axle.
+static func wheelie(b: MB, at: Vector3, c: Color) -> void:
+	b.uv2 = Vector2(0.1, 0.55)
+	var y0 := 0.10
+	var y1 := 0.95
+	var p := [Vector3(-0.21, y0, 0.24), Vector3(0.21, y0, 0.24), Vector3(0.21, y0, -0.18), Vector3(-0.21, y0, -0.18)]
+	var t := [Vector3(-0.29, y1, 0.35), Vector3(0.29, y1, 0.35), Vector3(0.29, y1 + 0.08, -0.33), Vector3(-0.29, y1 + 0.08, -0.33)]
+	var ns := [Vector3(0, -0.12, 1).normalized(), Vector3(1, -0.1, 0).normalized(), Vector3(0, -0.12, -1).normalized(), Vector3(-1, -0.1, 0).normalized()]
+	for i in 4:
+		var j := (i + 1) % 4
+		b.quad(at + p[i], at + p[j], at + t[j], at + t[i], ns[i], c * (1.0 if i == 0 else 0.8))
+	var lid := Color(minf(c.r * 1.7, 1.0), minf(c.g * 1.7, 1.0), minf(c.b * 1.7, 1.0), 0.0)
+	var l0 := at + Vector3(-0.32, y1 + 0.03, 0.41)
+	var l1 := at + Vector3(0.32, y1 + 0.03, 0.41)
+	var m0 := at + Vector3(-0.30, y1 + 0.14, 0.02)
+	var m1 := at + Vector3(0.30, y1 + 0.14, 0.02)
+	var k0 := at + Vector3(-0.32, y1 + 0.13, -0.38)
+	var k1 := at + Vector3(0.32, y1 + 0.13, -0.38)
+	b.quad(l0, l1, m1, m0, Vector3(0, 0.96, 0.27), lid)                                 # the lid is bowed
+	b.quad(m0, m1, k1, k0, Vector3.UP, lid)
+	b.quad(l0 - Vector3(0, 0.05, 0), l1 - Vector3(0, 0.05, 0), l1, l0, Vector3.BACK, lid * 0.7)
+	for sg: float in [-1.0, 1.0]:
+		var e := Vector3(sg, 0, 0)
+		tri(b, at + Vector3(sg * 0.32, y1 + 0.03, 0.41), at + Vector3(sg * 0.32, y1 - 0.02, 0.41), at + Vector3(sg * 0.32, y1 + 0.13, -0.38), e, e, e, lid * 0.7)
+		var start := b.verts.size()
+		b.uv2 = Vector2(0.2, 0.7)
+		b.cylinder(Vector3(0, -0.03, 0), 0.11, 0.06, 8, Color(0.02, 0.02, 0.022, 0.0), -1.0, true)
+		b.xform_from(start, Transform3D(Basis(Vector3.BACK, -sg * PI * 0.5), at + Vector3(sg * 0.24, 0.11, -0.24)))
+		b.uv2 = Vector2(0.1, 0.55)
+	b.strut(at + Vector3(-0.26, y1 + 0.06, -0.43), at + Vector3(0.26, y1 + 0.06, -0.43), 0.035, c * 0.8, false)
+
+
+## A tray of fruit on a market stall: a low slanted box, heaped with fruit (each a little faceted ball of 6 triangles).
+static func fruit_tray(b: MB, c: Vector3, w: float, d: float, fruit: Color, wood: Color, seed_i: int) -> void:
+	b.uv2 = Vector2(0.0, 0.8)
+	var y := c.y
+	b.quad(c + Vector3(-w * 0.5, 0, d * 0.5), c + Vector3(w * 0.5, 0, d * 0.5), c + Vector3(w * 0.5, 0.11, d * 0.5), c + Vector3(-w * 0.5, 0.11, d * 0.5), Vector3.BACK, wood)
+	for sg: float in [-1.0, 1.0]:
+		var x := sg * w * 0.5
+		sheet(b, c + Vector3(x, 0, -d * 0.5), c + Vector3(x, 0, d * 0.5), c + Vector3(x, 0.11, d * 0.5), c + Vector3(x, 0.22, -d * 0.5), Vector3(sg, 0, 0), wood * 0.85, wood * 0.4)
+	b.quad(c + Vector3(-w * 0.5, 0.05, d * 0.5), c + Vector3(w * 0.5, 0.05, d * 0.5), c + Vector3(w * 0.5, 0.16, -d * 0.5), c + Vector3(-w * 0.5, 0.16, -d * 0.5), Vector3(0, 0.96, 0.25), fruit * 0.35)
+	b.uv2 = Vector2(0.0, 0.35)
+	var nx := maxi(2, int(w / 0.13))
+	for iz in 3:
+		for ix in nx:
+			var jx := (_h(ix + iz * 9, seed_i) - 0.5) * 0.03
+			var fx := -w * 0.5 + w * (float(ix) + (0.5 if iz % 2 == 0 else 0.62)) / (float(nx) + 0.15) + jx
+			var fz := d * (0.33 - 0.33 * float(iz))
+			var fy := 0.10 + 0.055 * float(iz) + 0.02 * _h(ix + 31, seed_i + iz)
+			var tone := 0.75 + 0.5 * _h(ix * 3 + iz, seed_i + 5)
+			var r := 0.062
+			var o := c + Vector3(fx, fy, fz)
+			var col := Color(fruit.r * tone, fruit.g * tone, fruit.b * tone, 0.0)
+			var tp := o + Vector3(0, r, 0)
+			var e := [o + Vector3(-r, 0, r * 0.7), o + Vector3(r, 0, r * 0.7), o + Vector3(r, 0, -r * 0.7), o + Vector3(-r, 0, -r * 0.7)]
+			var en := [Vector3(-0.7, 0.25, 0.6).normalized(), Vector3(0.7, 0.25, 0.6).normalized(), Vector3(0.7, 0.25, -0.6).normalized(), Vector3(-0.7, 0.25, -0.6).normalized()]
+			for q in [0, 1, 3]:                                                      # front, right, left (the back is against the next row)
+				tri(b, e[q], e[(q + 1) % 4], tp, en[q], en[(q + 1) % 4], Vector3.UP, col)

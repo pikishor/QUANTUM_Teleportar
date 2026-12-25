@@ -71,6 +71,7 @@ const AIR_MAX := 2400.0
 
 static func air_add_for(cam_height: float) -> float:
 	return minf(floorf(maxf(cam_height - AIR_FROM, 0.0) * AIR_GROW / AIR_STEP) * AIR_STEP, AIR_MAX)
+var eye_known := false             ## w149: `cam_y` is the height of the camera that looks now (city.gd, every frame); the roof test needs it
 var cam_y := 0.0                   ## camera height (m) of the next `update` (city.gd sets it); only families with `height_fade` use it
 static var height_on := OS.get_environment("W124_OLD") != "1"     ## W124_OLD=1: the windows ignore the camera height (the old code)
 var _sel := PackedInt32Array()
@@ -251,7 +252,7 @@ func rebuild(f: Family, cam: Vector2) -> void:
 	var masks := {}                                          # w149: the cells of which some instances are behind their own roof edge: idx -> what is left
 	if not f.roof.is_empty():
 		f.roof_out = 0
-		var test := roof_on and cam_y < ROOF_TOP
+		var test := roof_on and eye_known and cam_y < ROOF_TOP
 		f.roof_cy = cam_y + ROOF_RISE + cam_y * 0.2 if test else 1.0e9
 		if test:
 			for idx in _sel:

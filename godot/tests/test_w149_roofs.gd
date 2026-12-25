@@ -3,6 +3,7 @@ extends RefCounted
 ##  #1 a good part of the roof clutter round the spawn is left out for a street camera                                        [old fails: all of it is drawn]
 ##  #2 for every instance left out, lines from cameras all over the window's reach to the top of the instance pass through its building
 ##  #3 a camera that climbs, or stands on a roof, gets them back at once
+##  (test_world still checks that every instance is in the window when the height of the eye is not given; this file checks what the live camera leaves out)
 ## W149R_OLD=1: everything is drawn. Run: tools/test.sh tests/test_w149_roofs.gd
 const TIMEOUT_SECONDS := 140
 
@@ -21,7 +22,8 @@ func run(h: Node) -> void:
 	var st: Object = city._stream
 	var cam := Vector2(Game.SPAWN.x, Game.SPAWN.z)
 	st.cam_y = 2.6
-	city.update_streaming(cam, true)
+	st.eye_known = true
+	st.update(cam, true)
 	var out := 0
 	var tris := 0
 	var seen := 0

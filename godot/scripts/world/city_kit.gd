@@ -233,6 +233,7 @@ static func make_geo(kind: int, near: bool, d: int, variant: int, rich := false)
 	var p := _pal(d, variant)
 	var b := _mb(0.5, 0.6)
 	MB.chamfer = 0.035 if near and rich and not DaylightW149.old() else 0.0      # w149: bevelled edges on the props close to the camera
+	StreetShapesW149.rich = near and rich and not DaylightW149.old()
 	match kind:
 		STANDPIPE:
 			_standpipe(b, p)
@@ -267,6 +268,7 @@ static func make_geo(kind: int, near: bool, d: int, variant: int, rich := false)
 		LANTERN:
 			_lantern(b, p)
 	MB.chamfer = 0.0
+	StreetShapesW149.rich = false
 	return _flat(b)
 
 
@@ -476,6 +478,14 @@ static func _stall(b: MB, p: Pal, near: bool) -> void:
 	b.uv2 = Vector2(0.0, 0.8)
 	b.box(Vector3(0, 1.5, -0.85), Vector3(2.8, 1.6, 0.04), p.t(Color(0.05, 0.05, 0.055, 0.0)), false)
 	b.uv2 = Vector2(0.0, 0.3)
+	if StreetShapesW149.rich:                                                   # w149: fruit in trays instead of glowing cubes
+		var fr: Array[Color] = [Color(0.78, 0.26, 0.02, 0.0), Color(0.55, 0.03, 0.03, 0.0), Color(0.20, 0.42, 0.05, 0.0), Color(0.80, 0.55, 0.05, 0.0)]
+		for k in 4:
+			StreetShapesW149.fruit_tray(b, Vector3(-0.96 + 0.64 * float(k), 0.90, 0.2), 0.56, 0.6, fr[(k + p.d) % 4], Color(0.24, 0.16, 0.08, 0.0), k)
+		b.uv2 = Vector2(0.0, 0.4)
+		for x in [-0.9, 0.9]:
+			b.sphere(Vector3(x, 1.95, 0.85), Vector3(0.14, 0.18, 0.14), 6, 4, p.glow(0.8, x > 0.0))
+		return
 	var wares := [[-0.85, 0.3, 0.22], [-0.2, 0.22, 0.3], [0.5, 0.26, 0.2], [1.0, 0.18, 0.24]]
 	for w in wares:
 		b.box(Vector3(w[0], 0.9 + w[1] * 0.5, 0.1), Vector3(w[2], w[1], w[2]), p.glow(0.55, w[0] > 0.0), false)
@@ -516,6 +526,11 @@ static func _crates(b: MB, p: Pal) -> void:
 	b.uv2 = Vector2(0.0, 0.8)
 	for k in 3:
 		b.box(Vector3(-0.35 + 0.35 * float(k), 0.05, 0.0), Vector3(0.2, 0.1, 1.0), dark, false)
+	if StreetShapesW149.rich:                                                   # w149: boards, posts and gaps
+		StreetShapesW149.crate(b, Vector3(-0.05, 0.45, 0.0), Vector3(1.0, 0.7, 0.9), 0.0, wood * 1.7)
+		StreetShapesW149.crate(b, Vector3(-0.1, 1.1, 0.0), Vector3(0.8, 0.6, 0.78), 0.35, wood * 2.0)
+		StreetShapesW149.crate(b, Vector3(0.85, 0.3, 0.1), Vector3(0.7, 0.5, 0.8), 0.0, wood * 1.4)
+		return
 	b.box(Vector3(-0.05, 0.45, 0.0), Vector3(1.0, 0.7, 0.9), wood, false)
 	b.box_yaw(Vector3(-0.1, 1.1, 0.0), Vector3(0.8, 0.6, 0.78), 0.35, p.t(Color(0.13, 0.1, 0.07, 0.0)), false)
 	b.box(Vector3(0.85, 0.3, 0.1), Vector3(0.7, 0.5, 0.8), dark, false)

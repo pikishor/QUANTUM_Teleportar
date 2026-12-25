@@ -240,6 +240,7 @@ func _process_body(_delta: float) -> void:
 	if cam != null:
 		var p := cam.global_position
 		_stream.cam_y = p.y
+		_stream.eye_known = true
 		_high_shadow(p, _delta)
 		_stream.update(Vector2(p.x, p.z))
 		_kit_window.update(Vector2(p.x, p.z))
@@ -276,6 +277,7 @@ func _high_shadow(p: Vector3, delta: float) -> void:
 ## themselves every frame; this is for tests, cutscenes and cameras that cut).
 func update_streaming(cam_xz: Vector2, force := true) -> void:
 	if stream_enabled:
+		_stream.eye_known = false                          # w149: only x and z are given: without the height of the eye nothing on a roof can be called hidden
 		_stream.update(cam_xz, force)
 		_kit_window.update(cam_xz, force)
 		if lamp_cones != null and (force or cam_xz.distance_to(_cones_at) > CONE_STEP):
