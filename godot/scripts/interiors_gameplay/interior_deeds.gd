@@ -122,6 +122,7 @@ static func front_of(p: Dictionary, gap := 0.55) -> Vector3:
 
 func _find_spots(plan: InteriorPlan, type: StringName) -> void:
 	var has_vendor := InteriorData.has_vendor(type)
+	var job: bool = gameplay != null and gameplay.missions.is_active()      # a room with a running job offers no crime beside it: USE near a guard or a desk must not blow a quiet job
 	var once := {}
 	var seats := 0
 	for p: Dictionary in plan.props:
@@ -150,7 +151,7 @@ func _find_spots(plan: InteriorPlan, type: StringName) -> void:
 			"cell_bars": deed = &"cell"
 			"car_lift": deed = &"car"
 			"elevator": deed = &"lift_up" if type in [&"lobby", &"office"] else (&"lift_down" if type == &"penthouse" else &"")
-		if deed == &"" or once.has(deed):
+		if deed == &"" or once.has(deed) or (job and (deed == &"hack" or deed == &"records")):
 			continue
 		once[deed] = true
 		var f := front_of(p)
@@ -182,7 +183,7 @@ const PATRON_MODES := {
 
 
 func _place_patrons(plan: InteriorPlan, type: StringName, seed_value: int) -> void:
-	if PRIVATE_ROOMS.has(type):
+	if PRIVATE_ROOMS.has(type) or (type == &"apartment" and gameplay.missions.is_active()):      # nobody lounges beside a hostage
 		return
 	var cap: int = InteriorPeople.PATRONS_BY_TIER[clampi(Game.quality, 0, 2)]
 	var placed := 0
@@ -272,7 +273,7 @@ func _quiet_guard(pp: Vector3) -> Drone:
 	var best: Drone = null
 	var bd := INF
 	for g in gameplay.actors.guards:
-		if is_instance_valid(g) and g.active and not g.dead and not g.aware and g != gameplay.actors.officer:
+		if is_instance_valid(g) and g.active and not g.dead and not g.aware and g.friendly and g != gameplay.actors.officer:      # a bouncer, not a mission guard
 			var d := g.global_position.distance_to(pp)
 			if d < bd:
 				bd = d

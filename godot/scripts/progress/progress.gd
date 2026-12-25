@@ -654,6 +654,7 @@ func clear_checkpoint() -> void:
 
 ## Title / pause chapter select: starts unlocked chapter `index` from its first step, keeping credits, upgrades, weapons and reputation. Only on the title or pause screen. False otherwise.
 func start_chapter(index: int) -> bool:
+	FreeRoam.end()                                                  # w149-freedom: picking a chapter is picking the story
 	if Game.state != &"menu" and Game.state != &"paused":
 		return false
 	if index < 0 or index >= chapters_unlocked():

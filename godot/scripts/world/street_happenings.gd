@@ -105,6 +105,8 @@ func tick(delta: float, pp: Vector3) -> void:
 	_call_cd = maxf(_call_cd - delta, 0.0)
 	_tick_witness(delta, pp)
 	if event.is_empty():
+		if WorldW137.objective_active():
+			return                                          # a running job is left alone
 		next_in -= delta
 		if next_in <= 0.0:
 			if not start(KINDS[_rng.randi() % KINDS.size()], pp):

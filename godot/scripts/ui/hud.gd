@@ -993,6 +993,7 @@ func press_button(id: StringName) -> bool:
 			FreeRoam.end()
 			Game.start_new_game()
 		&"demo":
+			FreeRoam.end()
 			if Game.state != &"menu" or not DemoMode.enter():
 				return false
 			Sfx.play(&"ui_confirm")
