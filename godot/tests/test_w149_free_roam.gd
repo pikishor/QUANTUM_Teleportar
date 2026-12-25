@@ -66,11 +66,25 @@ func run(h: Node) -> void:
 	TestLib.check(sh.start(&"robbery", p.global_position) and sh.markers().size() == 1, "a robbery starts and is on the radar")
 	var at: Vector3 = sh.event.get("pos", p.global_position)
 	p.teleport_to(at + Vector3(0, 0.3, 14.0))
+	await frames(2)
 	var cr := prog.credits
 	for d in (sh.event.get("foes", []) as Array).duplicate():
 		d.damage(100000.0)
 	await frames(30)
 	TestLib.check(sh.event.is_empty() and sh.won == 1 and prog.credits >= cr + StreetHappenings.PAY[&"robbery"], "stopping it pays (%d -> %d CR)" % [cr, prog.credits])
+	# men who fall with the hero nowhere near pay nothing
+	sh.reset()
+	em.clear()
+	if sh.start(&"robbery", p.global_position):
+		p.teleport_to(Vector3(sh.event["pos"]) + Vector3(0, 0.3, 120.0))
+		var cr2 := prog.credits
+		var won0 := sh.won
+		for d in (sh.event.get("foes", []) as Array).duplicate():
+			d.damage(100000.0)
+		await frames(30)
+		TestLib.check(sh.event.is_empty() and sh.won == won0 and prog.credits == cr2, "men who fall with the hero far away pay nothing")
+		p.teleport_to(at + Vector3(0, 0.3, 14.0))
+		await frames(2)
 	# ignore: it ends by itself
 	em.clear()
 	TestLib.check(sh.start(&"gang", p.global_position), "a gang fight starts")

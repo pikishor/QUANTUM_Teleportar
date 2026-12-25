@@ -57,7 +57,7 @@ func run(h: Node) -> void:
 	var ig := InteriorGameplay.instance
 	var door: Dictionary = ig.doors_of(&"bank", p.global_position)[0]
 	var n: Vector3 = door["normal"]
-	look(door["wall"], Vector3(door["pos"]) + n * 5.0 + n.cross(Vector3.UP) * 2.5 + Vector3(0, 0.3, 0))
+	look(door["wall"], Vector3(door["pos"]) + n * 2.6 + n.cross(Vector3.UP) * 3.5 + Vector3(0, 0.3, 0))
 	await frames(50)
 	await snap("door")
 	var sh := StreetHappenings.current

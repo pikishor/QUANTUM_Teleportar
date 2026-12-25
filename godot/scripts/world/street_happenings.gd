@@ -295,8 +295,11 @@ func _step(delta: float, pp: Vector3) -> void:
 	var dist := Vector2(pp.x - at.x, pp.z - at.z).length()
 	match kind:
 		&"robbery", &"gang":
+			for d in event["foes"]:
+				if is_instance_valid(d) and (d.dead or not d.active) and d.hp <= 0.0 and dist < 20.0:
+					event["hero"] = true                              # he stood over it when one went down
 			if _alive_foes() == 0:
-				_end(dist < 45.0, true)
+				_end(bool(event["hero"]), true)                       # men run down by a car while he was elsewhere pay him nothing
 				return
 			for d in event["foes"]:
 				if dist < 60.0 and is_instance_valid(d) and d.active and d.aware:
@@ -310,7 +313,7 @@ func _step(delta: float, pp: Vector3) -> void:
 		&"chase":
 			var runner: Variant = event["cars"][0]
 			if not is_instance_valid(runner) or runner.dead or not runner.active or runner.hp < runner.max_hp * 0.55 or runner.driver_is_player:
-				_end(dist < 80.0 or (is_instance_valid(runner) and runner.driver_is_player), true)
+				_end(dist < 45.0 or (is_instance_valid(runner) and runner.driver_is_player), true)
 				return
 			event["pos"] = runner.global_position
 		&"crash":
