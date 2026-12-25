@@ -313,14 +313,19 @@ func _tarms(v: Vehicle) -> TankArms:
 	return v.weapons.get("tarms") as TankArms if v != null and v.weapons != null else null
 
 
-## Taps ARMS until the arm button reads `prefix` (at most 4 taps).
+## Taps ARMS until the arm button reads `prefix` (at most 4 taps). The guided missile reads LOCK while its seeker already holds something in the sights (w148: the tap must not go past it).
 func _pick_arm(prefix: String) -> bool:
 	for i in 4:
-		if fg.button_label(&"aim").begins_with(prefix):
+		if _reads_arm(prefix):
 			return true
 		if not await _tap(&"arms_next"):
 			return false
-	return fg.button_label(&"aim").begins_with(prefix)
+	return _reads_arm(prefix)
+
+
+func _reads_arm(prefix: String) -> bool:
+	var lab := fg.button_label(&"aim")
+	return lab.begins_with(prefix) or (prefix == "ATGM" and lab.begins_with("LOCK") and _tarms(p.vehicle) != null and _tarms(p.vehicle).current() == &"atgm")
 
 
 ## Taps SHELL until the tank's selected shell is `id`.
@@ -388,7 +393,11 @@ func _weapons() -> void:
 	await _hold(&"aim", 2.0, func() -> bool: return int(TankArms.hits_by.get(&"roof", 0)) >= r0 + 4)
 	TestLib.check(int(TankArms.hits_by.get(&"roof", 0)) >= r0 + 4, "[old fails] a finger held on HMG: the roof machine gun hits (%d)" % (int(TankArms.hits_by.get(&"roof", 0)) - r0))
 	_drop(tg)                                                               # out of the missile's way
-	# ATGM with lock-on
+	# ATGM with lock-on (w148: a clear range first: a hunter, or a creature of the woken land drifting over the range, in the seeker's cone holds the missile, not the tank set up for it)
+	(Game.enemies as EnemyManager).clear()
+	Game.heat = 0.0
+	for n: Node in host.get_tree().get_nodes_in_group(&"alien"):
+		n.remove_from_group(&"enemy")
 	TestLib.check(await _pick_arm("ATGM") or fg.button_label(&"aim").begins_with("LOCK"), "[old fails] a finger on ARMS picks the guided missile (%s)" % fg.button_label(&"aim"))
 	var far := _spawn(&"ltank", tk.global_position + tk.forward() * 160.0, tk.heading)
 	if far != null:
