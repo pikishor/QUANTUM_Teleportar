@@ -47,3 +47,8 @@ Air views PASS on LOW and MED; on HIGH 7 of 9 views measured and inside budget (
 - Vehicle handling physics is unchanged; only the weapon moments and views are new.
 - Road marks are only on the driving jobs' devices; the respray bay frame at close range was not taken with its beam.
 - HELI RESCUE: the dev driver cannot fly it; proof is `test_w146_more_jobs` J_PARTS=air.
+
+## Last runs (after merging main up to 57534189)
+- PASS headless: w149 combat, demolition, chapter3, dogfight, road_marks, jobs, vehicles (W149P_OLD=1 fails R1, R2, R3); w146_vehicle_hud, w137_ui_rules, hud_declutter, w145_hud_declutter, w147_jobs_drive, w148_warp, w148_pulse, w148_locks, vehicle_weapons, tank_arms_w127, enemies, boss, mission_board, w146_boss_soft, stealth, w137_touch_layout, touch.
+- Flaky: `test_w147_jobs_verbs` Dbounty1 (the uplink not used) failed 1 of 3 runs with this branch, passed 1 of 1 with W149P_OLD=1; cause not found. `test_w146_vehicle_hud` V2 (the contextual PULSE disc counted as folded) failed once in session one, passed twice since.
+- The last merge brought docs, shots and test uids only after the regression run.
