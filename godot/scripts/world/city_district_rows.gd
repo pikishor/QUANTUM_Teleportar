@@ -42,7 +42,15 @@ var talkers: Array[Vector4] = []         ## the same, for people who stand and t
 var keepers: Array[Vector4] = []         ## the same, behind the counters
 
 
+const GAPS: Array[float] = [150.0, 100.0, 60.0]        # spread first, then fill up
+var _cands: Array = []
+var _got: Array[Vector2] = []
+var _at := Vector3i.ZERO                                  ## the district, the gap and the candidate the next row is looked for at
+
+
 ## `taken` holds "a_road_span" keys that already carry a row (the lantern rows). `sd` is the StreetDetail (lanes, doors and spacing tests).
+## The rows are only listed here: step() builds them one at a time. All twenty in the frame that builds the street detail made that start-up frame about 0.4 s longer
+## (CI run 51787597943: the first frames of the game reached into the first opening of the map, tests/test_map_no_freeze.gd).
 func build_rows(layout: CityLayout, buildings: Array, taken: Dictionary, sd: Node3D) -> void:
 	items.clear()
 	seats.clear()
@@ -51,13 +59,16 @@ func build_rows(layout: CityLayout, buildings: Array, taken: Dictionary, sd: Nod
 	rooms = 0
 	sit_sets = 0
 	talk_sets = 0
+	_cands.clear()
+	_got.clear()
+	_at = Vector3i.ZERO
 	if not rows_on:
 		return
 	_layout = layout
 	_buildings = buildings
 	_read_pieces(sd._city)
 	var k0 := CityLayout.CORE0
-	var cands: Array = [[], [], [], []]
+	_cands = [[], [], [], []]
 	for a in 2:
 		for k in range(k0, k0 + CityLayout.CORE_N + 1):
 			for j in range(k0, k0 + CityLayout.CORE_N):
@@ -67,29 +78,45 @@ func build_rows(layout: CityLayout, buildings: Array, taken: Dictionary, sd: Nod
 				# a road on a district line belongs to the quarter south / east of it; it is left to the lantern rows
 				if absf(m.x) < 1.0 or absf(m.y) < 1.0:
 					continue
-				cands[Districts.at(m.x, m.y)].append([a, k, j, float(_hash(a + 7, k, j) % 1000) * 0.001 + (0.0 if a == 1 else 0.35)])
-	for d in 4:
-		var list: Array = cands[d]
+				_cands[Districts.at(m.x, m.y)].append([a, k, j, float(_hash(a + 7, k, j) % 1000) * 0.001 + (0.0 if a == 1 else 0.35)])
+	for list: Array in _cands:
 		list.sort_custom(func(x: Array, y: Array) -> bool: return float(x[3]) < float(y[3]))
-		var got: Array[Vector2] = []
-		for gap: float in [150.0, 100.0, 60.0]:                         # spread first, then fill up
-			for c: Array in list:
-				if got.size() >= PER_DISTRICT:
-					break
-				var mid := _span_mid(c)
-				var near := false
-				for g in got:
-					near = near or g.distance_to(mid) < gap
-				if near:
-					continue
-				var it := _find(int(c[0]), int(c[1]), int(c[2]))
-				if it.is_empty():
-					continue
-				it["seed"] = 0.31 + 0.03 * float(items.size())
-				_dress(it, sd)
-				_make(it)
-				items.append(it)
-				got.append(mid)
+
+
+## True while rows are still to be built.
+func pending() -> bool:
+	return not _cands.is_empty()
+
+
+## Builds the next row (PER_DISTRICT a quarter, the same rows in the same order as all at once).
+func step(sd: Node3D) -> void:
+	while _at.x < _cands.size():
+		var list: Array = _cands[_at.x]
+		if _got.size() >= PER_DISTRICT or _at.y >= GAPS.size():
+			_at = Vector3i(_at.x + 1, 0, 0)
+			_got.clear()
+			continue
+		if _at.z >= list.size():
+			_at = Vector3i(_at.x, _at.y + 1, 0)
+			continue
+		var c: Array = list[_at.z]
+		_at.z += 1
+		var mid := _span_mid(c)
+		var near := false
+		for g in _got:
+			near = near or g.distance_to(mid) < GAPS[_at.y]
+		if near:
+			continue
+		var it := _find(int(c[0]), int(c[1]), int(c[2]))
+		if it.is_empty():
+			continue
+		it["seed"] = 0.31 + 0.03 * float(items.size())
+		_dress(it, sd)
+		_make(it)
+		items.append(it)
+		_got.append(mid)
+		return
+	_cands.clear()
 
 
 ## Rooms and sets along both sidewalks of the row.

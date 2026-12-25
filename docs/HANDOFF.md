@@ -2143,3 +2143,15 @@ CI run 51516660828 on 3cd62578: green on attempt 2 (one rerun of failed jobs, no
 - Failed once and passed on a rerun: the sprint foot check F4 of `test_w147_hero_feet`, and `test_w147_memory_tour`. Find the cause; do not loosen them.
 - Store: `play_phone` still shows the old people, and the trailer opens on black, with people blocking the lens. Shoot both again on the merged code.
 - Owner's input, do not invent it: the privacy policy's publisher name, contact and date.
+
+## Wave 148 integration (logs docs/sprint/progress/w148-look.md, w148-play.md, w148-world.md)
+- Merged all three branches (look, play, world) onto the Wave 147 merge without conflicts; nothing deleted against 3cd62578.
+- What players get: crash damage, leaning car bodies on planted wheels and skid marks, hero landing / hit weight; the PULSE disc (WARP in the air), PHASE WARD troopers, jobs playable by finger; street rows in every quarter, music per district and ride, a start that computes less on slow phones.
+- Wave 147 items closed: tall alien neck and sinking sitter (`aa053946`), sprint foot check F4 (`7c939821`), chapter 2 finger driver C3 / C4 (`9170def5`), decoy check flake (`140ba187`), store shots and trailer shot again. First-hour F8: w148-world's change (the land wakes after 90 s, collider pool trimmed).
+- Fixed at the cause in integration:
+  - FIRE folded a tank's ARMS and SHELL away between shots, and VIEW (the way out of the cockpit) could fold: neither does now (test_tank_arms_w127, test_helipads_w125).
+  - PULSE and WARP had no Spanish or Hindi word (test_w137_ui_rules).
+  - Test set-ups the merged game had outrun, checks unchanged: the soak's leak probe waits for the far ground to finish streaming (the quicker start left it filling during the rounds); the tank range is cleared of hunters and creatures before the guided missile; the HUD sweep opens MORE again when GAS or a cast folds the tray under it.
+- Perf gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2`: all OK, air views pass. LOW 97/100 total draws, 153,564/160,000 tris; MED 125/140 draws, 279,067/280,000 tris; HIGH 143/160 draws, 381,713/430,000 tris. No limit raised. Visual QA 27/27.
+- Suite (3 jobs, clean XDG_DATA_HOME, one retry): 540 files; 525 passed at once, 11 more on the retry (airfield_w129, buildings_w134, critic_w117, critic_w135_b, missions_w137_b, rope_w117, shotgun_ttk_w135, vehicles_city, w129_critic, w146_first_hour, wave2_integration); 4 failed both tries while other agents loaded the machine (anim_w128, map_no_freeze, real_fight, w146_more_jobs) and passed run alone. w146_more_jobs is near its 140 s limit (119 s alone).
+- Open: MED has under 1,000 triangles of headroom, free some before adding any; a worker-thread SCRIPT ERROR (`carve` on a GDScript, terrain_height.gd) shows in some headless runs, as it did before this wave, cause not found; a slow phone is still not smooth; the new music has not been heard by a person; `W147_GAP` stays off; `test_full_quick` halves and `test_w148_warp_race` are above the 70 s aim; store privacy policy still needs the publisher's name, contact and date from the owner.

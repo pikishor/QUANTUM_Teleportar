@@ -165,6 +165,10 @@ func _process(_delta: float) -> void:
 		if _city == null or not is_instance_valid(_city) or Game.world != _city:
 			return
 		build()
+	elif district_rows.pending():
+		district_rows.step(self)                                           # w148: a row a frame after the frame that built the rest
+		if not district_rows.pending():
+			_rows_in()
 	var q := int(_city.get(&"quality")) if _city.get(&"quality") != null else 1
 	var sc: float = [0.65, 0.85, 1.0][clampi(q, 0, 2)]
 	if sc != q_scale:
@@ -178,6 +182,21 @@ func _process(_delta: float) -> void:
 			DistrictRows.eye_y = h                                            # w148: over the roofs' edge or down again: the rows of the other avenues come into sight or go
 			_built_at = Vector2(1.0e9, 1.0e9)
 		update(Vector2(cam.global_position.x, cam.global_position.z))
+
+
+## w148: every district row is built now (a caller that draws the whole street at once).
+func finish_rows() -> void:
+	if not district_rows.pending():
+		return
+	while district_rows.pending():
+		district_rows.step(self)
+	_rows_in()
+
+
+## The rows are complete: the next update draws them.
+func _rows_in() -> void:
+	_sig = -1
+	_built_at = Vector2(1.0e9, 1.0e9)
 
 
 func near_radius() -> float:
@@ -612,6 +631,8 @@ func _outskirts() -> void:
 func update(cam: Vector2, force := false) -> void:
 	if not built:
 		return
+	if force:
+		finish_rows()
 	if not force and cam.distance_to(_built_at) < STEP:
 		return
 	_built_at = cam
@@ -652,6 +673,7 @@ func update(cam: Vector2, force := false) -> void:
 
 ## Every placement at full detail (tests).
 func show_all() -> void:
+	finish_rows()
 	_built_at = Vector2(1.0e9, 1.0e9)                  # w145: no camera: every sky bridge at full detail
 	var all: Array[int] = []
 	for k: int in cells.keys():

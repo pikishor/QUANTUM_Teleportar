@@ -171,8 +171,9 @@ var _more_fold_t := -1.0
 ## seven circles). W146V_OLD=1: wave 145.
 ## w148-play (score_w146: "tray folds only on a timer"): NO CLOCK. The extras stay until the hero DRIVES (a new push of the stick, a pedal or FIRE; lifting off with UP is not yet flying: ARMS is still there to pick from), and a tray opened at
 ## the wheel or in the cockpit stays until he taps MORE again or starts a new drive input: what is on screen changes only when a finger does something. A held stick is not new.
+## w148 integration: FIRE is not a drive input (a tank commander picks SHELL and ARMS between shots), and in the cockpit view VIEW, the way out of it, never folds.
 static var W146V := OS.get_environment("W146V_OLD") != "1"
-const VEH_DRIVE: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"fire"]
+const VEH_DRIVE: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right"]
 const VEH_EXTRAS: Array[StringName] = [&"view_ground", &"view_air", &"shell", &"arms_cycle", &"tank_arms"]
 var _veh_folded := false
 var _veh_driving_now := false
@@ -932,7 +933,7 @@ func button_visible(b: Dictionary) -> bool:
 		&"view_ground":
 			return is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane"]) and veh_extras_shown()
 		&"view_air":
-			return is_instance_valid(Game.vehicles) and _driving() and _craft_class() in [&"heli", &"plane"] and veh_extras_shown()
+			return is_instance_valid(Game.vehicles) and _driving() and _craft_class() in [&"heli", &"plane"] and (veh_extras_shown() or HeliCockpit.active())
 		&"pedals":           # GAS and BRAKE: everything with wheels or a hull (a tank and the aircraft are driven by the stick alone)
 			return is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane", &"tank"])
 		&"handbrake":
