@@ -7,7 +7,7 @@ extends "res://tests/bot_w147_film.gd"
 ##   traffic          the avenue from the kerb by day (near traffic, detailed people)
 ## W148_OLD=1: everything as wave 147 had it.
 const F148 := {"front": 1, "back": 1, "side": 1, "stop": 24, "turn": 32, "land": 32, "hit": 16, "corner": 32, "brake": 32, "crash": 1, "traffic": 1}
-const S148 := {"front": 40, "back": 16, "side": 16, "stop": 46, "turn": 46, "land": 40, "hit": 24, "corner": 60, "brake": 60, "crash": 60, "traffic": 90}
+const S148 := {"front": 40, "back": 40, "side": 40, "stop": 46, "turn": 46, "land": 40, "hit": 24, "corner": 60, "brake": 60, "crash": 60, "traffic": 90}
 
 var _car: Vehicle
 var _car2: Vehicle
