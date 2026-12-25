@@ -8,6 +8,7 @@ extends RefCounted
 ##  #5 hero     he walks with the chest up; a stop from a run turns the shoulders 9 degrees or more (what reads from behind)                                                        [old fails]
 ##  #6 people   the standing and seated people look round and talk with their hands on every tier                                                                                   [old fails]
 ##  #7 shops    the shop fronts are rooms with depth on every tier                                                                                                                   [old fails]
+##  #8 paint    (checker) at noon the asphalt is darkened under its road paint and the hero's skin has a soft fill (his face read as burnt orange): the two controls are in the shaders [fails on 7e959dd7]
 ## W149_OLD=1: the wave 148 look. Run: tools/test.sh tests/test_w149_look.gd
 const TIMEOUT_SECONDS := 140
 const Lib := preload("res://tests/w120_reach_lib.gd")
@@ -36,6 +37,7 @@ func run(h: Node) -> void:
 	p = L.p
 	await _day()
 	_ring()
+	_paint()
 	await _tiers()
 	await _hero()
 	await L.finish()
@@ -96,6 +98,32 @@ func _on(m: ShaderMaterial, param: StringName) -> bool:
 				return not DaylightW149.old()
 		return false
 	return float(v) > 0.5
+
+
+## The default of a uniform that the material's shader really declares (-1.0: it does not). The headless renderer keeps no defaults, so the number is read from the source file.
+func _uni(m: ShaderMaterial, file: String, param: String) -> float:
+	if m == null or m.shader == null or not m.shader.get_shader_uniform_list().any(func(u: Dictionary) -> bool: return u["name"] == param):
+		return -1.0
+	var rx := RegEx.create_from_string("uniform float %s = ([0-9.]+);" % param)
+	var hit := rx.search(FileAccess.get_file_as_string("res://assets/shaders/" + file))
+	return -1.0 if hit == null else float(hit.get_string(1))
+
+
+## The checker's two: pale asphalt swallowed the crosswalks at noon and the hero's skin read as burnt orange. The frames are the proof; this keeps the controls in place.
+func _paint() -> void:
+	var city := L.main.get_tree().root.find_children("*", "City", true, false)[0] as City
+	var road := (city.get(&"_ground_node") as MeshInstance3D).material_override as ShaderMaterial
+	var a := _uni(road, "ground_core.gdshaderinc", "asphalt_day")
+	ok(a > 0.0 and a <= 0.6, "#8 noon: the asphalt keeps %.2f of its night albedo, the paint on it all" % a)
+	var skin: ShaderMaterial = null
+	for mi in p.body.find_children("*", "MeshInstance3D", true, false):
+		var me := (mi as MeshInstance3D).mesh
+		var mm := ((mi as MeshInstance3D).material_override if (mi as MeshInstance3D).material_override != null else (me.surface_get_material(0) if me != null and me.get_surface_count() > 0 else null)) as ShaderMaterial
+		if mm != null and mm.shader != null and mm.shader.resource_path.get_file() == "hero_body.gdshader" and float(mm.get_shader_parameter(&"hero_style")) > 0.5:
+			skin = mm
+	var fill := _uni(skin, "hero_body.gdshader", "skin_day_fill")
+	var sat := _uni(skin, "hero_body.gdshader", "skin_day_sat")
+	ok(fill >= 0.35 and sat > 0.0 and sat < 0.85, "#8 noon: the hero's skin has a soft fill (%.2f) and %.2f of its saturation" % [fill, sat])
 
 
 func _tiers() -> void:

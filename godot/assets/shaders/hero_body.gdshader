@@ -58,6 +58,8 @@ uniform vec3 skin_mult : source_color = vec3(1.0);
 uniform float scalp : hint_range(0.0, 1.0) = 0.0;     // 1 with a hair style: the crown above the hair line takes the hair colour (the hair cards cover only the lower part)
 uniform float scalp_y = 1.7;
 uniform float scalp_z = 0.0;
+uniform float skin_day_fill = 0.42;                   // w149: the skin's share of the sky and street bounce at noon (the night fill is 0.26)
+uniform float skin_day_sat = 0.72;                    // w149: share of the skin map's saturation kept at noon
 uniform float w149 = 1.0;                             // w149-look: 1 = the suit reads in three tones (dark cloth, clean plates, saturated paint), plates mirror the day sky, the boots have a rubber sole; 0 = wave 148
 uniform float w147 = 1.0;                             // w147-models-anim: 1 = the armour carries the street (sky, a hard horizon, the skyline, the night's neon) like the car lacquer, the boots are leather with an edge light; 0 = the wave 146 look (W147_OLD=1)
 uniform float brightness : hint_range(0.2, 2.0) = 1.0;
@@ -418,6 +420,12 @@ void fragment() {
 			discard;
 		}
 	}
+	float day_skin = (hero_style > 0.5 && w149 > 0.5) ? skin_k * day_look : 0.0;      // w149: by day the skin is soft: at full saturation with a small fill the face read as burnt orange
+	if (day_skin > 0.0) {
+		float sl = dot(alb, vec3(0.299, 0.587, 0.114));
+		alb = mix(alb, mix(vec3(sl), alb, skin_day_sat), day_skin);
+		BACKLIGHT *= 1.0 - 0.8 * day_skin;                                        // no red glow through the ears and the nose in the sun
+	}
 	ALBEDO = alb * brightness;
 	if (dbg_view > 0.5) {
 		ALBEDO = vec3(0.0);
@@ -431,7 +439,7 @@ void fragment() {
 	float far_rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 1.4);
 	if (hero_style > 0.5 && w149 > 0.5) {                                          // by day the sun and the sky light him: the night fill is off, or every fold is washed flat
 		vec3 day_emis = max(emis - alb * 0.20, vec3(0.0)) * 0.85;
-		day_emis = mix(day_emis, alb * vec3(0.17, 0.185, 0.20) * (0.75 + 0.25 * v_nrm.y), skin_k);       // bare skin takes the light the street throws back: the face reads in his own shadow
+		day_emis = mix(day_emis, alb * vec3(0.90, 1.0, 1.15) * skin_day_fill * (0.8 + 0.2 * v_nrm.y), skin_k);      // bare skin takes the light the street and the sky throw back: the face reads in his own shadow
 		emis = mix(emis, day_emis, day_look);
 	}
 	EMISSION = emis + far_k * (trim_color * (0.3 + 1.4 * far_rim) + alb * 0.35) + hit_k * vec3(1.6, 1.4, 1.2) + dmg_emis;
