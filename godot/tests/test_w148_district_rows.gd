@@ -26,8 +26,8 @@ func run(host: Node) -> void:
 	var sd := StreetDetail.instance
 	if not sd.built:
 		sd.build()
-	sd.finish_rows()                                                     # the rows are built one a frame (test_w148_rows_spread.gd)
 	var dr: Rows = sd.district_rows
+	dr.finish_geometry()                                                 # the meshes are made when first drawn (test_w148_rows_spread.gd); the checks below read them all
 	var per := [[], [], [], []]
 	for it: Dictionary in dr.items:
 		(per[int(it["district"])] as Array).append(it)
