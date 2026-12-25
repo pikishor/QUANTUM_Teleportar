@@ -725,6 +725,7 @@ func force_exit(to_door: bool, with_stash := to_door) -> void:
 # --- game lifecycle -----------------------------------------------------------------------------------------------------
 
 func _on_new_game() -> void:
+	InteriorDeeds.emptied.clear()
 	var resume := _resume_flag()
 	if active:
 		force_exit(false)

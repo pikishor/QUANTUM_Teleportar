@@ -32,7 +32,10 @@ const LABELS := {
 	&"fight": "PICK A FIGHT", &"play": "PLAY  10 CR", &"lift_up": "LIFT TO THE PENTHOUSE", &"lift_down": "LIFT DOWN", &"car": "TAKE THE CAR", &"stand": "STAND UP", &"stop": "STOP DANCING",
 }
 
+const RESTOCK_MS := 600000               ## a till, a vault, a lock or a data port stays emptied this long (leaving and coming back pays nothing)
+const ONCE: Array[StringName] = [&"hack", &"records", &"rob", &"vault", &"cell"]
 static var instance: InteriorDeeds
+static var emptied := {}                  ## "door:deed" -> Time.get_ticks_msec() when it was done
 
 var gameplay: InteriorGameplay
 var spots: Array[Dictionary] = []          ## {id, deed, pos (world), yaw, seat_y, used}
@@ -67,6 +70,10 @@ func begin(room: Node3D, type: StringName, seed_value: int) -> void:
 	if plan == null:
 		return
 	_find_spots(plan, type)
+	for s in spots:
+		var key := _key(s["deed"])
+		if emptied.has(key) and Time.get_ticks_msec() - int(emptied[key]) < RESTOCK_MS:
+			s["used"] = true
 	if InteriorPeople.available():
 		people = InteriorPeople.new()
 		people.name = "People"
@@ -92,6 +99,10 @@ func end() -> void:
 		people.queue_free()
 	people = null
 	_room = null
+
+
+func _key(deed: StringName) -> String:
+	return "%d:%s" % [int(gameplay.door.get("id", -1)) if gameplay != null else -1, deed]
 
 
 func _origin() -> Vector3:
@@ -404,6 +415,8 @@ func perform(spot: Dictionary) -> bool:
 			spot["used"] = ok
 	if ok:
 		done_log.append(deed)
+		if ONCE.has(deed):
+			emptied[_key(deed)] = Time.get_ticks_msec()
 	return ok
 
 
@@ -440,7 +453,7 @@ func _crime(heat: float, line: String, loud: bool) -> void:
 	Game.say(line, 2.4)
 	hot_t = HOT_SECS
 	if loud:
-		Sfx.play(&"warning" if false else &"radio_glitch", -6.0)
+		Sfx.play(&"radio_glitch", -6.0)
 		_scare(14.0)
 		alarm_t = ALARM_SECS
 
@@ -475,7 +488,7 @@ func _change_clothes() -> bool:
 	var next: Array = looks[(at + 1) % looks.size()]
 	hero.equip_suit(next[0], cos)
 	hero.equip_scheme(next[1], cos)
-	Sfx.play(&"ui_equip" if false else &"ui_confirm")
+	Sfx.play(&"ui_confirm")
 	Game.say("WEARING %s  %s" % [HeroLook.SUITS[next[0]]["name"], HeroLook.SCHEMES[next[1]][0]], 2.0)
 	return true
 
