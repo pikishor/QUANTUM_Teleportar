@@ -1,32 +1,48 @@
 extends RefCounted
-## W148 CI: the district rows are built one a frame, not all twenty in the start-up frame that builds the street detail (that frame was about 0.4 s longer, CI run 51787597943:
-## test_map_no_freeze measured 1690 ms for the first opening of the map, limit 1500). The same rows as all at once.
+## W148 CI: what the district rows cost the start of the game. They added about 0.4 s to the start-up frame that builds the street detail (CI run 51787597943:
+## test_map_no_freeze measured 1690 ms for the first opening of the map, limit 1500). Now a row's meshes are made when first drawn, and the search for a facade starts at
+## the block's nearest footprint. The rows themselves are the same.
 ## Run: tools/test.sh tests/test_w148_rows_spread.gd
+
+const Rows := preload("res://scripts/world/city_district_rows.gd")
 
 
 func run(host: Node) -> void:
 	var city := (load("res://scenes/world.tscn") as PackedScene).instantiate() as City
 	host.add_child(city)
-	var sd: StreetDetail = null
-	var first := -1
-	for i in 60:
-		await host.get_tree().process_frame
-		sd = StreetDetail.instance
-		if sd != null and sd.built:
-			first = sd.district_rows.items.size()
-			break
-	TestLib.check(first >= 0 and first <= 2, "R1 [old fails] the frame that builds the street detail builds no street's worth of rows (%d there a frame later)" % first)
-	for i in 60:
-		await host.get_tree().process_frame
-	var spread := _mids(sd)
-	var seats := sd.district_rows.seats.duplicate()
-	TestLib.check(spread.size() == 20 and sd.row_levels.size() == 3, "R2 sixty frames later all twenty rows stand (%d)" % spread.size())
-	sd.build()
-	sd.show_all()
-	TestLib.check(_mids(sd) == spread and sd.district_rows.seats == seats and sd.row_tris > 0, "R3 built at once: the same rows and seats (%d rows, %d row triangles)" % [sd.district_rows.items.size(), sd.row_tris])
+	await TestLib.frames(host, 3)
+	var sd := StreetDetail.instance
+	if not sd.built:
+		sd.build()
+	var dr: Rows = sd.district_rows
+	var meshes := 0
+	for it: Dictionary in dr.items:
+		for key in ["full", "near", "far"]:
+			meshes += 1 if it.has(key) else 0
+		for sg: Array in it.get("segs", []):
+			for g: Dictionary in sg:
+				meshes += 0 if g.is_empty() else 1
+	TestLib.check(dr.items.size() == 20 and meshes < 90, "R1 [old fails] the start of the game makes only the meshes it draws (%d of %d)" % [meshes, dr.items.size() * 9])
+	var walked: int = dr.walked if "walked" in dr else -1
+	var same := walked >= 0
+	var asked := 0
+	var found := 0
+	var steps := [0, 0]
+	for it: Dictionary in dr.items if same else []:
+		var u: float = it["u0"]
+		while u <= float(it["u1"]):
+			for sg: float in [-1.0, 1.0]:
+				var got: Array = []
+				for i in 2:
+					Rows.shortcut = i == 0
+					var w0: int = dr.walked
+					got.append(dr._facade(int(it["a"]), float(it["line"]), u, sg, 1.5))
+					steps[i] += dr.walked - w0
+				asked += 1
+				found += 1 if got[0] != INF else 0
+				same = same and got[0] == got[1]
+			u += 0.7
+	Rows.shortcut = true
+	TestLib.check(same and found > 100 and steps[0] * 3 < steps[1], "R2 [old fails] the same facades (%d asked, %d found) in under a third of the steps (%d, was %d)" % [asked, found, steps[0], steps[1]])
 	city.queue_free()
 	await TestLib.frames(host, 2)
-
-
-func _mids(sd: StreetDetail) -> Array:
-	return sd.district_rows.items.map(func(it: Dictionary) -> Vector3: return it["mid"])
