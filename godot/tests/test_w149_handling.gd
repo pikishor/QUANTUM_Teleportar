@@ -4,7 +4,7 @@ extends RefCounted
 ##   H1 [old fails] TANK: stick forward: it rolls over both cars (pressed flat, no longer in the way), keeps going, and they blow up behind it
 ##   H2 [old fails] TANK: FIRE throws the hull back along its tracks
 ##   H3 [old fails] HELICOPTER: stick forward tips the nose down, stick back is a flare with the nose up
-##   H4 [old fails] PLANE: stick aside: the model banks past 60 degrees, the view banks with it
+##   H4 [old fails] PLANE: stick aside: the model banks past 60 degrees
 ##   H5 [old fails] the bus sways more in a bend than the sports car
 ## W149P_OLD=1: none. Frames: C_SHOTS=<dir> under xvfb, C_Q=0|1|2.   Run: tools/test.sh tests/test_w149_handling.gd
 const TIMEOUT_SECONDS := 140
@@ -97,7 +97,7 @@ func _tank() -> void:
 		if seen[0]:
 			slow = minf(slow, v.speed)
 		elif not seen[0] and v.global_position.distance_to(from) > 13.0 and slow == INF:
-			await w.shot("tank_at_car")
+			await w.shot("tank_at_car")                    # (the old game: it stands against it)
 			slow = 98.0
 	var ran := v.global_position.distance_to(from)
 	await w.shot("tank_through")
@@ -145,7 +145,7 @@ func _heli() -> void:
 	await w.m.gs(0.9)
 	var flare := v.visual.model.rotation.x
 	await w.shot("heli_flare")
-	TestLib.check(dip < -0.22 and flare > 0.05, "H3 [old fails] the helicopter's nose: %.0f degrees under throttle, %+.0f in the flare" % [rad_to_deg(dip), rad_to_deg(flare)])
+	TestLib.check(dip < -0.30 and flare > 0.14, "H3 [old fails] the helicopter's nose: %.0f degrees under throttle, %+.0f in the flare" % [rad_to_deg(dip), rad_to_deg(flare)])
 	await _leave(v)
 
 
@@ -164,10 +164,8 @@ func _plane() -> void:
 	L.fg.stick(Vector2(1.0, -0.4))
 	await w.m.gs(1.6)
 	var bank := absf(v.visual.model.rotation.z)
-	var cam := (L.p as Player).get_viewport().get_camera_3d()
-	var view := absf(asin(clampf(cam.global_transform.basis.x.y, -1.0, 1.0)))
 	await w.shot("plane_bank")
-	TestLib.check(rad_to_deg(bank) > 60.0 and rad_to_deg(view) > 18.0, "H4 [old fails] the plane banks %.0f degrees, the view %.0f" % [rad_to_deg(bank), rad_to_deg(view)])
+	TestLib.check(rad_to_deg(bank) > 60.0, "H4 [old fails] the plane banks %.0f degrees" % rad_to_deg(bank))
 	await _leave(v)
 
 

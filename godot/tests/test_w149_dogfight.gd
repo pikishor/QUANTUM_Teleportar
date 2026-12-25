@@ -6,6 +6,7 @@ extends RefCounted
 ##   D2 [old fails] UP and DOWN are one rocker plate in the air (two discs less), and a finger on each half climbs and dives the jet
 ##   D3 WARP by finger: at least one jump of 80 m or more
 ##   D4 every bandit is shot down by finger; [old fails] each one broke apart (shards and shock rings)
+##   D5 the last step by finger: flown back to the airport, the job is paid
 ## W149P_OLD=1: D2's plate and D4's break-up fail. Frames: C_SHOTS=<dir> under xvfb, C_Q=0|1|2.
 ## Run: timeout 900 godot --headless --path . res://tests/runner.tscn -- --test=res://tests/test_w149_dogfight.gd --timeout=600
 const TIMEOUT_SECONDS := 140
@@ -146,5 +147,23 @@ func run(h: Node) -> void:
 	TestLib.check(need >= 2 and k.air.kills - kills0 >= need and Spectacle.shatters - shat0 >= need * 3,          # three bursts of shards each
 		"D4 [old fails] %d of %d bandits shot down by finger in %.0f game s, %d bursts of shards" % [k.air.kills - kills0, need, w.m.clock - t0, Spectacle.shatters - shat0])
 	await w.shot("after")
+	# D5 the last step: back to the airport on the stick, to the pay
+	var t5: float = w.m.clock
+	while board.is_running() and w.m.clock - t5 < 150.0:
+		if Game.state == &"dead":
+			await w.m._respawn_by_finger()
+			continue
+		if Game.state != &"play" or p.vehicle == null:
+			await L.f(4)
+			continue
+		v = p.vehicle as Vehicle
+		var e5 := wrapf(atan2(-(k.pos.x - v.global_position.x), -(k.pos.z - v.global_position.z)) - v.heading, -PI, PI)
+		var agl := VehicleCraft.altitude(v)
+		L.fg.stick(Vector2(clampf(-e5 * 2.2, -1.0, 1.0), -0.6))
+		w.j._hold_vert(&"jump" if agl < 90.0 else (&"crouch" if agl > 260.0 else &""))
+		await w.m.gs(0.15)
+	w.j._lift_all()
+	L.fg.stick(Vector2.ZERO)
+	TestLib.check(not board.is_running() and bool(board.last_result.get("ok", false)), "D5 flown back to the airport by finger: the job is paid (%.0f game s)" % (w.m.clock - t5))
 	board.world_offers = false
 	w.close()

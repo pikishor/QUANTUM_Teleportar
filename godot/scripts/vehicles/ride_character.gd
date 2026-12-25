@@ -1,8 +1,8 @@
 extends RefCounted
-## w149-play: EACH CLASS OF VEHICLE HANDLES LIKE ITSELF, and it is seen from the chase camera (preloaded by Vehicle, VehicleCraft, VehicleWeapons and the camera as RideCharacter).
+## w149-play: EACH CLASS OF VEHICLE HANDLES LIKE ITSELF, and it is seen from the chase camera (preloaded by Vehicle, VehicleCraft, VehicleWeapons as RideCharacter).
 ##   tank        rolls OVER the cars in its way: they are pressed flat, it keeps its speed, and they blow up behind it. The main gun shoves the hull back (RECOIL m/s) and rocks it.
 ##   helicopter  throttle tips the nose hard down, stick back is a flare with the nose up, and it lies over into a turn
-##   plane       banks steeply once it is clear of the ground, and the view banks with it (not with REDUCE MOTION)
+##   plane       banks steeply once it is clear of the ground
 ##   cars        the body leans by its height: a bus or a van sways, a sports car stays flat; the nitro lifts the nose
 ## Only the tank's two are physics; the rest is the attitude of the model (the flight and the tyres are the same, so nothing got harder to steer). W149P_OLD=1: none of it.
 
@@ -13,11 +13,10 @@ const CRUSH_MASS := 3000.0               ## kg: heavier (a bus, a truck) is shov
 const CRUSH_FLAT := 0.34                 ## share of its height a crushed car keeps
 const CRUSH_FUSE := 1.1                  ## s until it blows up (the tank is past it)
 const RECOIL := 2.4                      ## m/s
-const DIP := 0.20                        ## rad the helicopter's nose goes further down under full throttle, FLARE up with the stick back
-const FLARE := 0.26
+const DIP := 0.34                        ## rad the helicopter's nose goes further down under full throttle, FLARE up with the stick back
+const FLARE := 0.46
 const HELI_LEAN := 0.65
-const PLANE_BANK := 0.45                 ## share of the bank added to the model (49 degrees become 71)
-const VIEW_ROLL := 0.5                   ## share of the bank the view takes (0.32 before)
+const PLANE_BANK := 0.6                  ## share of the bank added to the model (49 degrees become 78); the view banks as before (a steeper view showed 12k more triangles of city on LOW)
 const NITRO_LIFT := 0.045
 
 static var crushed := 0                  ## cars pressed flat (tests)
@@ -125,11 +124,6 @@ static func air_attitude(v: Vehicle, dt: float) -> Vector2:
 	att = att.lerp(want * clear, 1.0 - exp(-4.5 * dt))
 	c.show = att
 	return att
-
-
-## The view's share of a plane's bank.
-static func view_roll() -> float:
-	return VIEW_ROLL if on and not UiSettings.s_reduce_motion else 0.32
 
 
 ## How much a car's body sways: by its height against a saloon's (1.45 m). The saloon itself is unchanged.
