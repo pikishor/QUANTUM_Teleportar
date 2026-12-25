@@ -6,6 +6,7 @@ extends MultiMeshInstance3D
 ## W149R_OLD=1 (or no skinned files / W147_OLD=1): nothing is made, the actors keep the box bodies and there are no patrons.
 
 const CAP := 20
+const LENS_R := 1.15
 const AmbientCrowd := preload("res://scripts/ambient/ambient_crowd.gd")
 const PATRONS_BY_TIER: Array[int] = [5, 9, 12]
 const MB := preload("res://scripts/world/mesh_builder.gd")
@@ -16,6 +17,7 @@ static var _light_tex: ImageTexture
 var actors: Array = []              ## InteriorCivilian
 var patrons: Array[Dictionary] = []  ## {pos, yaw, mode, seed, size, t, scared}
 var drawn := 0
+var _eye := Vector3.INF
 var _buf := PackedFloat32Array()
 var _ph := {}                       ## actor instance id -> {clip, was, blend, ph, last}
 var _time := 0.0
@@ -101,6 +103,8 @@ func patron_pose(p: Dictionary) -> Dictionary:
 
 func tick(delta: float) -> void:
 	_time += delta
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	_eye = cam.global_position if cam != null else Vector3.INF
 	var n := 0
 	for c: InteriorCivilian in actors:
 		if not is_instance_valid(c) or not c.active or n >= CAP:
@@ -165,6 +169,13 @@ func tick(delta: float) -> void:
 	multimesh.visible_instance_count = n
 
 
+## A head against the lens fills the screen: nobody is drawn within LENS_R of the camera.
+func _at_lens(at: Vector3) -> bool:
+	return _eye != Vector3.INF and Vector2(at.x - _eye.x, at.z - _eye.z).length() < LENS_R and _eye.y - at.y < 2.4
+
+
 func _write(n: int, at: Vector3, yaw: float, size: float, clip: int, was: int, blend: float, ph: float, seed_v: float, amp: float, flags: float) -> void:
+	if _at_lens(at):
+		size = 0.0
 	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at - global_position)
 	MB.write_instance(_buf, n, xf, true, Color(float(clip), float(was), blend * blend * (3.0 - 2.0 * blend), ph), true, Color(seed_v, ph * TAU, amp, flags))
