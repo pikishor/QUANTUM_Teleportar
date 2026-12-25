@@ -18,3 +18,15 @@ Owner words: demo mode where everything works and can be set, unlimited ammo; sn
 - The new sounds put the audio folder 11 KB over its 27 MB budget: they are shorter now (4 KB under it). The next sound needs room first.
 - The aim ring and the hands of a verb also take the type's colour (BLAZE TRAP still had a green ring).
 - Flaky, not a clean pass: `test_blast_arsenal` (3 of 5 runs passed; the two others failed different checks, both before the merge of main), `test_w128_open`, `test_swing_w117`, `test_hud_declutter` (failed once each, passed the rerun).
+
+## Part 2: buildings inside and FREE ROAM
+
+Owner words: much better inner buildings; open roam like a full open-world game.
+
+- w149-look merged first (85be6815).
+- Rooms: `InteriorDress` (ceiling, walls, floor, table things, a signature piece per kind, same merged meshes), `InteriorPeople` (the street's skinned people in one MultiMesh: actors and patrons who sit, dance, drink, stand), `InteriorDeeds` (USE: sit, watch, dance, drink, heal, rest, clothes, hack, rob, vault, cell, fight, play, lift, car). Six new kinds: office, bank, police, arcade, garage, penthouse. Switch off: `W149R_OLD=1`.
+- Looked at before / after for every kind at 844x390 (MED): before, bare dark walls and box people; after, lit ceilings, framed walls, windows, props and textured people.
+- FREE ROAM card on the title (`FreeRoam`): same save, no chapter or first job starts by itself, activity screens open. `StreetHappenings`: robbery, gang fight, car chase, crash, witnesses who film and call, hold-ups at walk-in shops. Switch off: `W149H_OLD=1`. Also in the demo (EVENTS page).
+- Finger probe `tests/bot_w149_roam.gd` (not a test; about 12 game minutes in two parts): machines, rooms and their USE actions, heat 1 to 5 and away indoors, buying, activities, 12 guns, walking. Left: `p_fighter` moved 3 m on a street (it has no runway there) and the moored jet ski 1 m in 10 s (cause not looked for).
+- Getting away: standing in the open near hunters never cools the heat (they see him); distance with no sight, or a building, does.
+- Tests changed because content was added (exact counts, not loosened): four title cards (FREE ROAM) in test_title_buttons, test_menu_cut, test_menu_declutter, test_hud_gameplay, test_ui_debt; twenty-two interior types in test_interior_gameplay. test_interior_tasks_ui clears `ig.done` before its leave check (the nearest checkpoint door is now one whose job it had already done).

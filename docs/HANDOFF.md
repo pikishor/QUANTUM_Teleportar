@@ -2161,3 +2161,10 @@ CI run 51516660828 on 3cd62578: green on attempt 2 (one rerun of failed jobs, no
 - Choosing: flick LEFT on BLAST and one tap; flick RIGHT is a WEB SHOT; up / down still cycles. Snake rounds load once the player has chosen a type, cost snake energy and go plain under 30.
 - `DemoCaps` (scripts/demo/demo_caps.gd): every setting of the CAPABILITIES page. Something new that has ammo, energy or a cooldown must be filled in `DemoCaps.tick()`; a new kind of content gets its group in `DemoMode._catalog_w149` and its check in tests/demo_launch_lib.gd.
 - Switches for fail-first runs: `W149S_OLD=1` (snake types), `W149D_OLD=1` (demo), `W149FIT_OLD=1` (menu text).
+
+## Wave 149, w149-freedom part 2: buildings inside and FREE ROAM
+- Rooms: `InteriorDress` (scripts/interiors/interior_dress.gd) adds detail to the same merged meshes; a new interior kind needs its signature there. `InteriorPeople` draws every person of a room in one MultiMesh of the street's skinned people (shader flag `INSTANCE_CUSTOM.z < -1.5` = dancing). `InteriorDeeds` finds what to do in a room from the plan's props (`LABELS`, `perform`); a till, vault or port stays emptied 10 minutes.
+- Kinds: office, bank, police, arcade, garage, penthouse. `InteriorData.TYPES` has 22; their door weights are 0 and `city_doors.gd` hands them out from `NEW_FROM` / `TOWER_TYPES`, so most other doors keep their type.
+- `FreeRoam` (scripts/progress/free_roam.gd): `on` holds back every automatic story start (campaign `_poll_start`, `Progress._begin_chapter_run`, the board's first job, prologue, intro). PLAY, CONTINUE, DEMO and a chapter pick end it.
+- `StreetHappenings` (scripts/world/street_happenings.gd): runs in FREE ROAM and the DEMO, never while a job runs; markers go through `CityEvents.markers()`.
+- Switches for fail-first runs: `W149R_OLD=1` (rooms), `W149H_OLD=1` (happenings).
