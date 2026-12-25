@@ -30,12 +30,23 @@ static func build(sb: RefCounted, gb: RefCounted, wb: RefCounted, plan: Interior
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = plan.seed_value * 6151 + String(plan.type).hash()
-	for i in plan.rooms.size():
-		_ceiling(sb, gb, plan, i, quality, rng)
-		_walls(sb, gb, wb, plan, i, quality, rng)
-		_floor(sb, plan, i, quality)
-	_clutter(sb, plan, quality, rng)
+	# what a room is recognised by comes first; the rest fills what is left of the room's triangles (LIMIT: the biggest rooms stay under the 14 000 of the furniture budget)
 	_signature(sb, gb, wb, plan, quality, rng)
+	for i in plan.rooms.size():
+		if _left(sb):
+			_floor(sb, plan, i, quality)
+		if _left(sb):
+			_ceiling(sb, gb, plan, i, quality, rng)
+	for i in plan.rooms.size():
+		_walls(sb, gb, wb, plan, i, quality, rng)
+	_clutter(sb, plan, quality, rng)
+
+
+const LIMIT := 12600
+
+
+static func _left(sb: RefCounted) -> bool:
+	return sb.idx.size() / 3 < LIMIT
 
 
 static func _bx(sb: RefCounted, c: Vector3, s: Vector3, col: Color, cls := C_SOFT, em := 0.0) -> void:
@@ -171,6 +182,8 @@ static func _walls(sb: RefCounted, gb: RefCounted, wb: RefCounted, plan: Interio
 	for side in 4:
 		var g := plan._side_geom(room, side)
 		for gp: Array in plan._wall_gaps(room, side):
+			if not _left(sb):
+				return
 			var a0 := float(gp[0])
 			var a1 := float(gp[1])
 			var len := a1 - a0
@@ -287,6 +300,8 @@ static func _clutter(sb: RefCounted, plan: InteriorPlan, quality: int, rng: Rand
 		var top := float(TOPS[k])
 		var n := clampi(int(size.x * (2.6 if quality > 0 else 1.4)), 1, 12)
 		for j in n:
+			if not _left(sb):
+				return
 			idx += 1
 			var lx := (float(j) + 0.5) / float(n) * size.x * 0.82 - size.x * 0.41
 			var at: Vector3 = p["pos"] + b * Vector3(lx + rng.randf_range(-0.05, 0.05), top, rng.randf_range(-size.z * 0.25, size.z * 0.25))
