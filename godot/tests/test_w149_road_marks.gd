@@ -57,21 +57,31 @@ func run(h: Node) -> void:
 		elif t == &"convoy":
 			want_n = k.convoy.filter(func(c: Vehicle) -> bool: return is_instance_valid(c) and not c.dead and not k.stopped.has(c)).size()
 		TestLib.check(kind == row[1] and lm.marks == want_n and want_n >= 1, "%s [old fails] %s: %s with %d marks (%d wanted)" % [row[2], t, kind, lm.marks if lm != null else 0, want_n])
-		# the frame: the hero short of the first mark, looking at it
+		# the frame: the hero 28 m short of the first mark on its own road, looking along it (set-up)
 		var goal := Vector3.INF
-		if row[1] == &"ram" and k.car != null and t == &"chase":
+		var along := Vector3.ZERO
+		if t == &"chase" and k.car != null and is_instance_valid(k.car):
 			goal = k.car.global_position
+			along = k.car.forward()
 		elif t == &"convoy" and not k.convoy.is_empty():
 			goal = k.convoy[0].global_position
+			along = k.convoy[0].forward()
 		elif not tw.gates.is_empty():
 			goal = tw.gates[0]["pos"]
+			along = (tw.gates[0]["node"] as Node3D).global_transform.basis.z
 		if goal.is_finite():
+			var from := goal - along * (20.0 if row[1] == &"ram" else 28.0)
+			from.y = goal.y + 0.3
 			if p.vehicle == null:
-				var q := PlayerUtil.nearest_street(goal + Vector3(30.0, 0.0, 0.0))
-				await L.tp(Vector3(q.x, goal.y + 0.5, q.z), 0.0)
-				await L.f(20)
-			w.m._face(goal, 0.06)
-			await L.f(12)
+				await L.tp(from, L.yaw_to(from, goal))
+			else:
+				var car := p.vehicle as Vehicle
+				car.global_position = from
+				car.heading = atan2(-along.x, -along.z)
+				car.rotation.y = car.heading
+				car.vel = Vector3.ZERO
+				car.speed = 0.0
+			await L.f(4)
 		await w.shot(str(t))
 		if t == &"chase" and k.car != null and is_instance_valid(k.car):
 			await _ram_ready(h, L, p, k, lm)

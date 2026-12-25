@@ -128,7 +128,7 @@ func _tick_ram_marks(cars: Array[Vehicle]) -> void:
 			to.y = 0.0
 			go = (car.vel - c.vel).dot(to.normalized()) >= Twists.RAM_SPEED
 		ready_ram = ready_ram or go
-		var big := clampf(at.distance_to(eye) / 28.0, 1.0, 2.2)
+		var big := clampf(at.distance_to(eye) / 20.0, 1.0, 2.6)          # far off it grows, so it stays a shape and not a dot
 		var bob := 1.0 + 0.04 * sin(_t * (14.0 if go else 4.0))
 		_ram.set_instance_transform(n, Transform3D(Basis(Vector3.UP, _t * 2.0).scaled(Vector3(big * bob, big, big * bob)), at))
 		_ram.set_instance_color(n, Color(0.25, 1.0, 0.55) if go else Color(1.0, 0.62, 0.08))
@@ -145,7 +145,9 @@ func _tick_way(road: Array) -> void:
 			break
 		var node := g["node"] as Node3D
 		var yaw := node.global_rotation.y if is_instance_valid(node) else 0.0
-		_way.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw), g["pos"] as Vector3))
+		var pl := Game.player as Node3D
+		var far := 1.0 if pl == null or not is_instance_valid(pl) else clampf(pl.global_position.distance_to(g["pos"] as Vector3) / 45.0, 1.0, 3.5)
+		_way.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3(far, 1.0, far)), g["pos"] as Vector3))
 		var col := Color(1.0, 0.2, 0.75) if g["kind"] == &"spray" else (Color(1.0, 0.25, 0.15) if g["kind"] == &"charge" else Color(0.25, 0.95, 1.0))
 		var pulse := 0.8 + 0.2 * sin(_t * 5.0 + float(n))
 		_way.set_instance_color(n, Color(col.r, col.g, col.b, pulse))
