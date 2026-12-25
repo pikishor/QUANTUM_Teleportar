@@ -45,6 +45,11 @@ class Family extends RefCounted:
 	var built_h := 0.0             ## the camera height the window was built for
 	var air := false               ## w134-world: the window reaches farther the higher the camera (buildings, skyline towers: a city seen from the air is not cut off)
 	var air_add := 0.0             ## metres added to the radius for the camera's height now
+	var wedge := true              ## w149-speed: the window may leave out the cells outside the camera's view (not the buildings, the far towers and the lamps)
+	var built_dir := Vector2.ZERO  ## the view direction the window was built for
+	var built_half := -1.0         ## half angle (rad) of the window's wedge; < 0: the whole disc
+	var reach := 16.0              ## metres an instance reaches from its origin, flat (the mesh's box times the largest instance scale)
+	var turn_step := 0.2           ## the camera has turned this far (rad): the window is built again when there is time, long before it has to be
 
 	func fade_end() -> float:
 		return radius * scale + air_add
@@ -68,6 +73,20 @@ const AIR_MAX := 2400.0
 static func air_add_for(cam_height: float) -> float:
 	return minf(floorf(maxf(cam_height - AIR_FROM, 0.0) * AIR_GROW / AIR_STEP) * AIR_STEP, AIR_MAX)
 var cam_y := 0.0                   ## camera height (m) of the next `update` (city.gd sets it); only families with `height_fade` use it
+## w149-speed (the budget: LOW total draws and MED triangles were spent to the last per cent). A family's window was the whole disc around the camera, so two of every
+## three props the frame submitted stood beside or behind the lens (one MultiMesh, one bounding box: the engine cannot cull them). The window now also leaves out the
+## cells outside the camera's horizontal view: the wedge of the four corner rays of the lens (city.gd `view_of`), VIEW_MARGIN wider on each side, and VIEW_PAD plus the
+## cell and the camera's travel around it. The window is built again as the camera turns (`turn_step`, a few families a frame) and AT ONCE, in the same frame and
+## before it is drawn (city.gd on RenderingServer.frame_pre_draw), when the view would leave the wedge: no frame can show a hole, however fast the turn or the cut.
+## Only the frame-by-frame path of the game's own camera uses it (`use_view`); `City.update_streaming` (tests, cut cameras) still gives the whole disc.
+## W149V_OLD=1: the whole disc always (the old code).
+static var view_on := OS.get_environment("W149V_OLD") != "1"
+const VIEW_MARGIN := 0.49          ## rad (28 degrees) beside the lens on each side
+const VIEW_PAD := 16.0             ## metres a glow sprite or a steam puff may reach from its origin; a mesh family's own reach is measured (Family.reach)
+const VIEW_SOFT_PER_FRAME := 4
+var view_dir := Vector2.ZERO       ## horizontal view direction of the camera (unit), set by city.gd
+var view_half := -1.0              ## half angle (rad) of the lens's horizontal wedge; < 0: no wedge (looking down, an orthogonal camera)
+var view_rebuilds := 0             ## windows built again for a turn (tests)
 static var height_on := OS.get_environment("W124_OLD") != "1"     ## W124_OLD=1: the windows ignore the camera height (the old code)
 var _sel := PackedInt32Array()
 
@@ -86,6 +105,8 @@ func add(name: String, mm: MultiMesh, radius: float, tris: int, materials: Array
 	f.n = cells_per_side
 	f.materials = materials
 	f.step = 10.0 + 0.9 * float(families.size() % 7)           # staggered, so the families do not all rebuild in the same frame
+	f.turn_step = 0.14 + 0.035 * float(families.size() % 8)    # 8 to 22 degrees of turn, staggered the same way
+	f.wedge = name != "Lamps" and not name.begins_with("Buildings_") and not name.begins_with("Skyline_")
 	f.cells.resize(cells_per_side * cells_per_side)
 	f.counts.resize(cells_per_side * cells_per_side)
 	f.cell_top.resize(cells_per_side * cells_per_side)
@@ -94,8 +115,14 @@ func add(name: String, mm: MultiMesh, radius: float, tris: int, materials: Array
 		f.cells[c] = PackedFloat32Array()
 	var buf := mm.buffer
 	var s := f.stride
+	var l0 := 0.0                                              # the longest flat length of each local axis over the instances
+	var l1 := 0.0
+	var l2 := 0.0
 	for i in f.total:
 		var o := i * s
+		l0 = maxf(l0, buf[o] * buf[o] + buf[o + 8] * buf[o + 8])
+		l1 = maxf(l1, buf[o + 1] * buf[o + 1] + buf[o + 9] * buf[o + 9])
+		l2 = maxf(l2, buf[o + 2] * buf[o + 2] + buf[o + 10] * buf[o + 10])
 		var c := _cell_of(f, buf[o + 3], buf[o + 11])
 		var arr: PackedFloat32Array = f.cells[c]
 		arr.append_array(buf.slice(o, o + s))
@@ -103,6 +130,15 @@ func add(name: String, mm: MultiMesh, radius: float, tris: int, materials: Array
 		f.counts[c] += 1
 		f.top_y = maxf(f.top_y, buf[o + 7])
 		f.cell_top[c] = maxf(f.cell_top[c], buf[o + 7])
+	if mm.mesh != null and name != "Glow" and name != "Steam":
+		# flat reach of an instance from its origin: the box's farthest extent along each local axis times that axis's longest flat length (an upper bound)
+		var bb := mm.mesh.get_aabb()
+		var ex := maxf(absf(bb.position.x), absf(bb.end.x))
+		var ey := maxf(absf(bb.position.y), absf(bb.end.y))
+		var ez := maxf(absf(bb.position.z), absf(bb.end.z))
+		f.reach = clampf(ex * sqrt(l0) + ey * sqrt(l1) + ez * sqrt(l2) + 1.0, 3.0, 80.0)
+	else:
+		f.reach = VIEW_PAD
 	f.apply_lod()
 	families.append(f)
 	return f
@@ -129,8 +165,10 @@ static func _cell_of(f: Family, x: float, z: float) -> int:
 
 ## Move every family's window to the camera at `cam` (x, z). A family rebuilds when the camera has left its window's centre by
 ## `step` metres (a few per frame; a big jump rebuilds at once); `force` rebuilds all of them now.
-func update(cam: Vector2, force := false) -> void:
+func update(cam: Vector2, force := false, use_view := false) -> void:
 	var rebuilt := 0
+	var turned := 0
+	var vw := _view_ok(use_view)
 	var add := air_add_for(cam_y) if not AIR_OLD else 0.0
 	for f in families:
 		if f.air and f.air_add != add:
@@ -143,9 +181,51 @@ func update(cam: Vector2, force := false) -> void:
 		var moved := cam.distance_to(f.built_at)
 		if f.height_fade:
 			moved = maxf(moved, absf(_up_cam() - f.built_h))
-		if force or moved > f.step + 14.0 or (moved > f.step and rebuilt < MAX_PER_FRAME):
-			rebuild(f, cam)
+		var must := force or moved > f.step + 14.0
+		var soft := moved > f.step and rebuilt < MAX_PER_FRAME
+		var turn := false
+		if f.wedge:
+			if not vw:
+				must = must or f.built_half >= 0.0          # asked for by position only (tests, a cut camera): the whole disc again
+			elif f.built_half < 0.0:
+				turn = turned < VIEW_SOFT_PER_FRAME
+			else:
+				var dev := absf(view_dir.angle_to(f.built_dir))
+				if dev + view_half > f.built_half - 0.02:
+					must = true
+				elif dev > f.turn_step:
+					turn = turned < VIEW_SOFT_PER_FRAME
+		if must or soft:
+			rebuild(f, cam, vw)
 			rebuilt += 1
+		elif turn:
+			rebuild(f, cam, vw)
+			turned += 1
+			view_rebuilds += 1
+
+
+func _view_ok(use_view: bool) -> bool:
+	return use_view and view_on and view_half > 0.0 and view_half + VIEW_MARGIN < 2.9
+
+
+## Just before the frame is drawn (the camera has its final place): a window whose wedge the view has left is built again now. Returns the windows built.
+func late_view(cam: Vector2) -> int:
+	if not _view_ok(true):
+		var back := 0
+		for f in families:
+			if f.wedge and f.built_half >= 0.0 and f.shown >= 0:
+				rebuild(f, cam, false)
+				back += 1
+		return back
+	var n := 0
+	for f in families:
+		if not f.wedge or f.built_half < 0.0 or f.shown < 0:
+			continue
+		if absf(view_dir.angle_to(f.built_dir)) + view_half > f.built_half - 0.02:
+			rebuild(f, cam, true)
+			n += 1
+	view_rebuilds += n
+	return n
 
 
 func _up_cam() -> float:
@@ -153,8 +233,21 @@ func _up_cam() -> float:
 
 
 ## Re-centre one family's window on `cam`.
-func rebuild(f: Family, cam: Vector2) -> void:
+func rebuild(f: Family, cam: Vector2, view := false) -> void:
 	f.built_at = cam
+	var wedge := view and f.wedge
+	var w_dir := view_dir
+	var w_cos := 1.0
+	var w_sin := 0.0
+	var w_slop := 0.0
+	if wedge:
+		f.built_dir = view_dir
+		f.built_half = view_half + VIEW_MARGIN
+		w_cos = cos(f.built_half)
+		w_sin = sin(f.built_half)
+		w_slop = f.reach + f.step + 16.0                        # an instance's reach and the camera's travel before the next window
+	else:
+		f.built_half = -1.0
 	# the window must cover everything within fade_end of the camera until the next rebuild: the camera may travel `step` (plus a few
 	# frames of delay), and an included cell only needs to touch the disc
 	var r := f.fade_end() + f.step + 16.0
@@ -178,6 +271,31 @@ func rebuild(f: Family, cam: Vector2) -> void:
 			var dx := maxf(maxf(x0 - cam.x, cam.x - (x0 + f.cell)), 0.0)
 			if dx * dx + dz * dz > r * r:
 				continue
+			if wedge and dx * dx + dz * dz > w_slop * w_slop:
+				# The cell is not beside the camera: is any of it within w_slop of the wedge? First its centre against the wedge's edge with the half diagonal
+				# as slack (most cells are decided here), then its four corners (two convex shapes are nearest at a corner of one of them; the wedge's own
+				# corner is the camera, tested above).
+				var px := x0 + f.cell * 0.5 - cam.x
+				var pz := z0 + f.cell * 0.5 - cam.y
+				var u := px * w_dir.x + pz * w_dir.y
+				var sd := absf(px * w_dir.y - pz * w_dir.x)
+				var perp := sd * w_cos - u * w_sin
+				var diag := f.cell * 0.7072
+				if perp > w_slop + diag:
+					continue
+				if perp > w_slop - diag:
+					var near_enough := false
+					for q in 4:
+						var qx := px + (f.cell * 0.5 if q & 1 else -f.cell * 0.5)
+						var qz := pz + (f.cell * 0.5 if q & 2 else -f.cell * 0.5)
+						var qu := qx * w_dir.x + qz * w_dir.y
+						var qs := absf(qx * w_dir.y - qz * w_dir.x)
+						var qp := qs * w_cos - qu * w_sin
+						if qp <= w_slop if qu * w_cos + qs * w_sin >= 0.0 else qx * qx + qz * qz <= w_slop * w_slop:
+							near_enough = true
+							break
+					if not near_enough:
+						continue
 			if f.height_fade and f.built_h > 0.0:
 				# the shader has shrunk everything farther than fade_end in 3D (the camera's height over the instance counted): the cell's horizontal reach shrinks with its own top
 				var h := maxf(f.built_h - f.cell_top[idx] - f.step, 0.0)
@@ -285,7 +403,14 @@ static func _cell_z(f: Family, z: float) -> int:
 func _refresh(f: Family) -> void:
 	if f.shown >= 0:
 		f.sig = -1
-		rebuild(f, f.built_at)
+		var keep_dir := view_dir
+		var keep_half := view_half
+		if f.built_half >= 0.0:                          # the same wedge again
+			view_dir = f.built_dir
+			view_half = f.built_half - VIEW_MARGIN
+		rebuild(f, f.built_at, f.built_half >= 0.0)
+		view_dir = keep_dir
+		view_half = keep_half
 	else:
 		var out := PackedFloat32Array()
 		for idx in f.cells.size():
@@ -305,6 +430,7 @@ func show_all() -> void:
 		f.mm.visible_instance_count = f.total
 		f.shown = -1
 		f.sig = -1
+		f.built_half = -1.0
 		f.built_at = Vector2(1.0e9, 1.0e9)
 
 
