@@ -438,9 +438,10 @@ func _lash() -> void:
 	war.verbs._lash_cd = 0.0
 	war.cd.clear()
 	war._gcd = 0.0
+	var t0 := war.verbs.takedowns                      # an earlier lash may have been a takedown already
 	var hit := war.verbs._lash(true, true)
-	await until(func() -> bool: return en.dead or war.verbs.takedowns > 0, 2.0)
-	TestLib.check(war.verbs.takedowns >= 1 and (en.dead or en.hp <= 0.0), "a stunned enemy is taken down with one lash (lash %s, takedowns %d, dead %s, hp %.0f, stunned %s, %.1f m away)" % [hit, war.verbs.takedowns, en.dead, en.hp, en.is_disabled(), en.global_position.distance_to(p.global_position)])
+	await until(func() -> bool: return en.dead or war.verbs.takedowns > t0, 2.0)
+	TestLib.check(war.verbs.takedowns > t0 and (en.dead or en.hp <= 0.0), "a stunned enemy is taken down with one lash (lash %s, takedowns %d, dead %s, hp %.0f, stunned %s, %.1f m away)" % [hit, war.verbs.takedowns, en.dead, en.hp, en.is_disabled(), en.global_position.distance_to(p.global_position)])
 	war.disarm()
 
 

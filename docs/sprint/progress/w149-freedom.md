@@ -4,3 +4,9 @@ Owner words: demo mode where everything works and can be set, unlimited ammo; sn
 
 1. Snake types: `scripts/quantum/snake_species.gd` (bite, rounds, save), `scripts/quantum/snake_webs.gd` + `assets/shaders/snake_web.gdshader` (the eight webs), two new types VENOM and VOID, WEB SHOT (`sv_web`), all verbs and ropes recoloured and biting by type, silhouettes per type in `snake_tendril.gdshader`, flick LEFT on BLAST = ring of all types, flick RIGHT = web shot. Switch off: `W149S_OLD=1`.
 2. Demo: `scripts/demo/demo_caps.gd` (CAPABILITIES page), new catalogue groups. In work.
+
+## Second session (25 December)
+- Seen in frames and fixed: the webs on the street were black far from the city centre (the web shader left a world position in VERTEX, so the fog was computed for the wrong place); the ring of types was all cyan, now every disc has its type's colour and the one in use glows; a foe bitten by a second type kept the first type's web.
+- Demo powers: GRAB took the foe that PULL had just laid at the hero's feet (nothing to lift), YANK COVER aimed once at a car that had gone. Both now look for a target again until the power goes off.
+- `SnakeWar.reset()` also ends the webs, poisons and biters. The test runner removes a snake type that an earlier test saved.
+- Queue of runs: one lock for five builders, so results come in batches of about 8 minutes.
