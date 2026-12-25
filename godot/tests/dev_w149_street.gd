@@ -36,11 +36,20 @@ func run(h: Node) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	host.add_child(main)
-	await frames(40)
+	var hud: Hud = null
+	for i in 900:
+		await frames(10)
+		var loading := false
+		for n in host.get_tree().root.find_children("*", "", true, false):
+			if n is Hud:
+				hud = n as Hud
+			if n is LoadingOverlay and bool(n.get("visible")):
+				loading = true
+		if hud != null and not loading and i > 30:
+			break
 	Game.set_tier_index(int(OS.get_environment("SHOTS_Q")) + 1)
-	await frames(10)
+	await frames(60)
 	await snap("title")
-	var hud := host.get_tree().root.find_child("Hud", true, false) as Hud
 	hud.press_button(&"freeroam")
 	await frames(60)
 	var p := Game.player as Player
