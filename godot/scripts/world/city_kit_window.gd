@@ -8,6 +8,7 @@ extends RefCounted
 ## Without a camera (headless tests) nothing is drawn until `update()` or `show_all()` is called.
 
 const Kit := preload("res://scripts/world/city_kit.gd")
+const Shapes := preload("res://scripts/world/street_shapes_w149.gd")
 
 const STEP := 10.0
 const NEAR_BASE := 64.0                  ## metres, scaled by the quality
@@ -98,6 +99,8 @@ func rebuild(cam: Vector2) -> void:
 			if d <= rn:
 				_sel_near.append(c)
 				s = s * 1000003 + c * 2 + 1
+				if d < Shapes.PROP_R:
+					s = Shapes.ring_sig(kit.cells[c], 6, 2, cam, s)          # w149: the props that wear their bevels
 			elif d <= rf:
 				_sel_far.append(c)
 				s = s * 1000003 + c * 2
@@ -171,7 +174,7 @@ func _fill(cam: Vector2, everything: bool) -> void:
 				if level == 0 and kind >= Kit.KC_FIRST and dmin > (DRESS_NEAR if kind >= Kit.DRESS_FIRST else KC_NEAR) * scale and Kit.far_radius(kind) <= 0.0:
 					continue                                              # facade bands, markings and street dressing only close to the camera
 				var vr := int(arr[o + 5])
-				var g := kit.geo(kind, level == 0, d, vr & 3)
+				var g := kit.geo(kind, level == 0, d, vr & 3, level == 0 and (everything or Shapes.near_enough(x, z, cam)))
 				if g.is_empty():
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, arr[o + 3]), Vector3(x, float(vr >> 2) * 0.25, z))

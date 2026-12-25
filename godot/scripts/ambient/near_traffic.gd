@@ -254,6 +254,9 @@ func build(light_map: Texture2D) -> void:
 	if OS.get_environment("W147_OLD") == "1":                           # w147-models-anim: the wave 146 car paint (before / after frames)
 		material.set_shader_parameter(&"w147", 0.0)
 		material_hi.set_shader_parameter(&"w147", 0.0)
+	if DaylightW149.old():                                               # w149-look: the wave 148 paint (before / after frames)
+		material.set_shader_parameter(&"w149", 0.0)
+		material_hi.set_shader_parameter(&"w149", 0.0)
 	mm.buffer = _buf
 	mm_hi.buffer = _buf_hi
 	mm_hi.visible_instance_count = 0

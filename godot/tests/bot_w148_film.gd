@@ -7,7 +7,7 @@ extends "res://tests/bot_w147_film.gd"
 ##   traffic          the avenue from the kerb by day (near traffic, detailed people)
 ## W148_OLD=1: everything as wave 147 had it.
 const F148 := {"front": 1, "back": 1, "side": 1, "stop": 24, "turn": 32, "land": 32, "hit": 16, "corner": 32, "brake": 32, "crash": 1, "traffic": 1}
-const S148 := {"front": 40, "back": 16, "side": 16, "stop": 46, "turn": 46, "land": 40, "hit": 24, "corner": 60, "brake": 60, "crash": 60, "traffic": 90}
+const S148 := {"front": 40, "back": 40, "side": 40, "stop": 46, "turn": 46, "land": 40, "hit": 24, "corner": 60, "brake": 60, "crash": 60, "traffic": 90}
 
 var _car: Vehicle
 var _car2: Vehicle
@@ -26,6 +26,10 @@ func _begin() -> void:
 	var city := Game.world as City
 	if city != null and city.day_night != null:
 		city.day_night.set_hour(float(OS.get_environment("W148_HOUR")) if OS.get_environment("W148_HOUR") != "" else 13.0)
+	if OS.get_environment("W148_WEATHER") != "":
+		for w0 in Game.world.get_tree().root.find_children("*", "Weather", true, false):
+			(w0 as Weather).set_state(StringName(OS.get_environment("W148_WEATHER")), true)
+		Weather.cycle_enabled = false
 	var p := Game.player as Player
 	var vm := Game.vehicles as VehicleManager
 	if p.vehicle != null:
@@ -54,7 +58,8 @@ func step(t: float, d: float) -> bool:
 	if p == null or Game.world == null or _i < 0 or _i >= VIEWS.size():
 		return super.step(t, d)
 	for n in Game.world.get_tree().root.find_children("*", "CanvasLayer", true, false):
-		(n as CanvasLayer).visible = false
+		if n.get_script() == null or not String((n.get_script() as Script).resource_path).ends_with("atmosphere_post.gd"):      # w149: the grade of the picture stays: without it the films were brighter than the game
+			(n as CanvasLayer).visible = false
 	if Encounters.current != null:
 		Encounters.current.enabled = false
 	(Game.enemies as EnemyManager).clear()

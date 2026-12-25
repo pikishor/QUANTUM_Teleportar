@@ -121,6 +121,8 @@ static func make_material(opts: Dictionary) -> ShaderMaterial:
 	m.shader = load(SHADER)
 	if OS.get_environment("W147_OLD") == "1":                      # w147-models-anim: the wave 146 armour (before / after frames)
 		m.set_shader_parameter(&"w147", 0.0)
+	if DaylightW149.old():                                         # w149-look: the wave 148 suit
+		m.set_shader_parameter(&"w149", 0.0)
 	m.set_shader_parameter(&"skin_mult", SKIN_MULT[o["skin"]])
 	# "map_body"/"map_skin" (NPC variants): load the maps of this body and skin instead, so NPCs share the hero's textures (no extra texture memory); the tint stays that of "skin"
 	var mb := StringName(str(opts.get("map_body", o["body"])))

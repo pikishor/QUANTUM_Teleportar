@@ -9,6 +9,7 @@
 #include "res://assets/shaders/material_v2.gdshaderinc"
 #ifndef MIRROR
 #include "res://assets/shaders/city_sun_shadow.gdshaderinc"
+#include "res://assets/shaders/daylight.gdshaderinc"
 #endif
 
 global uniform float wetness;
@@ -232,6 +233,7 @@ void fragment() {
 		hs_occ = hs_occlusion(hs_wp + hs_wn * 0.1, 0.4, length(VERTEX));
 		col *= hs_light(hs_occ, hs_ndl);
 	}
+	col *= mix(1.0, 1.8 - 1.1 * smoothstep(0.08, 0.40, dot(col, vec3(0.3, 0.59, 0.11))), day_look * step(code, 0.1));      // w149: day paint
 	ALBEDO = col;
 	METALLIC = v_mr.x;
 	ROUGHNESS = rough;
@@ -244,7 +246,7 @@ void fragment() {
 	// the street kit stands in the lit street: lift its paint with a share of its own albedo (the bounce of the neon and shop windows) so the furniture reads at night
 	fill = fill * 2.2 + col * 0.20 * (0.5 + 0.5 * clamp(n_up.y * 0.5 + 0.5, 0.0, 1.0));
 #endif
-	EMISSION = emit + fill;
+	EMISSION = emit * mix(1.0, 0.75, day_look) + fill * (1.0 - 0.75 * day_look);
 #ifdef SRF
 	if (dot(srf_nw, srf_nw) > 1e-6) {
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(srf_nw, 0.0)).xyz);

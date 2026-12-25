@@ -10,6 +10,10 @@ extends RefCounted
 ## W148_OLD=1: off.
 static var on := OS.get_environment("W148_OLD") != "1"
 
+const WALK_TALL := 0.085            ## w149: rad the chest comes up at a walk (he strolled bent over his gun like a stalker)
+const BANK_MORE := 0.15             ## w149: rad more tilt of the shoulders in a full-speed turn
+static var look_on := OS.get_environment("W149_OLD") != "1"
+
 const SWAY_W := 8.5                 ## rad/s and damping ratio of the start / stop spring
 const SWAY_Z := 0.42
 const DV := 6.0                     ## m/s of speed change that gives a full sway
@@ -31,6 +35,10 @@ var hits := 0
 var hips := Vector3.ZERO            ## what was added this frame (tests)
 var torso := Vector3.ZERO
 
+var carriage := Vector3.ZERO        ## w149: the part of `torso` that reads from behind (x chest up at a walk, y shoulders turned by a stop / start, z shoulders tilted into a turn)
+
+var _walk := 0.0
+var _brake_side := 1.0
 var _sway_v := Vector2.ZERO
 var _dip_v := 0.0
 var _knock_v := Vector2.ZERO
@@ -79,6 +87,7 @@ func update(dt: float, rig: CharacterRig, vel: Vector2, yaw_rate: float, grounde
 	hips = Vector3.ZERO
 	torso = Vector3.ZERO
 	rig.weight_hips = Vector3.ZERO
+	carriage = Vector3.ZERO
 	if not on or dt <= 0.0:
 		return
 	var dv := vel - _vel if _have else Vector2.ZERO
@@ -134,9 +143,19 @@ func update(dt: float, rig: CharacterRig, vel: Vector2, yaw_rate: float, grounde
 	_last = hips
 	rig.weight_step = (DROP_RATE if pace == STEP_RATE else 5.0) * minf(dt, 0.034)
 	var q := 1.0 - 0.6 * calm
+	if look_on:                                               # w149: the follow camera stands BEHIND him: a lean along its axis is invisible, a twist and a tilt of the shoulders are not
+		if go < 0.12 and stop < 0.12:
+			_brake_side = 1.0 if vel.x >= 0.0 else -1.0       # which shoulder leads is decided before the move, never during it
+		var walk := clampf((vel.length() - 0.4) / 0.8, 0.0, 1.0) * (1.0 - clampf((vel.length() - 3.6) / 1.6, 0.0, 1.0))
+		_walk = lerpf(_walk, walk, 1.0 - exp(-6.0 * dt))
+		var twist := (stop * 0.52 - go * 0.22) * _brake_side
+		carriage = Vector3(WALK_TALL * _walk, twist, bank * BANK_MORE + stop * 0.13 * _brake_side - s.x * 0.08) * q
+		hips.x -= bank * 0.045 * (1.0 if pace == STEP_RATE else 0.0)
 	torso = Vector3(-go * 0.17 + stop * 0.16 - clampf(dip, -0.2, 1.0) * 0.38 + knock.y * 0.2,
 			knock.x * 0.22 + _side * _knock_k * 0.0,
 			-s.x * 0.12 + bank * 0.17 - knock.x * 0.18) * q
+	torso += carriage
 	rig.weight_hips = hips
 	rig.extra_torso += torso
+	rig.head_look.x -= carriage.y * 0.8                       # the face stays with the road while the shoulders turn
 	rig.head_look.y += -torso.x * 0.55                        # the eyes stay on the street

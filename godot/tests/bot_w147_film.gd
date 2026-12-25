@@ -41,7 +41,8 @@ func step(t: float, d: float) -> bool:
 	if p == null or Game.world == null or _i < 0 or _i >= VIEWS.size():
 		return super.step(t, d)
 	for n in Game.world.get_tree().root.find_children("*", "CanvasLayer", true, false):      # the HUD, and the radio's subtitle over it
-		(n as CanvasLayer).visible = false
+		if n.get_script() == null or not String((n.get_script() as Script).resource_path).ends_with("atmosphere_post.gd"):      # w149: the grade of the picture stays: without it the films were brighter than the game
+			(n as CanvasLayer).visible = false
 	if Encounters.current != null:                                       # a quiet street: no fight walks into the take and scares everybody away
 		Encounters.current.enabled = false
 	(Game.enemies as EnemyManager).clear()

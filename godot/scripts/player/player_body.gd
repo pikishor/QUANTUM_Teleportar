@@ -1389,7 +1389,8 @@ func update_character_lights(lit := 1.0, fallback_yaw := NAN) -> void:
 	if not character_light or _key_light == null:
 		return
 	_key_light.light_energy = _key_energy * lit * (0.8 if _quality == 0 else 1.0)      # LOW: a softer key (no rim light there; the bright panel of a phone must not clip him)
-	_rim_light.light_energy = _rim_energy * lit
+	_rim_light.light_energy = _rim_energy * lit * lerpf(1.0, DaylightW149.HERO_RIM_DAY, DaylightW149.now)
+	_key_light.light_energy *= lerpf(1.0, DaylightW149.HERO_KEY_DAY, DaylightW149.now)      # w149: by day the sun and the sky do the work
 	var f := Vector3.ZERO
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null:

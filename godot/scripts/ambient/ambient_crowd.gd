@@ -281,6 +281,7 @@ static func skin_params(m: ShaderMaterial) -> void:
 		a.append(Vector4(float(e["row"]), float(e["n"]), float(e["dur"]), 1.0 if float(e["stride"]) > 0.0 else 0.0))
 	m.set_shader_parameter(&"anim", skin_files()["anim"])
 	m.set_shader_parameter(&"anim_clip", a)
+	m.set_shader_parameter(&"live_look", 0.0 if DaylightW149.old() else 1.0)      # w149: they look round, lean and talk with their hands
 
 
 ## The archetype a seed decodes to (archetype_of() of the shader).
