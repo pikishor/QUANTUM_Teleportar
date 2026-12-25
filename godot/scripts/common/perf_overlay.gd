@@ -47,10 +47,10 @@ func _ready() -> void:
 	startup_check()
 
 
-## Tier the startup self-check recommends: touchscreens and the Compatibility renderer LOW, software renderers LOW, other desktops HIGH.
+## Tier the startup self-check recommends: touchscreens by their graphics chip (GpuClass), the Compatibility renderer LOW, software renderers LOW, other desktops HIGH.
 static func recommended_tier() -> int:
 	if DisplayServer.is_touchscreen_available() or Game.force_touch:
-		return 0
+		return maxi(GpuClass.start_index() - 1, 0)
 	var adapter := RenderingServer.get_video_adapter_name().to_lower()
 	if adapter.contains("llvmpipe") or adapter.contains("swiftshader") or adapter.contains("software"):
 		return 0
