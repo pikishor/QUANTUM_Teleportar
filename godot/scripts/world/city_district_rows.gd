@@ -42,15 +42,7 @@ var talkers: Array[Vector4] = []         ## the same, for people who stand and t
 var keepers: Array[Vector4] = []         ## the same, behind the counters
 
 
-const GAPS: Array[float] = [150.0, 100.0, 60.0]        # spread first, then fill up
-var _cands: Array = []
-var _got: Array[Vector2] = []
-var _at := Vector3i.ZERO                                  ## the district, the gap and the candidate the next row is looked for at
-
-
 ## `taken` holds "a_road_span" keys that already carry a row (the lantern rows). `sd` is the StreetDetail (lanes, doors and spacing tests).
-## The rows are only listed here: step() builds them one at a time. All twenty in the frame that builds the street detail made that start-up frame about 0.4 s longer
-## (CI run 51787597943: the first frames of the game reached into the first opening of the map, tests/test_map_no_freeze.gd).
 func build_rows(layout: CityLayout, buildings: Array, taken: Dictionary, sd: Node3D) -> void:
 	items.clear()
 	seats.clear()
@@ -59,16 +51,13 @@ func build_rows(layout: CityLayout, buildings: Array, taken: Dictionary, sd: Nod
 	rooms = 0
 	sit_sets = 0
 	talk_sets = 0
-	_cands.clear()
-	_got.clear()
-	_at = Vector3i.ZERO
 	if not rows_on:
 		return
 	_layout = layout
 	_buildings = buildings
 	_read_pieces(sd._city)
 	var k0 := CityLayout.CORE0
-	_cands = [[], [], [], []]
+	var cands: Array = [[], [], [], []]
 	for a in 2:
 		for k in range(k0, k0 + CityLayout.CORE_N + 1):
 			for j in range(k0, k0 + CityLayout.CORE_N):
@@ -78,45 +67,57 @@ func build_rows(layout: CityLayout, buildings: Array, taken: Dictionary, sd: Nod
 				# a road on a district line belongs to the quarter south / east of it; it is left to the lantern rows
 				if absf(m.x) < 1.0 or absf(m.y) < 1.0:
 					continue
-				_cands[Districts.at(m.x, m.y)].append([a, k, j, float(_hash(a + 7, k, j) % 1000) * 0.001 + (0.0 if a == 1 else 0.35)])
-	for list: Array in _cands:
+				cands[Districts.at(m.x, m.y)].append([a, k, j, float(_hash(a + 7, k, j) % 1000) * 0.001 + (0.0 if a == 1 else 0.35)])
+	for d in 4:
+		var list: Array = cands[d]
 		list.sort_custom(func(x: Array, y: Array) -> bool: return float(x[3]) < float(y[3]))
+		var got: Array[Vector2] = []
+		for gap: float in [150.0, 100.0, 60.0]:                         # spread first, then fill up
+			for c: Array in list:
+				if got.size() >= PER_DISTRICT:
+					break
+				var mid := _span_mid(c)
+				var near := false
+				for g in got:
+					near = near or g.distance_to(mid) < gap
+				if near:
+					continue
+				var it := _find(int(c[0]), int(c[1]), int(c[2]))
+				if it.is_empty():
+					continue
+				it["seed"] = 0.31 + 0.03 * float(items.size())
+				_dress(it, sd)
+				_make(it)
+				items.append(it)
+				got.append(mid)
 
 
-## True while rows are still to be built.
-func pending() -> bool:
-	return not _cands.is_empty()
+static var shortcut := true                 ## tests: false = walk every step from the kerb (the same answers)
+var walked := 0                             ## tests: steps tried for a facade
 
 
-## Builds the next row (PER_DISTRICT a quarter, the same rows in the same order as all at once).
-func step(sd: Node3D) -> void:
-	while _at.x < _cands.size():
-		var list: Array = _cands[_at.x]
-		if _got.size() >= PER_DISTRICT or _at.y >= GAPS.size():
-			_at = Vector3i(_at.x + 1, 0, 0)
-			_got.clear()
-			continue
-		if _at.z >= list.size():
-			_at = Vector3i(_at.x, _at.y + 1, 0)
-			continue
-		var c: Array = list[_at.z]
-		_at.z += 1
-		var mid := _span_mid(c)
-		var near := false
-		for g in _got:
-			near = near or g.distance_to(mid) < GAPS[_at.y]
-		if near:
-			continue
-		var it := _find(int(c[0]), int(c[1]), int(c[2]))
-		if it.is_empty():
-			continue
-		it["seed"] = 0.31 + 0.03 * float(items.size())
-		_dress(it, sd)
-		_make(it)
-		items.append(it)
-		_got.append(mid)
-		return
-	_cands.clear()
+## The lantern row's walk outward in 0.25 m steps, begun at the nearest footprint of the block instead of at the kerb: nothing is solid before it. The rows ask this some
+## thousands of times while the city starts.
+func _facade(a: int, line: float, u: float, sg: float, y: float) -> float:
+	var s := CityLayout.ROAD * 0.5 + 0.5
+	if shortcut:
+		var first := world(a, line, u, sg * s, y)
+		var near := INF
+		for lot: CityLayout.Lot in _layout.block_lots(first.x, first.z):
+			var r := lot.rect
+			if u < (r.position.x if a == 0 else r.position.y) or u > (r.end.x if a == 0 else r.end.y):
+				continue
+			var edge := ((r.position.y if a == 0 else r.position.x) - line) if sg > 0.0 else (line - (r.end.y if a == 0 else r.end.x))
+			near = minf(near, edge)
+		if near > REACH:
+			return INF
+		s += floorf(maxf(near - 0.1 - s, 0.0) / 0.25) * 0.25
+	while s <= REACH:
+		walked += 1
+		if _solid(world(a, line, u, sg * s, y)):
+			return s
+		s += 0.25
+	return INF
 
 
 ## Rooms and sets along both sidewalks of the row.
@@ -253,19 +254,42 @@ func _room_ok(it: Dictionary, u: float, sg: float, f: float, sd: Node3D) -> bool
 const SEGMENTS := 3                       ## the rooms and tables of a row come in three stretches of 18 m, each at its own level: only the stretch near the camera is in full detail
 const SEG_FULL := 50.0
 
+## The meshes of a row are made when they are first drawn (whole, stretch), not all with the row: all nine of all twenty rows were about a third of the rows' share of the start-up.
 func _make(it: Dictionary) -> void:
-	var tris := [0, 0]
 	var segs: Array = []
 	for k in SEGMENTS:
-		var sg := []
-		for lvl: int in [2, 1]:
-			sg.append(row_geo(it, lvl, k))
-			tris[2 - lvl] += int((sg[-1] as Dictionary)["count"]) / 3
-		segs.append(sg)
+		segs.append([{}, {}])                                             # [full, body]
 	it["segs"] = segs
-	for lvl: Array in [["full", 2], ["near", 1], ["far", 3]]:              # what hangs over the road, and the gates
-		it[lvl[0]] = row_geo(it, int(lvl[1]), -1)
-		it["tris_" + String(lvl[0])] = int((it[lvl[0]] as Dictionary)["count"]) / 3 + (int(tris[2 - int(lvl[1])]) if int(lvl[1]) < 3 else 0)
+
+
+const WHOLE_LEVEL := {"full": 2, "near": 1, "far": 3}
+
+
+## What hangs over the road, and the gates, as "full", "near" or "far".
+static func whole(it: Dictionary, key: String) -> Dictionary:
+	if not it.has(key):
+		it[key] = row_geo(it, int(WHOLE_LEVEL[key]), -1)
+	return it[key]
+
+
+## The rooms and tables of stretch k: i 0 in full, 1 the body.
+static func stretch(it: Dictionary, k: int, i: int) -> Dictionary:
+	var sg: Array = (it["segs"] as Array)[k]
+	if (sg[i] as Dictionary).is_empty():
+		sg[i] = row_geo(it, 2 - i, k)
+	return sg[i]
+
+
+## Every mesh of every row now, and the triangles of each level (tests, look-dev).
+func finish_geometry() -> void:
+	for it: Dictionary in items:
+		var tris := [0, 0]
+		for k in SEGMENTS:
+			for i in 2:
+				tris[i] += int(stretch(it, k, i)["count"]) / 3
+		for key: String in WHOLE_LEVEL:
+			var lvl := int(WHOLE_LEVEL[key])
+			it["tris_" + key] = int(whole(it, key)["count"]) / 3 + (int(tris[2 - lvl]) if lvl < 3 else 0)
 
 
 static func _segment_of(it: Dictionary, u: float) -> int:
@@ -882,10 +906,10 @@ static func append_rows(items_in: Array, cam: Vector2, everything: bool, v: Pack
 		var lvl := 2 if everything else row_level(it, cam)
 		if lvl == 0:
 			continue
-		var gs: Array = [it[["", "near", "full", "far"][lvl]]]
+		var gs: Array = [whole(it, ["", "near", "full", "far"][lvl])]
 		if lvl != 3:
 			for k in SEGMENTS:
-				gs.append(((it["segs"] as Array)[k] as Array)[0 if everything or (lvl == 2 and seg_full(it, k, cam)) else 1])
+				gs.append(stretch(it, k, 0 if everything or (lvl == 2 and seg_full(it, k, cam)) else 1))
 		for g: Dictionary in gs:
 			if int(g["count"]) == 0:
 				continue

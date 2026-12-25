@@ -140,7 +140,13 @@ func _part_husk() -> void:
 		return
 	var t0 := _t
 	var burnt_out := false
+	var steps := 0
 	while _t - t0 < 60.0:
+		# set-up (w148 CI): the hero watches from 14 m; the patrols that come up the street in that time shot him dead on some runs (the clock of the husk stands with him,
+		# and no later part can board anything), so they are cleared as they appear. The checks are unchanged.
+		if steps % 120 == 0:
+			(Game.enemies as EnemyManager).clear()
+		steps += 1
 		if not is_instance_valid(car) or not car.wreck:
 			break
 		if float(car.get_meta(&"burn", 0.0)) <= 0.0:
