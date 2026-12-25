@@ -101,6 +101,18 @@ func run(h: Node) -> void:
 ## The hero sprints up the avenue's sidewalk at dusk.
 func _s_run() -> void:
 	await _place(Vector3(12.5, 0.5, 66.0), 0.0, 18.8)
+	# the first take ran the hero into a cafe chair and held him there: the lane is probed first (rays at shin, hip and head height along 34 m, three abreast,
+	# against everything the hero's body collides with) and the clearest one of the sidewalk is taken
+	var best := 12.5
+	var best_d := -1.0
+	for x: float in [12.5, 11.4, 13.4, 10.6, 14.2, 9.8]:
+		var d := _lane_clear(Vector3(x, 0.0, 66.0), Vector3(0.0, 0.0, -1.0), 34.0)
+		if d > best_d + 0.5:
+			best_d = d
+			best = x
+	print("W149 note: the run takes the lane x=%.1f (clear for %.0f m)" % [best, best_d])
+	if best != 12.5:
+		await _place(Vector3(best, 0.5, 66.0), 0.0, 18.8)
 	fg.stick(Vector2(0.0, -1.0))                                      # a full push of the stick is the sprint
 	await _f(26)
 	var a := _frame()
@@ -109,6 +121,22 @@ func _s_run() -> void:
 	await _f(55)
 	_cut("run", a)
 	fg.up_all()
+
+
+## Metres of free way from `from` along `dir`: the shortest hit of nine rays (three heights, three abreast) against the hero's own collision mask.
+func _lane_clear(from: Vector3, dir: Vector3, reach: float) -> float:
+	var space := p.get_world_3d().direct_space_state
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	var free := reach
+	for h: float in [0.35, 0.95, 1.6]:
+		for k: float in [-0.5, 0.0, 0.5]:
+			var o := from + side * k + Vector3(0.0, h, 0.0)
+			var q := PhysicsRayQueryParameters3D.create(o, o + dir * reach, p.collision_mask)
+			q.exclude = [p.get_rid()]
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				free = minf(free, o.distance_to(hit["position"]))
+	return free
 
 
 func _foes(yaw: float, kinds: Array, d0: float) -> Array:
