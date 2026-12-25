@@ -28,6 +28,7 @@ const GAP_STRIDE: Array[float] = [1.0, 0.85, 0.72, 0.70, 0.70, 0.72, 0.78, 0.84,
 const BOB_KEEP := 1.0                  ## fraction of the captured pelvis bounce that is kept (1: the planted feet stay on the floor; any scaling lifts the feet off it unless the legs are re-solved)
 
 const READY_REST := 0.15                ## w149: share of the wide shooting stance he keeps while he holds the gun ready but does not aim
+const STAND_TALL := 0.66              ## w149: how far a standing hero comes up out of the captured combat idle (feet 0.6 m apart, knees bent, whatever he does) towards straight legs under his hips
 static var upright := OS.get_environment("W149_OLD") != "1"
 
 static var _data := {}
@@ -282,12 +283,48 @@ func update(dt: float, loco: Locomotion, dist: float, grounded: bool, vy: float,
 					acc_q[i] = tmp[i]
 				acc_h = h2
 				acc_w = lw
+	if upright and grounded:
+		var st: float = (_w[&"idle"] + _w[&"ready"]) * ground_w * STAND_TALL * (1.0 - clampf(rig.ads * 1.2, 0.0, 1.0))
+		if _land_t >= 0.0:                                         # a landing keeps its bent legs
+			st *= smooth(0.25, 0.55, _land_t)
+		if st > 0.01:
+			acc_h = _stand(acc_q, acc_h, st)
 	_q = acc_q
 	_hips = acc_h
 	weight = clampf(acc_w, 0.0, 1.0) * lerpf(wd, 1.0, _air) * terrain
 	weights = _w.duplicate()
 	_write(ready_k)
 	return weight
+
+
+## w149: straighten the standing pose by `k` towards the bind pose (legs under the hips, feet flat), then set the pelvis height so that the lower ankle keeps its height: he stands taller, the soles
+## stay on the ground. The rest of the captured idle (weight on one leg, breath) stays.
+func _stand(q: Array, h: Vector3, k: float) -> Vector3:
+	var sk := rig.skeleton
+	if sk == null:
+		return h
+	if _leg_o.is_empty():
+		for slot: int in [CharacterRig.THIGH_L, CharacterRig.SHIN_L, CharacterRig.FOOT_L, CharacterRig.THIGH_R, CharacterRig.SHIN_R, CharacterRig.FOOT_R]:
+			_leg_o.append(sk.get_bone_rest(rig._idx[slot]).origin)
+	var was := _ankle_low(q)
+	for i in 11:
+		q[i] = (q[i] as Quaternion).slerp(Quaternion.IDENTITY, k * (0.55 if i == 1 or i == 2 else 1.0))
+	var now := _ankle_low(q)
+	return Vector3(h.x * (1.0 - k), h.y + was - now, h.z * (1.0 - k))
+
+
+var _leg_o: Array[Vector3] = []
+
+
+## Height of the lower ankle under the pelvis for a set of clip rotations.
+func _ankle_low(q: Array) -> float:
+	var low := 1.0e9
+	for s in 2:
+		var o := s * 3
+		var b := 3 + s * 4
+		var p := (q[0] as Quaternion) * (_leg_o[o] + (q[b] as Quaternion) * (_leg_o[o + 1] + (q[b + 1] as Quaternion) * _leg_o[o + 2]))
+		low = minf(low, p.y)
+	return low
 
 
 func _clip_time_for(key: StringName) -> float:

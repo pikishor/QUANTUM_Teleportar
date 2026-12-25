@@ -122,6 +122,11 @@ func _props() -> void:
 			if r > 0.5 and r < 1.0 and q.y > lerpf(2.72, 2.22, r / 1.32) + 0.03:
 				mid += 1
 	ok(mid >= 8 and heights.size() >= 6, "#3 the parasol is curved (%d points above the straight cone) with a scalloped edge (%d heights)" % [mid, heights.size()])
+	var Kit := preload("res://scripts/world/city_kit.gd")
+	for it: Array in [["wheelie bins", StreetDetail.make_geo(StreetDetail.CLUTTER, 0, "", 0, true, rich), StreetDetail.make_geo(StreetDetail.CLUTTER, 0, "", 0, true, false), 200],
+			["slatted crates", StreetDetail.make_geo(StreetDetail.CLUTTER, 1, "", 0, true, rich), StreetDetail.make_geo(StreetDetail.CLUTTER, 1, "", 0, true, false), 420],
+			["a market stall with fruit", Kit.make_geo(Kit.STALL, true, 0, 0, rich), Kit.make_geo(Kit.STALL, true, 0, 0), 520]]:
+		ok(_tris(it[1]) > _tris(it[2]) + 25 and _tris(it[1]) < int(it[3]), "#3 %s near the camera: %d triangles (light %d)" % [it[0], _tris(it[1]), _tris(it[2])])
 	ok(_tris(ter) < 900, "#3 a cafe set of %d triangles" % _tris(ter))
 
 
@@ -164,6 +169,12 @@ func _boots() -> void:
 func _hero() -> void:
 	await L.tp(Vector3(3.0, 0.5, 60.0), 0.0)
 	await L.secs(0.8)
+	await L.secs(1.0)
+	var sk := (p.body.get(&"rig") as CharacterRig).skeleton
+	var fl := sk.get_bone_global_pose(sk.find_bone("foot_l") if sk.find_bone("foot_l") >= 0 else sk.find_bone("FootL")).origin
+	var fr := sk.get_bone_global_pose(sk.find_bone("foot_r") if sk.find_bone("foot_r") >= 0 else sk.find_bone("FootR")).origin
+	var feet := Vector2(fl.x - fr.x, fl.z - fr.z).length()
+	ok(feet < 0.42 and absf(fl.y - fr.y) < 0.05, "#5 he stands tall: the feet %.2f m apart, both on the ground (%.3f m)" % [feet, absf(fl.y - fr.y)])
 	L.fg.stick(Vector2(0.0, -0.3))
 	await L.secs(1.6)
 	var hw: Object = p.body.get(&"weight")

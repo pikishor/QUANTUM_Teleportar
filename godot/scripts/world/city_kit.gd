@@ -481,7 +481,7 @@ static func _stall(b: MB, p: Pal, near: bool) -> void:
 	if StreetShapesW149.rich:                                                   # w149: fruit in trays instead of glowing cubes
 		var fr: Array[Color] = [Color(0.78, 0.26, 0.02, 0.0), Color(0.55, 0.03, 0.03, 0.0), Color(0.20, 0.42, 0.05, 0.0), Color(0.80, 0.55, 0.05, 0.0)]
 		for k in 4:
-			StreetShapesW149.fruit_tray(b, Vector3(-0.96 + 0.64 * float(k), 0.90, 0.2), 0.56, 0.6, fr[(k + p.d) % 4], Color(0.24, 0.16, 0.08, 0.0), k)
+			StreetShapesW149.fruit_tray(b, Vector3(-0.96 + 0.64 * float(k), 0.90, 0.2), 0.56, 0.6, fr[(k + p.variant) % 4], Color(0.24, 0.16, 0.08, 0.0), k)
 		b.uv2 = Vector2(0.0, 0.4)
 		for x in [-0.9, 0.9]:
 			b.sphere(Vector3(x, 1.95, 0.85), Vector3(0.14, 0.18, 0.14), 6, 4, p.glow(0.8, x > 0.0))
