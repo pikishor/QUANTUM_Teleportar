@@ -410,6 +410,7 @@ func _acquire(id: StringName) -> Critter:
 	var c: Critter = null
 	if not pool.is_empty():
 		c = pool.pop_back()
+		_pool_order.erase(c)
 	else:
 		c = Critter.new()
 		c.name = String(id)
@@ -436,7 +437,8 @@ func _release(c: Critter) -> void:
 	if not _free.has(c.id):
 		_free[c.id] = []
 	(_free[c.id] as Array).append(c)
-	_cap_pool(c.id)
+	_pool_order.append(c)
+	_cap_pool()
 
 
 ## w147 (the first hour's memory, docs/sprint/progress/w147-proof-store.md): the pool of released bodies only ever grew. An hour that crossed the wilds once kept 35
@@ -450,35 +452,32 @@ var _idle_t := 0.0
 
 
 ## w149-speed (the node count of a trip into the wilds, tests/test_w147_memory_tour.gd T2 and the hour's F8): the pool held every body ever released until the land had
-## been empty for POOL_IDLE_S, a body per animal of every kind met on the way (39 after one tour: 270 nodes that came and went with the dice of the herds, and the
-## check of "a second look adds nothing" failed one run in three on them). The pool keeps POOL_MAX bodies; what is released beyond that is freed at once, the kind
-## with the most waiting bodies first (never the body just released: its kind is the one nearest the hero). A herd met again takes its bodies from the pool as before.
+## been empty for POOL_IDLE_S, a body per animal of every kind met on the way (6 to 7 nodes each, as many as the dice of the herds gave: the second tour of
+## that test added 136 nodes in one run and 276 in the next, limit 250). The pool keeps POOL_MAX bodies; what is released beyond that frees the body that has waited longest
+## (the herd released last, the one nearest the hero, keeps its bodies). A herd met again takes its bodies from the pool as before.
 ## W149P_OLD=1: no limit.
 const POOL_MAX := 12
 static var pool_cap := OS.get_environment("W149P_OLD") != "1"
 var pool_capped := 0                                                    ## bodies freed by the limit (tests)
+var _pool_order: Array = []                                             ## the pooled bodies, the one released first in front (entries that left the pool are skipped)
 
 
-func _cap_pool(just: StringName) -> void:
+func _cap_pool() -> void:
 	if not pool_cap:
 		return
 	var n := pooled_count()
-	while n > POOL_MAX:
-		var big: StringName = &""
-		var big_n := 0
-		for id in _free:
-			var m := (_free[id] as Array).size() - (1 if id == just else 0)
-			if m > big_n:
-				big_n = m
-				big = id
-		if big_n <= 0:
-			return
-		var pool: Array = _free[big]
-		var c: Critter = pool.pop_front()                               # the one that has waited longest
-		if is_instance_valid(c):
-			c.queue_free()
+	while n > POOL_MAX and not _pool_order.is_empty():
+		var o: Variant = _pool_order.pop_front()                        # the body that has waited longest
+		if not is_instance_valid(o):
+			continue
+		var c := o as Critter
+		var pool: Array = _free.get(c.id, [])
+		if not pool.has(c):
+			continue                                                    # taken out again, or the pool was emptied by hand
+		pool.erase(c)
 		if pool.is_empty():
-			_free.erase(big)
+			_free.erase(c.id)
+		c.queue_free()
 		pool_capped += 1
 		n -= 1
 
@@ -503,6 +502,7 @@ func _trim_idle_pool(dt: float) -> void:
 		var pool: Array = _free[id]
 		while left > 0 and not pool.is_empty():
 			var c: Critter = pool.pop_back()
+			_pool_order.erase(c)
 			if is_instance_valid(c):
 				c.queue_free()
 			pool_trimmed += 1

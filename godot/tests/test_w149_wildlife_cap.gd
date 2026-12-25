@@ -6,7 +6,7 @@ extends RefCounted
 ##   C1 [old fails] three herds of three kinds (17 animals) are released: at most POOL_MAX bodies wait, the others were freed at once
 ##   C2 [old fails] other herds, then the first ones again: as many bodies wait as after the first time, the node count is the same but for the kinds' own size
 ##   C3 reuse still works: a herd of a kind that waits in the pool builds no new body
-##   C4 the kind released last keeps its bodies: the limit takes from the kind with the most waiting bodies
+##   C4 the herd released last keeps its bodies: the limit frees the body that has waited longest
 ## W149P_OLD=1: no limit (C1 and C2 fail).
 
 const TIMEOUT_SECONDS := 120
