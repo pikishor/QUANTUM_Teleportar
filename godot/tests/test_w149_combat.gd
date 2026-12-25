@@ -183,7 +183,7 @@ func _dome() -> void:
 	var d := em.spawn(&"operative", STREET + Vector3(7, 0, 0), true, true)
 	d.max_hp = 2000.0
 	d.hp = 2000.0
-	d.dome_at = SquadTactics.DOME_AT
+	SquadTactics.arm_dome(d)
 	await a.pframes(20)
 	d.damage(999999.0, true)
 	await a.pframes(10)

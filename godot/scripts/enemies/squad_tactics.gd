@@ -464,6 +464,12 @@ func _dome_watch() -> void:
 	if k == null or k.state != &"active" or k.kind != &"kill_target" or not is_instance_valid(k.target):
 		return
 	var t := k.target as Drone
-	if t == null or t.domes > 0 or t.dome or str(k.step.get("target", "")) not in ["specialist", "boss"] or not Pulse.on:
+	if t == null or str(k.step.get("target", "")) not in ["specialist", "boss"]:
 		return
-	t.dome_at = DOME_AT
+	arm_dome(t)
+
+
+## A job's elite gets his dome (once).
+static func arm_dome(t: Drone) -> void:
+	if on and t.domes == 0 and not t.dome and Pulse.on:
+		t.dome_at = DOME_AT

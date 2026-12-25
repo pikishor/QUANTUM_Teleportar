@@ -6,10 +6,12 @@ extends RefCounted
 ##   H3 [old fails] HELICOPTER: stick forward tips the nose down, stick back is a flare with the nose up
 ##   H4 [old fails] PLANE: stick aside: the model banks past 60 degrees
 ##   H5 [old fails] the bus sways more in a bend than the sports car
+##   H6 [old fails] TANK: a street tree on the kerb does not stop it: the tree goes down, drawn and solid, and stands again when the hero is far away
 ## W149P_OLD=1: none. Frames: C_SHOTS=<dir> under xvfb, C_Q=0|1|2.   Run: tools/test.sh tests/test_w149_handling.gd
 const TIMEOUT_SECONDS := 140
 const Lib := preload("res://tests/w147_jobs_lib.gd")
 const STREET := Vector3(-30.0, 0.0, 4.0)
+const TREE_NEAR := Vector3(11.25, 0.0, 19.24)
 
 var w: Variant
 var L: Variant
@@ -27,6 +29,7 @@ func run(h: Node) -> void:
 	vm = Game.vehicles as VehicleManager
 	(Game.enemies as EnemyManager).patrol_groups().clear()
 	await _tank()
+	await _tree()
 	await _heli()
 	await _plane()
 	_sway()
@@ -100,6 +103,8 @@ func _tank() -> void:
 			await w.shot("tank_at_car")                    # (the old game: it stands against it)
 			slow = 98.0
 	var ran := v.global_position.distance_to(from)
+	for c in cars:
+		print("H1 car: ", "gone" if not is_instance_valid(c) else "%s active %s flat %s dead %s wreck %s at %s (tank %s)" % [c.kind, c.active, c.has_meta(&"flat"), c.dead, c.wreck, c.global_position, v.global_position])
 	await w.shot("tank_through")
 	L.fg.stick(Vector2.ZERO)
 	var blown := 0
@@ -125,6 +130,67 @@ func _tank() -> void:
 			back = maxf(back, (at - v.global_position).dot(f))
 	TestLib.check(v.weapons.shots > shots0 and back > 0.5, "H2 [old fails] FIRE throws the hull back %.2f m (%d shots)" % [back, v.weapons.shots - shots0])
 	await _leave(v)
+
+
+func _clear(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b, Game.L_WORLD)
+	q.hit_from_inside = true
+	return (L.p as Player).get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _tree() -> void:
+	var sd := StreetDetail.instance
+	var v: Vehicle = await _board(&"tank")
+	if v == null:
+		return
+	var at := Vector3.INF
+	var way := Vector3.BACK
+	var spot := Vector2i.ZERO
+	for k: int in sd.cells:                                        # the kerb tree 19 m from the start corner, with an open pavement behind it
+		var arr: PackedFloat32Array = sd.cells[k]
+		for o in range(0, arr.size(), 8):
+			var t := Vector3(arr[o + 1], arr[o + 2], arr[o + 3])
+			if int(arr[o]) == StreetDetail.TREE and t.distance_to(TREE_NEAR) < minf(at.distance_to(TREE_NEAR), 6.0):
+				at = t
+				spot = Vector2i(k, o)
+	TestLib.check(at != Vector3.INF, "H6 a street tree stands on the kerb (%s)" % at)
+	if at == Vector3.INF:
+		await _leave(v)
+		return
+	for o: Vehicle in vm.list.duplicate():
+		if is_instance_valid(o) and o != v and o != vm.starter:
+			vm._release(o)
+	v.global_position = Vector3(at.x, v.global_position.y, at.z) - way * 18.0
+	v.heading = atan2(-way.x, -way.z)
+	v.vel = Vector3.ZERO
+	await L.f(20)
+	var solid0 := not _clear(at + way.cross(Vector3.UP) + Vector3(0.0, 1.4, 0.0), at - way.cross(Vector3.UP) + Vector3(0.0, 1.4, 0.0))
+	var from := v.global_position
+	var t0: float = w.m.clock
+	L.fg.stick(Vector2(0.0, -1.0))
+	var shot := false
+	var told := 0.0
+	while w.m.clock - t0 < 14.0 and (v.global_position - from).dot(way) < 19.0:
+		await L.f(1)
+		if w.m.clock - t0 > told:
+			told += 1.0
+			print("H6 %.1f s at %s heading %.2f speed %.1f" % [w.m.clock - t0, v.global_position, v.heading, v.speed])
+		if not shot and (v.global_position - from).dot(way) > 14.0:
+			shot = true
+			await w.shot("tree_hit")
+	L.fg.stick(Vector2.ZERO)
+	var ran := (v.global_position - from).dot(way)
+	if ran < 19.0:                                                 # what stopped it
+		var hit := v.move_and_collide(way * 0.6, true)
+		print("H6 blocked: tank %s heading %.2f vel %s by %s at %s" % [v.global_position, v.heading, v.vel, "nothing" if hit == null else ("%s" % hit.get_collider()), Vector3.ZERO if hit == null else hit.get_position()])
+	await w.shot("tree_down")
+	var down: float = sd.cells[spot.x][spot.y + 2]
+	await L.f(4)
+	TestLib.check(solid0 and ran >= 19.0 and down < -30.0, "H6 [old fails] the tank runs over the street tree: it stood solid %s, the tank ran %.1f m of 19 (the tree stood 18 m ahead), the tree is at %.0f m" % [solid0, ran, down])
+	await _leave(v)
+	sd.update(Vector2(at.x + 300.0, at.z), true)
+	TestLib.check(absf(float(sd.cells[spot.x][spot.y + 2]) - at.y) < 0.01, "H6 the tree stands again once the view is far away")
+	sd.update(Vector2(at.x, at.z), true)
 
 
 func _heli() -> void:

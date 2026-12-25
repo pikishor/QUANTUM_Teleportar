@@ -1,6 +1,6 @@
 extends RefCounted
 ## w149-play: EACH CLASS OF VEHICLE HANDLES LIKE ITSELF, and it is seen from the chase camera (preloaded by Vehicle, VehicleCraft, VehicleWeapons as RideCharacter).
-##   tank        rolls OVER the cars in its way: they are pressed flat, it keeps its speed, and they blow up behind it. The main gun shoves the hull back (RECOIL m/s) and rocks it.
+##   tank        rolls OVER the cars, street trees and news boxes in its way: the cars are pressed flat, it keeps its speed, and they blow up behind it. The main gun shoves the hull back (RECOIL m/s) and rocks it.
 ##   helicopter  throttle tips the nose hard down, stick back is a flare with the nose up, and it lies over into a turn
 ##   plane       banks steeply once it is clear of the ground
 ##   cars        the body leans by its height: a bus or a van sways, a sports car stays flat; the nitro lifts the nose
@@ -37,6 +37,12 @@ static func tank_step(v: Vehicle) -> void:
 	var way := v.vel.normalized()
 	var pos := v.global_position + v.vel * 0.05
 	var f := v.forward()
+	if StreetDetail.instance != null:                                   # and the street trees, news boxes and bins: a sapling is no wall for a tank
+		for at: Vector3 in StreetDetail.instance.fell(v.global_position + v.vel * 0.12, f, float(v.spec["len"]) * 0.5, float(v.spec["wid"]) * 0.5):
+			FX.burst(at + Vector3(0.0, 1.2, 0.0), Color(0.3, 0.5, 0.2), 12, 5.0, 0.3, 8.0, 0.4)
+			Sfx.crash_at(at, 0.5, &"car", true)
+			v._heave_v += 0.4
+			v.vel *= 0.98
 	for c: Vehicle in mgr.list.duplicate():
 		if c == v or not is_instance_valid(c) or not can_crush(mgr, c):
 			continue
