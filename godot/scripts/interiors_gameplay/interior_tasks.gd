@@ -131,17 +131,17 @@ func _refresh(pp: Vector3) -> void:
 	if v != null and v.active:
 		_add({"id": &"vendor", "pos": v.global_position, "label": "TALK  " + InteriorData.title(gameplay.actors.type), "height": 2.3, "objective": false}, COL_VENDOR, &"vendor")
 	_add({"id": &"exit", "pos": InteriorGameplay.exit_point(gameplay.interior), "label": "EXIT", "height": 2.3, "objective": job_done}, COL_EXIT, &"exit")
-	if gameplay.deeds != null:                  # w149-freedom: a plate over the one or two nearest things to do (not over every chair of the room)
+	if gameplay.deeds != null:                  # w149-freedom: a plate over the NEAREST thing to do only (each plate is a few HUD draws)
 		var near: Array = []
 		for s: Dictionary in gameplay.deeds.spots:
 			var d := _flat(pp, s["pos"])
-			if not s["used"] and d < 3.5:
+			if not s["used"] and d < 2.4:
 				near.append([d, s])
 		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		var shown := {}
 		for e: Array in near:
 			var deed: StringName = e[1]["deed"]
-			if shown.has(deed) or shown.size() >= 2:
+			if shown.has(deed) or shown.size() >= 1:
 				continue
 			shown[deed] = true
 			_add({"id": e[1]["id"], "pos": e[1]["pos"], "label": InteriorDeeds.LABELS[deed], "height": 1.5, "objective": false}, COL_DEED, &"deed")
