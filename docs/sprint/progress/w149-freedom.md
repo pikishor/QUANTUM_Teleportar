@@ -10,3 +10,7 @@ Owner words: demo mode where everything works and can be set, unlimited ammo; sn
 - Demo powers: GRAB took the foe that PULL had just laid at the hero's feet (nothing to lift), YANK COVER aimed once at a car that had gone. Both now look for a target again until the power goes off.
 - `SnakeWar.reset()` also ends the webs, poisons and biters. The test runner removes a snake type that an earlier test saved.
 - Queue of runs: one lock for five builders, so results come in batches of about 8 minutes.
+- REGRESSION found and fixed: the six new tabs (27) wrapped onto nine rows or more on a square or 4:3 screen and left the page no room (`test_demo_god_w124` ran out of time). `DemoPanel._tab_flow` uses the room under CLOSE there; the phone layout is unchanged. The menu also measured every text in every frame (`_fit`); now once.
+- `test_touch_audit` fails 5 checks (MORE, BACK, GARAGE) on this branch: the same ones fail on the Wave 148 code this branch starts from; main has the fix (278169ec). Not touched here.
+- Perf (`PERF_CHECK=1`, staged and air views): LOW 97 / 100 draws, MED 125 draws and 278,845 / 280,000 triangles, HIGH 143 draws and 382.0k: OK, the same as the base (98 / 125 / -). A web costs one draw and only while one is out.
+- Frames: `docs/shots/w149-freedom/`.

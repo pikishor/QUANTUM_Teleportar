@@ -2143,3 +2143,9 @@ CI run 51516660828 on 3cd62578: green on attempt 2 (one rerun of failed jobs, no
 - Failed once and passed on a rerun: the sprint foot check F4 of `test_w147_hero_feet`, and `test_w147_memory_tour`. Find the cause; do not loosen them.
 - Store: `play_phone` still shows the old people, and the trailer opens on black, with people blocking the lens. Shoot both again on the merged code.
 - Owner's input, do not invent it: the privacy policy's publisher name, contact and date.
+
+## Wave 149, w149-freedom part 1 (log docs/sprint/progress/w149-freedom.md)
+- `SnakeSpecies` (scripts/quantum/snake_species.gd): the one chosen type (`SnakeBlasts.species`, eight with VENOM and VOID) gives NET, TRAP, WEB SHOT, LASH, SHIELD, GUARD, PULL, the swing and zip ropes and the bullets of the gun in hand their colour, skin and bite. `touch()` / `touch_car()` are the bite. `SnakeWebs`: every web in one MultiMesh, hidden while none is out. A new verb or weapon calls `touch(enemy, power, source)`.
+- Choosing: flick LEFT on BLAST and one tap; flick RIGHT is a WEB SHOT; up / down still cycles. Snake rounds load once the player has chosen a type, cost snake energy and go plain under 30.
+- `DemoCaps` (scripts/demo/demo_caps.gd): every setting of the CAPABILITIES page. Something new that has ammo, energy or a cooldown must be filled in `DemoCaps.tick()`; a new kind of content gets its group in `DemoMode._catalog_w149` and its check in tests/demo_launch_lib.gd.
+- Switches for fail-first runs: `W149S_OLD=1` (snake types), `W149D_OLD=1` (demo), `W149FIT_OLD=1` (menu text).
