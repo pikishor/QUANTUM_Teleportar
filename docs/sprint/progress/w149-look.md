@@ -76,3 +76,8 @@ Reviewed against 7c939821, frames looked at side by side, software Vulkan, 844x3
 **Confirmed.** `test_w149_look` on the old look (`W149_OLD=1`): 23 of 29 fail. `test_w149_roofs` with `W149R_OLD=1`: 2 of 3 fail. No file deleted since 7c939821.
 
 **Frames.** `checker_low_noon_w148_vs_now.jpg` (left Wave 148, right with the face and road fixes, before the van fix). The other frames of this folder predate these fixes.
+
+**After the last fix and the merge of main.** Pass: `test_w149_look` (31 of 31), `test_w149_roofs`, `test_materials_v2`, `test_quantum_materials`, `test_wear_layers`, `test_w143_visuals`,
+`test_w148_district_rows`, `test_w148_rows_spread`, `test_streets_interiors_options`, `test_director_round3_b`, `test_critic_look_w113`.
+LOW staged perf: total 97 draws, 153,930 triangles; death view 105 draws, 151,376; verdict OK. MED, HIGH and the airfield views were NOT rerun by the checker (the checker's changes are shader code and one test; main's
+change makes the district row meshes lazily). `checker_low_traffic_noon_final.jpg` is the final code; no van passed in that take, so the van fix is not shown by a LOW frame.
