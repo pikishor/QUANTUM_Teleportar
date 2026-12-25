@@ -431,7 +431,7 @@ void fragment() {
 	float far_rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 1.4);
 	if (hero_style > 0.5 && w149 > 0.5) {                                          // by day the sun and the sky light him: the night fill is off, or every fold is washed flat
 		vec3 day_emis = max(emis - alb * 0.20, vec3(0.0)) * 0.85;
-		day_emis = mix(day_emis, alb * vec3(0.52, 0.47, 0.42) * (0.75 + 0.25 * v_nrm.y), skin_k);       // bare skin takes the light the street throws back: the face reads in his own shadow
+		day_emis = mix(day_emis, alb * vec3(0.17, 0.185, 0.20) * (0.75 + 0.25 * v_nrm.y), skin_k);       // bare skin takes the light the street throws back: the face reads in his own shadow
 		emis = mix(emis, day_emis, day_look);
 	}
 	EMISSION = emis + far_k * (trim_color * (0.3 + 1.4 * far_rim) + alb * 0.35) + hit_k * vec3(1.6, 1.4, 1.2) + dmg_emis;

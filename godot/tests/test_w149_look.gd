@@ -175,6 +175,15 @@ func _hero() -> void:
 	var fr := sk.get_bone_global_pose(sk.find_bone("foot_r") if sk.find_bone("foot_r") >= 0 else sk.find_bone("FootR")).origin
 	var feet := Vector2(fl.x - fr.x, fl.z - fr.z).length()
 	ok(feet < 0.42 and absf(fl.y - fr.y) < 0.05, "#5 he stands tall: the feet %.2f m apart, both on the ground (%.3f m)" % [feet, absf(fl.y - fr.y)])
+	var key := p.body.get_node("KeyLight") as DirectionalLight3D
+	var was := DaylightW149.now
+	DaylightW149.now = 0.0
+	p.body.call(&"update_character_lights")
+	var kn := key.light_energy
+	DaylightW149.now = 1.0
+	p.body.call(&"update_character_lights")
+	ok(kn > 1.5 and key.light_energy < kn * 0.5, "#5 the light he carries steps back at noon (%.2f, at night %.2f): his face does not burn out" % [key.light_energy, kn])
+	DaylightW149.now = was
 	L.fg.stick(Vector2(0.0, -0.3))
 	await L.secs(1.6)
 	var hw: Object = p.body.get(&"weight")

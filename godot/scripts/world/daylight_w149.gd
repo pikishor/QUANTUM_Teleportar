@@ -15,6 +15,8 @@ const AIR_DAY := 0.42              ## share of the distance haze left at a clear
 const KEY_DAY := 1.55              ## the sun's key (linear), on top of WorldMoodW145: written into the light's colour, its energy stays the published one
 const KEY_LOW := 1.12              ## ... and with the sun low over the roofs (it meets the walls and the cars head-on: at the full key they burnt out to white)
 const KEY_WHITE := 0.55            ## how far the noon key goes from the amber of the city mood towards white (the grey street read as sand)
+const HERO_KEY_DAY := 0.36         ## share of the hero's own key light (it comes from the camera, made for a dark street) left at noon: at the full key his face burnt out to orange and his plates to white
+const HERO_RIM_DAY := 0.60
 const SAT_DAY := 1.06
 const CON_DAY := 1.07
 
