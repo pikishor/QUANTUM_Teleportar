@@ -26,6 +26,10 @@ func _begin() -> void:
 	var city := Game.world as City
 	if city != null and city.day_night != null:
 		city.day_night.set_hour(float(OS.get_environment("W148_HOUR")) if OS.get_environment("W148_HOUR") != "" else 13.0)
+	if OS.get_environment("W148_WEATHER") != "":
+		for w0 in Game.world.get_tree().root.find_children("*", "Weather", true, false):
+			(w0 as Weather).set_state(StringName(OS.get_environment("W148_WEATHER")), true)
+		Weather.cycle_enabled = false
 	var p := Game.player as Player
 	var vm := Game.vehicles as VehicleManager
 	if p.vehicle != null:
@@ -54,7 +58,8 @@ func step(t: float, d: float) -> bool:
 	if p == null or Game.world == null or _i < 0 or _i >= VIEWS.size():
 		return super.step(t, d)
 	for n in Game.world.get_tree().root.find_children("*", "CanvasLayer", true, false):
-		(n as CanvasLayer).visible = false
+		if n.get_script() == null or not String((n.get_script() as Script).resource_path).ends_with("atmosphere_post.gd"):      # w149: the grade of the picture stays: without it the films were brighter than the game
+			(n as CanvasLayer).visible = false
 	if Encounters.current != null:
 		Encounters.current.enabled = false
 	(Game.enemies as EnemyManager).clear()

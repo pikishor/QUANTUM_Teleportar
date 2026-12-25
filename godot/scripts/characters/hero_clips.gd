@@ -27,7 +27,7 @@ const GAP_HI := 4.6                    ## ... and where it is the whole jog
 const GAP_STRIDE: Array[float] = [1.0, 0.85, 0.72, 0.70, 0.70, 0.72, 0.78, 0.84, 0.90, 0.95, 1.0]      ## stride of a walk / jog mix over the weighted mean of the two strides, for jog shares 0, 0.1 .. 1 (measured: 0.34 .. 0.83; kept longer so the cadence stays natural, the foot lock takes the rest)
 const BOB_KEEP := 1.0                  ## fraction of the captured pelvis bounce that is kept (1: the planted feet stay on the floor; any scaling lifts the feet off it unless the legs are re-solved)
 
-const READY_REST := 0.35                ## w149: share of the wide shooting stance he keeps while he holds the gun ready but does not aim
+const READY_REST := 0.15                ## w149: share of the wide shooting stance he keeps while he holds the gun ready but does not aim
 static var upright := OS.get_environment("W149_OLD") != "1"
 
 static var _data := {}
