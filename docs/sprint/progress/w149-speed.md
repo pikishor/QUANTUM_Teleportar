@@ -64,5 +64,27 @@ Test: `tests/test_w149_view_window.gd` (14 checks, headless, about 25 s of CPU):
 check that nothing the lens can see is ever missing (288 looks, a spin of 47 degrees a frame, a cut to the opposite heading, a 240 m walk with a swinging lens)
 and that the reach allowed for each mesh covers its real box.
 
+## 3. Memory and node growth, 4. random failures
+- The node count of a trip into the wilds (test_w147_memory_tour T2: +136 nodes in one run, +276 in the next, limit 250): the wildlife pool kept a body for every
+  animal ever met. It now keeps 12 and frees the one that has waited longest (`wildlife_world.gd`, `tests/test_w149_wildlife_cap.gd` 5 of 5, C1 and C2 fail
+  with `W149P_OLD=1`).
+- test_melee_gadgets decoy check: the frag and the mine of the test's own set-up left a 5-star wanted level, hunters arrived and woke the foe (2 of 6 runs
+  failed). The set-up clears the heat; 5 of 5 pass (commit 97388f2f). The check itself is unchanged.
+- NOT done: the first-hour F8 memory step was not run again on this branch (a 60-minute run does not fit the shared lock), and the other names in HANDOFF's
+  list of random failures were not looked at.
+
+## 5. Store
+- Trailer of real play with the game's own sound: `godot/tools/release/trailer_w149.sh` + `godot/tests/dev_w149_trailer.gd`. Each scene is its own run of the
+  real game under the engine's Movie Maker, which records the picture and the game's own audio mix together; the phone HUD is on and every input is a finger.
+  What is staged is written in `docs/store/trailer/trailer_w149.txt`. Nobody has listened to it: the sound was checked by loudness numbers only.
+- Tablet and Apple screenshot sets: NOT shot again. One launch at 2560x1440 on the software renderer held the shared lock for 16 minutes (the limit is about
+  10), with five more launches to come; I stopped it. The sets in `docs/store/screenshots` are still the Wave 147 ones; the phone set is the Wave 148 one.
+- Privacy policy: `docs/PRIVACY_POLICY.md` still has `[PUBLISHER NAME]`, `[CONTACT EMAIL]` and `[DATE OF FIRST RELEASE]` as the only brackets. Left for the owner.
+
+## Regression runs of the systems touched (each alone, own empty user://, under the lock)
+test_w149_view_window, test_world (147 checks), test_big_city (49), test_art_library (77), test_w145_skyway, test_city_variety (213), test_w146_lantern_row,
+test_fps_w124, test_popin_turns_w135, test_popin_w133, test_w149_wildlife_cap: all PASS at the first run. They ran BEFORE local main's CI rounds 3 and 4 were
+merged in (district rows and tests only).
+
 ## Log
 - Store trailer of real play with the game's own sound: `godot/tests/dev_w149_trailer.gd` + `godot/tools/release/trailer_w149.sh` written (Movie Maker records picture and mix in one run).
