@@ -22,8 +22,8 @@ const EDGE := Color(0.45, 0.95, 1.0, 0.8)
 const AMBER := Color(1.0, 0.72, 0.25)
 const TAB_ROW := 70.0                       ## base px: pitch of a tab row (a 64 px tab and a gap)
 const TAB_MIN_W := 150.0                    ## base px: a tab is never narrower than this; more tabs than fit one row wrap onto more rows
-const TAB_ROWS_MAX := 4                     ## more rows than this and the tabs get narrower, down to
-const TAB_NARROW_W := 90.0                  ## base px (still wider than a finger)
+const TAB_ROWS_MAX := 4                     ## more rows than this (4:3, square and unfolded screens): the rows under CLOSE take the full width, each tab
+const TAB_TIGHT_W := 142.5                  ## base px with its gap
 const BTN_H := 64.0                         ## base px (never below UiUtil.TOUCH_MIN)
 
 var is_open := false
@@ -365,25 +365,36 @@ func _close_rect() -> Rect2:
 
 ## Number of rows the tabs wrap onto at this viewport (each tab keeps at least TAB_MIN_W base px; the rows are balanced).
 func tab_rows() -> int:
+	return _tab_flow().z
+
+
+## w149: x tabs in the first row (beside CLOSE), y in the others, z rows. 27 tabs on a square or 4:3 screen wrapped onto nine rows and left no room for the page.
+func _tab_flow() -> Vector3i:
 	var s := _s()
-	var avail := _vp().x - _left() * 2.0 - 120.0 * s - 12.0 * s
-	var per_row := maxi(1, int(avail / (TAB_MIN_W * s)))
-	if not DemoCaps.old:                                              # w149: 28 tabs on a square or 4:3 screen wrapped onto ten rows and left no room for the page: there they get narrower (the text shrinks to fit)
-		while per_row * TAB_ROWS_MAX < TABS.size() and avail / float(per_row + 1) >= TAB_NARROW_W * s:
-			per_row += 1
-	return ceili(float(TABS.size()) / float(per_row))
+	var full := _vp().x - _left() * 2.0
+	var avail := full - 132.0 * s
+	var n := TABS.size()
+	var rows := ceili(float(n) / float(maxi(1, int(avail / (TAB_MIN_W * s)))))
+	var per_row := ceili(float(n) / float(rows))
+	if DemoCaps.old or rows <= TAB_ROWS_MAX:
+		return Vector3i(per_row, per_row, rows)
+	var first := maxi(1, int(avail / (TAB_TIGHT_W * s)))
+	var rest := maxi(1, int(full / (TAB_TIGHT_W * s)))
+	return Vector3i(first, rest, 1 + ceili(float(maxi(0, n - first)) / float(rest)))
 
 
 func _tab_rects() -> Array[Rect2]:
 	var s := _s()
 	var left := _left()
-	var avail := _vp().x - left * 2.0 - _close_rect().size.x - 12.0 * s
-	var rows := tab_rows()
-	var per_row := ceili(float(TABS.size()) / float(rows))
-	var tw := avail / float(per_row)
+	var full := _vp().x - left * 2.0
+	var avail := full - 132.0 * s
+	var fl := _tab_flow()
 	var out: Array[Rect2] = []
 	for i in TABS.size():
-		out.append(Rect2(left + tw * float(i % per_row), (84.0 + TAB_ROW * float(i / per_row)) * s, tw - 4.0 * s, BTN_H * s))
+		var row := 0 if i < fl.x else 1 + (i - fl.x) / fl.y
+		var col := i if row == 0 else (i - fl.x) % fl.y
+		var tw := (avail if row == 0 or fl.x == fl.y else full) / float(fl.x if row == 0 else fl.y)
+		out.append(Rect2(left + tw * float(col), (84.0 + TAB_ROW * float(row)) * s, tw - 4.0 * s, BTN_H * s))
 	return out
 
 

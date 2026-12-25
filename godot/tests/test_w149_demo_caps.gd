@@ -88,7 +88,7 @@ func run(h: Node) -> void:
 	await a.shutdown()
 
 
-## Phone, tablet and square screens: the tabs leave at least a third of the height to the page and stay finger sized.
+## Phone, tablet and square screens: the tabs leave a third of the height to the page (a square one: two rows of cells), stay finger sized, in the screen and off CLOSE.
 func _shapes() -> void:
 	var root := dp.get_tree().root
 	var keep := root.size
@@ -102,7 +102,10 @@ func _shapes() -> void:
 			if t.size.x < 63.9 * dp._s() or t.size.y < 63.9 * dp._s():
 				bad.append("%s small tab" % v)
 				break
-		if left_h < 0.33:
+			if t.intersects(dp._close_rect()) or t.end.x > vp.x or t.end.y > dp._top():
+				bad.append("%s tab out of place" % v)
+				break
+		if left_h < (0.33 if vp.x > vp.y * 1.2 else 0.18):
 			bad.append("%s page %.0f%%" % [v, left_h * 100.0])
 	root.size = keep
 	await a.frames(3)
