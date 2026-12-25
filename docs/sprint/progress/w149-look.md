@@ -23,3 +23,34 @@ Tests: `tests/test_w149_look.gd`, `tests/test_w149_roofs.gd` (`W149R_OLD=1`).
 
 Note for the integrator: `test_world` checks that EVERY instance within a family's fade distance is in the window. That stays true for `City.update_streaming(xz)`, which gives no eye height; the
 live camera (height known) leaves out hidden roof clutter. `test_w149_roofs` checks that case with lines of sight from all over the window's reach. `test_world` itself is unchanged.
+
+## Traps found on the way
+- **Stale shader cache in the software renderer.** For hours my films showed the hero as a dark blue figure without his key light; a clean `shader_cache` showed him lit. Before / after frames of
+  the hero must be taken with a fresh `XDG_DATA_HOME`. With the right picture the fault was the opposite: his camera-side key burnt his face out at noon (`HERO_KEY_DAY`).
+- **Haze is also a culling distance.** `TerrainWorld.update_visibility` draws terrain as far as the fog lets you see: thinner noon air drew it 2.4 times as far (LOW airfield `foot_base` 118k to 170k
+  triangles, over 160k). `DaylightW149.thin` keeps the two apart. The city gate runs in rain and did not show it; the airfield gate did.
+- `HeroClips` dropped the captured pose in ONE frame at a first step to the side; from the taller stance the hips fell 4.5 cm (`test_w146_gait_glide` G4). Faded now.
+
+## Tests
+- New: `test_w149_look` 29 checks, about 27 s (old look: 23 fail); `test_w149_roofs` 3 checks, 14 s (cull off: 2 fail).
+- `test_w128_open` "drives the tank into the street lamp and on past it" is a coin flip: blocked by a street tree's trunk (0.16 m, it slips between the test's rays, 1.2 m apart). It failed and
+  passed with BOTH looks (`W149_OLD=1`: 1 of 2 failed). Not changed; the test now prints what blocks the tank. A tank stopped by a street tree is an open point of the game.
+
+## Budget (perf_report, software Vulkan, mobile renderer)
+| | Limit | Start of this session | Now |
+|---|---|---|---|
+| LOW total / death | 100 draws, 160,000 tris | not measured | 98, 156,490 / 104, 148,816 (three runs: 153,930 to 156,490) |
+| MED total / death | 140 draws, 280,000 tris | 125, 281,981 (OVER) | 125, 271,471 / 136, 265,079 |
+| HIGH total / death | gate verdict OK | not measured | 143, 382,483 / 153, 383,816 |
+| Airfield LOW / MED / HIGH | | LOW foot_base 169,928 (OVER) | all pass |
+
+MED: 10,510 triangles freed against the first cut; Wave 148 was 275,979, so MED ends about 4,500 below it. LOW has only about 3,500 triangles of room left: the branches merged after this one should look at it.
+
+## Frames
+`w149-look/`: left Wave 148, right now. `low_hero_traffic_noon`, `med_hero_traffic_noon`, `med_city`, `high_city`.
+
+## Not fixed
+- The seated listener still moves little; background people close to the camera are simple shapes.
+- Dusk and night are almost unchanged on purpose. Rain (the game starts in it) keeps part of its haze, so the first minutes gain less than a clear noon.
+- LOW hero has no cast shadow (as before). Bollards, street boxes and far trees are still plain.
+- Not run on a real phone: all frames are the software renderer.

@@ -181,6 +181,9 @@ func update(dt: float, loco: Locomotion, dist: float, grounded: bool, vy: float,
 	var th := atan2(v.x, v.y) if s > 0.3 else 0.0
 	var off := minf(absf(th), PI - absf(th))                     # angle off the body's long axis (0 forward or backward)
 	var wd := 1.0 - smooth(0.62, 1.1, off)                       # forward and backward cones keep the clip; strafing is the IK gait's
+	if upright:                                                  # w149: the change takes a sixth of a second: a first step to the side switched the pose in one frame (the hips fell 4.5 cm)
+		_wd = move_toward(_wd, wd, dt * 6.0)
+		wd = _wd
 	var back := absf(th) > PI * 0.5
 	var yaw_t := 0.0
 	if s > 0.3:
@@ -318,6 +321,7 @@ func _stand(q: Array, h: Vector3, k: float) -> Vector3:
 
 var _leg_o: Array[Vector3] = []
 var _tall := STAND_TALL
+var _wd := 1.0
 
 
 ## Height of the lower ankle under the pelvis for a set of clip rotations.
