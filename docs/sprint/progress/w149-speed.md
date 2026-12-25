@@ -17,6 +17,18 @@ Found with two probes, not guessed:
   of main thread on this machine once the far ring is built, 20 ms of all threads while it is being built. Biggest parts (noise about 1 ms): the world (ambient
   life about 2 ms), the HUD and touch layers about 2 ms, the enemies about 1.5 ms.
 
+### The simulation after the far-ring bake (this branch), two pairs, `tools/w147_throttled_cpu.sh <out> 1 4` (`w149-speed/throttled_pairs.txt`)
+| pair | x1 avg / p95 | x4 avg / p95 (measured slowdown of a busy loop) |
+|---|---|---|
+| Wave 148 (w148-world/throttled_pairs.txt) | 14.4 to 14.8 / 30 to 33 ms | 81 to 88 / 168 to 172 ms (x4.25 to x4.47) |
+| now, a | 7.1 / 11.5 ms | 61.5 / 96 ms (x3.46) |
+| now, b | 9.2 / 16.8 ms | 52.9 / 76 ms (x4.83) |
+
+So the simulated slow core went from 81 to 88 ms a frame to 53 to 62 ms, and its slow frames from about 170 ms to 76 to 96 ms. It is STILL NOT SMOOTH: 53 ms is
+19 frames a second. It is a simulation (one x86 core with a quarter of its time), never a phone. What is left is spread thin: the knock-out probe found no part
+above about 2 ms of main thread on this machine (ambient life, HUD and touch layers, enemies), and the engine's own share (physics, scene tree) is the larger half
+of the frame under the quota. No further cut was made.
+
 ## 2. Budget freed for the other parts (measured, same view, same gate)
 Cause found by reading `scripts/world/city_stream.gd`: the window of each of the city's 36 prop families was the whole DISC around the camera. A MultiMesh has one
 bounding box, so the engine cannot cull its instances: about two of every three props the frame submitted stood beside or behind the lens.
@@ -32,7 +44,7 @@ picture. Nothing was removed, no radius, mesh or count changed. `W149V_OLD=1` is
 |---|---|---|---|---|
 | LOW | 95 -> 95 (100) | 158,524 -> 137,984 (160,000) | 20,540 | 1,476 -> 22,016 |
 | MED | 125 -> 123 (140) | 278,659 -> 238,063 (280,000) | 40,596 | 1,341 -> 41,937 |
-| HIGH | PENDING | PENDING | PENDING | PENDING |
+| HIGH | 143 -> 142 (160) | 381,273 -> 333,683 (430,000) | 47,590 | 48,727 -> 96,317 |
 
 Spent by this branch: nothing (no new geometry, no new draw). LOW total DRAWS were NOT freed (95 before and after): a family is one draw however few of its
 instances are submitted. Freeing draws needs families merged into one mesh, which was not done.
