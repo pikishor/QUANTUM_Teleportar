@@ -27,13 +27,18 @@ const CUT_NOTES := {
 static var all_extras := false
 
 
+const FREE_ROAM_OPEN: Array[StringName] = [&"side_open", &"heist_open", &"sh_open", &"ach", &"arena_open"]
+
+
 ## True when the cut screens are offered: the saved option, the DEMO (Upgrades.show_all) or a test that sets the option.
 static func show_cut() -> bool:
-	return all_extras or Upgrades.show_all or FreeRoam.on          # w149-freedom: every activity is open in FREE ROAM
+	return all_extras or Upgrades.show_all
 
 
 ## Is the button id offered in the menus right now?
 static func offered(id: StringName) -> bool:
 	if not W137M.old and (id == &"hero_tab_skills" or id == &"skills_open") and SkillTree.points() > 0:
 		return true                                                     # w137-missions #13: "SKILL POINT READY" needs somewhere to spend the point
+	if FreeRoam.on and FREE_ROAM_OPEN.has(id):
+		return true                                                     # w149-freedom: every ACTIVITY is open in FREE ROAM (not the skill tree, not the TEST menu)
 	return show_cut() or not CUT.has(id)

@@ -52,7 +52,7 @@ func run(h: Node) -> void:
 		await frames(20)
 	TestLib.check(camp != null and camp.state == &"idle" and camp.hud_line() == "", "after a minute no story step has started by itself (%s)" % (camp.state if camp != null else "none"))
 	TestLib.check(not hud.campaign_owns_goal() and hud.objective_text() == "FREE ROAM", "no objective nags (%s)" % hud.objective_text())
-	TestLib.check(MenuFlags.show_cut() and HeistScripts.unlocked(HeistScripts.IDS[-1], 0), "side jobs, heists and safehouses are open")
+	TestLib.check(MenuFlags.offered(&"side_open") and MenuFlags.offered(&"sh_open") and not MenuFlags.show_cut() and HeistScripts.unlocked(HeistScripts.IDS[-1], 0), "side jobs, heists and safehouses are open")
 	var sh := StreetHappenings.current
 	TestLib.check(sh != null and sh.started >= 1, "the streets started something by themselves (%d)" % (sh.started if sh != null else 0))
 	if sh == null:
