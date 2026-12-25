@@ -96,6 +96,10 @@ func _page() -> void:
 		if r.size.y < 63.9 * s or r.size.x < 63.9 * s:
 			small += 1
 	_ck(small == 0, "every cell is finger sized (%d too small)" % small)
+	await a.frames(3)
+	var m0 := dp.measured
+	await a.frames(10)
+	_ck(dp.measured == m0, "a menu that stands still measures no text again (%d in 10 frames) [W149FIT_OLD=1 fails]" % (dp.measured - m0))
 	await _press("GOD MODE")
 	_ck(not TestMode.god, "GOD MODE switches off by finger")
 	await _press("GOD MODE")

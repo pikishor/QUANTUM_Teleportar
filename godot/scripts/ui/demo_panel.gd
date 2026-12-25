@@ -552,13 +552,21 @@ func _text(font: Font, pos: Vector2, text: String, size: int, col: Color, width 
 	_canvas.draw_string(font, pos, Tr.t(text), align, width, size, col)
 
 
+static var fit_cache := OS.get_environment("W149FIT_OLD") != "1"      ## 1: measure in every frame, as before (fail-first runs)
+var measured := 0                                                    ## how often a text was measured
+var _fit_sizes: Dictionary = {}
+
+
 ## Centred text that is made smaller until it fits its cell (never cut: "ROOFTOP SNAKE HUNT" ran out of its button).
+## A text is measured once per size and width: measuring all of them in every frame made the menu twice as slow (test_demo_god_w124 ran out of time).
 func _fit(font: Font, pos: Vector2, text: String, size: int, col: Color, width: float) -> void:
 	var t := Tr.t(text)
-	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	if w > width:
-		size = maxi(8, int(float(size) * width / w))
-	_canvas.draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_CENTER, width, size, col)
+	var key := "%s|%d|%d" % [t, size, int(width)]
+	if not fit_cache or not _fit_sizes.has(key):
+		measured += 1
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		_fit_sizes[key] = maxi(8, int(float(size) * width / w)) if w > width else size
+	_canvas.draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_CENTER, width, int(_fit_sizes[key]), col)
 
 
 func _draw_all() -> void:
