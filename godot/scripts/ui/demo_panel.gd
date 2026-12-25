@@ -22,6 +22,8 @@ const EDGE := Color(0.45, 0.95, 1.0, 0.8)
 const AMBER := Color(1.0, 0.72, 0.25)
 const TAB_ROW := 70.0                       ## base px: pitch of a tab row (a 64 px tab and a gap)
 const TAB_MIN_W := 150.0                    ## base px: a tab is never narrower than this; more tabs than fit one row wrap onto more rows
+const TAB_ROWS_MAX := 4                     ## more rows than this and the tabs get narrower, down to
+const TAB_NARROW_W := 90.0                  ## base px (still wider than a finger)
 const BTN_H := 64.0                         ## base px (never below UiUtil.TOUCH_MIN)
 
 var is_open := false
@@ -366,6 +368,9 @@ func tab_rows() -> int:
 	var s := _s()
 	var avail := _vp().x - _left() * 2.0 - 120.0 * s - 12.0 * s
 	var per_row := maxi(1, int(avail / (TAB_MIN_W * s)))
+	if not DemoCaps.old:                                              # w149: 28 tabs on a square or 4:3 screen wrapped onto ten rows and left no room for the page: there they get narrower (the text shrinks to fit)
+		while per_row * TAB_ROWS_MAX < TABS.size() and avail / float(per_row + 1) >= TAB_NARROW_W * s:
+			per_row += 1
 	return ceili(float(TABS.size()) / float(per_row))
 
 

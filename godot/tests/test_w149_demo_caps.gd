@@ -88,8 +88,30 @@ func run(h: Node) -> void:
 	await a.shutdown()
 
 
+## Phone, tablet and square screens: the tabs leave at least a third of the height to the page and stay finger sized.
+func _shapes() -> void:
+	var root := dp.get_tree().root
+	var keep := root.size
+	var bad: PackedStringArray = []
+	for v: Vector2i in [Vector2i(844, 390), Vector2i(1024, 768), Vector2i(960, 720), Vector2i(1000, 1000)]:
+		root.size = v
+		await a.frames(3)
+		var vp := dp._vp()
+		var left_h := (vp.y - dp._top()) / vp.y
+		for t in dp._tab_rects():
+			if t.size.x < 63.9 * dp._s() or t.size.y < 63.9 * dp._s():
+				bad.append("%s small tab" % v)
+				break
+		if left_h < 0.33:
+			bad.append("%s page %.0f%%" % [v, left_h * 100.0])
+	root.size = keep
+	await a.frames(3)
+	_ck(bad.is_empty(), "the tabs leave room for the page on every screen shape (%s)" % ", ".join(bad))
+
+
 func _page() -> void:
 	await _open("CAPABILITIES")
+	await _shapes()
 	var small := 0
 	var s := dp._s()
 	for r in dp.hit_rects():
