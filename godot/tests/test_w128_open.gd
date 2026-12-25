@@ -245,6 +245,9 @@ func _ram(list: Array[Transform3D], what: String, gone: Callable, back: Callable
 		var tc := tk.move_and_collide(fwd * 0.5, true)
 		if tc != null:
 			print("ram %s: blocked by %s at %s" % [what, (tc.get_collider() as Node).get_path() if tc.get_collider() is Node else "?", tc.get_position()])
+			var sh := PhysicsServer3D.body_get_shape(tc.get_collider_rid(), 0) if PhysicsServer3D.body_get_shape_count(tc.get_collider_rid()) > 0 else RID()
+			print("ram %s: that body: layer %d, mode %d, at %s, shape %s, tank at %s" % [what, PhysicsServer3D.body_get_collision_layer(tc.get_collider_rid()), PhysicsServer3D.body_get_mode(tc.get_collider_rid()),
+				(PhysicsServer3D.body_get_state(tc.get_collider_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM) as Transform3D).origin, PhysicsServer3D.shape_get_data(sh) if sh.is_valid() else "-", tk.global_position])
 	TestLib.check(through, "[old fails] the stick drives the tank into the %s and on past it (%.1f m driven of 20, it stood 12 m ahead)" % [what, driven])
 	TestLib.check(pc.knocked_total > knocked0, "[old fails] the %s is knocked down (%d knocked)" % [what, pc.knocked_total - knocked0])
 	TestLib.check(seen0 and gone.call(lamp), "[old fails] the drawn %s disappears with it" % what)

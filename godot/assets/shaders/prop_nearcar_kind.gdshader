@@ -4,7 +4,6 @@ render_mode cull_back;
 // The body is the kind's own archetype (the shape of the real car the hero drives): it is drawn as it is, nothing is re-proportioned; only the four base wheels are placed on the
 // kind's axles by the tables (prop_nearcar_tables.gdshaderinc, the same archetype numbers). The fragment stage is the shared near look (prop_nearcar_common.gdshaderinc).
 #include "res://assets/shaders/prop_nearcar_common.gdshaderinc"
-#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
 
 void vertex() {
 	int kind = int(INSTANCE_CUSTOM.y + 0.5);

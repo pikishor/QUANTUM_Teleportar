@@ -354,8 +354,12 @@ static func _cluster(b: MB, p: Pal) -> void:
 			for s in 3:
 				var a := TAU * float(s) / 3.0 + 0.4
 				b.cylinder(Vector3(cos(a) * 0.7, 0, sin(a) * 0.7), 0.17, 0.45, 6, p.cloth(s), -1.0, true)
-			b.cylinder(Vector3(0, 0.75, 0), 0.03, 2.0, 5, p.t(Color(0.07, 0.07, 0.075, 0.0)), -1.0, false)
-			b.funnel(Vector3(0, 2.9, 0), 2.4, 1.15, 8, 0.05, p.cloth())
+			if not StreetShapesW149.rich:
+				b.cylinder(Vector3(0, 0.75, 0), 0.03, 2.0, 5, p.t(Color(0.07, 0.07, 0.075, 0.0)), -1.0, false)
+				b.funnel(Vector3(0, 2.9, 0), 2.4, 1.15, 8, 0.05, p.cloth())
+			else:                                                 # w149: a curved canopy in two tones with a scalloped edge
+				var fa: Color = p.cloth()
+				StreetShapesW149.parasol(b, Vector3(0, 0.75, 0), 1.25, 2.42, 2.9, fa, Color(minf(fa.r * 1.5 + 0.1, 1.0), minf(fa.g * 1.5 + 0.1, 1.0), minf(fa.b * 1.5 + 0.1, 1.0), fa.a), p.t(Color(0.07, 0.07, 0.075, 0.0)), false)
 			b.uv2 = Vector2(0.0, 0.3)
 			b.cylinder(Vector3(0, 2.38, 0), 1.16, 0.04, 8, p.glow(0.8), -1.0, false)
 		Districts.FOUNDRY:                                        # pallet, crate stack, hazard barrels

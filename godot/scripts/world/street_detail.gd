@@ -103,6 +103,8 @@ var row_levels := [0, 0, 0]               ## rows in the window at [full, body, 
 var rebuilds := 0
 var _built_at := Vector2(1.0e9, 1.0e9)
 var _sig := -1
+var _rich_all := false                 ## w149: every prop with the round shapes (show_all); else the ones within StreetShapesW149.PROP_R
+var rich_props := 0
 var _geo := {}
 var _space := {}                        ## own spacing grid: key -> Array[Vector3(x, z, r)]
 var _city: Node3D
@@ -165,6 +167,10 @@ func _process(_delta: float) -> void:
 		if _city == null or not is_instance_valid(_city) or Game.world != _city:
 			return
 		build()
+	elif district_rows.pending():
+		district_rows.step(self)                                           # w148: a row a frame after the frame that built the rest
+		if not district_rows.pending():
+			_rows_in()
 	var q := int(_city.get(&"quality")) if _city.get(&"quality") != null else 1
 	var sc: float = [0.65, 0.85, 1.0][clampi(q, 0, 2)]
 	if sc != q_scale:
@@ -178,6 +184,21 @@ func _process(_delta: float) -> void:
 			DistrictRows.eye_y = h                                            # w148: over the roofs' edge or down again: the rows of the other avenues come into sight or go
 			_built_at = Vector2(1.0e9, 1.0e9)
 		update(Vector2(cam.global_position.x, cam.global_position.z))
+
+
+## w148: every district row is built now (a caller that draws the whole street at once).
+func finish_rows() -> void:
+	if not district_rows.pending():
+		return
+	while district_rows.pending():
+		district_rows.step(self)
+	_rows_in()
+
+
+## The rows are complete: the next update draws them.
+func _rows_in() -> void:
+	_sig = -1
+	_built_at = Vector2(1.0e9, 1.0e9)
 
 
 func near_radius() -> float:
@@ -612,6 +633,8 @@ func _outskirts() -> void:
 func update(cam: Vector2, force := false) -> void:
 	if not built:
 		return
+	if force:
+		finish_rows()
 	if not force and cam.distance_to(_built_at) < STEP:
 		return
 	_built_at = cam
@@ -635,6 +658,8 @@ func update(cam: Vector2, force := false) -> void:
 			if dd <= rn:
 				sel_near.append(k)
 				s = s * 1000003 + k * 2 + 1
+				if dd < StreetShapesW149.PROP_R:
+					s = StreetShapesW149.ring_sig(cells[k], 8, 3, cam, s)
 			elif dd <= rf:
 				sel_far.append(k)
 				s = s * 1000003 + k * 2
@@ -647,16 +672,19 @@ func update(cam: Vector2, force := false) -> void:
 	if s == _sig and not force:
 		return
 	_sig = s
+	_rich_all = false
 	_fill(sel_near, sel_far)
 
 
 ## Every placement at full detail (tests).
 func show_all() -> void:
+	finish_rows()
 	_built_at = Vector2(1.0e9, 1.0e9)                  # w145: no camera: every sky bridge at full detail
 	var all: Array[int] = []
 	for k: int in cells.keys():
 		all.append(k)
 	_sig = -1
+	_rich_all = not DaylightW149.old()
 	_fill(all, [])
 
 
@@ -669,6 +697,7 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 	var col := PackedColorArray()
 	var sd := PackedFloat32Array()
 	near_props = 0
+	rich_props = 0
 	for level in 2:
 		var list := sel_near if level == 0 else sel_far
 		for k in list:
@@ -677,7 +706,11 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 				var kind := int(arr[o])
 				if level == 1 and kind != BILLBOARD:
 					continue
-				var g := _geo_of(kind, int(arr[o + 6]), int(arr[o + 7]), Districts.look_at(arr[o + 1], arr[o + 3]), level == 0)
+				var near_v := 1 - level
+				if level == 0 and (_rich_all or StreetShapesW149.near_enough(arr[o + 1], arr[o + 3], _built_at)):
+					near_v = 2
+					rich_props += 1
+				var g := _geo_of(kind, int(arr[o + 6]), int(arr[o + 7]), Districts.look_at(arr[o + 1], arr[o + 3]), near_v)
 				if g.is_empty():
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3]))
@@ -782,19 +815,20 @@ func _fill_solids(sel_near: Array[int]) -> void:
 			solids += 1
 
 
-func _geo_of(kind: int, variant: int, tid: int, d: int, near: bool) -> Dictionary:
-	var key := (((kind * 4 + variant) * 4 + d) * 2 + (1 if near else 0)) * 4096 + tid
+func _geo_of(kind: int, variant: int, tid: int, d: int, near: int) -> Dictionary:
+	var key := (((kind * 4 + variant) * 4 + d) * 3 + near) * 4096 + tid
 	if not _geo.has(key):
-		_geo[key] = make_geo(kind, variant, texts[tid] if tid < texts.size() else "", d, near)
+		_geo[key] = make_geo(kind, variant, texts[tid] if tid < texts.size() else "", d, near > 0, near == 2)
 	return _geo[key]
 
 
 # --- geometry (local: +Z = the front, towards the street; y = 0 the ground or the roof) ----------------------------------------------
 
-static func make_geo(kind: int, variant: int, text: String, d: int, near := true) -> Dictionary:
+static func make_geo(kind: int, variant: int, text: String, d: int, near := true, rich := false) -> Dictionary:
 	var p := Kit._pal(d, variant)
 	var b := MB.new()
 	b.uv2 = Vector2(0.5, 0.6)
+	MB.chamfer = 0.03 if rich and kind in [NEWS_BOX, CLUTTER, METER] else 0.0
 	match kind:
 		NEWS_BOX:
 			_news_box(b, p, variant)
@@ -803,7 +837,7 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 		METER:
 			_meter(b, p)
 		TREE:
-			_tree(b, p, variant)
+			_tree(b, p, variant, rich)
 		TRAFFIC_SIGN:
 			_traffic_sign(b, p, variant)
 		NAME_SIGN:
@@ -813,7 +847,7 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 		SHOP_SIGN:
 			_shop_sign(b, p, text, variant)
 		AWNING:
-			_awning(b, p, variant)
+			_awning(b, p, variant, rich)
 		DOOR_FRAME:
 			_door_frame(b, p, variant)
 		DISPLAY:
@@ -821,16 +855,25 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 		SHUTTER:
 			_shutter(b, p, variant)
 		CLUTTER:
-			_clutter(b, p, variant)
+			_clutter(b, p, variant, rich)
 		TERRACE:
-			_terrace(b, p, variant)
+			_terrace(b, p, variant, rich)
+	MB.chamfer = 0.0
 	return Kit._flat(b)
 
 
 ## w146: a cafe terrace set (local +Z towards the street, x along the facade): a round table on a pedestal, two chairs facing each other across it, a fabric parasol.
-static func _terrace(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _terrace(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	var metal := p.t(Color(0.06, 0.06, 0.065))
 	var wood: Color = [Color(0.22, 0.14, 0.08, 0.0), Color(0.12, 0.12, 0.13, 0.0), Color(0.26, 0.2, 0.12, 0.0), Color(0.08, 0.09, 0.1, 0.0)][variant % 4]
+	if rich:                                                                    # w149: round tops, bent chair backs, a curved canopy with a scalloped edge, cups on the table
+		var fa: Color = p.cloth()
+		var fb := Color(minf(fa.r * 1.6 + 0.12, 1.0), minf(fa.g * 1.6 + 0.12, 1.0), minf(fa.b * 1.6 + 0.12, 1.0), 0.0)
+		StreetShapesW149.table(b, wood, metal, _glow(Color(1.0, 0.62, 0.28), 0.5), variant)
+		for sg2: float in [-1.0, 1.0]:
+			StreetShapesW149.chair(b, Vector3(sg2 * SEAT_X, 0, 0), sg2, wood, metal)
+		StreetShapesW149.parasol(b, Vector3(0, 0.72, 0), 1.32, 2.22, 2.72, fa, fb, metal)
+		return
 	b.uv2 = Vector2(0.7, 0.4)
 	b.cylinder(Vector3(0, 0.0, 0), 0.24, 0.04, 8, metal, -1.0, true)          # the foot
 	b.box(Vector3(0, 0.37, 0), Vector3(0.07, 0.7, 0.07), metal, false)
@@ -915,7 +958,7 @@ static func _meter(b: MB, p: Kit.Pal) -> void:
 	b.quad(Vector3(-0.07, 1.22, 0.082), Vector3(0.07, 1.22, 0.082), Vector3(0.07, 1.33, 0.082), Vector3(-0.07, 1.33, 0.082), Vector3.BACK, _glow(p.accent, 0.35))
 
 
-static func _tree(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _tree(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	var iron := p.t(Color(0.05, 0.05, 0.05))
 	b.uv2 = Vector2(0.6, 0.6)
 	# the grate: a dark square flush with the paving, a frame and two bars (top faces only: it is flat)
@@ -930,8 +973,16 @@ static func _tree(b: MB, p: Kit.Pal, variant: int) -> void:
 	b.cylinder(Vector3(0, 0, 0), 0.11, 2.7 + lift, 5, bark, 0.08)
 	var leaf: Color = [Color(0.06, 0.16, 0.05), Color(0.09, 0.15, 0.04), Color(0.05, 0.12, 0.08)][variant % 3]
 	var hgt := 3.4 + lift + 0.3 * float(variant)
-	b.sphere(Vector3(0, hgt, 0), Vector3(1.45, 1.15, 1.45), 6, 3, Color(leaf.r, leaf.g, leaf.b, 0.0))
-	b.sphere(Vector3(0.45, hgt + 0.65, 0.2), Vector3(0.9, 0.75, 0.9), 5, 3, Color(leaf.r * 1.25, leaf.g * 1.25, leaf.b * 1.25, 0.0))
+	if rich:                                                                    # w149: a branching top and a crown of leaf sprays instead of two smooth blobs (same room underneath)
+		for k in 3:
+			var ab := TAU * float(k) / 3.0 + float(variant)
+			b.strut(Vector3(0, 2.35 + lift, 0), Vector3(cos(ab) * 0.75, hgt - 0.25, sin(ab) * 0.75), 0.07, bark, false)
+		var lf := Color(leaf.r * 1.35, leaf.g * 1.35, leaf.b * 1.2, 0.0)
+		StreetShapesW149.crown(b, Vector3(0, hgt + 0.05, 0), Vector3(1.38, 1.0, 1.38), lf, 52, variant)
+		StreetShapesW149.crown(b, Vector3(0.45, hgt + 0.75, 0.2), Vector3(0.9, 0.75, 0.9), lf, 26, variant + 5)
+	else:
+		b.sphere(Vector3(0, hgt, 0), Vector3(1.45, 1.15, 1.45), 6, 3, Color(leaf.r, leaf.g, leaf.b, 0.0))
+		b.sphere(Vector3(0.45, hgt + 0.65, 0.2), Vector3(0.9, 0.75, 0.9), 5, 3, Color(leaf.r * 1.25, leaf.g * 1.25, leaf.b * 1.25, 0.0))
 	b.uv2 = Vector2(0.85, 0.4)
 	for q2: Vector2 in [Vector2(-0.22, -0.22), Vector2(0.22, 0.22)]:
 		b.box(Vector3(q2.x, 0.55, q2.y), Vector3(0.035, 1.1, 0.035), iron, false, b.uv2, MB.F_TOP)
@@ -1017,9 +1068,12 @@ static func _shop_sign(b: MB, p: Kit.Pal, text: String, variant: int) -> void:
 	_text(b, text, Vector3(-0.042, 3.2, 0.62), Vector3.BACK, px, _glow(p.accent, 1.0))
 
 
-static func _awning(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _awning(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	var cloth := p.cloth()
 	var dark := Color(cloth.r * 0.6, cloth.g * 0.6, cloth.b * 0.6, 0.0)
+	if rich:
+		StreetShapesW149.awning(b, AWNING_HW, cloth, Color(0.55, 0.54, 0.50, 0.0), p.t(Color(0.05, 0.05, 0.05)), variant)
+		return
 	b.uv2 = Vector2(0.0, 0.85)
 	var hw := AWNING_HW
 	var stripes := 6
@@ -1095,8 +1149,23 @@ static func _shutter(b: MB, p: Kit.Pal, variant: int) -> void:
 		_text(b, ["CLOSED", "TO LET"][variant % 3], Vector3(0, 1.3, 0.075), Vector3.RIGHT, 0.06, Color(0.5, 0.48, 0.44, 0.0))
 
 
-static func _clutter(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _clutter(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	b.uv2 = Vector2(0.3, 0.7)
+	if rich and variant % 4 < 2:                                                # w149: bins on wheels with a bowed lid; slatted crates, one full of oranges
+		if variant % 4 == 0:
+			StreetShapesW149.wheelie(b, Vector3(-0.36, 0, 0), p.t(Color(0.03, 0.09, 0.045, 0.0)))
+			StreetShapesW149.wheelie(b, Vector3(0.36, 0, 0.03), p.t(Color(0.04, 0.05, 0.08, 0.0)))
+			return
+		var wd := Color(0.30, 0.20, 0.10, 0.0)
+		for k in 3:
+			b.box(Vector3(0, 0.045, -0.42 + 0.42 * float(k)), Vector3(1.2, 0.09, 0.09), wd * 0.6, false)
+		for k in 5:
+			b.box(Vector3(-0.48 + 0.24 * float(k), 0.115, 0), Vector3(0.17, 0.03, 1.0), wd * (0.8 + 0.08 * float(k % 3)), false)
+		StreetShapesW149.crate(b, Vector3(-0.25, 0.43, 0.05), Vector3(0.6, 0.6, 0.6), 0.0, wd)
+		StreetShapesW149.crate(b, Vector3(0.33, 0.35, -0.1), Vector3(0.5, 0.44, 0.5), 0.12, wd * 0.85)
+		StreetShapesW149.crate(b, Vector3(-0.22, 0.90, 0.05), Vector3(0.45, 0.32, 0.45), 0.4, wd * 1.1)
+		StreetShapesW149.fruit_tray(b, Vector3(0.33, 0.575, -0.1), 0.48, 0.44, Color(0.75, 0.24, 0.02, 0.0), wd, variant)
+		return
 	match variant % 4:
 		0:                                                              # two wheelie bins
 			for x in [-0.36, 0.36]:

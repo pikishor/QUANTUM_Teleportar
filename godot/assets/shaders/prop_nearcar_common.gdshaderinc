@@ -4,12 +4,16 @@
 // Kinds: 0 sedan, 1 hatch, 2 SUV, 3 van, 4 taxi, 5 sports, 6 pickup, 7 box truck, 8 bus, 9 patrol, 10 ambulance, 11 delivery.
 
 #include "res://assets/shaders/car_env.gdshaderinc"
+#include "res://assets/shaders/common.gdshaderinc"
+#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
+#include "res://assets/shaders/daylight.gdshaderinc"
 #include "res://assets/shaders/prop_nearcar_tables.gdshaderinc"
 
 uniform sampler2D light_map : filter_linear, repeat_disable, hint_default_black;
 uniform float debug_view = 0.0;            // look-dev only (tests/near_lineup.gd dbg=1..3): 1 view space normal, 2 surface tag, 3 baked occlusion
 uniform vec4 light_rect = vec4(-1104.0, -1104.0, 2208.0, 2208.0);
 
+uniform float w149 = 1.0;                  // w149-look: 1 = deep colours and a coat that mirrors the street (sky, skyline and road by day, the lamps and signs at night) at 4 m; 0 = wave 148 (W149_OLD=1)
 uniform float w147 = 1.0;                  // w147-models-anim: 1 = lacquer paint (a hard horizon in the coat, dark ground half, a shoulder crease), deep glass, wheel arches, lenses; 0 = the wave 146 look (W147_OLD=1)
 
 varying flat vec3 v_paint;
@@ -252,8 +256,8 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			base = mix(base, vec3(0.86, 0.87, 0.9), side * door);
 			base = mix(base, vec3(0.86, 0.87, 0.9), step(1.34, y) * (1.0 - side));
 		} else if (kind == 10) {                                            // ambulance: a red band and a darker cab
-			float band = step(0.95, y) * step(y, 1.22) * step(-2.4, z) * step(z, 2.0);
-			base = mix(base, vec3(0.78, 0.06, 0.07), side * band);
+			float cross_band = step(0.95, y) * step(y, 1.22) * step(-2.4, z) * step(z, 2.0);
+			base = mix(base, vec3(0.78, 0.06, 0.07), side * cross_band);
 		} else if (kind == 8) {                                             // bus: a dark skirt, a light roof
 			base = mix(base, base * 0.35, 1.0 - smoothstep(0.62, 0.78, y));
 			base = mix(base, vec3(0.78, 0.8, 0.82), step(3.0, y) * (1.0 - side));
@@ -312,6 +316,10 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			float towers = step(0.10 + 0.30 * car_hash(floor(atan(rw.x, rw.z) * 7.0) + 5.0), rw.y);
 			em *= mix(1.0, mix(0.35, 1.0, towers), sky_g);
 			em += vec3(0.012, 0.018, 0.024) * (1.0 - 0.7 * dash);
+			if (w149 > 0.5 && day_look > 0.01) {
+				vec3 gd = day_reflection(normalize(rw + vec3(0.08 * sin(p.z * 1.7), 0.10 * (p.y - 1.1), 0.08 * sin(p.x * 2.2))), 0.35, 0.0) * (0.10 + 0.90 * pow(1.0 - ndv, 3.0));
+				em = mix(em, gd + vec3(0.010, 0.013, 0.016), day_look);
+			}
 		}
 		em += vec3(0.5, 0.42, 0.3) * night * (bus ? 0.14 : 0.04) * (1.0 - fg);                    // a lit cabin at night
 		if (hi && abs(n.x) > 0.55 && kind != 8 && kind != 7 && kind != 11) {                      // behind the side glass: the headrests of the front and the rear seats, a pale shape on the dark
@@ -415,11 +423,38 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 		cenv *= mix(1.0, mix(0.45, 1.0, towers), dayk * smoothstep(0.02, 0.06, rw.y));               // the skyline stands in the coat
 		float lum = dot(base, vec3(0.33));
 		vec3 deep = pow(base, vec3(1.35)) * mix(1.12, 1.0, night);                                  // richer colour, same paint
+		if (w149 > 0.5) {                                                                           // w149: a car paint, not a pastel: saturated and darker, the light comes from the coat
+			float dl = dot(deep, vec3(0.30, 0.59, 0.11));
+			float chroma = max(deep.r, max(deep.g, deep.b)) - min(deep.r, min(deep.g, deep.b));
+			deep = max(mix(vec3(dl), deep, 1.0 + 0.75 * smoothstep(0.03, 0.15, chroma)), vec3(0.004)) * mix(0.92, 0.62, smoothstep(0.02, 0.2, chroma));
+		}
 		albedo = deep * aom * mix(0.62, 1.0, smoothstep(0.22, 0.95, p.y));
 		metal = 0.22;
 		rough = mix(0.26, 0.10, wet);
 		em += deep * aom * (pool * 0.80 + amb * mix(0.9, 2.2, night) + 0.07 * night);
-		em += cenv * (fres * 1.7 * shine + 0.075) * mix(vec3(1.0), base * 1.8, 0.35) * mix(1.0, 0.62, clamp(lum * 1.3, 0.0, 1.0)) * aom * (1.0 - bed);
+		vec3 oldc = cenv * (fres * 1.7 * shine + 0.075) * mix(vec3(1.0), base * 1.8, 0.35) * mix(1.0, 0.62, clamp(lum * 1.3, 0.0, 1.0));
+		if (w149 > 0.5) {
+			// the coat is a mirror over the colour: about a tenth of the street head-on, most of it along the flanks. The panels are pressed: the bonnet, the roof and the flank each get a slow curve,
+			// so the skyline bends over the car instead of filling a flat facet with one tone.
+			vec3 rb = normalize(rw + vec3(0.10 * sin(p.z * 2.1), (boxy ? 0.18 : 0.62) * (p.y - (boxy ? 1.2 : 0.66)) * step(0.55, abs(n.x)) + 0.45 * (p.y - 0.70) * step(0.55, abs(n.z)) + 0.05 * cos(p.x * 2.6) * step(0.6, n.y), 0.10 * sin(p.x * 3.0)));
+			float mir = 0.20 + 0.80 * pow(1.0 - ndv, 2.6);
+			vec3 dayr = day_reflection(rb, 0.5, 0.0);
+			float bright = smoothstep(0.10, 0.62, dot(dayr, vec3(0.30, 0.59, 0.11)));
+			dayr += vec3(0.9, 0.93, 1.0) * smoothstep(0.05, 0.0, abs(rb.y - 0.015)) * 0.35 * step(0.55, abs(n.x));      // the horizon drawn along the doors
+			vec3 dayc = dayr * mir * 0.90;
+			albedo *= mix(1.0, mix(0.42, 1.12, bright), clamp(day_look * 1.5, 0.0, 1.0));                                      // the colour lives where the sky stands in the coat and sinks where the road does
+			albedo = min(albedo, vec3(mix(1.0, 0.42, day_look)));                                       // white and silver paint keeps its shape in the sun
+			vec3 nightc = street_env(rb, 0.02) * (0.16 + 0.95 * pow(1.0 - ndv, 3.0)) * (1.0 + 0.5 * wet);
+			vec3 newc = mix(nightc, dayc, clamp(day_look * 1.7, 0.0, 1.0));
+			float glint = pow(clamp(dot(rb, normalize(city_sun.xyz + vec3(1e-4))), 0.0, 1.0), 220.0);     // the sun in the lacquer
+			newc += vec3(1.0, 0.95, 0.86) * glint * 2.2 * day_look;
+			float fl = near_hash2(floor(vec2(p.z * 190.0 + p.x * 170.0, p.y * 190.0)));                    // metallic flake, near only
+			newc += deep * step(0.90, fl) * 0.16 * (1.0 - smoothstep(2.0, 5.0, dist)) * (0.35 + 0.65 * ndv);
+			oldc = newc;
+			em -= deep * aom * (pool * 0.80 + amb * 0.9) * 0.7 * day_look;                             // no street glow on the paint in the sun
+			rough = 0.32;
+		}
+		em += oldc * aom * (1.0 - bed);
 	} else if (is_paint > 0.5) {
 		albedo = pow(base, vec3(1.12)) * aom;
 		em += base * aom * (pool * 0.85 + amb * 2.4 + (0.02 + 0.07 * night));

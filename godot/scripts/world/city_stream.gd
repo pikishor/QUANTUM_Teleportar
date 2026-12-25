@@ -46,6 +46,10 @@ class Family extends RefCounted:
 	var air := false               ## w134-world: the window reaches farther the higher the camera (buildings, skyline towers: a city seen from the air is not cut off)
 	var air_add := 0.0             ## metres added to the radius for the camera's height now
 
+	var roof_cy := 1.0e9           ## w149-look: the camera height the roof test of this window is good for
+	var roof_out := 0
+	var roof: Array = []           ## w149-look: per cell ROOF_N floats per instance (roof_info); empty = the family does not stand on roofs
+
 	func fade_end() -> float:
 		return radius * scale + air_add
 
@@ -67,9 +71,62 @@ const AIR_MAX := 2400.0
 
 static func air_add_for(cam_height: float) -> float:
 	return minf(floorf(maxf(cam_height - AIR_FROM, 0.0) * AIR_GROW / AIR_STEP) * AIR_STEP, AIR_MAX)
+var eye_known := false             ## w149: `cam_y` is the height of the camera that looks now (city.gd, every frame); the roof test needs it
 var cam_y := 0.0                   ## camera height (m) of the next `update` (city.gd sets it); only families with `height_fade` use it
 static var height_on := OS.get_environment("W124_OLD") != "1"     ## W124_OLD=1: the windows ignore the camera height (the old code)
 var _sel := PackedInt32Array()
+
+
+## w149-look: roof clutter behind its own parapet. From the street a tank or an air unit in the middle of a high roof is hidden by the building it stands on, and still all of them went to the
+## GPU (about 27,000 triangles in the MED frame). `roof_info` gives every instance its height over the roof and its distance to the four roof edges; `rebuild` leaves out the ones whose line of
+## sight passes under the edge for EVERY camera position the window is good for (ROOF_MOVE metres sideways, ROOF_RISE up). Nothing that can be seen goes: the test shoots rays. W149R_OLD=1: off.
+const ROOF_N := 5
+const ROOF_MOVE := 14.0            ## (their windows are rebuilt after ROOF_STEP metres, at the latest after ROOF_MOVE - 1)
+const ROOF_STEP := 7.0
+const ROOF_RISE := 9.0
+const ROOF_TOP := 70.0             ## a camera higher than this looks down on most roofs: everything is drawn
+static var roof_on := OS.get_environment("W149R_OLD") != "1"
+
+
+## True when the instance at (x, z) on a roof at height `h` can not be seen from any camera within `mv` metres of `cam` below height `cy`. `i` = its ROOF_N floats at `k`: height over the roof,
+## then the distance from its near side to the edges at +x, -x, +z, -z.
+static func roof_blind(x: float, z: float, h: float, i: PackedFloat32Array, k: int, cam: Vector2, cy: float, mv: float) -> bool:
+	if cy >= h - 0.5:
+		return false
+	var s := 1.0e6
+	if cam.x + mv > x + i[k + 1]:
+		s = minf(s, i[k + 1])
+	if cam.x - mv < x - i[k + 2]:
+		s = minf(s, i[k + 2])
+	if cam.y + mv > z + i[k + 3]:
+		s = minf(s, i[k + 3])
+	if cam.y - mv < z - i[k + 4]:
+		s = minf(s, i[k + 4])
+	if s <= 0.0:
+		return false
+	var t := i[k]
+	return t * (Vector2(x, z).distance_to(cam) + mv) < s * (h + t - cy)
+
+
+## Hand a family the roofs its instances stand on. `edges` (x, z) -> [x0, x1, z0, z1] of the roof plate, [] = unknown (never hidden). `top` / `reach`: the mesh's height and horizontal radius.
+func roof_info(f: Family, edges: Callable, top: float, reach: float) -> void:
+	f.roof.resize(f.cells.size())
+	if roof_on:
+		f.step = ROOF_STEP + 0.5 * float(families.size() % 7)
+	for c in f.cells.size():
+		var arr: PackedFloat32Array = f.cells[c]
+		var out := PackedFloat32Array()
+		for o in range(0, arr.size(), f.stride):
+			var x := arr[o + 3]
+			var z := arr[o + 11]
+			var r := reach * maxf(Vector3(arr[o], arr[o + 4], arr[o + 8]).length(), Vector3(arr[o + 2], arr[o + 6], arr[o + 10]).length())
+			var e: Array = edges.call(x, z)
+			out.append(maxf(top * absf(arr[o + 5]), 0.05))
+			if e.is_empty():
+				out.append_array([-1.0, -1.0, -1.0, -1.0])
+			else:
+				out.append_array([float(e[1]) - x - r, x - float(e[0]) - r, float(e[3]) - z - r, z - float(e[2]) - r])
+		f.roof[c] = out
 
 
 ## Register a family whose MultiMesh already holds its full buffer (instance-major, `stride` floats per instance, origin in floats 3 and 11).
@@ -143,7 +200,11 @@ func update(cam: Vector2, force := false) -> void:
 		var moved := cam.distance_to(f.built_at)
 		if f.height_fade:
 			moved = maxf(moved, absf(_up_cam() - f.built_h))
-		if force or moved > f.step + 14.0 or (moved > f.step and rebuilt < MAX_PER_FRAME):
+		if not f.roof.is_empty() and (cam_y > f.roof_cy - 1.0 or (cam_y > f.roof_cy - 5.0 and rebuilt < MAX_PER_FRAME)):              # w149: he climbs: the roofs open before he looks over an edge
+			rebuild(f, cam)
+			rebuilt += 1
+			continue
+		if force or moved > (f.step + 14.0 if f.roof.is_empty() else ROOF_MOVE - 1.0) or (moved > f.step and rebuilt < MAX_PER_FRAME):
 			rebuild(f, cam)
 			rebuilt += 1
 
@@ -188,6 +249,28 @@ func rebuild(f: Family, cam: Vector2) -> void:
 					continue
 			_sel.append(idx)
 			sig = sig * 1000003 + idx
+	var masks := {}                                          # w149: the cells of which some instances are behind their own roof edge: idx -> what is left
+	if not f.roof.is_empty():
+		f.roof_out = 0
+		var test := roof_on and eye_known and cam_y < ROOF_TOP
+		f.roof_cy = cam_y + ROOF_RISE + cam_y * 0.2 if test else 1.0e9
+		if test:
+			for idx in _sel:
+				var cell: PackedFloat32Array = f.cells[idx]
+				var info: PackedFloat32Array = f.roof[idx]
+				var left := PackedFloat32Array()
+				var out_n := 0
+				var k := 0
+				for o in range(0, cell.size(), f.stride):
+					if roof_blind(cell[o + 3], cell[o + 11], cell[o + 7], info, k, cam, f.roof_cy, ROOF_MOVE):
+						out_n += 1
+						sig = sig * 1000003 + o + 1
+					else:
+						left.append_array(cell.slice(o, o + f.stride))
+					k += ROOF_N
+				if out_n > 0:
+					masks[idx] = left
+					f.roof_out += out_n
 	if sig == f.sig and f.shown >= 0:
 		return                                           # the same cells as before: nothing to upload
 	f.sig = sig
@@ -200,6 +283,10 @@ func rebuild(f: Family, cam: Vector2) -> void:
 				if cell[o + f.rank_off] < f.keep:
 					out.append_array(cell.slice(o, o + f.stride))
 					shown += 1
+			continue
+		if masks.has(idx):
+			out.append_array(masks[idx])
+			shown += (masks[idx] as PackedFloat32Array).size() / f.stride
 			continue
 		out.append_array(f.cells[idx])
 		shown += f.counts[idx]

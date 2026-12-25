@@ -284,8 +284,22 @@ static func shop_set_mesh() -> ArrayMesh:
 	# crates, a barrel and a sack
 	b.box(Vector3(1.55, 0.25, -0.1), Vector3(0.62, 0.5, 0.5), Color(0.42, 0.28, 0.15, 0.0))
 	b.box_yaw(Vector3(1.6, 0.68, -0.08), Vector3(0.5, 0.36, 0.42), 0.35, Color(0.5, 0.34, 0.18, 0.0))
-	b.cylinder(Vector3(2.15, 0.0, 0.05), 0.27, 0.8, 6, Color(0.12, 0.3, 0.45, 0.0), 0.25, true)
-	b.box(Vector3(2.15, 0.45, 0.05), Vector3(0.56, 0.05, 0.56), Color(0.5, 0.45, 0.1, 0.0), false)
+	if DaylightW149.old():
+		b.cylinder(Vector3(2.15, 0.0, 0.05), 0.27, 0.8, 6, Color(0.12, 0.3, 0.45, 0.0), 0.25, true)
+		b.box(Vector3(2.15, 0.45, 0.05), Vector3(0.56, 0.05, 0.56), Color(0.5, 0.45, 0.1, 0.0), false)
+	else:                                                        # w149: a round drum with a round band (a square plate went through it) and boards on the crates
+		b.cylinder(Vector3(2.15, 0.0, 0.05), 0.27, 0.8, 8, Color(0.12, 0.3, 0.45, 0.0), 0.255, true)
+		b.cylinder(Vector3(2.15, 0.42, 0.05), 0.275, 0.09, 8, Color(0.5, 0.45, 0.1, 0.0), -1.0, false)
+		var slit := Color(0.10, 0.06, 0.03, 0.0)
+		for y: float in [0.17, 0.34]:                                # the gaps between the boards: front and side of the big crate, front of the small one
+			b.quad(Vector3(1.26, y - 0.012, 0.153), Vector3(1.84, y - 0.012, 0.153), Vector3(1.84, y + 0.012, 0.153), Vector3(1.26, y + 0.012, 0.153), Vector3.BACK, slit)
+			b.quad(Vector3(1.237, y - 0.012, -0.33), Vector3(1.237, y - 0.012, 0.13), Vector3(1.237, y + 0.012, 0.13), Vector3(1.237, y + 0.012, -0.33), Vector3.LEFT, slit)
+		var bs := Basis(Vector3.UP, 0.35)
+		for y2: float in [0.62, 0.74]:
+			var q: Array[Vector3] = [Vector3(-0.23, y2 - 0.01, 0.213), Vector3(0.23, y2 - 0.01, 0.213), Vector3(0.23, y2 + 0.01, 0.213), Vector3(-0.23, y2 + 0.01, 0.213)]
+			for i in 4:
+				q[i] = bs * q[i] + Vector3(1.6, 0.0, -0.08)
+			b.quad(q[0], q[1], q[2], q[3], bs * Vector3.BACK, slit)
 	b.sphere(Vector3(1.0, 0.16, -0.25), Vector3(0.24, 0.16, 0.2), 6, 3, Color(0.6, 0.52, 0.4, 0.0))
 	# bollards with a reflective band
 	for bx in [-2.1, 2.7]:
