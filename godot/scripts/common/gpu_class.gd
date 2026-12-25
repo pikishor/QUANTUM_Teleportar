@@ -37,6 +37,8 @@ static func index_for(chip: String, ram := 0.0, compat := false) -> int:
 	var i := chip_index(chip)
 	if compat:                                          # the fallback renderer draws every light again: LOW at most
 		i = mini(i, 1)
+	if chip.to_lower().contains("apple"):             # iPhones hold more in less memory (an iPhone 13 has 4 GB): the limits below are for Android
+		return i
 	if ram > 0.0 and ram < MED_RAM_MB:
 		i = mini(i, 1)
 	elif ram > 0.0 and ram < HIGH_RAM_MB:

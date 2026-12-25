@@ -17,6 +17,8 @@ func run(host: Node) -> void:
 	TestLib.check(GpuClass.index_for("Adreno (TM) 740", 0.0) == 3, "A3 memory that the system does not tell limits nothing")
 	TestLib.check(GpuClass.index_for("Adreno (TM) 740", 7400.0, true) == 1, "A4 the fallback renderer starts on LOW at most")
 
+	TestLib.check(GpuClass.index_for("Apple A15 GPU", 3700.0) == 3, "A5 an iPhone 13 (4 GB) starts on HIGH: the memory limits are for Android")
+
 	# the real start, as main.gd composes it
 	var was := [Game.autostart, Game.force_touch, Game.quality, Game.low_plus, UiSettings.s_quality]
 	Game.autostart = false
