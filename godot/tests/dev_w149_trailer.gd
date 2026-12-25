@@ -181,7 +181,7 @@ func _s_fight() -> void:
 func _s_drive() -> void:
 	await _place(Vector3(4.0, 0.5, 150.0), 0.0, 18.6)
 	vm._fixed_n += 1                                                  # the street's cars fill the cap: this one stands outside it, as a car the hero called in does
-	var car := vm.spawn_parked(&"sports", Vector3(1.5, 0.3, 146.0), 0.0)
+	var car := vm.spawn_parked(&"sport", Vector3(1.5, 0.3, 146.0), 0.0)
 	TestLib.check(car != null, "a car stands at the kerb")
 	if car == null:
 		vm._count_fixed()
