@@ -44,5 +44,7 @@ fi
   echo "still in use at exit lines: $(grep -a -c 'still in use at exit' "$OUT/hour.log" || true)"
 } > "$OUT/hour_summary.txt"
 cat "$OUT/hour_summary.txt"
+# the timeline (every job: done or dropped and why, the drives, the stamps) goes into the CI log too: the artifact alone did not say why a run was short of jobs
+if [ -f "$OUT/hour_timeline.txt" ]; then echo "--- timeline ---"; cat "$OUT/hour_timeline.txt"; fi
 if [ "$rc" != 0 ] || [ "$n" -lt 1 ] || ! grep -a -q '^RESULT: PASS' "$OUT/hour.log" || grep -a -q 'SCRIPT ERROR' "$OUT/hour.log"; then exit 1; fi
 exit 0
