@@ -54,8 +54,18 @@ func _day() -> void:
 	var noon_top := e.fog_height
 	var noon_look := float(DaylightW149.now)
 	var key := sun.light_color.srgb_to_linear().get_luminance()
+	var root := L.main.get_tree().root
+	var we := root.find_children("*", "Weather", true, false)[0] as Weather
+	var ter := root.find_children("*", "TerrainWorld", true, false)[0] as TerrainWorld
+	we._apply_env()
+	ter.update_visibility()
+	var haze_noon := we._env.fog_density
+	var vis_noon := ter.vis_dist
 	dn.set_hour(0.5)
 	dn.apply()
+	we._apply_env()
+	ter.update_visibility()
+	ok(haze_noon < we._env.fog_density * 0.7 and vis_noon < ter.vis_dist * 1.1, "#1 noon: thin air in the streets (haze %.4f, at night %.4f), but no more terrain is drawn for it (%.0f m, at night %.0f m)" % [haze_noon, we._env.fog_density, vis_noon, ter.vis_dist])
 	ok(noon_top < 2.0 and noon_look > 0.6, "#1 noon: the haze is a film on the road (top %.1f m), day paint %.2f" % [noon_top, noon_look])
 	ok(key > 1.0, "#1 noon: the sun is a key light (colour luminance %.2f)" % key)
 	ok(is_equal_approx(e.fog_height, 8.0) and float(DaylightW149.now) == 0.0, "#1 night: the wave 148 haze (top %.1f m), day paint off" % e.fog_height)

@@ -192,9 +192,11 @@ func _apply_env() -> void:
 	if roof:
 		flash = 0.0
 	var fm := lerpf(fog_mult, minf(fog_mult, float(PRESETS[&"clear"]["fog"])), _roof_k)
-	var dens := _base_fog * fm * DaylightW149.air_now() * lerpf(1.0, 0.3, TerrainWorld.fog_zone)      # thinner haze in the outskirts so the mountains read
+	var dens := _base_fog * fm * lerpf(1.0, 0.3, TerrainWorld.fog_zone)      # thinner haze in the outskirts so the mountains read
 	if not AIR_OLD:
 		dens = minf(dens, air_cap(_cam_alt(), Game.quality) * fm)                 # w134-world: clear air from above (fly, heli, plane, high viewpoints)
+	DaylightW149.thin = lerpf(DaylightW149.air_now(), 1.0, TerrainWorld.fog_zone)      # w149: the streets of a clear day have thin air; the open country keeps its own (its budgets are measured with it)
+	dens *= DaylightW149.thin
 	_env.fog_density = dens * (1.0 + MountainWeather.fog_boost)                         # thicker inside the cloud deck of the mountains
 	if not _env.has_meta(&"fog_energy_base"):
 		_env.set_meta(&"fog_energy_base", _env.fog_light_energy)

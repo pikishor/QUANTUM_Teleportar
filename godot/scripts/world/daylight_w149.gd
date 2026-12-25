@@ -21,6 +21,7 @@ const SAT_DAY := 1.06
 const CON_DAY := 1.07
 
 static var _old := OS.get_environment("W149_OLD") == "1"
+static var thin := 1.0             ## the factor in the published fog density now: TerrainWorld culls by the haze without it (else a clear noon drew the terrain 2.4 times as far)
 static var now := 0.0              ## the last published value
 
 

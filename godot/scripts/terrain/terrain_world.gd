@@ -300,6 +300,7 @@ func update_visibility() -> void:
 		return
 	var env := vp.world_3d.environment if vp.world_3d != null else null
 	var dens := env.fog_density if env != null and env.fog_enabled else 0.0
+	dens /= maxf(DaylightW149.thin, 0.05)
 	vis_dist = clampf(5.0 / maxf(dens, 0.0003), 700.0, 14000.0)
 	var c := Vector2(cam.global_position.x, cam.global_position.z)
 	var hidden := 0
