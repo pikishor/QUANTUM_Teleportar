@@ -46,6 +46,9 @@ picture. Nothing was removed, no radius, mesh or count changed. `W149V_OLD=1` is
 | MED | 125 -> 123 (140) | 278,659 -> 238,063 (280,000) | 40,596 | 1,341 -> 41,937 |
 | HIGH | 143 -> 142 (160) | 381,273 -> 333,683 (430,000) | 47,590 | 48,727 -> 96,317 |
 
+The whole gate on the new code: the staged view OK on LOW, MED and HIGH (table above, exit 0), and `tools/air_perf.sh 0 1 2` (the airfield views the gate adds)
+PASS on all three: worst LOW view 95 draws (tank9) and 138,934 triangles (flight); MED 121 draws (heli), 166,758 triangles; HIGH 125 draws, 211,213 triangles.
+
 Spent by this branch: nothing (no new geometry, no new draw). LOW total DRAWS were NOT freed (95 before and after): a family is one draw however few of its
 instances are submitted. Freeing draws needs families merged into one mesh, which was not done.
 
