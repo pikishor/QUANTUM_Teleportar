@@ -17,5 +17,37 @@ Found with two probes, not guessed:
   of main thread on this machine once the far ring is built, 20 ms of all threads while it is being built. Biggest parts (noise about 1 ms): the world (ambient
   life about 2 ms), the HUD and touch layers about 2 ms, the enemies about 1.5 ms.
 
+## 2. Budget freed for the other parts (measured, same view, same gate)
+Cause found by reading `scripts/world/city_stream.gd`: the window of each of the city's 36 prop families was the whole DISC around the camera. A MultiMesh has one
+bounding box, so the engine cannot cull its instances: about two of every three props the frame submitted stood beside or behind the lens.
+Fix: the window also leaves out the cells outside the lens's flat wedge (the four corner rays of the frustum laid flat, 28 degrees wider on each side, plus the
+reach of the family's mesh and the camera's travel). It is rebuilt a few families a frame while the camera turns, and AT ONCE, before the frame is drawn
+(`RenderingServer.frame_pre_draw`), if the view would leave the wedge. Looking steeply down, an orthogonal camera, and `City.update_streaming` (tests, cut cameras)
+keep the whole disc. The buildings, the far towers and the lamps keep the whole disc. No prop family casts a shadow, so nothing behind the lens was lit into the
+picture. Nothing was removed, no radius, mesh or count changed. `W149V_OLD=1` is the old code.
+
+`PERF_CHECK=1 PERF_AIR=0 tools/perf_report.sh <tier>`, old (`W149V_OLD=1`) and new, one after the other on the merged code (after local main was merged in):
+
+| tier | total draws old -> new (limit) | total triangles old -> new (limit) | triangles FREED | headroom before -> after |
+|---|---|---|---|---|
+| LOW | 95 -> 95 (100) | 158,524 -> 137,984 (160,000) | 20,540 | 1,476 -> 22,016 |
+| MED | 125 -> 123 (140) | 278,659 -> 238,063 (280,000) | 40,596 | 1,341 -> 41,937 |
+| HIGH | PENDING | PENDING | PENDING | PENDING |
+
+Spent by this branch: nothing (no new geometry, no new draw). LOW total DRAWS were NOT freed (95 before and after): a family is one draw however few of its
+instances are submitted. Freeing draws needs families merged into one mesh, which was not done.
+
+Matching frames, `tools/w149_view_frames.sh` (844x390, the staged view, left old, right new): `docs/sprint/progress/w149-speed/{low,med,high}_{0,1,2}_old_new.jpg`,
+numbers in `frames.txt`. Pixels that differ by more than 24/255: LOW 0.36 to 0.59 %, MED 0.07 to 0.51 %, HIGH 0.90 to 1.11 %. Two runs of the SAME new code on
+MED differ by 0.12 to 0.31 % (traffic, rain and enemies move by their own clocks), so the MED difference is noise; LOW and HIGH have no second run to compare
+with, and I looked at low_0 and high_2 myself: the props, signs and roofs are the same, the differences are cars, rain and enemies.
+
+Cost on the CPU, said plainly: while the camera turns, windows are rebuilt (3.9 of 36 a frame in the test's fast swing, 128 microseconds each headless on this
+machine, about 0.5 ms a frame while swinging, nothing while the lens is still). Not measured on a phone.
+
+Test: `tests/test_w149_view_window.gd` (14 checks, headless, about 25 s of CPU): V1 fails on the old code (100 % against the 66 % limit; measured 62 %); V2 to V8
+check that nothing the lens can see is ever missing (288 looks, a spin of 47 degrees a frame, a cut to the opposite heading, a 240 m walk with a swinging lens)
+and that the reach allowed for each mesh covers its real box.
+
 ## Log
 - Store trailer of real play with the game's own sound: `godot/tests/dev_w149_trailer.gd` + `godot/tools/release/trailer_w149.sh` written (Movie Maker records picture and mix in one run).
