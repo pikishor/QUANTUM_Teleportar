@@ -58,8 +58,7 @@ func run(h: Node) -> void:
 			w.j._pedal(true, false)
 			await w.m.gs(0.6)
 			var nitro: Vector2 = L.fg.button(&"sprint")                 # (the NITRO circle shows only while GAS is held)
-			if nitro != Vector2.INF:
-				L.fg.down(7, nitro)
+			var lit := false                                            # NITRO goes down 22 m short of them: the tank holds 3.5 s of burn
 			var t0: float = w.m.clock
 			var shot := false
 			var closest := INF
@@ -67,13 +66,14 @@ func run(h: Node) -> void:
 			var hit_v := 0.0
 			while w.m.clock - t0 < 8.0 and vm.nitro_shocks == n0:
 				await h.get_tree().physics_frame
+				if not lit and nitro != Vector2.INF and is_instance_valid(foes[0]) and v.global_position.distance_to(foes[0].global_position) < 22.0:
+					L.fg.down(7, nitro)
+					lit = true
 				if v.boosting:
 					burned += 1.0 / 60.0
 				if is_instance_valid(foes[0]) and v.global_position.distance_to(foes[0].global_position) < closest:
 					closest = v.global_position.distance_to(foes[0].global_position)
 					hit_v = v.speed
-					if closest < 4.0:
-						print("near: speed %.1f boosting %s nitro %.2f sprint %s foe hp %.0f" % [v.speed, v.boosting, v.nitro, Input.is_action_pressed(&"sprint"), foes[0].hp])
 			await L.f(4)
 			if vm.nitro_shocks > n0:
 				shot = true
