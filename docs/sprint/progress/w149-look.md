@@ -39,15 +39,15 @@ live camera (height known) leaves out hidden roof clutter. `test_w149_roofs` che
 ## Budget (perf_report, software Vulkan, mobile renderer)
 | | Limit | Start of this session | Now |
 |---|---|---|---|
-| LOW total / death | 100 draws, 160,000 tris | not measured | 98, 156,490 / 104, 148,816 (three runs: 153,930 to 156,490) |
+| LOW total / death | 100 draws, 160,000 tris | not measured | 97, 153,930 / 105, 158,638 (other runs: total up to 156,490) |
 | MED total / death | 140 draws, 280,000 tris | 125, 281,981 (OVER) | 125, 271,471 / 136, 265,079 |
 | HIGH total / death | gate verdict OK | not measured | 143, 382,483 / 153, 383,816 |
 | Airfield LOW / MED / HIGH | | LOW foot_base 169,928 (OVER) | all pass |
 
-MED: 10,510 triangles freed against the first cut; Wave 148 was 275,979, so MED ends about 4,500 below it. LOW has only about 3,500 triangles of room left: the branches merged after this one should look at it.
+MED: 10,510 triangles freed against the first cut; Wave 148 was 275,979, so MED ends about 4,500 below it. LOW has only about 1,400 triangles of room left in the death view and 3,500 to 6,000 in the total: the branches merged after this one should look at it.
 
 ## Frames
-`w149-look/`: left Wave 148, right now. `low_hero_traffic_noon`, `med_hero_traffic_noon`, `med_city`, `high_city`.
+`w149-look/`: left Wave 148, right now. `low_hero_traffic_noon`, `med_hero_traffic_noon`, `med_city`, `high_city` (taken before the last hero and haze fixes, no hero in them); `high_hero_now_front_back` shows only the new look.
 
 ## Not fixed
 - The seated listener still moves little; background people close to the camera are simple shapes.
