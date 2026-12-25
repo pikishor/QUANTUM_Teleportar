@@ -111,7 +111,7 @@ func _title(host: Node) -> void:
 	Game.state = &"play"
 	Game.state = &"menu"
 	hud._ensure_layout()
-	TestLib.check(_ids().has(&"deploy") and not _ids().has(&"continue") and _button(&"deploy")["label"] == "PLAY" and _ids().size() == 3, "no save: the title offers PLAY, OPTIONS and MORE only")
+	TestLib.check(_ids().has(&"deploy") and not _ids().has(&"continue") and _button(&"deploy")["label"] == "PLAY" and _ids().size() == 4 and _ids().has(&"freeroam"), "no save: the title offers PLAY, FREE ROAM (w149), OPTIONS and MORE only")
 	TestLib.check(not hud.press_button(&"continue"), "CONTINUE does nothing without a save")
 	# a save with progress
 	prog.credits = 640
@@ -122,7 +122,7 @@ func _title(host: Node) -> void:
 	Game.state = &"play"
 	Game.state = &"menu"
 	hud._ensure_layout()
-	TestLib.check(_ids()[0] == &"continue" and not _ids().has(&"deploy") and _button(&"continue")["label"] == "CONTINUE" and _ids().size() == 3, "with a save the title offers CONTINUE, OPTIONS and MORE")
+	TestLib.check(_ids()[0] == &"continue" and not _ids().has(&"deploy") and _button(&"continue")["label"] == "CONTINUE" and _ids().size() == 4 and _ids().has(&"freeroam"), "with a save the title offers CONTINUE, FREE ROAM (w149), OPTIONS and MORE")
 	hud._gear_open = true
 	hud._layout_key = ""
 	hud._ensure_layout()
