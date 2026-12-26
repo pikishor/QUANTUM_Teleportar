@@ -21,3 +21,4 @@
   - test_w140_drive #4: passed or failed by whether the pool handed back the last ride's tank with its BACKING OUT state. Fixed in Vehicle.activate; a tank's first back-out lasts 1.35 s like the later ones. New test_w149_recycled_ride.
   - test_fps_w124: its "old windows" were trimmed by the wave 149 view wedge. Both sides of the height rule are now measured on the whole disc; limits unchanged, one check added.
   - W149C_OLD=1 = the old code of the two game fixes.
+  - Perf gate on the fixed code: LOW 96, MED 125, HIGH 144 total draws, death 110 / 140 / 156, air views pass. test_w140_drive 3 of 3.
