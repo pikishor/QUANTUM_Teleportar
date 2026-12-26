@@ -878,6 +878,19 @@ func _unpin(i: int) -> void:
 			_reline(i)                                       # w123-critic: a sitter who stands up or runs off goes back to the sidewalk line
 
 
+## w149 checker: a walker stays where he is, as himself, until unpin_here (the one who is robbed: no stall or bench takes him away meanwhile). A new life ends it too. He stays out to twice the ring (_pin 2).
+func pin_here(i: int) -> void:
+	_pin[i] = 2
+
+
+## He walks on (somebody put there by pin_vendor has no pace of his own yet).
+func unpin_here(i: int) -> void:
+	_unpin(i)
+	_cower[i] = 0.0
+	if _spd[i] <= 0.0:
+		_spd[i] = rng.randf_range(1.05, 1.65)
+
+
 func is_pinned(i: int) -> bool:
 	return _pin[i] != 0
 
@@ -1164,7 +1177,7 @@ func step(delta: float, center: Vector3) -> void:
 			var pp := _position(i)
 			var pdx := pp.x - center.x
 			var pdz := pp.z - center.z
-			if pdx * pdx + pdz * pdz > r2:
+			if pdx * pdx + pdz * pdz > r2 * (4.0 if _pin[i] == 2 else 1.0):
 				_unpin(i)
 				_alive[i] = 0
 				_write(i, 0.0, false)

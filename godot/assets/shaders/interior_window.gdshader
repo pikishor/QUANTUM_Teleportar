@@ -68,9 +68,9 @@ vec3 street(vec3 wp, vec3 r, vec3 n, vec3 tg, float k, float pane_y, float phase
 	float up = clamp(r.y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 col = mix(vec3(0.055, 0.035, 0.085) + neon_a * 0.03, vec3(0.012, 0.016, 0.045), smoothstep(0.45, 0.85, up));
 	// far to near: three skylines (the far ones are fainter and finer), each at its own distance so the parallax is real
-	vec3 h3 = wp + r * (95.0 * spread / k);
+	vec3 h3 = wp + r * (95.0 / k * spread);
 	col = layer(col, dot(h3, tg), h3.y + vh, phase, 19.0, 90.0, vec2(3.4, 4.2), 0.18, 5.0);
-	vec3 h2 = wp + r * (46.0 * spread / k);
+	vec3 h2 = wp + r * (46.0 / k * spread);
 	col = layer(col, dot(h2, tg), h2.y + vh, phase + 3.0, 11.0, 48.0, vec2(2.3, 3.0), 0.3, 2.0);
 	vec3 h1 = wp + r * (far_dist * spread / k);
 	col = layer(col, dot(h1, tg), h1.y + vh, phase, 7.0, 30.0, vec2(1.6, 2.1), 0.45, 0.0);

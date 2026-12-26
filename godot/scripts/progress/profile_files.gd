@@ -80,10 +80,8 @@ static func reload_all() -> void:
 
 ## The demo ended: every side system forgets what the demo did and reads the real profile's files again.
 static func reload_side() -> void:
-	OutskirtsSites.reload()
-	AlienSites.reload()
-	SnakeWarMissions.reload()
-	SnakeMissions.reload()
+	# w149 checker: OutskirtsSites, AlienSites, SnakeWarMissions and SnakeMissions are forgotten by reload_all below. The old `OutskirtsSites.reload()` here was Godot's own Script.reload():
+	# it compiled the script again in the middle of the game, while the vegetation thread was asking it for heights ("Nonexistent function 'carve'", hundreds of errors after QUIT DEMO).
 	if WorldRoam.instance != null and is_instance_valid(WorldRoam.instance):
 		WorldRoam.instance.reload()
 	if RoamWorld.instance != null and is_instance_valid(RoamWorld.instance):

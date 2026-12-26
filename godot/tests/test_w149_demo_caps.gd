@@ -79,7 +79,12 @@ func run(h: Node) -> void:
 	await _unlimited()
 	await _pages()
 	await _loadout()
+	# w149 checker: leaving the demo must not compile scripts again in the running game (OutskirtsSites.reload() was Godot's Script.reload(): its tables were empty after it, and the vegetation
+	# thread got hundreds of "Nonexistent function 'carve'")
+	OutskirtsSites.ensure()
+	var sites := OutskirtsSites.list
 	DemoMode.quit()
+	_ck(not sites.is_empty() and is_same(sites, OutskirtsSites.list), "QUIT DEMO keeps the site tables of the running game (%d sites)" % OutskirtsSites.list.size())
 	await a.frames(5)
 	_ck(not DemoCaps.live and HeroPower.f("jump") == HeroPower.f("jump", Difficulty.current) and not TestMode.no_heat and not SnakePower.unlimited() and Sfx.demo_track == &"", "QUIT DEMO: the normal game again")
 	_ck(FileAccess.get_md5(real) == md5, "the real save is byte for byte untouched")

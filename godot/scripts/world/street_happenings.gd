@@ -242,6 +242,7 @@ func start(kind: StringName, pp: Vector3) -> bool:
 			if who >= 0:
 				pos = crowd0.call(&"person_position", who)
 				e["pos"] = pos
+				crowd0.call(&"pin_here", who)
 				e["victim"] = {"i": who, "life": (crowd0.get(&"life") as PackedInt32Array)[who]}
 			for k in 2:
 				var d := em.spawn(&"operative", pos + along * (float(k) * 3.6 - 1.8), false, false, Factions.GANG, 2 if k == 0 else 0)
@@ -454,8 +455,8 @@ func _end(joined: bool, say: bool) -> void:
 					d.reinforce = true                              # (the manager takes them away once he has left them behind)
 	var who := _victim_index(e)
 	if who >= 0:
+		_crowd().call(&"unpin_here", who)
 		if joined and pp.is_finite():
-			_crowd().call(&"_unpin", who)
 			_crowd().call(&"attend", who, pp, 4.0)                  # the one he saved turns to him
 		else:
 			_crowd().call(&"scare_person", who, e["pos"])

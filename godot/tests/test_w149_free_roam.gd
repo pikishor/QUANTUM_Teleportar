@@ -76,7 +76,7 @@ func run(h: Node) -> void:
 		still = still and d is Operative and d.camp == Factions.GANG and d.active and not d.dead and not d.aware and d.global_position.distance_to(was[k]) < 1.5 and absf(angle_difference(d.yaw, atan2(-to.x, -to.z))) < 0.5
 	TestLib.check(still and not sh.event.is_empty(), "two gangsters stand over the spot with their guns on it until somebody comes (%s) [striker drones before]" % str(men.map(func(d: Drone) -> String: return "%s %s aware %s" % [d.type, d.camp, str(d.aware)])))
 	var vic := sh._victim_index(sh.event)
-	TestLib.check(vic >= 0 and bool(Game.world.ambient.crowd.is_cowering(vic)) and Game.world.ambient.crowd.person_position(vic).distance_to(at) < 1.0, "somebody cowers between them (%d)" % vic)
+	TestLib.check(vic >= 0 and bool(Game.world.ambient.crowd.is_cowering(vic)) and Game.world.ambient.crowd.person_position(vic).distance_to(at) < 1.0, "somebody cowers between them (%d, chosen %s)" % [vic, str(sh.event.get("victim", {}))])
 	p.teleport_to(at + Vector3(3.0, 0.3, 3.0))             # beside it: a spot 14 m off can be inside a building, and the city puts him out on a far street
 	await frames(2)
 	var cr := prog.credits
