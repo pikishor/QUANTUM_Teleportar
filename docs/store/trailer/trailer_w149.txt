@@ -1,0 +1,9 @@
+QUANTUM Teleportar store trailer (wave 149): real play with the game's own music and sound
+file: trailer_w149_1280x720.mp4, 1280x720, 30 fps, 23.334 s, H.264 yuv420p + AAC stereo 48 kHz
+scenes: run 3.500s, fight 7.200s, drive 7.667s, blast 4.967s
+sound: the game's own mix recorded by the engine's Movie Maker in the same run (I: -17.8 LUFS LRA: 5.0 LU; mean_volume: -20.7 dB max_volume: -4.1 dB). Nothing was added or replaced afterwards. NOBODY HAS LISTENED TO IT: it was checked by numbers only.
+source: tests/dev_w149_trailer.gd, tier MED, software Vulkan (lavapipe), the phone HUD on, every input a finger on the touch controls
+staged: the place and hour of each scene, the enemies of the two fights (spawned ahead of the hero, they shoot back; his health is refilled so the film is not cut by a death), the car at the kerb
+each scene is its own run of the game from a new game, so the chapter card and the first radio lines show at the start of each
+not a phone: the picture comes from a software renderer on a PC, at a fixed 30 frames of game time a second, so it shows no real frame rate
+made by: godot/tools/release/trailer_w149.sh

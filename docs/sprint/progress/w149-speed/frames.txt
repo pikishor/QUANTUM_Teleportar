@@ -1,0 +1,9 @@
+FRAMES low_0_old_new.jpg: 1179 of 329160 pixels differ by more than 24/255 old against new (0.36 %); new against a second new run: not filmed for this tier
+FRAMES low_1_old_new.jpg: 1482 of 329160 pixels differ by more than 24/255 old against new (0.45 %); new against a second new run: not filmed for this tier
+FRAMES low_2_old_new.jpg: 1949 of 329160 pixels differ by more than 24/255 old against new (0.59 %); new against a second new run: not filmed for this tier
+FRAMES med_0_old_new.jpg: 236 of 329160 pixels differ by more than 24/255 old against new (0.07 %); new against a second new run: 397 (0.12 %)
+FRAMES med_1_old_new.jpg: 342 of 329160 pixels differ by more than 24/255 old against new (0.10 %); new against a second new run: 571 (0.17 %)
+FRAMES med_2_old_new.jpg: 1684 of 329160 pixels differ by more than 24/255 old against new (0.51 %); new against a second new run: 1011 (0.31 %)
+FRAMES high_0_old_new.jpg: 2951 of 329160 pixels differ by more than 24/255 old against new (0.90 %); new against a second new run: not filmed for this tier
+FRAMES high_1_old_new.jpg: 3426 of 329160 pixels differ by more than 24/255 old against new (1.04 %); new against a second new run: not filmed for this tier
+FRAMES high_2_old_new.jpg: 3642 of 329160 pixels differ by more than 24/255 old against new (1.11 %); new against a second new run: not filmed for this tier
