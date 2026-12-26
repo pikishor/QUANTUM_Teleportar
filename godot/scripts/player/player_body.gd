@@ -75,6 +75,7 @@ static var _flash_streak_tex: ImageTexture
 static var _flash_mat_star: StandardMaterial3D
 static var _flash_mat_streak: StandardMaterial3D
 
+static var pause_old := OS.get_environment("W149C_OLD") == "1"     ## the old code: the snake pose is added in every paused frame
 var muzzle: Node3D
 var _wp_mi: MeshInstance3D
 var _handling := WeaponHandling.new()           ## part motion of the weapon in the hand (slide, pump, rotor, magazine ...): scripts/player/weapon_handling.gd
@@ -373,7 +374,8 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 				clips.update(adt, loco, disp.length(), not air_f, p.velocity.y, flat, p.cover != null and p.cover.crouching)
 		if p.snake != null:                                 # QUANTUM SNAKES: the arms reach for the rope / the wall, the legs hang, the captured clip steps aside (scripts/quantum/snake_pose.gd)
 			p.snake.pose.update(p.snake, adt)
-			p.snake.pose.rig_inputs(rig)
+			if adt > 0.0 or pause_old:                          # w149 CI: it ADDS to the hips the polish sets, and in a pause nothing sets them: behind a menu opened in a landing roll the hero sank 1.4 m a second
+				p.snake.pose.rig_inputs(rig)
 		if polish != null and adt > 0.0:                    # w128-anim: the cast gesture of a quantum verb (wind-up, release, back to the weapon)
 			cast.bind(p)
 			cast.update(adt, rig)
