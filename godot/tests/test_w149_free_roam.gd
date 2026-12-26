@@ -87,6 +87,7 @@ func run(h: Node) -> void:
 		await frames(2)
 	# ignore: it ends by itself
 	em.clear()
+	Game.heat = 0.0
 	TestLib.check(sh.start(&"gang", p.global_position), "a gang fight starts")
 	var hp0 := 0.0
 	for d in sh.event.get("foes", []):

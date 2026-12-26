@@ -304,14 +304,11 @@ func _step(delta: float, pp: Vector3) -> void:
 	var dist := Vector2(pp.x - at.x, pp.z - at.z).length()
 	match kind:
 		&"robbery", &"gang":
-			for d in event["foes"]:
-				if is_instance_valid(d) and (d.dead or not d.active) and d.hp <= 0.0 and dist < 20.0:
-					event["hero"] = true                              # he stood over it when one went down
 			if _alive_foes() == 0:
-				_end(bool(event["hero"]), true)                       # men run down by a car while he was elsewhere pay him nothing
+				_end(bool(event["hero"]) or dist < 25.0, true)        # men run down by a car while he was elsewhere pay him nothing
 				return
 			for d in event["foes"]:
-				if dist < 60.0 and is_instance_valid(d) and d.active and d.aware:
+				if dist < 35.0 and is_instance_valid(d) and d.active and d.aware:
 					event["hero"] = true
 					event["ttl"] = maxf(float(event["ttl"]), 8.0)       # a fight the hero is in does not end under him
 			if kind == &"gang" and not bool(event["hero"]):
