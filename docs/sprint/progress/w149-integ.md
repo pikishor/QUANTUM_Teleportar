@@ -10,3 +10,7 @@
 - Views after merge (rendered tests): LOW ch3 eye 98, dome 136, dome broken 151, tower fall 96-134, arena 88-95, result card 249 -> city no longer drawn behind it (test_w149_card_world); MED street robbery/gang/crash 199-235k tris (was 281-290k).
 - First ten minutes by finger (tests/dev_w149_owner.gd, owner2): title, EXTRAS > DEMO, CAPABILITIES, all 8 snake types + web shot, free roam, map, missions, driving. All work. First-launch notice moved off the toasts (test_w149_notice_lane).
 - Next: import, perf gate (air), full suite, visual QA, docs.
+- Perf gate on 2026-12-26 (before the last fixes) all OK with air views. Full suite: 572 files, 563 first try, 5 retry, 4 failed (director_round2_a: long prologue card, fixed; w140_drive: wall grind + set-up, fixed; w147_jobs_verbs: walker at a lamp post, fixed; w146_first_hour: time limit, passes alone 3 of 5). 116 affected files rerun: all pass (vehicle_logic on retry). Visual QA 27/27.
+- Denied once by the built-in safety check: a command with `rm -rf` of a scratch XDG folder beside `bash -c`. Not retried; new mktemp folders used instead.
+- Next: final perf gate, HANDOFF, owner guide, commit, push.
+- Final gate on c40a7ec3 (final code): OK. Staged LOW 96/137,760, MED 123/229,227, HIGH 142/333,154; death 108/137/154; air worst 96/138,934, 121/166,778, 125/211,213. 116 affected files (all test_w149) pass on the final code. Start frames on the final code looked at (LOW, MED, HIGH).

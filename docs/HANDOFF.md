@@ -2171,3 +2171,34 @@ CI run 51516660828 on 3cd62578: green on attempt 2 (one rerun of failed jobs, no
 - Checker additions: `InteriorDress.FINISH` (wall finish of a kind: plaster, marble, panels, slats, neon grid), `InteriorTasks.idle_line()` (the plate names the things to do), the vault takes `CRACK_SECS` beside it. A door has `base`, its trade before the new room kinds: walk-in buildings (`TowerFloors`) and street shops (`ShopFronts`) keep it, the new kinds are for USE doors only.
 - `Drone.act_at`: an unaware foe stands with his gun on a point (happenings). `AmbientCrowd.pin_here / unpin_here`: a walker held where he is, past the ring too.
 - SOLVED: "Nonexistent function 'carve' in base 'GDScript'" (open since Wave 148). `ProfileFiles.reload_side()` called `OutskirtsSites.reload()` on the class: that is Godot's own `Script.reload()`, which compiles the script again in the running game while the vegetation thread uses it. Never name a static function `reload` and call it on the class.
+
+## Wave 149 integration (log docs/sprint/progress/w149-integ.md, owner list docs/sprint/w149_owner_test_guide.md)
+Five branches merged on d13d3060: w149-look, -autogfx, -speed, -play, -freedom. Branch logs are docs/sprint/progress/w149-*.md. Nothing was deleted.
+- Speed against look (`city_stream.gd`): the lens wedge and the roof test work on the same windows. A roof family is good for `ROOF_MOVE` metres only (`_far`), `late_view` also rebuilds
+  stale roof masks, `update_streaming` gives roof clutter back, a flat (orthogonal) camera skips the roof test. `test_w149_view_window` excuses a hidden roof piece only with its own line of sight.
+- Play against freedom: `air_rockets.gd` keeps both the demo's vehicle power and the strafe mark; `test_w128_open` keeps both diagnostics.
+- Fixed at the merge (each with a test that fails on the old code): a zip onto a target that was freed raised a script error every frame (`test_w149_zip_kick_freed`); a fresh NEW GAME paid
+  ARSENAL twice (300 credits, now 150) and announced "LEVEL 2" to a level 1 player (`test_w149_new_game_payout`); MED and HIGH drew the start street navy blue, the real shadow now lets
+  38 % through in full day, `DaylightW149.SHADE_DAY` (`test_w149_day_shade`); the FIRST LAUNCH notice lay under the first minute's toasts (`test_w149_notice_lane`); the city was drawn
+  behind the opaque result card (`test_w149_card_world`).
+- Found by the suite and fixed: the sunny-start prologue card was 89 characters (limit 70); a tank or bike held into a wall ground along it (`RideCharacter.along_wall`: with the stick
+  straight the nose turns off the wall; `test_w149_tank_wall`, `test_w149_bike_wall`, `test_w140_drive` #2 and #4).
+- Test set-ups the merged game had outrun, no check changed: `test_w140_drive` starts each part on a calm street (the tank now blows up cars, the police took the next part's bike), is
+  seeded and applies the stick on the same physics step; `w147_jobs_lib` steps round a lamp post it walks into head on; `test_w149_view_window` excuses roof clutter only with its own sight line.
+- WorldBake: no file of `SOURCES` changed, no rebake.
+- Tools: `tests/dev_w149_start.gd` (the real start on a real renderer), `dev_w149_msgs.gd` (what the first 40 s say), `dev_w149_owner.gd` / `_owner2.gd` (the owner's walk by finger, frames).
+  A flick on BLAST must be sent in one input flush under the software renderer (its frames are longer than the 0.45 s a flick may take).
+- Perf gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2` on the merged game, all OK, air views pass: LOW 96/100 total draws, 137,760/160,000 tris; MED 123/140, 229,227/280,000; HIGH 142/160,
+  333,154/430,000. Death views 108/115, 137/150, 154/170. Rerun on the final code: all OK again. Worst air views: LOW 96 draws / 138,934; MED 121 / 166,778; HIGH 125 / 211,213.
+- The real 15:24 start (NEW GAME and FREE ROAM, new profile): LOW 75-99 draws / 95-126k tris; MED 105-136 / 207-251k; HIGH 110-125 / 261-290k. Video memory LOW 306, MED 360, HIGH 478 MB
+  (textures 143 / 189 / 298); static memory within 6 MB of each other; launch to title about the same on all tiers (software renderer, not a phone).
+- Outside the gate's views, still over the LOW 100 draws: chapter 3 dome 136, dome broken 151, tower fall 96-134; result card about 170 (2D only, was 249). Chapter 3 eye 98, arena 88-95.
+  MED street events now 199-235k triangles (were 281-290k).
+- Suite (3 jobs, clean XDG_DATA_HOME, one retry, in two halves): 572 files; 563 passed at once, 5 more on the retry (fps_w124, shooting_accuracy, slice_life, w137_integration_fade, w147_jobs_drive_b);
+  4 failed both tries (director_round2_a, w140_drive, w146_first_hour, w147_jobs_verbs). The first, second and fourth were real and are fixed
+  above; w146_first_hour passed alone (3 of 5 runs; the failures are its time limit). The 116 files that touch vehicles, jobs or this wave then ran again: 115 at once, 1 on the retry (vehicle_logic).
+- Visual QA 27/27. `git diff --no-renames --diff-filter=D --name-only d13d3060` is empty; no limit raised.
+- Open: nothing run on a real phone; a slow phone is still not smooth; the LOW views above; `test_w146_first_hour` sits near its 140 s limit (the board offers jobs at random; 100-121 s
+  when it passes) and `test_w140_drive` #4 is a finger ride that depends on the frame (about 1 run in 8 fails, passes the retry); the stealth sight-zone check of `test_w149_jobs` (M1)
+  failed once when rendered (passes headless); store tablet / Apple shots are old, privacy blanks are the owner's; commits of the branches carry other model names in their trailers
+  (history not rewritten).
