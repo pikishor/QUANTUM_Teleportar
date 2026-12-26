@@ -61,6 +61,15 @@ func active() -> bool:
 	return on and (FreeRoam.on or DemoMode.active)
 
 
+## A story step, a board job under way, a contract, a side job, a heist, a stealth run or a chase (an offer waiting on the board is not a job).
+static func job_running() -> bool:
+	var m := Game.missions as Missions
+	if m == null or not is_instance_valid(m):
+		return false
+	return (m.board != null and m.board.state == &"running") or (m.contracts != null and m.contracts.is_active()) or (m.campaign != null and m.campaign.is_active()) \
+			or (m.sides != null and m.sides.active) or (m.heists != null and m.heists.is_running()) or (m.stealth != null and m.stealth.is_running()) or (m.chases != null and m.chases.is_running())
+
+
 func _crowd() -> Object:
 	var w: Object = Game.world if is_instance_valid(Game.world) else null
 	var a: Object = w.get(&"ambient") if w != null else null
@@ -105,7 +114,7 @@ func tick(delta: float, pp: Vector3) -> void:
 	_call_cd = maxf(_call_cd - delta, 0.0)
 	_tick_witness(delta, pp)
 	if event.is_empty():
-		if WorldW137.objective_active():
+		if job_running():
 			return                                          # a running job is left alone
 		next_in -= delta
 		if next_in <= 0.0:
