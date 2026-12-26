@@ -208,7 +208,9 @@ func _view_ok(use_view: bool) -> bool:
 	return use_view and view_on and view_half > 0.0 and view_half + VIEW_MARGIN < 2.9
 
 
-## Just before the frame is drawn (the camera has its final place): a window whose wedge the view has left is built again now. Returns the windows built.
+## Just before the frame is drawn (the camera has its final place): a window whose wedge the view has left, or whose centre the camera has jumped away from (a
+## teleport, a warp, a cut after the city's own update: the wedge has next to nothing behind it, so the new place could be bare for a frame), is built again now.
+## Returns the windows built.
 func late_view(cam: Vector2) -> int:
 	if not _view_ok(true):
 		var back := 0
@@ -221,7 +223,7 @@ func late_view(cam: Vector2) -> int:
 	for f in families:
 		if not f.wedge or f.built_half < 0.0 or f.shown < 0:
 			continue
-		if absf(view_dir.angle_to(f.built_dir)) + view_half > f.built_half - 0.02:
+		if absf(view_dir.angle_to(f.built_dir)) + view_half > f.built_half - 0.02 or cam.distance_to(f.built_at) > f.step + 14.0:
 			rebuild(f, cam, true)
 			n += 1
 	view_rebuilds += n

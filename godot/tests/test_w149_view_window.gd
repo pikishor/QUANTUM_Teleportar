@@ -8,6 +8,7 @@ extends RefCounted
 ##   V4 looking straight down, and an orthogonal camera: the whole disc
 ##   V5 City.update_streaming (tests, cut cameras) gives the whole disc for every family, also right after a wedge
 ##   V6 a walk of 240 m with a swinging lens: complete in every frame; the windows were rebuilt for the turn a few at a time
+##   V9 a jump of 90 m without a turn after the city's own update (teleport, warp, cut): complete in that same frame
 ##   V8 the reach the windows allow for an instance's mesh covers the mesh's real box
 ##   V7 the buildings, the far towers and the lamps keep the whole disc (shadow casters, big footprints, light)
 ## Run: tools/test.sh tests/test_w149_view_window.gd        Fail-first: W149V_OLD=1 tools/test.sh tests/test_w149_view_window.gd
@@ -178,6 +179,20 @@ func run(host: Node) -> void:
 	TestLib.check(miss == 0, "V6 a walk of %d m with a swinging lens: %d missing in %d frames (%s)" % [int(1.5 * float(frames)), miss, frames, worst])
 	if Stream.view_on:
 		TestLib.check(st != null and r1 - r0 > 0 and float(r1 - r0) / float(frames) < 12.0, "V6 the turn rebuilt %.1f windows a frame on average (of %d families)" % [float(r1 - r0) / float(frames), city.stream_families().size()])
+
+	# V9: a jump of 90 m backwards without a turn, after the city's own update (a teleport, a warp, a cut): the wedge of the old place has nothing behind it
+	for i in 3:
+		await _frame_then(spawn, 0.0, -0.1)
+	await host.get_tree().process_frame
+	var jumped := spawn + Vector3(0.0, 0.0, 90.0)
+	_look(jumped, 0.0, -0.1)
+	city.call(&"_late_view")
+	var v9: Array = City.view_of(cam)
+	worst = ""
+	miss = _missing(Vector2(jumped.x, jumped.z), v9[0], v9[1], Stream.VIEW_PAD)
+	TestLib.check(miss == 0, "V9 a jump of 90 m backwards with the lens unturned, after the city's own update: %d missing in that frame (%s)" % [miss, worst])
+	for i in 3:                                                          # the lamps and buildings (never wedged) follow in the city's own update, as before
+		await host.get_tree().process_frame
 
 	# cost of a window (reported; the limit is generous: the machine is shared)
 	if st != null and Stream.view_on:
