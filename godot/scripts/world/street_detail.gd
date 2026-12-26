@@ -191,6 +191,7 @@ func near_radius() -> float:
 func build() -> void:
 	built = true
 	cells.clear()
+	_felled.clear()
 	placements.clear()
 	texts = [""]
 	_space.clear()
@@ -609,6 +610,53 @@ func _outskirts() -> void:
 			total += seg
 
 
+# --- a tank rolls over it (w149) ----------------------------------------------------------------------------------------------------------------
+
+const FELLED_DOWN := 60.0                ## m a felled prop is put under the street (drawn and solid alike)
+const FELLED_BACK := 130.0               ## m from the camera at which it stands again
+var _felled: Array[Vector2i] = []        ## (cell, offset)
+var felled_total := 0
+
+
+## The street trees, news boxes and bins inside the box (centre `pos`, forward `f` on the ground, half length `hl`, half width `hw`) are flattened: a battle tank used to stop dead at a
+## sapling. Returns where they stood.
+func fell(pos: Vector3, f: Vector3, hl: float, hw: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if not built or not solid_on or _built_at.x > 1.0e8:
+		return out
+	var k0 := _key(pos.x - 8.0, pos.z - 8.0)
+	var k1 := _key(pos.x + 8.0, pos.z + 8.0)
+	for kx in range(k0 / 1024, k1 / 1024 + 1):
+		for kz in range(k0 % 1024, k1 % 1024 + 1):
+			var k := kx * 1024 + kz
+			if not cells.has(k):
+				continue
+			var arr: PackedFloat32Array = cells[k]
+			for o in range(0, arr.size(), 8):
+				var kind := int(arr[o])
+				if (kind != TREE and kind != NEWS_BOX and kind != CLUTTER) or absf(arr[o + 2] - pos.y) > 1.5:
+					continue
+				var d := Vector2(arr[o + 1] - pos.x, arr[o + 3] - pos.z)
+				if absf(d.x * f.x + d.y * f.z) > hl + 0.35 or absf(d.x * f.z - d.y * f.x) > hw + 0.35:
+					continue
+				out.append(Vector3(arr[o + 1], arr[o + 2], arr[o + 3]))
+				cells[k][o + 2] -= FELLED_DOWN
+				_felled.append(Vector2i(k, o))
+	if not out.is_empty():
+		felled_total += out.size()
+		update(_built_at, true)
+	return out
+
+
+func _stand_again(cam: Vector2) -> void:
+	for i in range(_felled.size() - 1, -1, -1):
+		var c := _felled[i]
+		var arr: PackedFloat32Array = cells[c.x]
+		if Vector2(arr[c.y + 1], arr[c.y + 3]).distance_to(cam) > FELLED_BACK:
+			cells[c.x][c.y + 2] += FELLED_DOWN
+			_felled.remove_at(i)
+
+
 # --- the window --------------------------------------------------------------------------------------------------------------------
 
 func update(cam: Vector2, force := false) -> void:
@@ -616,6 +664,7 @@ func update(cam: Vector2, force := false) -> void:
 		return
 	if not force and cam.distance_to(_built_at) < STEP:
 		return
+	_stand_again(cam)
 	_built_at = cam
 	var rn := near_radius()
 	var rf := FAR_BILLBOARD * q_scale

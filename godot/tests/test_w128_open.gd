@@ -200,7 +200,7 @@ func _ram(list: Array[Transform3D], what: String, gone: Callable, back: Callable
 			var r := Vector3(f.z, 0.0, -f.x)
 			var ok := true
 			for side: float in [-2.4, -1.2, 0.0, 1.2, 2.4]:
-				for hy: float in [0.15, 1.0]:
+				for hy: float in [0.15, 1.0, 1.8, 2.6]:              # (up to the hull's 2.6 m, w149: under a canopy 2.6 m up the tank passed only when traffic nudged it aside)
 					var y := Vector3(0.0, hy, 0.0) + r * side
 					var tail := 1.4 if absf(side) < 1.5 else -1.0
 					if not _clear(space, o - f * 18.0 + y, o - f * tail + y) or not _clear(space, o + f * maxf(tail, 1.4) + y, o + f * 12.0 + y):
@@ -244,10 +244,19 @@ func _ram(list: Array[Transform3D], what: String, gone: Callable, back: Callable
 	if not through:
 		var tc := tk.move_and_collide(fwd * 0.5, true)
 		if tc != null:
+			for o: Vehicle in vm.list:                             # w149: which vehicles stand round it
+				if is_instance_valid(o) and o != tk and _flat(o.global_position, tk.global_position) < 14.0:
+					print("  near: %s at %s active %s dead %s wreck %s flat %s layer %d" % [o.kind, o.global_position - tk.global_position, o.active, o.dead, o.wreck, o.has_meta(&"flat"), o.collision_layer])
+			var rid := tc.get_collider_rid()
+			var sr := PhysicsServer3D.body_get_shape(rid, tc.get_collider_shape_index()) if tc.get_collider() == null else RID()
+			print("ram blocker: layer %d mode %d at %s shape %s %s, shapes %d, normal %s" % [PhysicsServer3D.body_get_collision_layer(rid), PhysicsServer3D.body_get_mode(rid), PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM), PhysicsServer3D.shape_get_type(sr) if sr.is_valid() else -1, PhysicsServer3D.shape_get_data(sr) if sr.is_valid() else null, PhysicsServer3D.body_get_shape_count(rid), tc.get_normal()])
+			if sr.is_valid():
+				print("ram blocker shape at ", PhysicsServer3D.body_get_shape_transform(rid, tc.get_collider_shape_index()))
 			print("ram %s: blocked by %s at %s" % [what, (tc.get_collider() as Node).get_path() if tc.get_collider() is Node else "?", tc.get_position()])
 			var sh := PhysicsServer3D.body_get_shape(tc.get_collider_rid(), 0) if PhysicsServer3D.body_get_shape_count(tc.get_collider_rid()) > 0 else RID()
 			print("ram %s: that body: layer %d, mode %d, at %s, shape %s, tank at %s" % [what, PhysicsServer3D.body_get_collision_layer(tc.get_collider_rid()), PhysicsServer3D.body_get_mode(tc.get_collider_rid()),
 				(PhysicsServer3D.body_get_state(tc.get_collider_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM) as Transform3D).origin, PhysicsServer3D.shape_get_data(sh) if sh.is_valid() else "-", tk.global_position])
+	print("ram %s: prop %s way %s start %s end %s" % [what, lamp, fwd, start, tk.global_position])
 	TestLib.check(through, "[old fails] the stick drives the tank into the %s and on past it (%.1f m driven of 20, it stood 12 m ahead)" % [what, driven])
 	TestLib.check(pc.knocked_total > knocked0, "[old fails] the %s is knocked down (%d knocked)" % [what, pc.knocked_total - knocked0])
 	TestLib.check(seen0 and gone.call(lamp), "[old fails] the drawn %s disappears with it" % what)
@@ -298,6 +307,7 @@ func _hulls() -> void:
 	p.teleport_to(Vector3(back.x, deck + 0.5, back.z) - dir * 8.0)
 	await _f(8)
 	# the van stands on the gully floor right under the deck point
+	print("hulls: %s" % [_slots()])
 	var van := vm.spawn_parked(&"van", Vector3(mid.x, ground, mid.z), atan2(-dir.x, -dir.z))
 	van.set_meta(&"hold", true)
 	van.global_position.y = ground
@@ -495,6 +505,7 @@ func _demo() -> void:
 		await _tap(&"interact")
 		await _until(func() -> bool: return p.vehicle == v, 1.5)
 		if p.vehicle != v:
+			print("no board %s: hero %s was %s, craft at %s active %s kind %s, %s" % [k, p.global_position, p0, v.global_position, v.active, v.kind, _slots()])
 			bad.append("%s: ENTER did not board (label '%s', %.1f m)" % [k, fg.button_label(&"interact"), v.edge_distance(p.global_position)])
 		else:
 			await _f(10)
@@ -563,3 +574,14 @@ func _player_cost() -> void:
 	# the number keys still switch weapons: the 2 key takes the second weapon of the roster when it is owned
 	var keys: Array = PlayerWeapon.number_keys()
 	TestLib.check(keys.size() >= 4 and String(keys[1][1]) == "weapon_2", "the number keys weapon_1.. are found (%d)" % keys.size())
+
+
+## The manager's slots (printed when a spawn or a boarding goes wrong).
+func _slots() -> String:
+	var act := 0
+	var flat := 0
+	for c: Vehicle in vm.list:
+		if is_instance_valid(c):
+			act += int(c.active)
+			flat += int(c.has_meta(&"flat"))
+	return "vehicles %d of %d, active %d, flat %d" % [vm.list.size(), vm.cap(), act, flat]

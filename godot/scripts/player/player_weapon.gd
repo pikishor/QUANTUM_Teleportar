@@ -1073,6 +1073,8 @@ func _hit_world(hit: Vector3, normal: Vector3) -> void:
 		var cs := (_last_collider as Node3D).get_child(0) as CollisionShape3D                                      # a tree: wood on the trunk, leaves in the upper crown (wave 114: impact by material)
 		if cs != null and cs.shape is CylinderShape3D and hit.y > (_last_collider as Node3D).global_position.y + 0.1 * (cs.shape as CylinderShape3D).height:
 			surface = &"foliage"
+	if is_instance_valid(_last_collider) and (_last_collider as Node).has_meta(&"on_shot"):      # w149: a thing in the world that answers to rounds (the demolition tower)
+		((_last_collider as Node).get_meta(&"on_shot") as Callable).call(hit)
 	if is_instance_valid(_last_collider) and Breakables.current != null:
 		Breakables.current.hit_at(_last_collider, hit, n)
 	if is_instance_valid(_last_collider) and WorldBlasters.current != null:

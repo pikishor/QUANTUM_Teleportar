@@ -1702,6 +1702,36 @@ func _refresh_perf() -> void:
 # drawing
 # ---------------------------------------------------------------------------------------------------------------------
 
+## w149: in an aircraft UP and DOWN are ONE rocker (a single long plate with a notch in the middle), not two more discs. Both keep their own place, touch area and label. W149P_OLD=1: two discs.
+static var rocker_on := OS.get_environment("W149P_OLD") != "1"
+var rocker := Rect2()                  ## the plate drawn this frame (tests); empty when there is none
+
+
+func _flying_craft() -> bool:
+	return _driving() and _craft_class() in [&"heli", &"plane"]
+
+
+func _rocker_rect() -> Rect2:
+	if not rocker_on or not _flying_craft() or wheel.is_open:
+		return Rect2()
+	var up := {}
+	var dn := {}
+	for b: Dictionary in BUTTONS:
+		if (b["action"] == &"jump" or b["action"] == &"crouch") and button_visible(b):
+			if b["action"] == &"jump":
+				up = b
+			else:
+				dn = b
+	if up.is_empty() or dn.is_empty():
+		return Rect2()
+	var a := _button_center(up)
+	var z := _button_center(dn)
+	var r := maxf(draw_radius(up), draw_radius(dn))
+	if absf(a.y - z.y) > r or absf(a.x - z.x) > r * 3.6:                  # the player moved one of the two elsewhere (OPTIONS > TOUCH): two discs again
+		return Rect2()
+	return Rect2(Vector2(minf(a.x, z.x) - r, (a.y + z.y) * 0.5 - r), Vector2(absf(a.x - z.x) + r * 2.0, r * 2.0))
+
+
 func _draw_ui() -> void:
 	var t0 := PerfTimers.start()
 	_draw_ui_body()
@@ -1741,6 +1771,11 @@ func _draw_ui_body() -> void:
 	var down: Array = []
 	for b: Dictionary in _held.values():
 		down.append(b["action"])
+	rocker = _rocker_rect()
+	if rocker.has_area():
+		sprites.append([rocker, Color(UiUtil.CYAN, 0.85)])              # the discs' own sprite stretched to a long oval: the same batch, no draw call more
+		var notch := Vector2(9.0 * s, rocker.size.y * 0.7)
+		sprites.append([Rect2(rocker.get_center() - notch * 0.5, notch), Color(UiUtil.CYAN, 0.85)])
 	for b: Dictionary in BUTTONS:
 		if not button_visible(b) or wheel.is_open:                 # an open wheel is the only thing on the thumb side: no button shows under or beside it
 			continue
@@ -1810,7 +1845,9 @@ func _draw_ui_body() -> void:
 			glows.append([Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), Color(tint, 0.35)])
 		if b["action"] == hinted:                       # wave 137: the button the hint on screen names has a slow amber ring (the hint says its label)
 			arcs.append([centre, r + (7.0 + 3.0 * sin(float(Time.get_ticks_msec()) * 0.006)) * s, -PI * 0.5 + TAU, Color(UiUtil.AMBER, 0.95)])
-		if b.get("chip", false):                        # wave 119: a small edge chip (rounded plate), not a round action button
+		if rocker.has_area() and (b["action"] == &"jump" or b["action"] == &"crouch"):
+			pass                                        # w149: the two halves of the rocker
+		elif b.get("chip", false):                        # wave 119: a small edge chip (rounded plate), not a round action button
 			chips.append([Rect2(centre - Vector2(r * 1.12, r), Vector2(r * 2.24, r * 2.0)), Color(tint, (1.0 if on else 0.8) * dim), on])
 		else:
 			sprites.append([Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), Color(tint, (1.0 if on else 0.85) * dim)])

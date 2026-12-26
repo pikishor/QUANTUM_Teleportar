@@ -123,6 +123,7 @@ func _board() -> MissionBoard:
 func shot(name: String) -> void:
 	if frames_on:
 		await pr.shot(name)
+		print(PerfProbe.line("FRAME %s" % name, PerfProbe.snapshot(pr.L.p.get_viewport())))      # w149: what the frame cost (the perf gate does not look at a running job)
 
 
 ## True when the running step is one for the wheel.
@@ -250,6 +251,10 @@ func use_device(kind: StringName, count: String, before: int, tag: String) -> bo
 		L.fg.stick(Vector2(0.0, -1.0) if d > 4.0 else Vector2(0.0, -0.6))
 		await m.gs(0.15)
 	L.fg.stick(Vector2.ZERO)
+	if int(tw.get(count)) <= before:                                    # w149: why it was not used
+		var k := _camp()
+		var g1 := device(kind)
+		print("DEVICE %s NOT USED after %.0f game s: job running %s, step %d %s, device %s, hero at %s hp %.0f state %s" % [kind, m.clock - t0, _board().is_running(), k.step_index, k.kind, "gone" if g1.is_empty() else "%.1f m away" % j.Lib_flat(p.global_position, g1["pos"]), p.global_position, p.hp, Game.state])
 	return int(tw.get(count)) > before
 
 

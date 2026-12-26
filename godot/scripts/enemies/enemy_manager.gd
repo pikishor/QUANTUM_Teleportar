@@ -63,6 +63,7 @@ var _patrols_built := false
 var _clone: Node3D
 var _clone_frame := -1
 var _noise_t := 0.0
+var squad: SquadTactics              ## w149-play: shield link, call for a drop ship, boss dome (scripts/enemies/squad_tactics.gd)
 var marks: EnemyMarks                ## threat rings, attack telegraph, health bars (3 draws for everybody)
 var grenades: EnemyGrenades          ## the thrown grenades (a ball, a landing ring): only visible while one is live
 var grenades_thrown := 0             ## lifetime count of enemy grenades thrown (tests and bots)
@@ -95,6 +96,9 @@ func _ready() -> void:
 	marks = EnemyMarks.new()
 	marks.name = "Marks"
 	add_child(marks)
+	squad = SquadTactics.new()
+	squad.name = "Squad"
+	add_child(squad)
 	grenades = EnemyGrenades.new()
 	grenades.name = "Grenades"
 	add_child(grenades)
