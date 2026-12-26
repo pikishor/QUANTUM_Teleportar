@@ -81,6 +81,7 @@ varying vec3 v_wpos;
 
 #include "res://assets/shaders/city_sun_shadow.gdshaderinc"
 global uniform float day_look;                             // w149 (DaylightW149): 0 at night .. 1 at a clear noon
+uniform float asphalt_day = 0.50;                          // w149: share of the night albedo the asphalt keeps by day (the paint on it keeps all of its own)
 
 void vertex() {
 	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -204,6 +205,7 @@ void fragment() {
 		float patch_n = vnoise(q * 0.045 + 3.0);
 		vec3 asph = vec3(0.150, 0.158, 0.172) * (0.70 + 0.55 * tone) * (0.93 + 0.14 * speck);
 		asph *= mix(1.0, 0.62, smoothstep(0.62, 0.72, patch_n));                    // darker re-surfaced patches
+		asph *= mix(1.0, asphalt_day, day_look);                                    // w149: in the sun the road is the dark thing: pale asphalt ate the crosswalks and the kerbs
 		float lane_w = (1.0 - junction) * (1.0 - smoothstep(0.6, 1.1, abs(abs(alat - 5.0) - 0.85)));
 		float lane_noise = fine ? vn(vec2(al * 0.7, lat * 3.0) + 5.0, 0.35, aa) : 0.5;
 #ifndef LITE

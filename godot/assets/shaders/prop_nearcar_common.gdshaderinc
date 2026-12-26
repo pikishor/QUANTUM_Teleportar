@@ -317,7 +317,7 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			em *= mix(1.0, mix(0.35, 1.0, towers), sky_g);
 			em += vec3(0.012, 0.018, 0.024) * (1.0 - 0.7 * dash);
 			if (w149 > 0.5 && day_look > 0.01) {
-				vec3 gd = day_reflection(normalize(rw + vec3(0.08 * sin(p.z * 1.7), 0.10 * (p.y - 1.1), 0.08 * sin(p.x * 2.2))), 0.35, 0.0) * (0.10 + 0.90 * pow(1.0 - ndv, 3.0));
+				vec3 gd = day_reflection(normalize(rw + vec3(0.08 * sin(p.z * 1.7), 0.10 * (p.y - 1.1), 0.08 * sin(p.x * 2.2))), 0.35, 0.0, 0.0) * (0.10 + 0.90 * pow(1.0 - ndv, 3.0));
 				em = mix(em, gd + vec3(0.010, 0.013, 0.016), day_look);
 			}
 		}
@@ -438,7 +438,7 @@ void near_shade(float tag, vec3 p, vec3 pb, vec3 n, float ao, vec2 wl, vec3 pain
 			// so the skyline bends over the car instead of filling a flat facet with one tone.
 			vec3 rb = normalize(rw + vec3(0.10 * sin(p.z * 2.1), (boxy ? 0.18 : 0.62) * (p.y - (boxy ? 1.2 : 0.66)) * step(0.55, abs(n.x)) + 0.45 * (p.y - 0.70) * step(0.55, abs(n.z)) + 0.05 * cos(p.x * 2.6) * step(0.6, n.y), 0.10 * sin(p.x * 3.0)));
 			float mir = 0.20 + 0.80 * pow(1.0 - ndv, 2.6);
-			vec3 dayr = day_reflection(rb, 0.5, 0.0);
+			vec3 dayr = day_reflection(rb, 0.5, 0.0, 0.0);
 			float bright = smoothstep(0.10, 0.62, dot(dayr, vec3(0.30, 0.59, 0.11)));
 			dayr += vec3(0.9, 0.93, 1.0) * smoothstep(0.05, 0.0, abs(rb.y - 0.015)) * 0.35 * step(0.55, abs(n.x));      // the horizon drawn along the doors
 			vec3 dayc = dayr * mir * 0.90;

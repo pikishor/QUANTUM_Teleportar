@@ -6,7 +6,8 @@ global uniform float day_look;
 
 // What a pane or a polished panel sees by day along a world space reflection vector: blue sky, bright clouds, the sunlit skyline across the street with a hard edge, the grey road below.
 // `pane` 0..1 per pane (every pane sits a little differently in its frame), `high` 0..1 how far over the street (the skyline sinks as you go up).
-vec3 day_reflection(vec3 r, float pane, float high) {
+// `floors` 1 = the far houses show their window rows (flat panes), 0 = plain walls: on a curved car coat or an armour plate the rows alias into a brick pattern stuck on the body.
+vec3 day_reflection(vec3 r, float pane, float high, float floors) {
 	r = normalize(r + vec3(0.0, (pane - 0.5) * 0.10, 0.0));
 	float az = atan(r.x, r.z);
 	vec3 sky = mix(vec3(0.60, 0.70, 0.80), vec3(0.13, 0.31, 0.64), smoothstep(0.0, 0.75, r.y));
@@ -17,7 +18,7 @@ vec3 day_reflection(vec3 r, float pane, float high) {
 	float roof = (0.16 + 0.42 * hash11(cell + 3.0)) * (1.0 - 0.75 * high);
 	vec3 wall = mix(vec3(0.20, 0.18, 0.165), vec3(0.34, 0.31, 0.27), hash11(cell + 9.0));
 	float flo = step(0.45, fract(r.y * 26.0)) * step(0.3, fract(az * 40.0));
-	wall *= mix(1.0, 0.55, flo);
+	wall *= mix(1.0, 0.55, flo * floors);
 	vec3 c = mix(wall, sky, smoothstep(roof - 0.012, roof + 0.012, r.y));
 	return mix(vec3(0.10, 0.10, 0.105), c, smoothstep(-0.12, 0.0, r.y));
 }
