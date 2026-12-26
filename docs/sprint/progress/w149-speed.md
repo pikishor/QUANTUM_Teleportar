@@ -114,3 +114,32 @@ and test_w148_district_rows pass, the gate was not run again); my `tools/air_per
 
 ## Log
 - Store trailer of real play with the game's own sound: `godot/tests/dev_w149_trailer.gd` + `godot/tools/release/trailer_w149.sh` written (Movie Maker records picture and mix in one run).
+
+## Checker section (head checked: 001f84cf, diff against 7c939821)
+Read: the source diff, the three new tests, the old / new frames low_0, low_2, high_0, high_2, a frame-a-second sheet of the trailer.
+
+**Fixed by the checker (312e87cc).** The pre-draw hook looked only at the lens's direction. A camera that JUMPED without turning after the city's own update (a
+teleport, a warp, a cut) kept the old place's wedge for that frame, and a wedge has next to nothing behind it: 63 instances in view were missing in the new test
+V9 (90 m backwards) on the builder's code, 0 now. `late_view` also builds a window again when the camera is more than `step + 14` m from its centre.
+
+**Runs (headless, own empty user://, under the lock).**
+| test | new code | old code |
+|---|---|---|
+| test_w149_view_window (15 checks) | PASS | `W149V_OLD=1` FAIL (V1 100 % against 66 %, V9 13 missing: the old disc had the same one-frame gap) |
+| test_w149_wildlife_cap | PASS | `W149P_OLD=1` FAIL (C1, C2, C4) |
+| test_w149_far_bake | PASS | `W149F_OLD=1` FAIL (F2 twice, F3) |
+| test_stability_w137 | PASS, no script error this run (the `carve` error that HANDOFF lists did not show: not reproduced, not fixed) | |
+
+**Perf gate on the final code** (`PERF_CHECK=1 PERF_AIR=0`, staged view): LOW 95 draws / 138,054 triangles, MED 123 / 238,251, HIGH 142 / 335,353: all OK and in
+line with the builder's table (the small differences are traffic and enemies). The airfield views were NOT run again after the builder's run.
+
+**Frames.** Props, signs, roofs and the street are the same old against new. In the LOW pairs the "nearest core" distance differs (159 m against 190 m); the two
+halves are separate launches. No frame was filmed with a turning camera: completeness while turning rests on the test (V2, V3, V6).
+
+**What a player sees.** Nothing new on screen from this branch in the first ten minutes: it frees budget and saves some frame time. The trailer is honest real
+play but weak as a store trailer: the touch HUD covers much of the picture, chapter cards and radio lines repeat at the start of scenes, a pickup fills the lens
+in the last scene, no flight, nobody has heard it. `git diff --no-renames --diff-filter=D --name-only 7c939821` is empty; no test limit or check was loosened.
+
+**Still open (as the builder said).** LOW total draws 95 of 100 (none freed); the slow-core simulation 53 to 62 ms a frame (not smooth; not a phone); tablet and
+Apple sets still the Wave 147 frames; the 60-minute memory run not done; the other random failures of HANDOFF not looked at; privacy blanks for the owner.
+For the merger: if another branch changes a file of `WorldBake.SOURCES`, run `tools/bake_world.sh` again (test_w149_far_bake F1 says so).
