@@ -240,6 +240,7 @@ func _process_body(_delta: float) -> void:
 	if cam != null:
 		var p := cam.global_position
 		_stream.cam_y = p.y
+		_stream.eye_known = true
 		_high_shadow(p, _delta)
 		_stream.update(Vector2(p.x, p.z))
 		_kit_window.update(Vector2(p.x, p.z))
@@ -276,6 +277,7 @@ func _high_shadow(p: Vector3, delta: float) -> void:
 ## themselves every frame; this is for tests, cutscenes and cameras that cut).
 func update_streaming(cam_xz: Vector2, force := true) -> void:
 	if stream_enabled:
+		_stream.eye_known = false                          # w149: only x and z are given: without the height of the eye nothing on a roof can be called hidden
 		_stream.update(cam_xz, force)
 		_kit_window.update(cam_xz, force)
 		if lamp_cones != null and (force or cam_xz.distance_to(_cones_at) > CONE_STEP):
@@ -397,6 +399,7 @@ func set_quality(level: int) -> void:
 		m.set_shader_parameter(&"detail", 1.0 if quality >= 1 else 0.0)
 	_building_mat.set_shader_parameter(&"detail", 1.0 if quality >= 1 else 0.0)
 	_building_mat.set_shader_parameter(&"near_rooms", ShopFronts.near_rooms(quality))      # wave 122 (w122-shops): LOW / LOW+ windows near the street show the room behind the glass
+	_building_mat.set_shader_parameter(&"shop_look", 0.0 if DaylightW149.old() else 1.0)      # w149: the shop fronts are rooms with depth
 	_apply_surfaces()
 	_building_mat.set_shader_parameter(&"far_fade_start", 240.0 if quality >= 1 else 110.0)
 	_building_mat.set_shader_parameter(&"far_fade_end", 800.0 if quality >= 1 else 420.0)
@@ -638,6 +641,18 @@ func _shader_mat(shader: Shader, priority := 0) -> ShaderMaterial:
 	return m
 
 
+const ROOF_FAMILIES: Array[String] = ["RoofAC", "RoofVents", "RoofPipes", "RoofSkylights", "RoofCover", "RoofTanks", "RoofMasts", "RoofHouses"]
+
+
+## The roof plate under (x, z): [x0, x1, z0, z1] of the topmost part of the building there, or [] (no building, or one of the open walk-in ones).
+func _roof_edges(x: float, z: float) -> Array:
+	var lot := layout.lot_at(x, z)
+	if lot == null or lot.index == ShopFronts.open_lot or lot.index == TowerFloors.open_lot:
+		return []
+	var tp: Array = BM.top_part((building_data[lot.index] as Buildings.Building).cls)
+	return [lot.cx + float(tp[0]) * lot.w, lot.cx + float(tp[1]) * lot.w, lot.cz + float(tp[2]) * lot.d, lot.cz + float(tp[3]) * lot.d]
+
+
 func _build_props() -> void:
 	_props.doors = doors                                 # w123-clutter: props keep the door lanes clear (StreetClutter)
 	_props.build(layout, building_data)
@@ -667,6 +682,10 @@ func _build_props() -> void:
 						mats.append(mmat)
 					var fam := _stream.add(part["name"], mm, radius, Stream.mesh_triangles(mm.mesh), mats)
 					fam.height_fade = true                   # prop_core fades by the camera's height over a prop too (w1242-fps)
+					if part["name"] in ROOF_FAMILIES:            # w149-look: what stands behind its own roof edge is not drawn from the street
+						var bb := mm.mesh.get_aabb()
+						var reach := Vector2(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.z), absf(bb.end.z))).length()
+						_stream.roof_info(fam, _roof_edges, bb.end.y, reach)
 			&"glow":
 				add_multimesh(part["name"], mm, glow_mat, glow_mirror if mirror else null, false)
 				var gmats: Array[ShaderMaterial] = [glow_mat]

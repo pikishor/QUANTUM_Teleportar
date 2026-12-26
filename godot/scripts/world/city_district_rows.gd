@@ -814,7 +814,9 @@ static func _sit_set(b: MB, p: Kit.Pal, d: int, v: int) -> void:
 	if d == 0 or d == 2:                                                 # a tall lamp / a patched umbrella over the table
 		b.uv2 = Vector2(0.5, 0.5)
 		b.box(Vector3(0.0, 1.45, -0.5), Vector3(0.05, 2.1 if d == 2 else 2.4, 0.05), steel, false)
-		if d == 2:
+		if d == 2 and not DaylightW149.old():                                    # w149: the patched umbrella is a curved one with a ragged edge
+			StreetShapesW149.parasol(b, Vector3(0.0, 0.5, -0.3), 1.1, 2.28, 2.74, _flatc(LINEN[v % LINEN.size()], 0.8), _flatc(LINEN[(v + 2) % LINEN.size()], 0.8), steel)
+		elif d == 2:
 			for q in 6:
 				var a0 := TAU * float(q) / 6.0
 				var a1 := TAU * float(q + 1) / 6.0

@@ -147,6 +147,10 @@ float room_shade(vec2 p, vec3 rd, float cw, float fh, float depth, float rs) {
 #include "res://assets/shaders/city_sun_shadow.gdshaderinc"
 #endif
 #include "res://assets/shaders/quantum_surface.gdshaderinc"
+#ifndef MIRROR
+#include "res://assets/shaders/daylight.gdshaderinc"
+uniform float shop_look = 1.0;                          // w149: 1 = the shop fronts near the camera are rooms with depth (interior mapping), 0 = the wave 148 light patches
+#endif
 
 void fragment() {
 #ifdef SHOP_CUT
@@ -154,6 +158,11 @@ void fragment() {
 	if (all(greaterThan(cut_p, cut_min)) && all(lessThan(cut_p, cut_max))) {
 		discard;
 	}
+#endif
+#ifdef MIRROR
+	const float day = 0.0;
+#else
+	float day = day_look;                                       // w149: 0 at night .. 1 at a clear noon
 #endif
 	vec3 nrm = v_nrm;
 	float bseed = v_data.x * 91.7;
@@ -247,7 +256,7 @@ void fragment() {
 		// roof edge catches the street glow
 		emit += neon * 0.015 * lip;
 		// the roof catches the glow of the city haze: a cool lift so low roofs are not flat black
-		emit += (albedo + vec3(0.02, 0.026, 0.034)) * vec3(0.5, 0.68, 1.0) * (0.12 + 0.05 * tone);
+		emit += (albedo + vec3(0.02, 0.026, 0.034)) * vec3(0.5, 0.68, 1.0) * (0.12 + 0.05 * tone) * (1.0 - 0.85 * day);
 	} else {
 		// ---- wall ------------------------------------------------------------------------------------------------------
 		bool xf = abs(nrm.x) > 0.5;
@@ -479,7 +488,7 @@ void fragment() {
 			hf -= 0.03 * clamp(mort, 0.0, 1.0) * mk;
 		}
 		// dirt gathers at the base, soot under ledges, wet runnels
-		wall *= mix(0.45, 1.0, smoothstep(0.0, 12.0, gy));
+		wall *= mix(mix(0.45, 0.82, day), 1.0, smoothstep(0.0, 12.0, gy));
 		// materials v2: macro drift over a facade, sun-bleached upper floors against sooty lower ones, chipped light edges on pilasters and ledges
 		// with dark soot in the concave corner under them (the analytic stand-in for baked edge AO), and a dirt tide line from the triplanar grime
 		if (detail > 0.5) {
@@ -576,6 +585,13 @@ void fragment() {
 			vec3 nw = normalize((MODEL_MATRIX * vec4(nrm, 0.0)).xyz);
 			vec3 gr_ = mv2_glass(reflect(vw, nw), hash12(cid * 0.61 + fseed), exp(-gy * 0.05));
 			emit += gr_ * (0.35 + 0.65 * graze) * lintel * win * (1.0 - 0.7 * lit) * (1.0 - smoothstep(120.0, 260.0, dist));
+#ifndef MIRROR
+			if (day > 0.01) {                                    // w149: the sky, the clouds and the sunlit houses across the street stand in every pane
+				vec3 dr = day_reflection(reflect(vw, nw), hash12(cid * 0.43 + fseed), smoothstep(0.0, 60.0, gy), 1.0);
+				float dfr = 0.30 + 0.70 * pow(1.0 - nvv, 3.0);
+				emit = mix(emit, dr * dfr + emit * (0.35 + 0.65 * lit), day * win * (1.0 - ac_unit)) * mix(1.0, 0.75 + 0.25 * lintel, day * win);
+			}
+#endif
 		}
 
 #ifndef FAR
@@ -660,6 +676,23 @@ void fragment() {
 			fe += lit_color(hash12(gcell + bid + 4.0), pal) * 0.75 * gitem * gshelf;
 			float dark_bay = step(0.18, hash12(bid + 91.0));                  // some shops are closed and dark inside
 			emit += (fe * 1.1 + tung * 0.018 * smoothstep(0.6, 3.3, y)) * open_i * dark_bay * (0.8 + 0.4 * hash12(bid + 3.0));
+#ifndef MIRROR
+			if (shop_look > 0.5 && dist < 62.0) {             // w149: near the camera the shop is a room with depth: shelves, a counter with its keeper, a window display, ceiling lights
+				vec3 vds = normalize(v_loc - v_cam);
+				vec3 axs = xf ? vec3(0.0, 0.0, nrm.x > 0.0 ? -1.0 : 1.0) : vec3(nrm.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+				vec3 rds = vec3(dot(vds, axs), vds.y, dot(vds, -nrm));
+				float shk = floor(hash12(bid + 57.0) * 3.99);
+				vec3 room = shop_room(vec2(xm, y), rds, bw, shk, hash12(bid + 5.0) * 37.0 + 1.0, max(amu, abv), TIME);
+				vec3 before = (fe * 1.1 + tung * 0.018 * smoothstep(0.6, 3.3, y)) * (0.8 + 0.4 * hash12(bid + 3.0));
+				float rk_ = (1.0 - smoothstep(44.0, 62.0, dist)) * open_i * mix(0.12, 1.0, dark_bay);
+				vec3 vw_ = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz);
+				vec3 nw_ = normalize((MODEL_MATRIX * vec4(nrm, 0.0)).xyz);
+				float gfs = 0.06 + 0.94 * pow(1.0 - nv, 4.0);
+				room = max(room, vec3(0.0)) * mix(0.85, 0.55, day) * (1.0 - gfs) + day_reflection(reflect(vw_, nw_), rb0, 0.0, 1.0) * gfs * 0.6 * day;
+				emit = mix(emit, emit - before * open_i * dark_bay + room, rk_);
+				emit = max(emit, vec3(0.0));
+			}
+#endif
 			// roller shutters: dark ribs, a poster and grime
 			float rib = 0.55 + 0.45 * step(0.5, fract(y * 5.0));
 			vec3 shutc = vec3(0.06, 0.06, 0.07) * rib * (0.7 + 0.6 * hash12(vec2(bidx, 9.0))) * (0.6 + 0.6 * sn);
@@ -798,6 +831,7 @@ void fragment() {
 			float alias = max(smoothstep(0.20, 0.55, au), smoothstep(0.22, 0.6, av));
 			float warea = (w1.x - w0.x) * (w1.y - w0.y);
 			vec3 avg_e = mix(vec3(1.0, 0.70, 0.42), vec3(0.8, 0.9, 1.0), pal * 0.3) * lit_p * warea * 1.1;
+			avg_e = mix(avg_e, avg_e * 0.10 + vec3(0.20, 0.27, 0.36) * warea * 0.55, day);
 			if (y > gh && y < ph - PARAPET_H) {
 				albedo = mix(albedo, mix(wall, glass, warea * 0.7), alias);
 				emit = mix(emit, avg_e + emit * 0.0, alias);
@@ -826,7 +860,7 @@ void fragment() {
 				cover = clamp(by * mix(bx, dx, 0.35), 0.0, 1.0) * inside;
 			}
 			albedo = mix(albedo, mix(wall, glass, cover), far_k);
-			emit = mix(emit, avg_col * 1.2 * cover + neon * 0.02, far_k * step(gh, y));
+			emit = mix(emit, mix(avg_col * 1.2 * cover + neon * 0.02, avg_col * 0.12 * cover + vec3(0.20, 0.27, 0.36) * 0.55 * cover, day), far_k * step(gh, y));
 		}
 	}
 
@@ -845,7 +879,8 @@ void fragment() {
 		}
 		hs_k = hs_light(hs_occ, hs_ndl) * (1.0 - hs_canyon_k * hs_canyon(hs_wp, hs_wn));
 	}
-	ALBEDO = albedo * hs_k;
+	ALBEDO = min(albedo * mix(1.0, 2.1, day), vec3(0.62)) * hs_k;                 // w149: the facades wear their day paint in the sun (the night albedo is 0.05 to 0.15)
+	emit *= mix(vec3(1.0), mix(vec3(1.0), hs_tint, hs_occ * 0.35), day);
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = 0.5 * (1.0 - 0.7 * hs_occ);

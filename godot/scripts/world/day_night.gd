@@ -250,6 +250,7 @@ func apply() -> void:
 	if not ArtDirection.old:
 		e.adjustment_saturation = float(e.get_meta(&"sat_base", 1.0)) * float(g["sat"])
 		e.adjustment_contrast = float(e.get_meta(&"contrast_base", e.adjustment_contrast)) * float(g["contrast"])
+	DaylightW149.apply(e, sun, n, tw, oc, LowPlus.on() and tier == 0)     # w149: clear day air, a real sun, the day paint of the shaders (`day_look`)
 	density = density_for(hour)
 	if ambient != null and absf(density - _density_applied) > 0.02 and ambient.has_method(&"set_density"):
 		_density_applied = density

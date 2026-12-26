@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://assets/shaders/dmg_status.gdshaderinc"
 #include "res://assets/shaders/car_env.gdshaderinc"
+#include "res://assets/shaders/common.gdshaderinc"
+#include "res://assets/shaders/daylight.gdshaderinc"
 // The superhero (HeroCharacter, scripts/characters/hero_character.gd): ONE surface for the whole hero, one draw call.
 // The vertex colour picks the material of a triangle: COLOR.r = mode (0 skin / suit, 0.25 eye, 0.5 hair 1, 0.75 hair 2, 1 gear), COLOR.g = suit weight (smooth: the suit covers
 // everything except head, neck and hands). Skin, eyes and hair keep their own PBR maps (albedo, Godot / Y+ normal, roughness); the suit is the quantum-realism layer:
@@ -56,6 +58,9 @@ uniform vec3 skin_mult : source_color = vec3(1.0);
 uniform float scalp : hint_range(0.0, 1.0) = 0.0;     // 1 with a hair style: the crown above the hair line takes the hair colour (the hair cards cover only the lower part)
 uniform float scalp_y = 1.7;
 uniform float scalp_z = 0.0;
+uniform float skin_day_fill = 0.42;                   // w149: the skin's share of the sky and street bounce at noon (the night fill is 0.26)
+uniform float skin_day_sat = 0.72;                    // w149: share of the skin map's saturation kept at noon
+uniform float w149 = 1.0;                             // w149-look: 1 = the suit reads in three tones (dark cloth, clean plates, saturated paint), plates mirror the day sky, the boots have a rubber sole; 0 = wave 148
 uniform float w147 = 1.0;                             // w147-models-anim: 1 = the armour carries the street (sky, a hard horizon, the skyline, the night's neon) like the car lacquer, the boots are leather with an edge light; 0 = the wave 146 look (W147_OLD=1)
 uniform float brightness : hint_range(0.2, 2.0) = 1.0;
 // Enemy readability at 20-40 m (real-fight wave): Drone.update_lod sets this per instance from the camera distance (0 up to 10 m, 1 from 30 m). A body-wide glow in the trim colour, strongest on
@@ -99,6 +104,7 @@ void fragment() {
 	float metal = 0.0;
 	float spec = 0.5;
 	vec3 emis = vec3(0.0);
+	float skin_k = 0.0;                                                           // 1 on bare skin: the face, the neck
 	if (v_mode < 0.5) {
 		alb = texture(skin_albedo, UV).rgb * skin_mult;
 		nm = texture(skin_normal, UV).rgb;
@@ -111,6 +117,7 @@ void fragment() {
 		float ndv0 = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		// subsurface-lite skin: a warm red grazing falloff, back-scatter for lights behind (BACKLIGHT) and a little sheen
 		float sk = 1.0 - suit;
+		skin_k = sk;
 		alb *= 1.0 + sk * pow(1.0 - ndv0, 2.2) * vec3(0.3, 0.16, 0.1);          // (was 0.55, 0.2, 0.08: in a lamp-lit room the neck and the head glowed orange-red, director review 3 #5)
 		BACKLIGHT = sk * alb * vec3(0.32, 0.2, 0.15);
 		emis += sk * alb * 0.26 * (0.6 + 0.4 * v_nrm.y);                       // a skin fill: the face reads in a dark street instead of going black
@@ -225,6 +232,11 @@ void fragment() {
 			metal = suit * 0.02;
 			spec = mix(spec, 0.4, suit);
 			nd = mix(1.0, 0.55, suit);
+			if (w149 > 0.5) {                                                  // the bodysuit steps back behind the plates; the body's own shape is drawn into it
+				float form = smoothstep(0.02, 0.16, lum);
+				alb = mix(alb, alb * mix(0.50, 0.95, form), suit * (1.0 - pB));
+				emis = mix(emis, emis * 0.7, suit);
+			}
 		}
 	} else if (v_mode < 1.5) {
 		alb = texture(eye_albedo, UV).rgb;
@@ -332,6 +344,9 @@ void fragment() {
 						env *= mix(1.0, mix(0.45, 1.0, towers), dayk * smoothstep(0.02, 0.06, rw.y));                            // the skyline stands in the plate
 						float fr = pow(1.0 - ndv2, 4.0);
 						float gl = 1.0 - smoothstep(0.25, 0.75, rough);
+						if (w149 > 0.5) {
+							env = mix(env, day_reflection(rw, 0.5, 0.0, 0.0) * 1.15, day_look);
+						}
 						emis += env * mix(vec3(0.05), alb * 1.5 + 0.03, 0.55) * (0.35 + 0.9 * gl) * o.r;
 						emis += env * fr * 0.22 * (0.4 + gl) * o.r;
 						alb *= mix(0.80, 1.0, smoothstep(0.05, 0.75, v_pos.y));                                                  // the street's shade climbs the shins
@@ -340,6 +355,24 @@ void fragment() {
 					emis += glow_rgb * pow(1.0 - ndv2, 2.2) * 0.55 * dark_gear * glow;
 				}
 				nd = 1.0;
+				if (w149 > 0.5) {
+					// three tones that survive 5 m of street: near-black cloth and carbon, clean light plates, saturated paint. A dark line under every plate edge (the baked occlusion, squared).
+					float ao2 = o.r * o.r;
+					if (kind < 6.5) {
+						alb = min(alb * 1.22, vec3(0.62)) * mix(0.55, 1.0, ao2);
+					} else if (kind < 7.5) {
+						float l7 = dot(alb, vec3(0.3, 0.59, 0.11));
+						alb = max(mix(vec3(l7), alb, 1.35), vec3(0.0)) * mix(0.6, 1.0, ao2);
+					} else if (kind < 9.5) {
+						alb *= mix(0.45, 0.80, ao2);
+						if (kind > 8.5 && v_pos.y < 0.21) {                  // boots: black leather over a pale rubber welt and a dark lugged sole
+							float welt = band(v_pos.y, 0.030, 0.041, 0.002);
+							alb = mix(mix(vec3(0.030, 0.028, 0.027), vec3(0.016), step(v_pos.y, 0.030)), vec3(0.22, 0.20, 0.17), welt);
+							rough = mix(0.42, 0.9, step(v_pos.y, 0.041));
+							emis *= 0.6;
+						}
+					}
+				}
 			}
 		} else if (kind < 0.5) {
 			alb = vec3(0.13, 0.14, 0.155);
@@ -387,6 +420,12 @@ void fragment() {
 			discard;
 		}
 	}
+	float day_skin = (hero_style > 0.5 && w149 > 0.5) ? skin_k * day_look : 0.0;      // w149: by day the skin is soft: at full saturation with a small fill the face read as burnt orange
+	if (day_skin > 0.0) {
+		float sl = dot(alb, vec3(0.299, 0.587, 0.114));
+		alb = mix(alb, mix(vec3(sl), alb, skin_day_sat), day_skin);
+		BACKLIGHT *= 1.0 - 0.8 * day_skin;                                        // no red glow through the ears and the nose in the sun
+	}
 	ALBEDO = alb * brightness;
 	if (dbg_view > 0.5) {
 		ALBEDO = vec3(0.0);
@@ -398,5 +437,10 @@ void fragment() {
 	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = nd;
 	float far_rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 1.4);
+	if (hero_style > 0.5 && w149 > 0.5) {                                          // by day the sun and the sky light him: the night fill is off, or every fold is washed flat
+		vec3 day_emis = max(emis - alb * 0.20, vec3(0.0)) * 0.85;
+		day_emis = mix(day_emis, alb * vec3(0.90, 1.0, 1.15) * skin_day_fill * (0.8 + 0.2 * v_nrm.y), skin_k);      // bare skin takes the light the street and the sky throw back: the face reads in his own shadow
+		emis = mix(emis, day_emis, day_look);
+	}
 	EMISSION = emis + far_k * (trim_color * (0.3 + 1.4 * far_rim) + alb * 0.35) + hit_k * vec3(1.6, 1.4, 1.2) + dmg_emis;
 }
