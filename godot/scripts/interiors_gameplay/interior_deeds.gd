@@ -287,19 +287,22 @@ func best(pp: Vector3) -> Dictionary:
 		return {"spot": _spot, "prompt": Tr.t(LABELS[&"stand" if busy_with == &"sit" else &"stop"]), "near": 0.0}
 	var found := {}
 	var bd := 1.0
+	var raw := 1.0
 	for s in spots:
 		if s["used"]:
 			continue
 		var p: Vector3 = s["pos"]
 		var d := Vector2(p.x - pp.x, p.z - pp.z).length() / REACH
+		var w := d
 		if d < 1.0 and s["deed"] in [&"lift_up", &"lift_down", &"vault", &"car", &"rob"]:
-			d *= 0.6                                            # the room's one big thing wins over a screen or a chair beside it
-		if d < bd:
-			bd = d
+			w = d * 0.3                                         # among the things to do, the room's one big thing wins over a screen or a chair beside it
+		if d < 1.0 and w < bd:
+			bd = w
+			raw = d
 			found = s
 	if found.is_empty():
 		return {}
-	return {"spot": found, "prompt": Tr.t(LABELS[found["deed"]]), "near": bd}
+	return {"spot": found, "prompt": Tr.t(LABELS[found["deed"]]), "near": raw}          # against the door and the vendor the true distance counts
 
 
 func count(deed: StringName) -> int:

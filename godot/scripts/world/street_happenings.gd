@@ -118,7 +118,11 @@ func tick(delta: float, pp: Vector3) -> void:
 			return                                          # a running job is left alone
 		next_in -= delta
 		if next_in <= 0.0:
-			if not start(KINDS[_rng.randi() % KINDS.size()], pp):
+			var first := _rng.randi() % KINDS.size()
+			for k in KINDS.size():                          # a kind with no room for it (full traffic, no foe slot) must not leave the street quiet
+				if start(KINDS[(first + k) % KINDS.size()], pp):
+					break
+			if event.is_empty():
 				next_in = 6.0
 		return
 	_step(delta, pp)
@@ -235,11 +239,13 @@ func start(kind: StringName, pp: Vector3) -> bool:
 			var a := rp.x if int(s["axis"]) == 0 else rp.z
 			var dir := int(s["dir"])
 			for k in 2:
-				if vm.list.size() >= vm.cap():
-					vm._free_slot()
+				for n in 4:
+					if vm.list.size() >= vm.cap():
+						vm._free_slot()
 				var v := vm.spawn_traffic(&"sport" if k == 0 else &"vael_patrol", int(s["axis"]), int(s["road"]), dir, a - float(dir) * 12.0 * float(k))
 				if v != null:
 					v.ai_cruise = 21.0 if k == 0 else 22.0
+					v.ai_speed = 14.0                          # it is already running when the hero hears of it
 					v.set_meta(&"hold", true)
 					if k == 1:
 						v.patrol = true
@@ -254,8 +260,9 @@ func start(kind: StringName, pp: Vector3) -> bool:
 			var side := (pos - rp).normalized()
 			var yaw := atan2(-along.x, -along.z)
 			for k in 2:
-				if vm.list.size() >= vm.cap():
-					vm._free_slot()
+				for n in 4:
+					if vm.list.size() >= vm.cap():
+						vm._free_slot()
 				var v := vm.spawn_parked(&"compact" if k == 0 else &"muscle", rp + side * 3.2 + along * (float(k) * 3.4 - 1.7), yaw + (0.55 if k == 0 else PI - 0.4))
 				if v != null:
 					v.damage(v.max_hp * 0.62)
