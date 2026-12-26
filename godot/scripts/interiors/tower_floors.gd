@@ -255,7 +255,8 @@ func _claim_doors(city: Object) -> void:
 		d["walk_in"] = true
 		d["tower"] = true
 		if d.has("base"):
-			d["type0"] = d["type"]
+			if not d.has("type0"):
+				d["type0"] = d["type"]
 			d["type"] = d["base"]        # w149 checker: nobody is sent to a bank that this walk-in house is not
 		d["name"] = "%s %s" % [InteriorData.NAME_A[int(d["id"]) % InteriorData.NAME_A.size()], KINDS[tw["kind"]]]
 		moved += 1

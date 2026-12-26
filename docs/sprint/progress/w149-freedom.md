@@ -58,3 +58,4 @@ Left:
 - The jet ski, not established: it runs from the dock, but the probe turned it with the camera and wrecked it on the quay.
 - 38 to 43 px buttons in side jobs and heists; patrons have no collision; the audio folder has about 4 KB left.
 - 34 earlier commits of the branch carry another model's name in the trailer (not rewritten).
+- Regression runs after the checker's changes: 237 files that use the touched systems, then 175 after the later fixes (they overlap). Every file passes in its latest run. Failed once and passed the rerun with no change: `test_anim_w128` (hand back on the weapon), `test_melee_gadgets` (decoy), `test_shooting_accuracy` (legs), `test_w148_cpu` (crate distances). The whole suite was not run.
