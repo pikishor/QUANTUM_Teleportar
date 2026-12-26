@@ -97,7 +97,6 @@ func run(h: Node) -> void:
 				await frames(8)
 				ig.deeds.perform(s)
 				await frames(30)
-				p.camera_rig.reset_view(float(s["yaw"]) + 2.4, -0.2)
 				await frames(20)
 				await snap("sit")
 				ig.deeds.perform(s)

@@ -121,6 +121,15 @@ func _bar() -> void:
 		await bot.frames(20)
 		TestLib.check(d.busy_with == &"sit" and bot.p.control_hold and not bot.p.body.room_pose.is_empty(), "USE sits the hero down")
 		TestLib.check((await bot.use_label()) == "STAND", "seated, USE says STAND")
+		var same := 0
+		var hero_at: Vector3 = bot.p.body.room_pose.get("at", Vector3.ZERO)
+		for pt in people.patrons:
+			if not pt.has("away") and bot.flat(pt["pos"], hero_at) < 0.5:
+				same += 1
+		TestLib.check(same == 0, "nobody sits in the hero's lap (%d)" % same)
+		var cam := bot.p.camera_rig.camera
+		var seen := not cam.is_position_behind(hero_at + Vector3(0, 0.9, 0)) and Rect2(Vector2.ZERO, host.get_viewport().get_visible_rect().size).has_point(cam.unproject_position(hero_at + Vector3(0, 0.9, 0)))
+		TestLib.check(seen, "the camera has the seated hero in the picture")
 		await bot.use()
 		await bot.frames(10)
 		TestLib.check(d.busy_with == &"" and not bot.p.control_hold and bot.p.body.room_pose.is_empty(), "USE stands him up again")

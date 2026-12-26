@@ -69,6 +69,20 @@ func scare(seconds := 8.0) -> void:
 		p["scared"] = maxf(float(p["scared"]), seconds)
 
 
+## The patrons on the chair at `at` (flat, within `r` m) get up and go when `away`, or come back.
+func make_room(at: Vector3, away: bool, r := 0.55) -> int:
+	var n := 0
+	for p in patrons:
+		var q: Vector3 = p["pos"]
+		var there := Vector2(q.x - at.x, q.z - at.z).length() < r
+		if away and there:
+			p["away"] = true
+			n += 1
+		elif not away:
+			p.erase("away")
+	return n
+
+
 func scared_count() -> int:
 	var n := 0
 	for p in patrons:
@@ -149,6 +163,8 @@ func tick(delta: float) -> void:
 	for p in patrons:
 		if n >= CAP:
 			break
+		if p.has("away"):
+			continue
 		p["scared"] = maxf(float(p["scared"]) - delta, 0.0)
 		var pose := patron_pose(p)
 		var at: Vector3 = p["pos"]

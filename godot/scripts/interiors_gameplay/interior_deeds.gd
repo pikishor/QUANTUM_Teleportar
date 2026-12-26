@@ -535,6 +535,8 @@ func _take_hero(spot: Dictionary, deed: StringName) -> void:
 	var floor_at := Vector3(at.x, p.global_position.y, at.z)
 	if deed == &"sit":                                      # the camera goes with him to the chair (it followed the spot he stood on, and the seated hero was out of the picture)
 		p.teleport_to(floor_at)
+		if is_instance_valid(people):
+			people.make_room(floor_at, true)                  # whoever sat there gives up the chair
 		p.yaw = yaw
 		p.camera_rig.reset_view(yaw + 0.5, -0.3)
 		p.camera_rig.snap()
@@ -569,6 +571,8 @@ func _release_hero() -> void:
 	var p := Game.player as Player
 	if p != null:
 		p.control_hold = false
+		if is_instance_valid(people):
+			people.make_room(Vector3.ZERO, false)
 		if was == &"sit" and _back != Vector3.INF and InteriorGameplay.active and p.global_position.distance_to(_back) < 6.0:
 			p.teleport_to(_back)
 		_back = Vector3.INF
