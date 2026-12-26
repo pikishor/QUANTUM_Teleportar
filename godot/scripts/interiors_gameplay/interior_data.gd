@@ -109,11 +109,10 @@ const PLAN := {
 
 ## w149-freedom: places where the guards are part of the house, not a fight waiting: they stand about until a shot, a robbery or a punch (InteriorActors).
 const CIVIL: Array[StringName] = [&"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
-## w149-freedom: what city_doors gives the new places: this share of the common doors, and these towers.
+## w149-freedom: what city_doors gives the new places: this share of the common doors (the towers keep their lobby; its lift goes up to a penthouse).
 const NEW_TYPES: Array[StringName] = [&"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
 const NEW_FROM: Array[StringName] = [&"apartment", &"bodega", &"bar", &"warehouse", &"corridor_lab", &"cargo_bay", &"med_bay", &"server_room", &"teleporter_hall", &"control_room"]
 const NEW_SHARE := 0.4
-const TOWER_TYPES: Array[StringName] = [&"lobby", &"lobby", &"lobby", &"office", &"office", &"bank", &"penthouse"]
 
 
 ## The plan for `type` with `followers` hunters that came in from the street: guards first, then civilians give way so the total stays within ACTOR_CAP.

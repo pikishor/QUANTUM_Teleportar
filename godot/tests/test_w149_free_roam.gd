@@ -54,7 +54,7 @@ func run(h: Node) -> void:
 	TestLib.check(not hud.campaign_owns_goal() and hud.objective_text() == "FREE ROAM", "no objective nags (%s)" % hud.objective_text())
 	TestLib.check(MenuFlags.offered(&"side_open") and MenuFlags.offered(&"sh_open") and not MenuFlags.show_cut() and HeistScripts.unlocked(HeistScripts.IDS[-1], 0), "side jobs, heists and safehouses are open")
 	var sh := StreetHappenings.current
-	TestLib.check(sh != null and sh.started >= 1, "the streets started something by themselves (%d)" % (sh.started if sh != null else 0))
+	TestLib.check(sh != null and sh.started >= 1, "the streets started something by themselves (%d; next in %.1f, job %s, state %s, inside %s, active %s)" % [sh.started if sh != null else 0, sh.next_in if sh != null else -1.0, str(StreetHappenings.job_running()), Game.state, str(InteriorGameplay.active), str(sh.active() if sh != null else false)])
 	if sh == null:
 		return
 	var p := Game.player as Player
@@ -82,7 +82,7 @@ func run(h: Node) -> void:
 		for d in (sh.event.get("foes", []) as Array).duplicate():
 			d.damage(100000.0)
 		await frames(30)
-		TestLib.check(sh.event.is_empty() and sh.won == won0 and prog.credits == cr2, "men who fall with the hero far away pay nothing")
+		TestLib.check(sh.event.is_empty() and sh.won == won0 and prog.credits == cr2, "men who fall with the hero far away pay nothing (event %s, won %d -> %d, cr %d -> %d, state %s)" % [str(sh.event.get("kind", "none")), won0, sh.won, cr2, prog.credits, Game.state])
 		p.teleport_to(at + Vector3(0, 0.3, 14.0))
 		await frames(2)
 	# ignore: it ends by itself
@@ -149,7 +149,7 @@ func run(h: Node) -> void:
 		await frames(20)
 		waited += 20
 	Game.heat_changed.disconnect(spy)
-	TestLib.check(sh.calls == 1 and not rises.is_empty(), "and calls the Authority (calls %d, heat rose by %s)" % [sh.calls, str(rises)])
+	TestLib.check(sh.calls == 1 and not rises.is_empty(), "and calls the Authority (calls %d, heat rose by %s, state %s, witness %s)" % [sh.calls, str(rises), Game.state, str(sh.witness)])
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = 60
 	# the story is kept
