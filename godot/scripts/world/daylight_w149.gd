@@ -19,6 +19,8 @@ const HERO_KEY_DAY := 0.36         ## share of the hero's own key light (it come
 const HERO_RIM_DAY := 0.60
 const SAT_DAY := 1.06
 const CON_DAY := 1.07
+const SHADE_DAY := 0.62            ## share of the tier's real shadow left in full day (MED / HIGH; LOW has no shadow map). At the full 0.9 the street a new game starts in, a canyon whose
+                                   ## floor the sun does not reach at any afternoon hour, stood navy blue on a phone on MED or HIGH while the same street on LOW was lit
 
 static var _old := OS.get_environment("W149_OLD") == "1"
 static var thin := 1.0             ## the factor in the published fog density now: TerrainWorld culls by the haze without it (else a clear noon drew the terrain 2.4 times as far)
@@ -53,11 +55,13 @@ static func air_now() -> float:
 
 
 ## Every DayNight tick, last (after WorldMoodW145).
-static func apply(e: Environment, sun: DirectionalLight3D, n: float, tw: float, oc: float, lowplus: bool) -> void:
+static func apply(e: Environment, sun: DirectionalLight3D, n: float, tw: float, oc: float, lowplus: bool, tier := 1) -> void:
 	var k := amount(n, tw, oc)
 	now = k
 	RenderingServer.global_shader_parameter_set(PARAM, k)
 	e.fog_height = lerpf(HAZE_TOP_NIGHT, HAZE_TOP_DAY, k)
+	if sun != null:
+		sun.shadow_opacity = float(PostFx2.SHADOW[clampi(tier, 0, 2)]["opacity"]) * lerpf(1.0, SHADE_DAY, k)
 	if k <= 0.0:
 		return
 	if sun != null:

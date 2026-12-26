@@ -93,6 +93,14 @@ func run(h: Node) -> void:
 	report("play_8s")
 	await shot("b_play_8s")
 	var p := Game.player as Player
+	for hh: String in OS.get_environment("START_HOURS").split(",", false):
+		(Game.world as City).day_night.set_hour(float(hh))
+		await frames(30)
+		report("hour_%s" % hh)
+		await shot("h%s" % hh.replace(".", "_"))
+	if OS.get_environment("START_HOURS") != "":
+		TestLib.check(true, "hours shot")
+		return
 	for k in 4:
 		p.camera_rig.reset_view(-PI * 0.5 + PI * 0.5 * float(k), -0.1)
 		await frames(24)
