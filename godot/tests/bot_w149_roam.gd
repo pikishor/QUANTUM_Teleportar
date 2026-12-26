@@ -89,7 +89,7 @@ func vehicles() -> void:
 		for n in 6:
 			if vm.list.size() >= vm.cap():
 				vm._free_slot()
-		var v: Vehicle = vm.nearest(at, 8.0) if kind == &"boat" or kind == &"jetski" else null
+		var v: Vehicle = vm.nearest(at, 8.0) if kind in [&"boat", &"jetski", &"plane"] else null
 		if v == null or v.kind != kind:
 			v = vm.spawn_parked(kind, at, heading)
 		if v == null:
@@ -107,7 +107,7 @@ func vehicles() -> void:
 			v.remove_meta(&"hold")
 			continue
 		var from := v.global_position
-		bot._stick(true, Vector2(0, -1), 1.0)
+		bot._stick(true, Vector2.ZERO, 1.0)                       # straight up on the glass (a compass direction is turned by the camera once and then steers in circles)
 		var flies := kind in [&"heli", &"plane", &"p_fighter"]
 		if flies:                                                   # climb; on wheels, tracks and water the same button is the handbrake (it held the tank and the jet ski still)
 			Input.action_press(&"jump")
