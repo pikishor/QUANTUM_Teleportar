@@ -57,7 +57,7 @@ static func roam_spot() -> Vector3:
 	if old or not is_instance_valid(Game.player):
 		return Vector3.ZERO
 	var p := Game.player as Node3D
-	if p.get("vehicle") != null or InteriorGameplay.active or bool(p.get("_dead")):
+	if p.get("vehicle") != null or InteriorGameplay.active or p.get("_dead") == true:
 		return Vector3.ZERO
 	var sn: Variant = p.get("snake")
 	if sn is SnakeTraversal and (sn as SnakeTraversal).mode != SnakeTraversal.Mode.NONE:          # swinging, zipping, climbing or flying: not a place to stand

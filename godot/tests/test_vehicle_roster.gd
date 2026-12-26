@@ -84,16 +84,19 @@ func _scene(host: Node) -> void:
 	_p.set_physics_process(true)
 	_p.max_hp = 1.0e6
 	_p.hp = _p.max_hp
+	(Game.enemies as EnemyManager).patrol_groups().clear()     # no patrol comes: a few rounds in the hull were read as a hard landing
 	(Game.enemies as EnemyManager).clear()
+	if Encounters.current != null:
+		Encounters.current.enabled = false
+	(Game.enemies as Node).process_mode = Node.PROCESS_MODE_DISABLED
 	_vm.stream_every = 1.0e9
 	_vm._stream_t = 1.0e9
 	for v in _vm.list.duplicate():
 		if v != _vm.starter:
 			_vm._release(v)
 	if NearTraffic.instance != null:                      # no street traffic: the strip and the avenue are clear for the plane and the ground tests
-		NearTraffic.instance.process_mode = Node.PROCESS_MODE_DISABLED
-		for i in NearTraffic.instance.count:
-			NearTraffic.instance._alive[i] = 0
+		NearTraffic.instance.count = 0                       # (it is no Node any more: `process_mode` raised a script error here and every drive below was skipped, with a PASS; w149 CI)
+		NearTraffic.instance.reset()
 	Engine.time_scale = 2.0
 	# 1. the ground vehicles
 	for k in GROUND:
@@ -270,8 +273,8 @@ func _heli() -> void:
 	var up := await _until(func() -> bool: return VehicleCraft.altitude(heli) > 30.0, 25.0)
 	Input.action_release(&"jump")
 	TestLib.check(up and heli.craft.airborne, "heli: lifts off and climbs (%.0f m)" % VehicleCraft.altitude(heli))
-	var refused := _vm.toggle_enter_exit()
-	TestLib.check(refused and _vm.driven == heli, "heli: LAND TO GET OUT: the door stays shut in the air")
+	# since wave 137 (#19) the door in the air is a bail-out: tests/test_w137_vehicles_a.gd presses it and jumps; here the flight goes on, so only the rule is asked
+	TestLib.check(not VehicleCraft.can_exit(heli) and VehicleCraft.can_bail(heli) and _vm.driven == heli, "heli: in the air the door is no plain exit, it is a bail-out")
 	# hover: no input, the altitude holds
 	await _hold(0.6)
 	var a0 := VehicleCraft.altitude(heli)
@@ -286,6 +289,10 @@ func _heli() -> void:
 	Input.action_release(&"move_right")
 	Input.action_release(&"move_forward")
 	TestLib.check(flew and absf(wrapf(heli.heading - h0, -PI, PI)) > 0.2, "heli: flies forward and yaws (%.0f m)" % Vector2(heli.global_position.x - start.x, heli.global_position.z - start.z).length())
+	# it has flown 40 m and more over the houses: it stops, and comes down on the open crossing it took off from (by hand: a roof edge or a tree under the skids is not this check)
+	await _until(func() -> bool: return Vector2(heli.vel.x, heli.vel.z).length() < 0.5, 8.0)
+	heli.global_position = Vector3(home.x, heli.global_position.y, home.z)
+	await TestLib.frames(_host, 3)
 	# land: hold DOWN until the skids touch, the flare makes it soft
 	Input.action_press(&"crouch")
 	var landed := await _until(func() -> bool: return not heli.craft.airborne, 30.0)
@@ -320,8 +327,7 @@ func _plane() -> void:
 	Input.action_release(&"move_back")
 	TestLib.check(up and plane.craft.airborne and plane.craft.takeoffs >= 1, "plane: takes off and climbs (%.0f m)" % VehicleCraft.altitude(plane))
 	TestLib.check(plane.hits == 0, "plane: the climb out is clear of the buildings")
-	var no_exit := _vm.toggle_enter_exit()
-	TestLib.check(no_exit and _vm.driven == plane, "plane: cannot be left in the air")
+	TestLib.check(not VehicleCraft.can_exit(plane) and VehicleCraft.can_bail(plane) and _vm.driven == plane, "plane: in the air the door is no plain exit, it is a bail-out")
 	await _hold(1.0)
 	TestLib.check(plane.craft.airborne and plane.speed > stall * 0.7, "plane: keeps flying level at speed (%.0f m/s)" % plane.speed)
 	# turn (and back again: the strip is the only clear ground)
@@ -334,11 +340,23 @@ func _plane() -> void:
 	await _until(func() -> bool: return absf(wrapf(plane.heading - h0, -PI, PI)) < 0.03, 4.0)
 	Input.action_release(&"move_right")
 	TestLib.check(bank > 0.15, "plane: banks into a turn (%.2f rad)" % bank)
-	# descend (DOWN) and brake on the ground
+	# descend (DOWN) and brake on the ground; the pilot steers back over the middle of the avenue (z = 0) and along it: the turn leaves the plane a few metres off it and the houses are close
 	Input.action_press(&"crouch")
 	var landed := await _until(func() -> bool:
+		var off := wrapf(-PI * 0.5 + clampf(plane.global_position.z * 0.03, -0.3, 0.3) - plane.heading, -PI, PI)
+		if off > 0.03:
+			Input.action_release(&"move_right")
+			Input.action_press(&"move_left")
+		elif off < -0.03:
+			Input.action_release(&"move_left")
+			Input.action_press(&"move_right")
+		else:
+			Input.action_release(&"move_left")
+			Input.action_release(&"move_right")
 		return not plane.craft.airborne, 40.0)
 	Input.action_release(&"crouch")
+	Input.action_release(&"move_left")
+	Input.action_release(&"move_right")
 	TestLib.check(landed, "plane: comes back down")
 	Input.action_press(&"move_back")
 	var slow := await _until(func() -> bool:
@@ -372,7 +390,7 @@ func _words() -> void:
 	tank.setup(&"tank", null)
 	tank.activate(Vector3.ZERO, 0.0)
 	var trow := hud.vehicle_rows(tank)
-	TestLib.check(trow.size() == 1 and String(trow[0]["text"]).contains("TANK CANNON"), "the tank readout names the cannon and its shells (%s)" % str(trow))
+	TestLib.check(trow.size() == 2 and String(trow[0]["text"]).contains("TANK CANNON") and String(trow[1]["text"]).contains("COAX"), "the tank readout names the cannon and its shells, and the coax gun (w127) (%s)" % str(trow))
 	for v in [heli, plane, tank]:
 		v.queue_free()
 	hud.queue_free()

@@ -22,3 +22,7 @@
   - test_fps_w124: its "old windows" were trimmed by the wave 149 view wedge. Both sides of the height rule are now measured on the whole disc; limits unchanged, one check added.
   - W149C_OLD=1 = the old code of the two game fixes.
   - Perf gate on the fixed code: LOW 96, MED 125, HIGH 144 total draws, death 110 / 140 / 156, air views pass. test_w140_drive 3 of 3.
+- Round 1 pushed (dd32607a): CI run 51984408023, every job green but shard 1: test_visible_amp_w142 (both tries). A race in the test: the collapse charge's shell is drawn on the physics step and the test waited two process frames (none on a fast machine; repeats every time with --fixed-fps 600). It now waits for the physics step.
+- Round 2 also: test_vehicle_roster printed PASS although a script error skipped every drive, flight and landing in it (`process_mode` on NearTraffic, no Node any more). They run again (83 checks): the two in-air door checks now ask for the wave 137 rule (a bail-out), the tank readout has its coax row, the test pilot steers down the avenue, no enemies about. CasualW131.roam_spot no longer raises a script error for a stand-in player.
+- 57 tests that use tanks, boats, PULSE or the back-out were run on round 1: all pass, test_tankmis_w129_b once over its time and then 4 of 4.
+- OPEN: a pouncer's leap measures its distance flat, so it can bite a helicopter that hovers 36 m over it (specialist.gd _move_pouncer).

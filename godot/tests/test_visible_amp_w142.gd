@@ -63,7 +63,8 @@ func run(h: Node) -> void:
 	await A.frames(1)
 	var d0 := fx.domes_live()
 	BlastTable.apply(&"gr_collapse", street, _p, {})
-	await A.frames(2)
+	await A.pframes(2)                                              # the charge pulls in first and BlastOps draws that on the physics step: two fast process frames can pass before one (w149 CI)
+	await A.frames(1)
 	TestLib.check(fx.domes_live() > d0 and FX.qvfx.live_rings() >= 1, "a quantum blast shows its own shell (%d domes) and ring (%d)" % [fx.domes_live(), FX.qvfx.live_rings()])
 	# flames: bigger, and one on a car that stands in the fire
 	_clear()
