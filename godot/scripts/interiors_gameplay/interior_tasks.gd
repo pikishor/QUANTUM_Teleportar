@@ -131,7 +131,7 @@ func _refresh(pp: Vector3) -> void:
 	if v != null and v.active:
 		_add({"id": &"vendor", "pos": v.global_position, "label": "TALK  " + InteriorData.title(gameplay.actors.type), "height": 2.3, "objective": false}, COL_VENDOR, &"vendor")
 	_add({"id": &"exit", "pos": InteriorGameplay.exit_point(gameplay.interior), "label": "EXIT", "height": 2.3, "objective": job_done}, COL_EXIT, &"exit")
-	if gameplay.deeds != null:                  # w149-freedom: a plate over the NEAREST thing to do only (each plate is a few HUD draws)
+	if gameplay.deeds != null and Game.quality > 0:      # w149-freedom: a plate over the NEAREST thing to do only, none on LOW (each plate is a few HUD draws; USE names the deed)
 		var near: Array = []
 		for s: Dictionary in gameplay.deeds.spots:
 			var d := _flat(pp, s["pos"])
