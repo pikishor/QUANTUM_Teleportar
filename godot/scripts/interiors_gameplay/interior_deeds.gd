@@ -292,6 +292,8 @@ func best(pp: Vector3) -> Dictionary:
 			continue
 		var p: Vector3 = s["pos"]
 		var d := Vector2(p.x - pp.x, p.z - pp.z).length() / REACH
+		if d < 1.0 and s["deed"] in [&"lift_up", &"lift_down", &"vault", &"car", &"rob"]:
+			d *= 0.6                                            # the room's one big thing wins over a screen or a chair beside it
 		if d < bd:
 			bd = d
 			found = s
