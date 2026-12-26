@@ -221,6 +221,7 @@ func use_device(kind: StringName, count: String, before: int, tag: String) -> bo
 	var t0: float = m.clock
 	var waited := false
 	var seen := false
+	var held := [p.global_position, 0]
 	while m.clock - t0 < 90.0 and _board().is_running() and int(tw.get(count)) <= before:
 		if Game.state == &"dead":
 			await m._respawn_by_finger()
@@ -250,6 +251,7 @@ func use_device(kind: StringName, count: String, before: int, tag: String) -> bo
 		m._face(m._next_corner(at) if d > 6.0 else at, 0.12)
 		L.fg.stick(Vector2(0.0, -1.0) if d > 4.0 else Vector2(0.0, -0.6))
 		await m.gs(0.15)
+		await _round_a_post(held)
 	L.fg.stick(Vector2.ZERO)
 	if int(tw.get(count)) <= before:                                    # w149: why it was not used
 		var k := _camp()
@@ -263,6 +265,7 @@ func walk_first_reach() -> void:
 	var L = pr.L
 	var k := _camp()
 	var t0: float = m.clock
+	var held := [(L.p as Player).global_position, 0]
 	while k.kind == &"reach" and _board().is_running() and m.clock - t0 < 60.0:
 		if Game.state == &"dead":
 			await m._respawn_by_finger()
@@ -274,7 +277,22 @@ func walk_first_reach() -> void:
 		m._face(m._next_corner(k.pos) if d > 6.0 else k.pos, 0.12)
 		L.fg.stick(Vector2(0.0, -1.0))
 		await m.gs(0.15)
+		await _round_a_post(held)
 	L.fg.stick(Vector2.ZERO)
+
+
+## w149: a thumb that has pushed for 1.5 s without getting anywhere (a lamp post met head on stops the hero) steps to the side, as a player does. `held` = [where, pushes].
+func _round_a_post(held: Array) -> void:
+	var p := pr.L.p as Player
+	if j.Lib_flat(p.global_position, held[0]) > 0.4:
+		held[0] = p.global_position
+		held[1] = 0
+		return
+	held[1] = int(held[1]) + 1
+	if int(held[1]) >= 10:
+		pr.L.fg.stick(Vector2(1.0, -0.3))
+		await m.gs(0.5)
+		held[1] = 0
 
 
 ## True when any step of the running job is (or may be) played at the wheel.
