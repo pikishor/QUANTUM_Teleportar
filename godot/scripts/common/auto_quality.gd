@@ -227,5 +227,7 @@ func _place_notice() -> void:
 	_label.add_theme_font_size_override(&"font_size", int(18.0 * s))
 	_label.size = Vector2(vp.x, 52.0 * s)
 	_label.position = Vector2(0.0, 92.0 * s)           # under the objective line, clear of the bottom buttons and the dead screen's text
-	if Game.state == &"menu":                           # w145: the FIRST LAUNCH notice comes up on the TITLE, where y 92 is the emblem and the title plate (the first screen a
-		_label.position.y = vp.y - 64.0 * s             # store reviewer sees had two lines of text across its logo): at the foot of the screen there, under the title's buttons
+	# w145: on the TITLE y 92 is the emblem and the title plate (the first screen a store reviewer sees had two lines of text across its logo): at the foot there, under the
+	# title's buttons. w149: in play too: under the objective the first minute's toasts (a patrol, a street happening) lay across the two lines.
+	if Game.state == &"menu" or Game.state == &"play":
+		_label.position.y = vp.y - 64.0 * s
