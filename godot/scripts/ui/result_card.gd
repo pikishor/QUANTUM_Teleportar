@@ -53,6 +53,27 @@ func _ready() -> void:
 	Game.state_changed.connect(func(_s: StringName) -> void: _canvas.queue_redraw())
 
 
+## w149 integration: the card stands on an opaque plate (UiKit.backdrop at full strength), so the city behind it can not be seen: it is not drawn while the card is up
+## (about 77 draws and 125,000 triangles a frame behind a screen that hid them). The picture is the same.
+var _hid_3d := false
+
+
+func _world(show: bool) -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	if not show and not vp.disable_3d:
+		vp.disable_3d = true
+		_hid_3d = true
+	elif show and _hid_3d:
+		vp.disable_3d = false
+		_hid_3d = false
+
+
+func _exit_tree() -> void:
+	_world(true)
+
+
 func _process(delta: float) -> void:
 	if not _connected:
 		var prog := Game.progress as Progress
@@ -106,6 +127,7 @@ func open(result: Dictionary) -> bool:
 	if is_open or result.is_empty():
 		return false
 	is_open = true
+	_world(false)
 	current = result
 	second_used = false
 	_t = 0.0
@@ -140,6 +162,7 @@ func _close(resume: bool) -> void:
 	if not is_open:
 		return
 	is_open = false
+	_world(true)
 	_down = -1
 	if resume and _resume == &"play" and Game.state == &"paused":
 		Game.state = &"play"
