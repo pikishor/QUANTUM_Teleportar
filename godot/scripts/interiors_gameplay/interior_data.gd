@@ -111,7 +111,7 @@ const PLAN := {
 const CIVIL: Array[StringName] = [&"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
 ## w149-freedom: what city_doors gives the new places: this share of the common doors (the towers keep their lobby; its lift goes up to a penthouse).
 const NEW_TYPES: Array[StringName] = [&"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
-const NEW_FROM: Array[StringName] = [&"apartment", &"bodega", &"bar", &"warehouse", &"corridor_lab", &"cargo_bay", &"med_bay", &"server_room", &"teleporter_hall", &"control_room"]
+const NEW_FROM: Array[StringName] = [&"apartment", &"bodega", &"bar"]      ## the three commonest rooms; the job rooms keep every door they had
 const NEW_SHARE := 0.4
 
 

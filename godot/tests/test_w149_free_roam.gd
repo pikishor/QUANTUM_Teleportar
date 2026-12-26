@@ -109,11 +109,14 @@ func run(h: Node) -> void:
 		var from := runner.global_position
 		await frames(120)
 		TestLib.check(runner.global_position.distance_to(from) > 8.0, "the runner drives (%.0f m)" % runner.global_position.distance_to(from))
-		p.teleport_to(runner.global_position + Vector3(20, 0.3, 0))
+		p.teleport_to(runner.global_position + Vector3(2.5, 0.3, 2.5))
 		runner.damage(runner.max_hp * 0.8 / VehicleSpecs.EXTERNAL_DAMAGE)
 		await frames(6)
 		TestLib.check(sh.event.is_empty() and sh.won == 2, "wrecking the runner ends the chase")
-	TestLib.check(sh.start(&"crash", p.global_position), "a crash happens")
+	p.teleport_to(Vector3(Game.SPAWN.x, 0.3, Game.SPAWN.z))
+	await frames(10)
+	var cs := sh.start(&"crash", p.global_position)
+	TestLib.check(cs, "a crash happens (y %.1f, busy %s, cars %d / %d)" % [p.global_position.y, str(sh.event.get("kind", "none")), (Game.vehicles as VehicleManager).list.size(), (Game.vehicles as VehicleManager).cap()])
 	if not sh.event.is_empty():
 		p.teleport_to(Vector3(sh.event["pos"]) + Vector3(0, 0.3, 0.5))
 		await frames(20)

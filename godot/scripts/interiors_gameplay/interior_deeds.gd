@@ -172,6 +172,9 @@ func _find_spots(plan: InteriorPlan, type: StringName) -> void:
 				var at: Vector3 = p["pos"] + b * Vector3(size.x * 0.5 - 0.35, 0.0, -(size.z * 0.5 + 0.55))
 				_add(&"rob", Vector3(at.x, 0.0, at.z), float(p["yaw"]))
 				break
+	# the room's one big thing keeps its own place: no screen or chair on top of it takes its USE press
+	var big: Array = spots.filter(func(s: Dictionary) -> bool: return s["deed"] in [&"lift_up", &"lift_down", &"vault", &"car"])
+	spots = spots.filter(func(s: Dictionary) -> bool: return s in big or big.all(func(b: Dictionary) -> bool: return (b["pos"] as Vector3).distance_to(s["pos"]) > 1.4))
 	if gameplay != null and not gameplay.actors.guards.is_empty() and not once.has(&"fight"):
 		_add(&"fight", Vector3.ZERO)
 
