@@ -94,6 +94,29 @@ static func restore(c: Vehicle) -> void:
 		c.remove_meta(&"flat")
 
 
+const WALL_SHALLOW := 0.45               ## how much of the nose may point into a wall (0.45: 27 degrees) for the hull to be turned along it
+const WALL_TURN := 1.2                   ## rad/s
+const WALL_OFF := 0.14                   ## ... to a heading this much off the wall (8 degrees): back towards the road, past the next corner that juts out
+const BIKE_STEEP := 0.93                 ## a bike is turned along the wall up to 68 degrees into it: held into one at 60 degrees it ground along at walking pace for seconds
+
+
+## The stick is straight and the hull has just scraped a wall at a shallow angle: it is turned along the wall and a little off it. Held into it, the tank lost a fortieth of its speed every tick and
+## crawled along the wall at 10 km/h (seen when the sapling that used to stop it and start a back-out was rolled over instead: test_w140_drive #4).
+static func along_wall(v: Vehicle, dt: float, steep := WALL_SHALLOW) -> void:
+	if not on or not v.driver_is_player or v._world_touch > 0.0:
+		return
+	var n := Vector3(v._wall_n.x, 0.0, v._wall_n.z)
+	if n.length_squared() < 0.25:
+		return                                                  # the ground or a kerb's top, no wall
+	n = n.normalized()
+	var f := v.forward()
+	var into := -f.dot(n)
+	if into <= 0.0 or into > steep:
+		return
+	var t := (f + n * (into + WALL_OFF)).normalized()
+	v.heading = rotate_toward(v.heading, atan2(-t.x, -t.z), WALL_TURN * dt)
+
+
 ## The main gun goes off along `dir`: the hull is thrown back along its tracks and rocks away from the shot.
 static func recoil(v: Vehicle, dir: Vector3) -> void:
 	if not on:

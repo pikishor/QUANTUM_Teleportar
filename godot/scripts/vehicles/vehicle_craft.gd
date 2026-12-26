@@ -612,6 +612,8 @@ static func _tank(v: Vehicle, dt: float, thr: float, steer: float, brake: bool) 
 	v.yaw_rate = -yr
 	RideCharacter.tank_step(v)                                  # w149: it rolls over the cars in its way
 	v._move(dt)
+	if thr > 0.05 and absf(steer) < 0.2:
+		RideCharacter.along_wall(v, dt)                         # w149 integration: a hull that meets a wall at a shallow angle turns along it
 	if TankMoves.on:
 		TankMoves.after_move(v, dt)
 	v.speed = v.vel.dot(v.forward())

@@ -898,6 +898,8 @@ func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := f
 		_drive_car(dt, thr, steer, handbrake, boost)
 	else:
 		_drive_arcade(dt, thr, steer, handbrake, boost)
+		if cls == &"bike" and thr > 0.05 and absf(steer) < 0.2:
+			RideCharacter.along_wall(self, dt, RideCharacter.BIKE_STEEP)       # w149 integration: it does not grind a wall with its nose in it
 
 
 ## Tyre force curve: x = slip angle / the peak slip angle. Rises to the peak at x = 1, then the tyre starts to slide and keeps only SLIDE_GRIP of its peak force.
