@@ -36,3 +36,25 @@ Owner words: much better inner buildings; open roam like a full open-world game.
 - Inside, total draws: LOW max 97 (lobby; 6 kinds), MED max 107 (41 kinds, before the last plate change), HIGH max 109 (8 kinds). Triangles max 43k MED, 48k HIGH.
 - Tests: the latest run of each of 112 files passes. New: test_w149_rooms (36 s), test_w149_free_roam (35 s); they fail with W149R_OLD=1 and W149H_OLD=1.
 - Frames: docs/shots/w149-freedom/rooms_*.jpg, free_roam_low.jpg.
+
+## Checker (26 December)
+
+Method: diff against 7c939821 read; frames before / after side by side at 844x390; demo pages, snake types, rooms and the open roam driven by the finger tests and probes; the old code run in a second tree at 7c939821.
+
+Found and fixed (each with a check that failed before, unless said otherwise):
+- Rooms looked alike (one plaster wall for every kind): marble bank and lobby, panelled office and clinic, slatted penthouse, neon arcade; wider penthouse windows; the plate names what there is to do (it said NOTHING TO DO HERE); the vault takes 6 s beside it with the alarm ringing (it paid at once).
+- REGRESSION: the new room kinds had also replaced the trade of walk-in buildings: shops with a vendor were plain houses and 3 street shops were gone (`test_buildings_w134` failed). They keep their trade now; the new kinds are behind USE doors (10 to 21 doors each).
+- REGRESSION / old open item: leaving the demo compiled four scripts again in the running game (`OutskirtsSites.reload()` is Godot's `Script.reload()`), hundreds of "Nonexistent function 'carve'" errors, `test_soak_quick` failed. The faulty call is older than this branch; the branch only made the soak hit it.
+- A street robbery was two spiked swarm drones that blew themselves up, with nobody robbed. Now two gangsters on foot hold somebody at gunpoint who cowers; a gang fight is gangsters against Vael troopers who shoot; both start out of the hero's sight and nobody vanishes near him.
+- Demo machines: two vehicles found no room on a crowded street; wider search rings.
+- Hollow checks: the six demo launch tests passed when their library did not load, and when a whole page was missing; the free roam test said the story goes on when no job had started (it does: LANDFALL starts after the intro, now checked).
+
+Fail on the old code: snake_types, snake_pick, demo_caps, rooms, free_roam (switches); demo_launch_e and f (tree at 7c939821). demo_launch_a to d PASS there too: every entry they start was already in the old demo. They guard the pages, they prove no fix.
+
+Perf (`PERF_CHECK=1 tools/perf_report.sh 0 1 2`, this branch alone): LOW 96 / 100 draws, 157,908 / 160,000 triangles; MED 125 / 140, 272,051 / 280,000; HIGH 143 / 160, 383,762 / 430,000; the nine air views of each tier pass. The "ENTER boards a helicopter" failure on MED did not come back.
+
+Left:
+- Street frames MED without a budget view: a frame with a crash or robbery in it was measured at 281k to 290k triangles in places (the gate's own view is under); the same places without an event were not measured.
+- The jet ski, not established: it runs from the dock, but the probe turned it with the camera and wrecked it on the quay.
+- 38 to 43 px buttons in side jobs and heists; patrons have no collision; the audio folder has about 4 KB left.
+- 34 earlier commits of the branch carry another model's name in the trailer (not rewritten).
