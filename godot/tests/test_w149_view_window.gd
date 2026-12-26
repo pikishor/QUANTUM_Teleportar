@@ -3,7 +3,8 @@ extends RefCounted
 ## The budget freed for the other parts of the wave comes from here, so the test holds both sides: fewer triangles, and never a hole in the picture.
 ##   V1 [old fails] at the spawn, looking along the avenue, the windowed families submit at most 66 % of the triangles of the whole disc
 ##   V2 whatever way the lens points (24 headings x 4 pitches, 3 places): every instance within its family's fade distance that stands inside the lens's wedge, or
-##      within the reach of its mesh of it, is in the window of the SAME frame (the lens is turned after the city's _process, as the camera rig does)
+##      within the reach of its mesh of it, is in the window of the SAME frame (the lens is turned after the city's _process, as the camera rig does). Roof clutter
+##      behind its own parapet (w149-look) may be left out only when a line from the camera's own eye proves that it cannot be seen
 ##   V3 a spin of 47 degrees a frame for 40 frames, and a cut to the opposite heading: complete in every frame
 ##   V4 looking straight down, and an orthogonal camera: the whole disc
 ##   V5 City.update_streaming (tests, cut cameras) gives the whole disc for every family, also right after a wedge
@@ -67,11 +68,26 @@ func _missing(at: Vector2, dir: Vector2, half: float, pad_unused: float, only_we
 						if d > pad:
 							continue
 				if not drawn.has(Vector3i(roundi(arr[o + 3] * 8.0), roundi(arr[o + 7] * 8.0), roundi(arr[o + 11] * 8.0))):
+					if not f.roof.is_empty() and _behind_its_roof(Vector3(arr[o + 3], arr[o + 7] + (f.roof[ci] as PackedFloat32Array)[k * Stream.ROOF_N], arr[o + 11])):
+						continue                                         # w149-look leaves it out: proved unseeable from THIS camera by a line of its own
 					fam_miss += 1
 		if fam_miss > 0 and worst == "":
 			worst = "%s misses %d at %s dir %s" % [f.name, fam_miss, at, dir]
 		miss += fam_miss
 	return miss
+
+
+## The line from the camera's eye to the top of a roof instance passes through a building (the instance's own parapet): it cannot be seen. Only when the city
+## knows the eye (City.update_streaming gives none: then nothing may be left out).
+func _behind_its_roof(top: Vector3) -> bool:
+	if not bool(city._stream.eye_known):
+		return false
+	var eye := cam.global_position
+	var d := eye.distance_to(top)
+	for s in 80:
+		if city.is_inside_building(top.move_toward(eye, minf(0.25 + 0.5 * float(s), d))):
+			return true
+	return false
 
 
 func end_at() -> Vector2:

@@ -241,7 +241,7 @@ func update(cam: Vector2, force := false, use_view := false) -> void:
 		var must := force or moved > _far(f)
 		var soft := moved > f.step and rebuilt < MAX_PER_FRAME
 		if not f.roof.is_empty():                              # w149-look: he climbs: the roofs open before he looks over an edge
-			must = must or cam_y > f.roof_cy - 1.0
+			must = must or cam_y > f.roof_cy - 1.0 or (not eye_known and f.roof_out > 0)      # (asked for by position only: whole again, w149-speed V5)
 			soft = soft or (cam_y > f.roof_cy - 5.0 and rebuilt < MAX_PER_FRAME)
 		var turn := false
 		if f.wedge:
@@ -278,19 +278,18 @@ func _view_ok(use_view: bool) -> bool:
 ## teleport, a warp, a cut after the city's own update: the wedge has next to nothing behind it, so the new place could be bare for a frame), is built again now.
 ## Returns the windows built.
 func late_view(cam: Vector2) -> int:
-	if not _view_ok(true):
-		var back := 0
-		for f in families:
-			if f.wedge and f.built_half >= 0.0 and f.shown >= 0:
-				rebuild(f, cam, false)
-				back += 1
-		return back
+	var vw := _view_ok(true)
 	var n := 0
 	for f in families:
-		if not f.wedge or f.built_half < 0.0 or f.shown < 0:
+		if f.shown < 0:
 			continue
-		if absf(view_dir.angle_to(f.built_dir)) + view_half > f.built_half - 0.02 or cam.distance_to(f.built_at) > _far(f):
-			rebuild(f, cam, true)
+		# a jump in the same frame also leaves what the roofs hid behind (a teleport up or far: w149-look's roof test is for one place and height)
+		var stale := f.roof_out > 0 and (cam_y > f.roof_cy - 1.0 or cam.distance_to(f.built_at) > ROOF_MOVE - 1.0)
+		var wedged := f.wedge and f.built_half >= 0.0
+		if wedged and vw:
+			stale = stale or absf(view_dir.angle_to(f.built_dir)) + view_half > f.built_half - 0.02 or cam.distance_to(f.built_at) > _far(f)
+		if stale or (wedged and not vw):
+			rebuild(f, cam, f.wedge and vw)
 			n += 1
 	view_rebuilds += n
 	return n

@@ -333,9 +333,12 @@ func _zip_to(t: Dictionary) -> void:
 
 
 func _on_zip_landed() -> void:
-	var n := _kick.get("node") as Node3D
+	var v: Variant = _kick.get("node")
 	_kick.clear()
-	if n == null or not is_instance_valid(n) or bool(n.get(&"dead")):
+	if not is_instance_valid(v):                                 # w149: the one he was zipping to has gone (casting a freed object is a script error, and then the kick was never cleared: one error every frame)
+		return
+	var n := v as Node3D
+	if n == null or bool(n.get(&"dead")):
 		return
 	if n.is_in_group(&"vehicle"):
 		n.call(&"damage", _dmg(60.0))

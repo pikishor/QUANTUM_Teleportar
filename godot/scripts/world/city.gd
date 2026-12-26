@@ -242,7 +242,7 @@ func _process_body(_delta: float) -> void:
 	if cam != null:
 		var p := cam.global_position
 		_stream.cam_y = p.y
-		_stream.eye_known = true
+		_stream.eye_known = cam.projection == Camera3D.PROJECTION_PERSPECTIVE      # w149: the roof test casts lines from the eye; a flat projection has none
 		_high_shadow(p, _delta)
 		_set_view(cam)
 		_stream.update(Vector2(p.x, p.z), false, true)
@@ -294,6 +294,7 @@ func _late_view() -> void:
 		return
 	_set_view(cam)
 	var p := cam.global_position
+	_stream.cam_y = p.y
 	_stream.late_view(Vector2(p.x, p.z))
 
 
