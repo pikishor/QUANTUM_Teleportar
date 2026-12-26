@@ -493,6 +493,8 @@ func new_campaign() -> void:
 	checkpoint.clear()
 	roam_pos = Vector3.ZERO
 	started = false
+	var judge := achievements.enabled                   # w149: the resets below emit `changed`: judged half wiped, ARSENAL paid twice on a fresh profile and announced a level
+	achievements.enabled = false                        # the SkillTree reset then took back. Judged once, when everything is wiped.
 	collectibles.reset()
 	achievements.reset()
 	garage.reset()
@@ -505,6 +507,7 @@ func new_campaign() -> void:
 	MissionRewards.reset()
 	_frac = 0.0
 	_apply_to_player()
+	achievements.enabled = judge
 	changed.emit()
 
 
