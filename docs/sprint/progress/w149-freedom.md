@@ -30,3 +30,9 @@ Owner words: much better inner buildings; open roam like a full open-world game.
 - Finger probe `tests/bot_w149_roam.gd` (not a test; about 12 game minutes in two parts): machines, rooms and their USE actions, heat 1 to 5 and away indoors, buying, activities, 12 guns, walking. Left: `p_fighter` moved 3 m on a street (it has no runway there) and the moored jet ski 1 m in 10 s (cause not looked for).
 - Getting away: standing in the open near hunters never cools the heat (they see him); distance with no sight, or a building, does.
 - Tests changed because content was added (exact counts, not loosened): four title cards (FREE ROAM) in test_title_buttons, test_menu_cut, test_menu_declutter, test_hud_gameplay, test_ui_debt; twenty-two interior types in test_interior_gameplay. test_interior_tasks_ui clears `ig.done` before its leave check (set-up: the nearest checkpoint door was one whose job the test had already done; without the line 3 checks fail).
+
+### Measured (25-26 December)
+- Outdoors (staged, `PERF_CHECK=1`): LOW 97 / 100 draws, 155,409 / 160,000 triangles; MED 125 / 140, 273,544 / 280,000; HIGH 143 / 160, 383,912 / 430,000. LOW air views all pass. MED air: 3 views inside budget, but its "ENTER boards a helicopter" check failed in the 3-view subset (cause not looked for); the full MED and HIGH air runs did not finish inside the 10-minute lock.
+- Inside, total draws: LOW max 97 (lobby; 6 kinds), MED max 107 (41 kinds, before the last plate change), HIGH max 109 (8 kinds). Triangles max 43k MED, 48k HIGH.
+- Tests: the latest run of each of 112 files passes. New: test_w149_rooms (36 s), test_w149_free_roam (35 s); they fail with W149R_OLD=1 and W149H_OLD=1.
+- Frames: docs/shots/w149-freedom/rooms_*.jpg, free_roam_low.jpg.
