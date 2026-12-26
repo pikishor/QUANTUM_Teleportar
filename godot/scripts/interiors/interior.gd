@@ -95,6 +95,9 @@ func _make_materials() -> void:
 	_mat_surface.set_shader_parameter(&"floor_y", origin.y)
 	_mat_surface.set_shader_parameter(&"show", 1.0 if type == &"club" else 0.0)
 	_mat_surface.set_shader_parameter(&"balance", 1.0 if type == &"club" else 0.45)
+	_mat_surface.set_shader_parameter(&"finish", InteriorDress.finish_of(type))
+	var acc: Color = (pal["neon"] as Array)[0]
+	_mat_surface.set_shader_parameter(&"accent", Vector3(acc.r, acc.g, acc.b))
 	for i in 8:
 		var pos := Vector4(0.0, 0.0, 0.0, 1.0)
 		var col := Vector4(0.0, 0.0, 0.0, 0.0)
@@ -112,6 +115,9 @@ func _make_materials() -> void:
 	_mat_window.set_shader_parameter(&"neon_a", neon[0])
 	_mat_window.set_shader_parameter(&"neon_b", neon[1 % neon.size()])
 	_mat_window.set_shader_parameter(&"neon_c", neon[2 % neon.size()])
+	if not InteriorDress.off and type == &"penthouse":           # the top of a tower: the roofs lie below, the skyline far off
+		_mat_window.set_shader_parameter(&"view_h", 62.0)
+		_mat_window.set_shader_parameter(&"spread", 2.6)
 	_mat_glow = ShaderMaterial.new()
 	_mat_glow.shader = GLOW_SHADER
 	_mat_glow.set_shader_parameter(&"show", 1.0 if type == &"club" else 0.5)

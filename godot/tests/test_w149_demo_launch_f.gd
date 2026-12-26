@@ -12,6 +12,12 @@ func run(h: Node) -> void:
 	var dp := h.get_tree().get_first_node_in_group(&"demo_panel") as DemoPanel
 	var p := Game.player as Player
 	var vm := Game.vehicles as VehicleManager
+	# w149 checker: a street full of cars near the hero must not make a page entry say NO ROOM HERE: the search goes further out
+	var tight := Crowded.new()
+	tight.centre = p.global_position
+	var spot := ArmourSites.drop_point(tight, &"skiff", p.global_position, 0.0)
+	TestLib.check(spot != Vector3.INF and spot.distance_to(p.global_position) > 22.0, "with 22 m round the hero taken, a machine still finds a place (%s) [INF before]" % str(spot))
+	tight.free()
 	for tab in ["VEHICLES", "AIRCRAFT", "SPAWN", "TOOLS"]:
 		dp.open()
 		dp.set_page(DemoPanel.TABS.find(tab))
@@ -53,3 +59,13 @@ func run(h: Node) -> void:
 				print("  DEAD  %s / %s (%s)" % [tab, it["label"], dp.status])
 		TestLib.check(good == n and n > 0, "%s: %d of %d entries work" % [tab, good, n])
 	await L.finish()
+
+
+class Crowded extends VehicleManager:
+	var centre := Vector3.ZERO
+
+	func _spot_free(at: Vector3, _d: float) -> bool:
+		return at.distance_to(centre) > 22.0
+
+	func _hull_ok(_kind: StringName, _at: Vector3, _yaw: float, _parked: bool, _strict := true) -> bool:
+		return true

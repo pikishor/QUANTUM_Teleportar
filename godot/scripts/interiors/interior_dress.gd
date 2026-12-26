@@ -25,6 +25,19 @@ const WOOD: Array[StringName] = [&"cottage", &"farmhouse", &"cabin_home", &"fish
 const VIEW: Array[StringName] = [&"penthouse", &"office", &"lobby", &"apartment", &"hotel_lobby", &"villa", &"suburb_home", &"bar", &"cafe", &"clinic"]
 
 
+## What the plain walls of a kind are made of (the surface shader's `finish`): before this every kind had the same dark concrete.
+const FINISH := {
+	&"bank": 1.0, &"lobby": 1.0, &"hotel_lobby": 1.0,
+	&"office": 2.0, &"clinic": 2.0, &"med_bay": 2.0, &"corridor_lab": 2.0, &"control_room": 2.0, &"clinic_village": 2.0, &"server_room": 2.0,
+	&"penthouse": 3.0, &"villa": 3.0,
+	&"arcade": 4.0,
+}
+
+
+static func finish_of(type: StringName) -> float:
+	return 0.0 if off else float(FINISH.get(type, 0.0))
+
+
 static func build(sb: RefCounted, gb: RefCounted, wb: RefCounted, plan: InteriorPlan, quality: int) -> void:
 	if off:
 		return
@@ -198,7 +211,7 @@ static func _walls(sb: RefCounted, gb: RefCounted, wb: RefCounted, plan: Interio
 				_wbox(sb, g, a, 0.12, 0.05, 0.24, 0.24, 0.1, moulding)
 			for k in bays:
 				var a := a0 + (float(k) + 0.5) * bw
-				var w := bw - 0.5
+				var w := bw - (0.24 if type == &"penthouse" else 0.5)
 				if w < 0.6:
 					continue
 				if VIEW.has(type) and room == 0 and w >= 1.2 and side != InteriorPlan.SIDE_FRONT and windows < (5 if type == &"penthouse" else 2):
@@ -555,6 +568,8 @@ static func _clock_row(sb: RefCounted, g: Dictionary, a: float, y: float, w: flo
 	var n := clampi(int(w / 0.7), 2, 4)
 	for k in n:
 		var px := a - w * 0.5 + (float(k) + 0.5) * w / float(n)
+		sb.uv = Vector2(C_METAL, 0.0)
+		sb.sphere(_w(g, px, y, 0.06), Vector3(0.27, 0.27, 0.04) if int(g["axis"]) == 0 else Vector3(0.04, 0.27, 0.27), 10, 6, Color(0.08, 0.06, 0.03, 0.0))
 		sb.uv = Vector2(C_STRIP, 0.0)
 		sb.sphere(_w(g, px, y, 0.08), Vector3(0.22, 0.22, 0.04) if int(g["axis"]) == 0 else Vector3(0.04, 0.22, 0.22), 10, 6, Color(0.8, 0.82, 0.8, 0.9))
 		_wbox(sb, g, px, y + 0.06, 0.13, 0.025, 0.14, 0.01, Color(0.03, 0.03, 0.03))

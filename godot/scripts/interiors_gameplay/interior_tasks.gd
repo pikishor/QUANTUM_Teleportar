@@ -289,7 +289,19 @@ func _make_status(pp: Vector3) -> String:
 		return "JOB DONE  LEAVE ANY TIME"
 	if gameplay.actors.vendor != null and gameplay.actors.vendor.active:
 		return "SHOP  TALK TO THE VENDOR OR LEAVE"
-	return "NOTHING TO DO HERE  LEAVE ANY TIME"
+	return idle_line()
+
+
+## w149 checker: a room without a job names what can be done in it (the plate said NOTHING TO DO HERE over a bank's open vault). The big things first, three at most, what is emptied left out.
+const DEED_ORDER: Array[StringName] = [&"vault", &"car", &"cell", &"lift_up", &"lift_down", &"records", &"play", &"hack", &"heal", &"rest", &"dance", &"fight", &"clothes", &"drink", &"sit", &"watch", &"wash"]
+
+func idle_line() -> String:
+	var names: Array[String] = []
+	if gameplay != null and gameplay.deeds != null:
+		for deed: StringName in DEED_ORDER:
+			if names.size() < 3 and gameplay.deeds.spots.any(func(s: Dictionary) -> bool: return s["deed"] == deed and not s["used"]):
+				names.append(Tr.t(InteriorDeeds.LABELS[deed]).get_slice("  ", 0))
+	return "NOTHING TO DO HERE  LEAVE ANY TIME" if names.is_empty() else " / ".join(names)
 
 
 ## The objective to point at: the first item marked `objective` ({} when none).

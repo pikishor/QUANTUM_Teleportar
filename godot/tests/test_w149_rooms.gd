@@ -96,6 +96,12 @@ func _go(deed: StringName, verb: String) -> bool:
 	return label == verb
 
 
+func _finish() -> float:
+	var m := (bot.ig.interior as Interior).actor_material()
+	var f: Variant = m.get_shader_parameter(&"finish")
+	return float(f) if f != null else 0.0
+
+
 func _bar() -> void:
 	if not await _enter(&"bar"):
 		TestLib.check(false, "enter the bar")
@@ -191,12 +197,28 @@ func _bank() -> void:
 	if not await _enter(&"bank"):
 		TestLib.check(false, "enter the bank")
 		return
+	TestLib.check(InteriorGameplay.status_line.contains("CRACK THE VAULT"), "the plate names what the bank offers ('%s') [NOTHING TO DO HERE before]" % InteriorGameplay.status_line)
+	TestLib.check(_finish() == 1.0, "the bank's walls are marble, not the concrete every room had (%.0f)" % _finish())
 	TestLib.check(bot.ig.actors.guards.all(func(g: Drone) -> bool: return g.friendly), "the bank's guards leave a clean visitor alone")
 	var cr := bot.prog.credits
 	if await _go(&"vault", "CRACK"):
+		var spot := _spot(&"vault")
 		await bot.use()
 		await bot.frames(20)
-		TestLib.check(bot.prog.credits >= cr + InteriorDeeds.VAULT_CREDITS[0] and Game.heat >= 2.0, "the vault pays big and the alarm is loud (+%d CR, heat %.1f)" % [bot.prog.credits - cr, Game.heat])
+		TestLib.check(bot.prog.credits == cr and Game.heat >= 2.0 and InteriorGameplay.prompt.begins_with("CRACKING"), "the vault takes time while the alarm rings (+%d CR, heat %.1f, '%s') [instant before]" % [bot.prog.credits - cr, Game.heat, InteriorGameplay.prompt])
+		var at := bot.p.global_position
+		bot.p.teleport_to(bot.ig.interior.get("door_pos"))
+		await bot.frames(10)
+		TestLib.check(bot.ig.deeds.crack.is_empty() and bot.prog.credits == cr and not spot["used"], "walking off breaks it off, unpaid, and it can be started again")
+		bot.p.teleport_to(at)
+		await bot.frames(8)
+		await bot.use()
+		for i in 40:
+			if spot["used"]:
+				break
+			bot.p.teleport_to(at)
+			await bot.frames(15)
+		TestLib.check(spot["used"] and bot.prog.credits >= cr + InteriorDeeds.VAULT_CREDITS[0], "held to the end, the vault pays big (+%d CR)" % [bot.prog.credits - cr])
 		TestLib.check(bot.ig.actors.guards.all(func(g: Drone) -> bool: return not g.friendly), "the guards draw on a robber")
 
 

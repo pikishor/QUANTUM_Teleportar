@@ -52,7 +52,7 @@ const SPECS := {
 	# w149-freedom: six more places to walk into
 	&"office": {
 		"name": "OFFICE FLOOR", "ceil": [3.4, 3.7], "windows": 1.0, "hostile": false, "style": 0, "fstyle": 1,
-		"pal": {"wall": Color(0.20, 0.23, 0.27), "wall2": Color(0.13, 0.17, 0.22), "floor": Color(0.10, 0.12, 0.16), "ceil": Color(0.16, 0.17, 0.19), "trim": Color(0.45, 0.5, 0.56),
+		"pal": {"wall": Color(0.42, 0.45, 0.48), "wall2": Color(0.24, 0.30, 0.37), "floor": Color(0.10, 0.12, 0.16), "ceil": Color(0.16, 0.17, 0.19), "trim": Color(0.45, 0.5, 0.56),
 			"neon": [Color(0.25, 0.75, 1.0), Color(1.0, 0.6, 0.2), Color(0.5, 1.0, 0.7)], "key": Color(0.86, 0.92, 1.0), "amb": Color(0.115, 0.125, 0.145)},
 		"rooms": [
 			{"role": "open", "w": [10.0, 13.0], "d": [8.0, 10.0], "prog": [["wall", "elevator", 1, 1, "left"], ["sets", "desk", "chair", 3, 4, 1], ["free", "desk", 1, 2], ["wall", "water_cooler", 1, 1, "any"], ["wall", "bookcase_wide", 1, 2, "right"],
@@ -62,7 +62,7 @@ const SPECS := {
 	},
 	&"bank": {
 		"name": "CITY BANK", "ceil": [4.2, 4.6], "windows": 0.9, "hostile": false, "style": 0, "fstyle": 1,
-		"pal": {"wall": Color(0.26, 0.24, 0.20), "wall2": Color(0.12, 0.14, 0.16), "floor": Color(0.20, 0.19, 0.17), "ceil": Color(0.14, 0.13, 0.12), "trim": Color(0.72, 0.56, 0.24),
+		"pal": {"wall": Color(0.50, 0.46, 0.39), "wall2": Color(0.20, 0.24, 0.25), "floor": Color(0.20, 0.19, 0.17), "ceil": Color(0.14, 0.13, 0.12), "trim": Color(0.72, 0.56, 0.24),
 			"neon": [Color(1.0, 0.78, 0.3), Color(0.3, 0.9, 0.6), Color(0.35, 0.7, 1.0)], "key": Color(1.0, 0.9, 0.7), "amb": Color(0.12, 0.11, 0.09)},
 		"rooms": [
 			{"role": "hall", "w": [11.0, 13.0], "d": [8.0, 10.0], "prog": [["counter", "counter"], ["wall", "atm", 2, 3, "left"], ["free", "couch", 1, 2], ["free", "plant", 2, 3], ["wm", "screen", 1, 2, "right"],
@@ -72,7 +72,7 @@ const SPECS := {
 	},
 	&"police": {
 		"name": "AUTHORITY STATION", "ceil": [3.2, 3.5], "windows": 0.7, "hostile": false, "style": 1, "styles": {"cells": 3}, "fstyle": 0,
-		"pal": {"wall": Color(0.19, 0.23, 0.30), "wall2": Color(0.15, 0.16, 0.19), "floor": Color(0.14, 0.16, 0.19), "ceil": Color(0.15, 0.16, 0.18), "trim": Color(0.36, 0.46, 0.66),
+		"pal": {"wall": Color(0.30, 0.36, 0.46), "wall2": Color(0.20, 0.21, 0.24), "floor": Color(0.14, 0.16, 0.19), "ceil": Color(0.15, 0.16, 0.18), "trim": Color(0.36, 0.46, 0.66),
 			"neon": [Color(0.25, 0.5, 1.0), Color(1.0, 0.2, 0.2), Color(0.8, 0.9, 1.0)], "key": Color(0.8, 0.88, 1.0), "amb": Color(0.10, 0.115, 0.14)},
 		"rooms": [
 			{"role": "front", "w": [9.0, 11.0], "d": [7.0, 9.0], "prog": [["counter", "counter"], ["terminal"], ["wall", "locker", 2, 3, "right"], ["free", "desk", 1, 2], ["sets", "table", "chair", 1, 1, 3], ["wall", "vending", 1, 1, "left"],
@@ -102,7 +102,7 @@ const SPECS := {
 	},
 	&"penthouse": {
 		"name": "PENTHOUSE", "ceil": [3.6, 4.0], "windows": 1.0, "hostile": false, "style": 0, "fstyle": 2,
-		"pal": {"wall": Color(0.24, 0.20, 0.22), "wall2": Color(0.11, 0.13, 0.19), "floor": Color(0.20, 0.14, 0.09), "ceil": Color(0.13, 0.11, 0.11), "trim": Color(0.66, 0.50, 0.26),
+		"pal": {"wall": Color(0.46, 0.40, 0.36), "wall2": Color(0.24, 0.27, 0.34), "floor": Color(0.20, 0.14, 0.09), "ceil": Color(0.13, 0.11, 0.11), "trim": Color(0.66, 0.50, 0.26),
 			"neon": [Color(1.0, 0.45, 0.3), Color(0.35, 0.7, 1.0), Color(0.9, 0.3, 0.8)], "key": Color(1.0, 0.8, 0.6), "amb": Color(0.13, 0.105, 0.095)},
 		"rooms": [
 			{"role": "lounge", "w": [11.0, 14.0], "d": [8.0, 10.0], "prog": [["wall", "elevator", 1, 1, "left"], ["wall", "tv_unit", 1, 1, "back"], ["wall", "bar_cart", 1, 1, "right"], ["free", "couch", 2, 3], ["free", "armchair", 1, 2],

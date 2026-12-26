@@ -10,6 +10,8 @@ uniform vec3 neon_c : source_color = vec3(1.0, 0.6, 0.15);
 uniform float far_dist = 22.0;
 uniform float rain_amount = 0.65;
 uniform float detail = 1.0;
+uniform float view_h = 4.0;            // w149: how high above the street the window is (a penthouse looks down on the roofs)
+uniform float spread = 1.0;            // w149: how much further off the skylines stand (a high window sees more, smaller, buildings)
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -43,7 +45,12 @@ vec3 layer(vec3 col, float u, float v, float phase, float bw, float hmax, vec2 w
 	float win = step(0.18, w.x) * step(w.x, 0.82) * step(0.22, w.y) * step(w.y, 0.78);
 	vec3 face = vec3(0.012, 0.015, 0.026) * (1.0 + 2.0 * lum) + vec3(0.02, 0.012, 0.03) * smoothstep(bh * 0.4, 0.0, v) * lum * 3.0;
 	vec3 lamp = mix(vec3(1.0, 0.72, 0.38), mix(neon_b, vec3(0.8, 0.9, 1.0), 0.5), warm);
-	face += win * lit * lamp * lum;
+	// w149: a lit room, not a flat patch: a lamp glow from the top, a sash, a half-drawn blind in some, and each its own brightness
+	float own = 0.35 + 0.65 * hash21(id + 23.0 + seed);
+	float blind = step(0.6, hash21(id + 31.0 + seed)) * step(0.52, w.y);
+	float sash = smoothstep(0.02, 0.05, abs(w.x - 0.5));
+	face += win * lit * lamp * lum * own * (0.45 + 0.75 * w.y) * (1.0 - 0.6 * blind) * mix(0.35, 1.0, sash);
+	face += win * (1.0 - lit) * vec3(0.03, 0.045, 0.075) * lum;           // dark panes still take the sky
 	// pilasters between bays so a face is not one grid
 	face *= 0.75 + 0.25 * step(0.06, fract(u / bw + phase));
 	float nb = step(0.88, hash21(vec2(bid, 7.7 + seed)));
@@ -56,16 +63,16 @@ vec3 layer(vec3 col, float u, float v, float phase, float bw, float hmax, vec2 w
 }
 
 vec3 street(vec3 wp, vec3 r, vec3 n, vec3 tg, float k, float pane_y, float phase) {
-	float vh = 4.0 - (pane_y - 1.2);
+	float vh = view_h - (pane_y - 1.2);
 	// the sky: dark above, a neon-lit haze at the horizon
 	float up = clamp(r.y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 col = mix(vec3(0.055, 0.035, 0.085) + neon_a * 0.03, vec3(0.012, 0.016, 0.045), smoothstep(0.45, 0.85, up));
 	// far to near: three skylines (the far ones are fainter and finer), each at its own distance so the parallax is real
-	vec3 h3 = wp + r * (95.0 / k);
+	vec3 h3 = wp + r * (95.0 * spread / k);
 	col = layer(col, dot(h3, tg), h3.y + vh, phase, 19.0, 90.0, vec2(3.4, 4.2), 0.18, 5.0);
-	vec3 h2 = wp + r * (46.0 / k);
+	vec3 h2 = wp + r * (46.0 * spread / k);
 	col = layer(col, dot(h2, tg), h2.y + vh, phase + 3.0, 11.0, 48.0, vec2(2.3, 3.0), 0.3, 2.0);
-	vec3 h1 = wp + r * (far_dist / k);
+	vec3 h1 = wp + r * (far_dist * spread / k);
 	col = layer(col, dot(h1, tg), h1.y + vh, phase, 7.0, 30.0, vec2(1.6, 2.1), 0.45, 0.0);
 	// the street itself: glow near the ground, a few car lights sliding along it
 	float v1 = h1.y + vh;

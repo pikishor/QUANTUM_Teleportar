@@ -14,6 +14,8 @@ const HEAL_PRICE := 40
 const PLAY_PRICE := 10
 const PLAY_WIN := 30
 const HOT_SECS := 30.0
+const CRACK_SECS := 6.0             ## the vault takes this long, the hero beside it, with the alarm already ringing
+const CRACK_REACH := 2.4
 const ALARM_SECS := 5.0             ## seconds from a robbery to the first hunter at the door
 const SEATS: Array[String] = ["chair", "stool", "couch", "armchair"]
 const DRINK_ROOMS: Array[StringName] = [&"bar", &"club", &"penthouse", &"tavern", &"cafe", &"lodge_hall"]
@@ -42,6 +44,7 @@ var spots: Array[Dictionary] = []          ## {id, deed, pos (world), yaw, seat_
 var people: InteriorPeople
 var busy_with: StringName = &""            ## &"sit" / &"dance" while the hero is at it
 var busy_t := 0.0
+var crack := {}                            ## {spot, t, tick} while the vault is being cracked ({} none)
 var alarm_t := -1.0
 var hot_t := 0.0                           ## w149: after a crime the room is no hiding place for this long (Wanted)
 var done_log: Array[StringName] = []       ## deeds done this visit (tests)
@@ -95,6 +98,7 @@ func end() -> void:
 	done_log.clear()
 	alarm_t = -1.0
 	hot_t = 0.0
+	crack = {}
 	_spot = {}
 	if is_instance_valid(people):
 		people.queue_free()
@@ -268,9 +272,38 @@ func tick(delta: float, pp: Vector3) -> void:
 		alarm_t -= delta
 		if alarm_t <= 0.0:
 			_authority_arrives()
+	if not crack.is_empty():
+		_crack(delta, pp)
 	if busy_with != &"":
 		busy_t += delta
 		_hold_hero(delta)
+
+
+## The vault: drill sparks and a growing whine while he stays by the door; walking off or a heavy wound breaks it off (the vault stays shut, the alarm does not), the end pays.
+func _crack(delta: float, pp: Vector3) -> void:
+	var spot: Dictionary = crack["spot"]
+	var at: Vector3 = spot["pos"]
+	if Vector2(at.x - pp.x, at.z - pp.z).length() > CRACK_REACH:
+		crack = {}
+		Game.say("YOU LEFT THE VAULT  START AGAIN", 2.0)
+		return
+	crack["t"] = float(crack["t"]) + delta
+	crack["tick"] = float(crack["tick"]) - delta
+	if float(crack["tick"]) <= 0.0:
+		crack["tick"] = 0.4
+		var door := at + Basis(Vector3.UP, float(spot["yaw"])) * Vector3(0.0, 1.1, 0.45)          # (a prop faces its local -Z, the hero stands there)
+		FX.burst(door, Color(1.0, 0.75, 0.3), 7, 3.5, 0.35, 9.0, 0.5)
+		Sfx.play_at(&"impact_metal", door, -6.0, 0.8 + 0.7 * float(crack["t"]) / CRACK_SECS)
+	if float(crack["t"]) < CRACK_SECS:
+		return
+	crack = {}
+	var cr := _rng.randi_range(VAULT_CREDITS[0], VAULT_CREDITS[1])
+	_earn(cr)
+	Sfx.play(&"door_open", 0.0)
+	FX.burst(at + Vector3(0, 1.2, 0), Color(1.0, 0.85, 0.35), 26, 5.0, 0.9, 6.0, 0.9)
+	Game.say("VAULT OPEN  +%d CR" % cr, 2.4)
+	spot["used"] = true
+	emptied[_key(&"vault")] = Time.get_ticks_msec()
 
 
 func _quiet_guard(pp: Vector3) -> Drone:
@@ -289,6 +322,8 @@ func _quiet_guard(pp: Vector3) -> Drone:
 func best(pp: Vector3) -> Dictionary:
 	if busy_with != &"":
 		return {"spot": _spot, "prompt": Tr.t(LABELS[&"stand" if busy_with == &"sit" else &"stop"]), "near": 0.0}
+	if not crack.is_empty():
+		return {"spot": {"deed": &"cracking"}, "prompt": Tr.t("CRACKING  %d%%" % int(100.0 * float(crack["t"]) / CRACK_SECS)), "near": 0.0}
 	var found := {}
 	var bd := 1.0
 	var raw := 1.0
@@ -387,14 +422,13 @@ func perform(spot: Dictionary) -> bool:
 			Game.say("HANDS UP  +%d CR" % cr, 2.0)
 			_crime(1.2, "THE CLERK HIT THE ALARM", true)
 			spot["used"] = true
+		&"cracking":
+			ok = false                                         # the drill is running: stay beside it
 		&"vault":
-			var cr := _rng.randi_range(VAULT_CREDITS[0], VAULT_CREDITS[1])
-			_earn(cr)
-			Sfx.play(&"door_open", 0.0)
-			Game.say("VAULT OPEN  +%d CR" % cr, 2.4)
-			_crime(2.2, "BANK ALARM  THE AUTHORITY IS ON THE WAY", true)
-			_provoke_guards()
-			spot["used"] = true
+			crack = {"spot": spot, "t": 0.0, "tick": 0.0}
+			if not done_log.has(&"vault"):                      # a second start in the same visit rings no second alarm
+				_crime(2.2, "BANK ALARM  HOLD THE VAULT UNTIL IT OPENS", true)
+				_provoke_guards()
 		&"cell":
 			_earn(80)
 			Game.say("LOCK BROKEN  THE PRISONER OWES YOU  +80 CR", 2.4)
@@ -425,7 +459,7 @@ func perform(spot: Dictionary) -> bool:
 			spot["used"] = ok
 	if ok:
 		done_log.append(deed)
-		if ONCE.has(deed):
+		if ONCE.has(deed) and deed != &"vault":              # (the vault counts when it opens)
 			emptied[_key(deed)] = Time.get_ticks_msec()
 	return ok
 

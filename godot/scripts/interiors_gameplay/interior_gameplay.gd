@@ -515,7 +515,7 @@ func _apply_enter(d: Dictionary) -> void:
 	deeds.begin(interior, type, seed_value)
 	tasks.begin_visit()
 	hud_line = missions.hud_line()                 # the room's own objective from the first frame (the street step's line must not show for one tick)
-	status_line = "NOTHING TO DO HERE  LEAVE ANY TIME" if hud_line == "" else ""
+	status_line = tasks.idle_line() if hud_line == "" else ""
 	_radio_enter(type, seed_value, followers.size() > 0)
 	Game.say("%s  %s" % [InteriorData.title(type), str(d["name"])], 2.2)
 	if autosave:
