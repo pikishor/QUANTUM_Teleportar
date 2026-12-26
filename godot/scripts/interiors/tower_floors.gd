@@ -156,7 +156,7 @@ func _collect() -> void:
 		if d.has("n0"):
 			nn = d["n0"]                 # w134: a door this module moved keeps its first face (the walk-in face is still the other one)
 		door_face[int(d["id"])] = 0 if nn.x > 0.5 else (1 if nn.x < -0.5 else (2 if nn.z > 0.5 else 3))
-		door_type[int(d["id"])] = d["type"]
+		door_type[int(d["id"])] = d.get("base", d["type"])          # w149 checker: its own trade: the new room kinds (behind USE doors) had turned walk-in shops with a vendor into plain houses
 	var cb: Node = city.get(&"collision_body")
 	for b in city.building_data:
 		var lot: CityLayout.Lot = b.lot
@@ -254,6 +254,9 @@ func _claim_doors(city: Object) -> void:
 		d["face_yaw"] = atan2(-n.x, -n.z)
 		d["walk_in"] = true
 		d["tower"] = true
+		if d.has("base"):
+			d["type0"] = d["type"]
+			d["type"] = d["base"]        # w149 checker: nobody is sent to a bank that this walk-in house is not
 		d["name"] = "%s %s" % [InteriorData.NAME_A[int(d["id"]) % InteriorData.NAME_A.size()], KINDS[tw["kind"]]]
 		moved += 1
 	if moved > 0 and InteriorGameplay.instance != null:
@@ -275,7 +278,8 @@ func set_w134(on: bool) -> void:
 				d["yaw"] = atan2(n.x, n.z)
 				d["face_yaw"] = atan2(-n.x, -n.z)
 				d["name"] = d["name0"]
-				for k in ["tower", "walk_in", "n0", "pos0", "name0"]:
+				d["type"] = d.get("type0", d["type"])
+				for k in ["type0", "tower", "walk_in", "n0", "pos0", "name0"]:
 					d.erase(k)
 		if InteriorGameplay.instance != null:
 			InteriorGameplay.instance.redo_markers()

@@ -679,7 +679,7 @@ func _pick_target(p: Node3D) -> bool:
 
 func _think_idle(delta: float) -> void:
 	var pos := global_position
-	if act_at.is_finite():
+	if act_at.is_finite() and search_t <= 0.0:
 		yaw = lerp_angle(yaw, atan2(-(act_at.x - pos.x), -(act_at.z - pos.z)), 1.0 - exp(-6.0 * delta))
 		return
 	if search_t > 0.0 or suspicion > 0.05:

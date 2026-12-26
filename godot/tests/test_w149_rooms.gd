@@ -61,6 +61,18 @@ func _doors() -> void:
 		if int(seen.get(t, 0)) < 5:
 			missing.append(t)
 	TestLib.check(missing.is_empty(), "the city has doors into every new place (at least 5 of each): %s" % str(NEW.map(func(t: StringName) -> int: return int(seen.get(t, 0)))))
+	# w149 checker: the new rooms are behind USE doors only; the buildings that are walked into in place keep their trade (shops with a vendor had become plain houses, 3 street shops were gone)
+	var lost := 0
+	var walk := 0
+	for d in Game.world.doors:
+		if d.get("walk_in", false):
+			walk += 1
+			lost += int(not d.has("base") or d["type"] != d["base"])
+	var plain := 0
+	for tw: Dictionary in TowerFloors.instance.towers:
+		var bt: StringName = Game.world.doors.filter(func(d: Dictionary) -> bool: return int(d["id"]) == (tw["lot"] as CityLayout.Lot).index).map(func(d: Dictionary) -> StringName: return d.get("base", &""))[0]
+		plain += int(TowerFloors.SHOP_TYPES.has(bt) and InteriorData.has_vendor(bt) and not tw.has("vendor"))
+	TestLib.check(walk > 100 and lost == 0 and plain == 0 and ShopFronts.instance.shops.size() >= 57, "every walk-in building keeps its trade and its vendor (%d walk-in doors, %d changed, %d shops without a vendor, %d street shops)" % [walk, lost, plain, ShopFronts.instance.shops.size()])
 
 
 func _enter(t: StringName) -> bool:

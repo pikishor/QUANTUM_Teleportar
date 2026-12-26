@@ -78,10 +78,11 @@ static func _make(lot: CityLayout.Lot, i: int) -> Dictionary:
 	if lot.h >= TOWER_H:
 		type = &"lobby"
 	# w149-freedom: offices, banks, stations, arcades, garages and penthouses take a share of the common rooms (and of the towers) without moving any other door
+	var base := type                             # (w149 checker: a walk-in building keeps the trade it had: TowerFloors)
 	if not InteriorPeople.off:
 		if lot.h < TOWER_H and InteriorData.NEW_FROM.has(type) and Buildings.hash01(i, 25) < InteriorData.NEW_SHARE:
 			type = InteriorData.NEW_TYPES[int(Buildings.hash01(i, 26) * InteriorData.NEW_TYPES.size()) % InteriorData.NEW_TYPES.size()]
 	return {
-		"id": i, "type": type, "name": InteriorData.door_name(type, i), "wall": wall, "pos": wall + n * FRONT, "normal": n, "yaw": yaw,
+		"id": i, "type": type, "base": base, "name": InteriorData.door_name(type, i), "wall": wall, "pos": wall + n * FRONT, "normal": n, "yaw": yaw,
 		"face_yaw": atan2(-n.x, -n.z), "width": WIDTH,
 	}
