@@ -108,7 +108,8 @@ merged in (district rows and tests only).
 | (5) privacy policy blanks | LEFT as marked blanks for the owner | docs/PRIVACY_POLICY.md |
 
 Not done that a merger should know: `tests/test_w149_view_window.gd` has no `.uid` file yet (the editor import writes it); the perf numbers were measured before
-local main's CI rounds 3 and 4 were merged in (district rows built over several frames, tests); my `tools/air_perf.sh 2` run held the shared lock for over
+local main's CI rounds 3 and 4 were merged in (district rows built over several frames, tests; after that merge test_w149_view_window, test_w148_rows_spread
+and test_w148_district_rows pass, the gate was not run again); my `tools/air_perf.sh 2` run held the shared lock for over
 20 minutes (the HIGH air views are two long launches).
 
 ## Log
