@@ -198,6 +198,9 @@ func run(h: Node) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	Sfx.muted = true
 	Game.force_touch = true
+	var win_size := host.get_tree().root.size
+	if OS.get_environment("SW117_SQUARE") != "1":              # w149 CI: a phone. Headless the window is square (1280 x 1280) and GRAB, a right-hand button, lands under the left thumb: a wreck in reach
+		host.get_tree().root.size = Vector2i(844, 390)          # took the stick finger and "the stick steers" failed (SW117_SQUARE=1: the old window)
 	SnakeSwing.old_motion = OS.get_environment("SWING_OLD") == "1"
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	host.add_child(main)
@@ -225,6 +228,12 @@ func run(h: Node) -> void:
 	Engine.time_scale = 3.0
 	Engine.max_physics_steps_per_frame = 3
 	TestLib.check(fg.tc != null and fg.tc.controls_on and fg.button(&"snake") != Vector2.INF, "the phone HUD is up and the SNAKE button is on screen (%s motion)" % ("OLD wave 116" if SnakeSwing.old_motion else "new"))
+	var thumb := Vector2(fg.vp().x * 0.14, fg.vp().y * 0.72)     # where Fingers.stick puts the left thumb
+	var under: Array[String] = []
+	for bt: Dictionary in TouchControls.BUTTONS:                # on screen now or not
+		if bt.get("side", &"") != &"left" and thumb.distance_to(fg.tc._button_center(bt)) <= fg.tc.hit_radius(bt):
+			under.append(String(bt["action"]))
+	TestLib.check(under.is_empty(), "[old window fails] no right-hand button can stand under the stick thumb (%s)" % ", ".join(under))
 	var parts := (OS.get_environment("SW117_PARTS") if OS.get_environment("SW117_PARTS") != "" else "manual,hold,tap,jump,steer,still,land,wall").split(",")
 	for part in parts:
 		match part:
@@ -241,6 +250,7 @@ func run(h: Node) -> void:
 	Engine.physics_ticks_per_second = 60
 	Engine.max_physics_steps_per_frame = 8
 	Game.force_touch = false
+	host.get_tree().root.size = win_size
 	CrateReveal._quiet = -1
 	SnakeSwing.old_motion = false
 	TestMode.god = false
