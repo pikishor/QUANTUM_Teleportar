@@ -360,6 +360,7 @@ func _no_job_rooms() -> void:
 
 func _leave_anywhere() -> void:
 	# the LEAVE button works from the middle of the room; a job in progress asks to tap it twice
+	ig.done.clear()                        # w149 set-up: which checkpoint door is nearest depends on where the earlier checks left the hero (the new places moved some flats, stores and bars); this check needs one whose job is still open
 	if not await _enter(&"checkpoint", "leave anywhere"):
 		return
 	await bot.frames(8)
