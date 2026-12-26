@@ -118,7 +118,7 @@ and test_w148_district_rows pass, the gate was not run again); my `tools/air_per
 ## Checker section (head checked: 001f84cf, diff against 7c939821)
 Read: the source diff, the three new tests, the old / new frames low_0, low_2, high_0, high_2, a frame-a-second sheet of the trailer.
 
-**Fixed by the checker (312e87cc).** The pre-draw hook looked only at the lens's direction. A camera that JUMPED without turning after the city's own update (a
+**Fixed by the checker (9f98f998).** The pre-draw hook looked only at the lens's direction. A camera that JUMPED without turning after the city's own update (a
 teleport, a warp, a cut) kept the old place's wedge for that frame, and a wedge has next to nothing behind it: 63 instances in view were missing in the new test
 V9 (90 m backwards) on the builder's code, 0 now. `late_view` also builds a window again when the camera is more than `step + 14` m from its centre.
 
