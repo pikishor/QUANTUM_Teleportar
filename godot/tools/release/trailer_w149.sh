@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Wave 149: the store trailer from REAL PLAY with the game's own music and sound (tests/dev_w149_trailer.gd): the phone HUD on, every move a finger on the touch
-# controls (sprint, a street fight with FIRE and QUANTUM PULSE, a car taken and driven, a singularity frag at night, a helicopter boarded and flown). Godot's Movie
+# controls (sprint, a street fight with FIRE and QUANTUM PULSE, a car taken and driven, a singularity frag at night; the "fly" scene, a helicopter boarded and
+# flown, is in the script but did NOT work in two takes: ENTER took another vehicle, so the default leaves it out). Godot's Movie
 # Maker (--write-movie, fixed 30 fps) records the picture and the mixed audio of the same run; ffmpeg keeps the stretches the script names (W149CUT) and joins them.
 # Nothing is added afterwards: no other music, no captions, no effects but a 0.1 s audio fade at each cut and a fade to black at the end.
 #   godot/tools/release/trailer_w149.sh        docs/store/trailer/trailer_w149_1280x720.mp4 + trailer_w149_poster.jpg + trailer_w149.txt
@@ -14,7 +15,7 @@ RAW="${TRAILER_RAW:-$OUT/.raw149}"
 BIN="$(tools/get_godot.sh)"
 Q="${QUALITY:-1}"
 [ -n "${TRAILER_REUSE:-}" ] || rm -rf "$RAW"; mkdir -p "$RAW/home" "$OUT"
-want="${W149_SCENES:-run,fight,drive,blast,fly}"
+want="${W149_SCENES:-run,fight,drive,blast}"
 : > "$RAW/list.txt"
 total=0
 desc=""
@@ -34,6 +35,8 @@ for name in $(echo "$want" | tr ',' ' '); do
   grep -E "^W149|FAIL|SCRIPT ERROR|^RESULT" "$RAW/run_$name.log" | grep -v "Compile Error" | head -20
   c="$(grep "^W149CUT $name " "$RAW/run_$name.log" | tail -1)"
   if [ -z "$c" ] || [ ! -f "$RAW/raw_$name.avi" ]; then echo "trailer_w149: FAIL scene $name was not filmed"; exit 1; fi
+  # a scene whose own checks failed, or that threw script errors, is not a take (the first drive take had a car without a model and was cut in all the same)
+  if grep -q -E "^RESULT: FAIL|SCRIPT ERROR" "$RAW/run_$name.log"; then echo "trailer_w149: FAIL scene $name: a check failed or a script error (see $RAW/run_$name.log)"; rm -f "$RAW/raw_$name.avi"; exit 1; fi
   read -r _ _ a b <<< "$c"
   ss=$(awk -v a="$a" 'BEGIN { printf "%.3f", a / 30.0 }'); d=$(awk -v a="$a" -v b="$b" 'BEGIN { printf "%.3f", (b - a) / 30.0 }')
   ffmpeg -hide_banner -loglevel error -y -ss "$ss" -t "$d" -i "$RAW/raw_$name.avi" -af "afade=t=in:d=0.1,afade=t=out:st=$(awk -v d="$d" 'BEGIN { printf "%.3f", d - 0.1 }'):d=0.1" \
@@ -71,7 +74,8 @@ awk -v m="${mv:--99}" 'BEGIN { exit !(m > -45.0) }' || { echo "trailer_w149: FAI
   echo "scenes:${desc%,}"
   echo "sound: the game's own mix recorded by the engine's Movie Maker in the same run ($loud; $mean). Nothing was added or replaced afterwards. NOBODY HAS LISTENED TO IT: it was checked by numbers only."
   echo "source: tests/dev_w149_trailer.gd, tier $( [ "$Q" = 2 ] && echo HIGH || { [ "$Q" = 1 ] && echo MED || echo LOW; } ), software Vulkan (lavapipe), the phone HUD on, every input a finger on the touch controls"
-  echo "staged: the place and hour of each scene, the enemies of the two fights (spawned ahead of the hero, they shoot back; his health is refilled so the film is not cut by a death), the car at the kerb, the helicopter on the avenue"
+  echo "staged: the place and hour of each scene, the enemies of the two fights (spawned ahead of the hero, they shoot back; his health is refilled so the film is not cut by a death), the car at the kerb$( [[ ",$want," == *",fly,"* ]] && echo ", the helicopter on the avenue" )"
+  echo "each scene is its own run of the game from a new game, so the chapter card and the first radio lines show at the start of each"
   echo "not a phone: the picture comes from a software renderer on a PC, at a fixed 30 frames of game time a second, so it shows no real frame rate"
   echo "made by: godot/tools/release/trailer_w149.sh"
 } > "$OUT/trailer_w149.txt"

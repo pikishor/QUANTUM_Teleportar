@@ -77,13 +77,18 @@ and that the reach allowed for each mesh covers its real box.
 - Trailer of real play with the game's own sound: `godot/tools/release/trailer_w149.sh` + `godot/tests/dev_w149_trailer.gd`. Each scene is its own run of the
   real game under the engine's Movie Maker, which records the picture and the game's own audio mix together; the phone HUD is on and every input is a finger.
   What is staged is written in `docs/store/trailer/trailer_w149.txt`. Nobody has listened to it: the sound was checked by loudness numbers only.
+  Result: `docs/store/trailer/trailer_w149_1280x720.mp4`, 23.3 s, four scenes (run 3.5 s, fight 7.2 s, drive 7.7 s, blast 5.0 s), -17.8 LUFS, 11 MB.
+  Takes thrown away and why: the first run (the hero ran into a cafe chair: the lane is now probed), the first drive (the car kind was wrong, a car with no
+  model: the tool now refuses a scene with a failed check or a script error), two fly takes (ENTER took a taxi, then some other vehicle: NOT fixed, the
+  helicopter scene is left out). Weak points I can see in the frames: the touch HUD covers much of the picture, a pickup truck fills the lens for a moment in
+  the blast scene, and the chapter card shows at the start of more than one scene (each scene is a new game).
 - Tablet and Apple screenshot sets: NOT shot again. One launch at 2560x1440 on the software renderer held the shared lock for 16 minutes (the limit is about
   10), with five more launches to come; I stopped it. The sets in `docs/store/screenshots` are still the Wave 147 ones; the phone set is the Wave 148 one.
 - Privacy policy: `docs/PRIVACY_POLICY.md` still has `[PUBLISHER NAME]`, `[CONTACT EMAIL]` and `[DATE OF FIRST RELEASE]` as the only brackets. Left for the owner.
 
 ## Regression runs of the systems touched (each alone, own empty user://, under the lock)
 test_w149_view_window, test_world (147 checks), test_big_city (49), test_art_library (77), test_w145_skyway, test_city_variety (213), test_w146_lantern_row,
-test_fps_w124, test_popin_turns_w135, test_popin_w133, test_w149_wildlife_cap: all PASS at the first run. They ran BEFORE local main's CI rounds 3 and 4 were
+test_fps_w124, test_popin_turns_w135, test_popin_w133, test_identity_w133, test_w147_memory_tour (one run), test_w149_wildlife_cap: all PASS at the first run. They ran BEFORE local main's CI rounds 3 and 4 were
 merged in (district rows and tests only).
 
 ## Log
