@@ -30,6 +30,7 @@ const RING_TIME := 0.4
 const NEAR_R := 24.0                   ## m: a Vael this close puts the disc on screen
 
 static var on := OS.get_environment("W148P_OLD") != "1"
+static var craft_old := OS.get_environment("W149C_OLD") == "1"     ## the old code: every vehicle with a craft state (tank, boat) WARPs
 
 var casts := 0
 var hits := 0
@@ -68,9 +69,13 @@ static func of_hero() -> Pulse:
 	return p.pulse if p != null and is_instance_valid(p) else null
 
 
+## The helicopter or plane he flies, null else. w149 CI: a tank and a boat have a `craft` state too: PULSE jumped a tank 130 m down the street (WARP) and its disc stayed away with a Vael at the
+## hull; they pulse the ring now, as the table above says. W149C_OLD=1: the old code.
 func _craft() -> Vehicle:
 	var v := _p.vehicle as Vehicle
-	return v if v != null and is_instance_valid(v) and v.craft != null else null
+	if v == null or not is_instance_valid(v) or v.craft == null:
+		return null
+	return v if v.cls in [&"heli", &"plane"] or craft_old else null
 
 
 ## The disc's word: WARP in the air, PULSE elsewhere, the seconds while it charges.

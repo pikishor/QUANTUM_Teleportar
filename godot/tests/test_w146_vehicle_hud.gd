@@ -4,6 +4,8 @@ extends RefCounted
 ##   V1 ENTER by finger boards it; the first frame shows the whole set, the rare extras included (gunship: VIEW and ARMS; tank: VIEW, SHELL and ARMS), so they are seen and learned
 ##   V2 [old fails] w148 (the tray must not depend on a timer; was "folded after 12 s"): 14 s with no finger down the extras are all still there; the first push of the stick
 ##      folds them into MORE: fewer discs; FIRE, the second arm, UP / DOWN or BRAKE, EXIT, FLARE / SMOKE, MORE and PAUSE are all still there (nothing a fight needs is folded)
+##      w149 CI: PULSE is not one of them by the clock but by its own rule (Pulse.near: something to use it on within reach). A Vael near at boarding and gone 14 s later is no
+##      folded button, so PULSE is judged by that rule, both ways: with a target beside the folded HUD it must be on screen, without one it must not
 ##   V3 nothing is lost: a finger on MORE brings every extra back, and a finger on ARMS picks the next arm, a finger on VIEW changes the view
 ##   V4 [old fails] w148 (was "folds after 8 s"): a tray nobody touches is still open 10 s later, and the next push of the stick folds it
 ##   V5 a car keeps its set (VIEW stays on screen long after boarding: the owner's seven circles)
@@ -129,6 +131,20 @@ func run(h: Node) -> void:
 	await a.shutdown()
 
 
+## w149 CI: is the PULSE disc right for this moment (on screen when, and only when, there is something to use it on)?
+func _pulse_right(ids: Array[String]) -> bool:
+	return ids.has("pulse") == Pulse.of_hero().near()
+
+
+## A PULSE target (a sealed lock's group) beside the vehicle.
+func _pulse_target() -> Node3D:
+	var n := Node3D.new()
+	n.add_to_group(&"pulse_target")
+	(Game.world as Node).add_child(n)
+	n.global_position = p.vehicle.global_position + Vector3(0.0, 1.0, 6.0)
+	return n
+
+
 func _craft(kind: StringName) -> void:
 	var tc: TouchControls = a.tc
 	p.teleport_to(STREET + Vector3(0, 0.5, 0))
@@ -143,7 +159,14 @@ func _craft(kind: StringName) -> void:
 	if not boarded:
 		await _leave(v)
 		return
+	var target: Node3D = null
+	if kind == &"tank":                                     # set-up: something to PULSE is near on the first frame and gone during the wait (CI had a Vael there: the race, every run)
+		target = _pulse_target()
+		await a.until(func() -> bool: return Pulse.of_hero().near(), 60)
 	var first := _discs()
+	if target != null:
+		TestLib.check(first.has("pulse"), "V1 with a target beside the tank PULSE is on screen")
+		target.free()
 	var ex: Array = EXTRAS[kind]
 	var has_ex := true
 	for id: String in ex:
@@ -159,22 +182,37 @@ func _craft(kind: StringName) -> void:
 	TestLib.check(still_there, "V2 [old fails] %.0f s with no finger down the %s's extras are still on screen (%s)" % [WAIT_EXTRAS, kind, ", ".join(waited)])
 	await _drive_push()
 	var base := _discs()
+	var pulse_ok := _pulse_right(base)
 	var none_ex := true
 	for id: String in ex:
 		none_ex = none_ex and not base.has(id)
 	var keep_ok := true
 	var missing: Array[String] = []
 	for id: String in first:                                # every disc of the first frame that is not an extra is still there
-		if not ex.has(id) and not base.has(id):
+		if id != "pulse" and not ex.has(id) and not base.has(id):
 			keep_ok = false
 			missing.append(id)
 	for id: String in KEEP[kind]:
 		if not base.has(id) and not missing.has(id) and first.has(id):
 			keep_ok = false
 			missing.append(id)
-	TestLib.check(none_ex and base.size() <= first.size() - ex.size(),
+	TestLib.check(none_ex and base.filter(func(i: String) -> bool: return i != "pulse").size() <= first.filter(func(i: String) -> bool: return i != "pulse").size() - ex.size(),
 		"V2 the first push of the stick folded the %s's extras into MORE: %d discs (was %d): %s" % [kind, base.size(), first.size(), ", ".join(base)])
 	TestLib.check(keep_ok, "V2 nothing a fight needs is folded in the %s (missing: %s)" % [kind, str(missing)])
+	TestLib.check(pulse_ok, "V2 PULSE follows its target, not the fold, in the %s" % kind)
+	if kind == &"tank":
+		target = _pulse_target()
+		await a.until(func() -> bool: return Pulse.of_hero().near(), 60)
+		var with := _discs()
+		var from := p.vehicle.global_position
+		var casts0 := Pulse.of_hero().casts
+		var tapped: bool = await a.tap_hud("pulse")
+		await a.pframes(40)
+		TestLib.check(tapped and Pulse.of_hero().casts == casts0 + 1 and p.vehicle.global_position.distance_to(from) < 20.0,
+			"V2 [w149 CI, old fails] a finger on PULSE in the tank pulses round it (%d cast; the old code jumped it 130 m: moved %.0f m)" % [Pulse.of_hero().casts - casts0, p.vehicle.global_position.distance_to(from)])
+		TestLib.check(with.has("pulse") and not with.has("arms_next"), "V2 [w149 CI, old fails] a target beside the folded tank HUD brings PULSE back without MORE (%s)" % ", ".join(with))
+		target.free()
+		await a.pframes(30)
 	await _shot("%s_1_base" % kind)
 	# V3 MORE brings them back, and they work
 	TestLib.check(await a.tap_hud("more"), "V3 MORE takes a finger in the %s" % kind)

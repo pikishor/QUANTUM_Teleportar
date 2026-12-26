@@ -123,6 +123,7 @@ var _since_nudge := 99.0
 var _wall_n := Vector3.ZERO           ## w140: the normal of the last wall / post the hull met
 const BIKE_HULL_SECS := 0.9          ## w140: a bike held still against a car this long backs out (a car in a queue never does: w137 #16)
 const ESCAPE_SECS := 0.5
+static var recycle_w149 := OS.get_environment("W149C_OLD") != "1"     ## W149C_OLD=1: a recycled vehicle keeps its wedge state, a tank backs out for 0.9 s
 var _rev := 0.0
 var _ram_cd := 0.0
 var _siren_t := 0.0
@@ -269,6 +270,18 @@ func activate(pos: Vector3, h: float) -> void:
 	_prev_h = h
 	_fx_t = 0.0
 	_stuck = 0.0
+	if recycle_w149:                                                    # w149 CI: a recycled vehicle does not carry on the BACKING OUT of the last ride (it reversed by itself, or backed out half as far again)
+		_wedge_t = 0.0
+		_nudge_t = 0.0
+		_nudge_steer = 0.0
+		wedge_count = 0
+		_held_still = 0.0
+		_escape_t = 0.0
+		_since_nudge = 99.0
+		_crash_age = 99.0
+		_world_touch = 99.0
+		_hull_touch = 99.0
+		_wall_n = Vector3.ZERO
 	_rev = 0.0
 	_ram_cd = 0.0
 	_warned = 0
@@ -871,7 +884,7 @@ func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := f
 			if _wedge_t > VehicleSpecs.WEDGE_SECS:
 				_wedge_t = 0.0
 				_held_still = 0.0
-				_nudge_t = VehicleSpecs.NUDGE_SECS * (1.5 if (body_w140 and _since_nudge < 6.0) else 1.0)       # w140: the second try in a row backs out further
+				_nudge_t = VehicleSpecs.NUDGE_SECS * (1.5 if (body_w140 and (_since_nudge < 6.0 or (recycle_w149 and tank_wedge))) else 1.0)       # w140: the second try in a row backs out further; w149 CI: a tank always does (after 0.9 s its nose still pointed at the next house front)
 				var again := body_w140 and _since_nudge < 6.0 and _nudge_steer != 0.0
 				var last_steer := _nudge_steer
 				_nudge_steer = -signf(steer) if absf(steer) > 0.1 else (1.0 if randf() < 0.5 else -1.0)

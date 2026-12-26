@@ -14,3 +14,10 @@
 - Denied once by the built-in safety check: a command with `rm -rf` of a scratch XDG folder beside `bash -c`. Not retried; new mktemp folders used instead.
 - Next: final perf gate, HANDOFF, owner guide, commit, push.
 - Final gate on c40a7ec3 (final code): OK. Staged LOW 96/137,760, MED 123/229,227, HIGH 142/333,154; death 108/137/154; air worst 96/138,934, 121/166,778, 125/211,213. 116 affected files (all test_w149) pass on the final code. Start frames on the final code looked at (LOW, MED, HIGH).
+
+## CI (stage after the push)
+- CI run 51971555501 (54fd1dfe): 3 shards failed, each on both tries; every other job green (first hour, visual too).
+  - test_w146_vehicle_hud (tank): PULSE was on the first frame and gone 14 s later. Behind it a real bug from wave 148: in a tank or boat PULSE was a WARP (130 m jump) and hid with a Vael at the hull. Fixed (Pulse._craft); the test judges PULSE by its own rule and uses it by finger.
+  - test_w140_drive #4: passed or failed by whether the pool handed back the last ride's tank with its BACKING OUT state. Fixed in Vehicle.activate; a tank's first back-out lasts 1.35 s like the later ones. New test_w149_recycled_ride.
+  - test_fps_w124: its "old windows" were trimmed by the wave 149 view wedge. Both sides of the height rule are now measured on the whole disc; limits unchanged, one check added.
+  - W149C_OLD=1 = the old code of the two game fixes.
