@@ -200,3 +200,20 @@ func run(h: Node) -> void:
 	TestLib.check(await finger(&"continue"), "the title offers CONTINUE")
 	await frames(120)
 	TestLib.check(not FreeRoam.on and Game.state != &"menu" and hud.campaign_owns_goal() and hud.objective_text() != "FREE ROAM", "CONTINUE goes on with the story (%s, %s)" % [camp.state, hud.objective_text()])
+	# w149 checker: and the first job of a profile that has only roamed so far really comes by itself
+	Engine.physics_ticks_per_second = 240
+	Engine.time_scale = 4.0
+	var tries := 0
+	var board := (Game.missions as Missions).board
+	var scenes: PackedStringArray = []
+	while tries < 120 and not (board.is_running() or camp.state != &"idle") :
+		await frames(20)
+		tries += 1
+		if Game.state == &"cutscene" and Cinematics.instance.active:          # a scene of the story: the player taps it away
+			if not Cinematics.instance.active_id in scenes:
+				scenes.append(Cinematics.instance.active_id)
+			Cinematics.instance.skip()
+	await frames(20)
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+	TestLib.check((board.is_running() or camp.state != &"idle") and String(camp.hud_line()) != "", "the first job of the story starts by itself after that (campaign %s, board %s %s, \"%s\", scenes %s, state %s)" % [camp.state, board.state, str(board.active.get("title", "")), camp.hud_line(), str(scenes), Game.state])

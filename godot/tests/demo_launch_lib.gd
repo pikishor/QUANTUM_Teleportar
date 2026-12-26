@@ -76,8 +76,8 @@ func _runs(kind: StringName, id: Variant) -> bool:
 			return InteriorGameplay.active
 		&"event":
 			if String(id).begins_with("street:"):                          # w149: the street's happenings run as StreetHappenings' event
-				var sh := StreetHappenings.current
-				return sh != null and not sh.event.is_empty() and sh.event["kind"] == StringName(String(id).trim_prefix("street:"))
+				var sh: Object = (Game.player as Node).get_tree().root.find_child("StreetHappenings", true, false)          # (by name: this library also loads on the code from before them)
+				return sh != null and not (sh.get("event") as Dictionary).is_empty() and (sh.get("event") as Dictionary)["kind"] == StringName(String(id).trim_prefix("street:"))
 			return true
 		&"chase":
 			return m.chases.is_running()
@@ -98,6 +98,11 @@ func _runs(kind: StringName, id: Variant) -> bool:
 
 ## Every entry of the groups `kinds`; `from`/`to` cut a long group in shares (0..1).
 func launch_all(kinds: Array, from := 0.0, to := 1.0) -> void:
+	var missing := kinds.duplicate()
+	for g: Dictionary in DemoMode.catalog():
+		if (g["items"] as Array).size() > 0:
+			missing.erase(g["kind"])
+	TestLib.check(missing.is_empty(), "the demo's catalogue has all of %s (missing: %s)" % [str(kinds), str(missing)])          # (a page that was gone passed: nothing of it was asked)
 	for g: Dictionary in DemoMode.catalog():
 		if not kinds.has(g["kind"]):
 			continue
