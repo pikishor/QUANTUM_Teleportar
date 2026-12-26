@@ -1,0 +1,69 @@
+21:45:28 b1 lock
+21:46:05 imported 0
+21:48:40 city low
+21:53:29 city med
+22:02:08 city high
+22:06:20 rows low
+22:16:11 rows med
+22:31:12 rows high
+22:31:12 b1 done
+23:09:27 b3 lock
+23:10:13 t pulse
+23:10:41 t warp
+23:11:47 t warp_race
+23:12:20 t locks
+23:13:02 t heist_play
+23:13:23 t heist_door
+23:13:46 t multitouch
+23:14:27 t music
+23:15:00 t hero_weight
+23:15:23 t vehicle_feel
+23:15:39 t rows_spread
+23:16:08 t district_rows
+23:16:21 t people_shape
+23:16:50 t memory_step
+23:17:18 t cpu
+23:17:40 t world_bake
+23:20:25 job rescue
+23:21:32 job escort
+23:23:25 job demolition
+23:24:04 job stealth
+23:24:43 job heist
+23:25:17 job courier
+23:25:52 job hijack
+23:26:29 job chase
+23:27:44 job convoy
+23:27:44 b3 done
+23:27:44 b4 lock
+23:30:22 drive
+23:43:06 fly
+23:44:23 audit touch_audit
+23:45:45 audit touch_audit_menus
+23:46:50 audit touch_audit_screens
+23:47:13 audit w137_touch_layout
+23:47:35 audit w144_goals_touch
+23:47:56 audit w145_wide
+23:48:37 mix
+23:48:37 b4 done
+23:48:37 b2 lock
+23:54:42 film med 11
+23:59:09 film oldmed 7
+00:02:58 film high 4
+00:07:46 verbs 1
+00:16:03 verbs 2
+00:18:31 pulse
+00:19:58 warp
+00:20:19 people
+00:20:19 b2 done
+01:05:55 b6 lock
+01:06:11 t store2
+01:06:11 b6 done
+01:06:11 b5 lock
+01:46:15 med
+01:46:15 b5 done
+01:53:10 b7 lock
+01:53:36 people
+01:53:36 b7 done
+02:10:00 b8 lock
+02:10:14 t store3
+02:10:14 b8 done

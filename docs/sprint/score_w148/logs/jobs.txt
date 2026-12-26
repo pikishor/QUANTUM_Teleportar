@@ -1,0 +1,10 @@
+ok: Kchase played to its end by finger: done true in 20 game s, steps ["0 chase", "1 chase"], 179 m driven, fails [], +492 credits, card true
+ok: Kconvoy played to its end by finger: done true in 113 game s, steps ["0 convoy_intercept", "1 reach"], 449 m driven, fails ["0 convoy_intercept CONVOY GOT AWAY", "0 convoy_intercept CONVOY GOT AWAY"], +712 credits, card true
+ok: Kcourier played to its end by finger: done true in 29 game s, steps ["0 reach", "1 reach", "2 reach"], 0 m driven, fails [], +725 credits, card true
+ok: Jdemolition played to its end by finger: done true in 162 game s, steps ["0 smash", "1 smash"], lock seen true, PULSE disc true, taps 3, opened by it 2, +935 credits, deaths 0, fails []
+ok: Jescort played to its end by finger: done true in 98 game s, steps ["0 reach", "1 escort"], lock seen true, PULSE disc true, taps 2, opened by it 1, +833 credits, deaths 0, fails []
+ok: Jheist played to its end by finger: done true in 35 game s, steps ["0 reach", "1 heist"], lock seen true, PULSE disc true, taps 1, opened by it 1, +605 credits, deaths 0, fails []
+ok: Khijack played to its end by finger: done true in 33 game s, steps ["0 reach", "1 reach"], 339 m driven, fails [], +560 credits, card true
+ok: Jrescue played to its end by finger: done true in 100 game s, steps ["0 kill_target", "1 escort"], lock seen true, PULSE disc true, taps 2, opened by it 1, +1082 credits, deaths 0, fails []
+ok: Jstealth played to its end by finger: done true in 37 game s, steps ["0 reach", "1 sneak", "2 reach"], lock seen true, PULSE disc true, taps 1, opened by it 1, +505 credits, deaths 0, fails []
+ok: V1 [old fails] AIR RACE flown by finger with WARP: done true in 97 game s, 1 warps, 2131 m flown, fails []

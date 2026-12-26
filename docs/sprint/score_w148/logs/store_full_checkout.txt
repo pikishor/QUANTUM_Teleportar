@@ -1,0 +1,8 @@
+ok: S1 [old fails] docs/store/screenshots/play_tablet: 8 JPEG of 2560 x 1440, every one a real picture (the least: 488 colours of 4096; want 6 frames or more)
+ok: S2 [old fails] docs/store/screenshots/apple_6_9: 8 JPEG of 2868 x 1320, every one a real picture (the least: 462 colours of 4096; want 6 frames or more)
+ok: S2 [old fails] docs/store/screenshots/apple_ipad_13: 8 JPEG of 2752 x 2064, every one a real picture (the least: 600 colours of 4096; want 6 frames or more)
+ok: S3 [old fails] the store trailer: trailer_1280x720.mp4 (6615 KB, MP4 true, H.264 true), 455 frames by its note (want 300 or more), poster 514 colours
+ok: S4 [old fails] the 60-minute first hour with frames: summary 3600 s true, PASS true, 0 script errors true, F10 true; 49 frames of the hour committed (want 13 or more), 0 flat
+ok: S5 [old fails] the throttled-CPU frame time is committed, labelled a simulation (true), with measured lines for the free core, x2 and x4 (3 of 3)
+ok: S6 [old fails] CI has the first-hour job (own job, frames uploaded); the longest job limit is 45 minutes (45 before: not raised), the test shards are still 10
+ok: S7 the store README names the tablet and Apple sets, the trailer and their tools
