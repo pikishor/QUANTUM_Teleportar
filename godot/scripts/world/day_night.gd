@@ -193,7 +193,7 @@ func _process_body(delta: float) -> void:
 		return
 	var freeze := frozen or UiSettings.s_freeze_time
 	if not freeze and Game.is_playing():
-		hour = fposmod(hour + delta * 24.0 / CYCLE, 24.0)
+		hour = fposmod(hour + delta * 24.0 / CYCLE * FirstLight.rate(hour, delta), 24.0)        # w149: the first afternoon of a new game lasts longer
 	_acc += delta
 	if _acc >= (GRADE_TICK if grade_moving else (1.0 if tier == 0 else 0.25)):
 		_grade_dt = _acc

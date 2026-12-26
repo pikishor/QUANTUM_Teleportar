@@ -158,6 +158,11 @@ func _process(delta: float) -> void:
 	_apply_env()
 
 
+## The state in force stays for at least `secs` more seconds of play.
+func hold(secs: float) -> void:
+	_dwell = maxf(_dwell, secs)
+
+
 ## One lightning flash (storm; also callable by tests).
 func strike() -> void:
 	strikes += 1

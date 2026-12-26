@@ -536,6 +536,8 @@ func _on_new_game() -> void:
 			                                                        # Safehouses.chapter_ok reads from it, stayed open in the new game). new_campaign() alone still keeps it (CHAPTERS select)
 		if not W137M.old and not DemoMode.active:
 			ProfileFiles.wipe_side()                                # w137-missions #15: a NEW game forgets the side progress files as well
+		if autosave_enabled and not DemoMode.active:
+			FirstLight.begin()                                      # w149: a new game starts in the sun
 		if autosave_enabled:
 			save_file()
 

@@ -27,7 +27,7 @@ const TAGLINE := "They farm your fear. Be in two places."
 
 ## The three cards typed at DEPLOY.
 const PROLOGUE: Array[Dictionary] = [
-	{"head": "NEO-MERIDIAN  //  2091", "text": "The rift closed. Something walked out. The rain never stopped."},
+	{"head": "NEO-MERIDIAN  //  2091", "text": "The rift closed. Something walked out. For the first time in years, the rain has stopped."},
 	{"head": "THE VAEL", "text": "Faceless drones drink your coherence. Do not look back."},
 	{"head": "KESTREL", "text": "My blood is split in two states. I can fold space. Move."},
 ]
