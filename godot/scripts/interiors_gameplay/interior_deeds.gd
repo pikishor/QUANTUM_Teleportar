@@ -47,6 +47,7 @@ var hot_t := 0.0                           ## w149: after a crime the room is no
 var done_log: Array[StringName] = []       ## deeds done this visit (tests)
 var _room: Node3D
 var _spot := {}
+var _back := Vector3.INF                   ## where the hero stood before he sat down
 var _rng := RandomNumberGenerator.new()
 
 
@@ -530,8 +531,15 @@ func _take_hero(spot: Dictionary, deed: StringName) -> void:
 	p.velocity = Vector3.ZERO
 	var at: Vector3 = spot["pos"]
 	var yaw := float(spot["yaw"]) if deed == &"sit" else p.yaw + PI
+	_back = p.global_position
+	var floor_at := Vector3(at.x, p.global_position.y, at.z)
+	if deed == &"sit":                                      # the camera goes with him to the chair (it followed the spot he stood on, and the seated hero was out of the picture)
+		p.teleport_to(floor_at)
+		p.yaw = yaw
+		p.camera_rig.reset_view(yaw + 0.5, -0.3)
+		p.camera_rig.snap()
 	if p.body != null:
-		p.body.set(&"room_pose", {"mode": deed, "at": Vector3(at.x, p.global_position.y, at.z), "yaw": yaw, "seat_y": float(spot["seat_y"])})
+		p.body.set(&"room_pose", {"mode": deed, "at": floor_at, "yaw": yaw, "seat_y": float(spot["seat_y"])})
 	Game.say("SITTING  USE TO STAND" if deed == &"sit" else "DANCING  USE TO STOP", 2.0)
 
 
@@ -556,9 +564,13 @@ func _hold_hero(delta: float) -> void:
 func _release_hero() -> void:
 	if busy_with == &"":
 		return
+	var was := busy_with
 	busy_with = &""
 	var p := Game.player as Player
 	if p != null:
 		p.control_hold = false
+		if was == &"sit" and _back != Vector3.INF and InteriorGameplay.active and p.global_position.distance_to(_back) < 6.0:
+			p.teleport_to(_back)
+		_back = Vector3.INF
 		if p.body != null:
 			p.body.set(&"room_pose", {})
