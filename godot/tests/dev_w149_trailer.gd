@@ -247,7 +247,7 @@ func _s_blast() -> void:
 
 ## A helicopter on the avenue: ENTER by finger, UP held, over the roofs at dusk.
 func _s_fly() -> void:
-	await _place(Vector3(6.0, 0.5, 60.0), 0.0, 18.9)
+	await _place(Vector3(3.6, 0.5, 46.5), PI, 18.9)                   # ahead of the helicopter: the first take came from behind it, where the street's cars queue, and ENTER took a taxi
 	vm._fixed_n += 1
 	var heli := vm.spawn_parked(&"h_utility", Vector3(0.0, 0.3, 52.0), 0.0)
 	vm._count_fixed()
@@ -263,18 +263,30 @@ func _s_fly() -> void:
 	await _f(3)
 	var a := _frame()
 	for i in 150:
-		if fg.button_label(&"interact") == "ENTER":
+		# ENTER is pressed only when the helicopter is the nearest vehicle to the hero (ENTER takes the nearest one)
+		var nearest: Vehicle = null
+		var nd := 1.0e9
+		for v: Vehicle in vm.list:
+			var d := Vector2(v.global_position.x - p.global_position.x, v.global_position.z - p.global_position.z).length()
+			if d < nd:
+				nd = d
+				nearest = v
+		if fg.button_label(&"interact") == "ENTER" and nearest == heli:
 			break
-		fg.stick(Vector2(0.0, -1.0))
+		var to := heli.global_position - p.global_position
+		p.camera_rig.reset_view(atan2(-to.x, -to.z), -0.1)
+		fg.stick(Vector2(0.0, -1.0) if Vector2(to.x, to.z).length() > 2.2 else Vector2.ZERO)
 		await _f(1)
 	fg.stick(Vector2.ZERO)
 	await _f(3)
 	await _tap(2, &"interact", 5)
 	for i in 90:
-		if p.vehicle == heli:
+		if p.vehicle != null:
 			break
 		await _f(1)
 	TestLib.check(p.vehicle == heli, "a finger on ENTER boards the helicopter")
+	if p.vehicle != heli:
+		return                                                        # no cut is printed: the tool refuses a scene that was not filmed
 	await _f(20)
 	var up := fg.press(5, &"jump") or fg.press(5, &"fly")
 	if not up:
