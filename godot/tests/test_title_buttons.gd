@@ -83,13 +83,13 @@ func run(host: Node) -> void:
 		var vp := hud.get_viewport().get_visible_rect().size
 		var s := UiUtil.ui_scale(vp)
 		var tag := "%dx%d" % [size.x, size.y]
-		# the title: PLAY / CONTINUE, OPTIONS and MORE, whatever the save or chapter state is
+		# the title: PLAY / CONTINUE, FREE ROAM (w149, the owner's order), OPTIONS and MORE, whatever the save or chapter state is
 		_layout(&"menu", true, true)
-		_check_screen(tag + " title (save, chapters)", vp, s, [&"continue", &"options", &"menu_gear"], vp.y - 90.0 * s - 18.0 * s)
+		_check_screen(tag + " title (save, chapters)", vp, s, [&"continue", &"freeroam", &"options", &"menu_gear"], vp.y - 90.0 * s - 18.0 * s)
 		TestLib.check(_rect(&"options").end.x < _rect(&"menu_gear").position.x and is_equal_approx(_rect(&"options").position.y, _rect(&"menu_gear").position.y), "%s: OPTIONS and MORE share one row" % tag)
 		_layout(&"menu", false, false)
-		_check_screen(tag + " title (first run)", vp, s, [&"deploy", &"options", &"menu_gear"], vp.y - 90.0 * s - 18.0 * s)
-		TestLib.check(hud.buttons.size() == 3, "%s: the title shows three buttons" % tag)
+		_check_screen(tag + " title (first run)", vp, s, [&"deploy", &"freeroam", &"options", &"menu_gear"], vp.y - 90.0 * s - 18.0 * s)
+		TestLib.check(hud.buttons.size() == 4, "%s: the title shows four buttons" % tag)
 		# the title's MORE page: NEW GAME, CHAPTERS, DEMO, ARENA, BACK
 		_layout(&"menu", true, true, true)
 		_check_screen(tag + " title MORE", vp, s, [&"deploy", &"chapters", &"more_back"], vp.y - 90.0 * s - 18.0 * s)

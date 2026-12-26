@@ -656,6 +656,7 @@ func clear_checkpoint() -> void:
 
 ## Title / pause chapter select: starts unlocked chapter `index` from its first step, keeping credits, upgrades, weapons and reputation. Only on the title or pause screen. False otherwise.
 func start_chapter(index: int) -> bool:
+	FreeRoam.end()                                                  # w149-freedom: picking a chapter is picking the story
 	if Game.state != &"menu" and Game.state != &"paused":
 		return false
 	if index < 0 or index >= chapters_unlocked():
@@ -685,7 +686,7 @@ func _begin_chapter_run(chapter: int, cp := {}, explicit := false) -> void:
 		m.rounds = chapter
 		if not m.board_mode:
 			m.new_round(mini(Missions.CORE_MAX, 6 + chapter))          # the Mission Board has no core hunt (board_mode, the live game)
-		if m.campaign != null and m.campaign.enabled:                 # off under tools / tests / bots (Game.autostart): they keep the plain core hunt
+		if m.campaign != null and m.campaign.enabled and not FreeRoam.on:          # off under tools / tests / bots (Game.autostart); w149: and in FREE ROAM
 			if m.board_mode and not explicit and (cp.is_empty() or (not W137M.old and m.board != null and m.board.story_acts)):
 				if not W137M.old:
 					checkpoint.clear()                                # w137-missions #1: the live game never resumes a scripted chapter on CONTINUE (story missions resume through StoryRunner.story_cp)

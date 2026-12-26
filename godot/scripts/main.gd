@@ -62,6 +62,7 @@ func _ready() -> void:
 	add_child(TowerFloors.new())        # w121-floors: walk-in towers with stairs, floors and a roof door, built in place (scripts/interiors/tower_floors.gd)
 	add_child(InteriorGameplay.new())   # enterable interiors: doors, fades, vendors, actors, missions (scripts/interiors_gameplay/)
 	add_child(preload("res://scripts/world/city_events.gd").new())   # city events: ambush, race, rescue, drop, rift (actors, rewards, minimap markers, rift gravity)
+	add_child(StreetHappenings.new())                                 # w149-freedom: robberies, gang fights, chases, crashes and witnesses (FREE ROAM and the DEMO)
 	add_child(Breakables.new())         # breakable props (crates, glass, poles ...), pooled debris, bullet decal surfaces (scripts/world/breakables.gd)
 	add_child(DamageWorld.new())        # damage everywhere (wave 113): hits, plates, splatter, statuses and deaths of people, bullet holes and wrecks of cars (scripts/damage/damage_world.gd)
 	add_child(Wanted.new())             # wanted v2: patrol responses by level, roadblocks, hide-and-lose (scripts/enemies/wanted.gd; factions in factions.gd)

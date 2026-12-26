@@ -38,6 +38,8 @@ static func approach_title(ap: StringName) -> String:
 
 ## Sector needed (Economy.HEIST_CHAPTER); DEMO MODE opens all of them.
 static func unlocked(id: StringName, chapter: int) -> bool:
+	if FreeRoam.on:
+		return true                              # w149-freedom: every activity is open in FREE ROAM
 	return DEFS.has(id) and (chapter >= int(Economy.HEIST_CHAPTER[id]) or DemoMode.active)
 
 

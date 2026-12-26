@@ -206,7 +206,7 @@ static func drop_point(vm: VehicleManager, kind: StringName, from: Vector3, yaw:
 	var spec: Dictionary = VehicleSpecs.SPECS[kind]
 	var half := maxf(float(spec["len"]), float(spec["wid"])) * 0.5
 	var world: Object = Game.world if is_instance_valid(Game.world) else null
-	for dist: float in [half + 5.0, half + 9.0, half + 14.0]:
+	for dist: float in [half + 5.0, half + 9.0, half + 14.0, half + 20.0, half + 27.0, half + 35.0]:          # w149 checker: the last three only matter when traffic or a wall fills the near rings (the demo said NO ROOM HERE FOR HOVER CAR)
 		for turn: float in [0.0, 0.6, -0.6, 1.3, -1.3, 2.2, -2.2, PI]:
 			var a := yaw + turn
 			var at := Vector3(from.x - sin(a) * dist, 0.0, from.z - cos(a) * dist)

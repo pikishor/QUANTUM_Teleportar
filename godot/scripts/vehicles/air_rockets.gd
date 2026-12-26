@@ -292,7 +292,7 @@ func _detonate(at: Vector3, def: Dictionary, col: Object, shooter: Vehicle = nul
 		return
 	detonations += 1
 	last_blast = at
-	var dmg := float(def["dmg"])
+	var dmg := float(def["dmg"]) * DemoCaps.veh_k(shooter)
 	_strafe_mark(at, look, shooter)
 	if col != null and col.has_method(&"damage"):
 		if TankArmour.hit(col, at, dir, dmg, StringName(str(def.get("pen", "")))) == &"":       # w127-arms: a rocket or a guided missile strikes a tank on a zone (an ATGM's AP warhead cracks it)

@@ -32,7 +32,9 @@ const DEFS := {
 	"pallet": [1.2, 1.6, 1.2, F_COLLIDER], "barrel": [0.62, 0.95, 0.62, F_COLLIDER], "couch": [2.1, 0.85, 0.95, F_COLLIDER], "plant": [0.6, 1.4, 0.6, F_COLLIDER],
 	"speaker": [0.75, 1.6, 0.65, F_COLLIDER], "dj": [3.2, 1.1, 1.2, F_COLLIDER], "desk": [1.6, 1.2, 1.2, F_COLLIDER], "locker": [0.9, 1.9, 0.5, F_COLLIDER],
 	"cabinet": [1.1, 1.4, 0.5, F_COLLIDER], "rack_tall": [2.6, 2.9, 0.9, F_COLLIDER], "workbench": [2.2, 1.0, 0.85, F_COLLIDER], "gate": [3.0, 2.6, 1.0, F_COLLIDER],
-	"terminal": [1.3, 1.35, 0.8, F_COLLIDER], "safe": [0.7, 0.8, 0.55, F_COLLIDER], "elevator": [2.2, 2.7, 0.3, F_WALL], "screen": [1.4, 0.8, 0.1, F_WALL | F_DETAIL],
+	"terminal": [1.3, 1.35, 0.8, F_COLLIDER], "safe": [0.7, 0.8, 0.55, F_COLLIDER], "arcade_cab": [0.75, 1.85, 0.8, F_COLLIDER], "atm": [0.8, 1.6, 0.45, F_COLLIDER], "vault_door": [2.4, 2.6, 0.3, F_WALL],
+	"cell_bars": [3.0, 2.5, 1.1, F_COLLIDER], "pool_table": [2.4, 0.85, 1.4, F_COLLIDER], "water_cooler": [0.42, 1.35, 0.42, F_COLLIDER], "bar_cart": [1.4, 0.95, 0.55, F_COLLIDER],
+	"car_lift": [4.3, 1.7, 2.0, F_COLLIDER], "elevator": [2.2, 2.7, 0.3, F_WALL], "screen": [1.4, 0.8, 0.1, F_WALL | F_DETAIL],
 	"poster": [0.8, 1.1, 0.04, F_WALL | F_DETAIL], "rack": [2.2, 1.5, 0.2, F_WALL], "neon_sign": [1.8, 0.5, 0.08, F_WALL],
 	"lamp_floor": [0.4, 1.7, 0.4, F_DETAIL], "lamp_hang": [0.7, 0.5, 0.7, F_CEILING], "pipe_run": [4.0, 0.3, 0.3, F_CEILING | F_DETAIL],
 	"wall_light": [0.3, 0.4, 0.14, F_WALL | F_DETAIL], "vent": [0.9, 0.12, 0.6, F_CEILING | F_DETAIL], "cables": [1.4, 0.8, 0.08, F_WALL | F_DETAIL],
@@ -147,6 +149,91 @@ static func _build_procedural(sb: RefCounted, gb: RefCounted, p: Dictionary) -> 
 	var d := size.z
 	var ph := _rng.randf() * 20.0
 	match kind:
+		"arcade_cab":
+			var side := Color.from_hsv(_rng.randf(), 0.7, 0.3)
+			_bx(sb, Vector3(0, h * 0.5, 0.12), Vector3(w, h, d * 0.62), side)
+			_bx(sb, Vector3(0, 0.46, -0.16), Vector3(w * 0.96, 0.92, d * 0.4), side.darkened(0.3))
+			_bx(sb, Vector3(0, 0.99, -0.2), Vector3(w * 0.92, 0.09, 0.34), Color(0.1, 0.1, 0.12), C_METAL)
+			_bx(sb, Vector3(-0.16, 1.1, -0.23), Vector3(0.035, 0.14, 0.035), Color(0.7, 0.7, 0.72), C_METAL)
+			_bx(sb, Vector3(-0.16, 1.18, -0.23), Vector3(0.07, 0.06, 0.07), Color(1.0, 0.1, 0.1), C_SOFT, 0.5)
+			for k in 3:
+				_bx(sb, Vector3(0.05 + 0.1 * k, 1.05, -0.26), Vector3(0.065, 0.025, 0.065), [Color(1.0, 0.85, 0.1), Color(0.1, 0.9, 1.0), Color(1.0, 0.2, 0.7)][k], C_STRIP, 1.6)
+			_bx(sb, Vector3(0, 1.38, -0.2), Vector3(w * 0.82, 0.52, 0.03), acc.lerp(Color.from_hsv(_rng.randf(), 0.8, 1.0), 0.6), C_SCREEN, 1.3, ph)
+			_bx(sb, Vector3(0, h - 0.12, -0.2), Vector3(w * 0.9, 0.2, 0.06), acc, C_STRIP, 1.8)
+			_halo(gb, Vector3(0, 1.35, -0.32), 1.1, 0.9, acc, 0.22)
+		"atm":
+			_bx(sb, Vector3(0, h * 0.5, 0), size, Color(0.22, 0.24, 0.28), C_METAL)
+			_bx(sb, Vector3(0, 1.22, -d * 0.5 - 0.01), Vector3(w * 0.66, 0.4, 0.02), Color(0.2, 0.9, 0.55), C_SCREEN, 1.3, ph)
+			_bx(sb, Vector3(0, 0.88, -d * 0.5 - 0.02), Vector3(w * 0.5, 0.16, 0.05), Color(0.1, 0.1, 0.12), C_METAL)
+			_bx(sb, Vector3(0, h + 0.06, 0), Vector3(w, 0.12, d), Color(1.0, 0.75, 0.2), C_STRIP, 1.5)
+		"vault_door":
+			_bx(sb, Vector3(0, h * 0.5, 0.04), Vector3(w, h, 0.18), Color(0.16, 0.17, 0.2), C_METAL)
+			for k in 24:
+				var an := TAU * k / 24.0
+				_bx(sb, Vector3(cos(an) * 0.95, h * 0.5 + sin(an) * 0.95, -0.08), Vector3(0.22, 0.22, 0.12), Color(0.45, 0.46, 0.5), C_METAL)
+			_cyl(sb, Vector3(0, h * 0.5 - 0.12, -0.1), 0.24, 0.24, Color(0.7, 0.55, 0.22))
+			for k in 4:
+				var an := TAU * k / 4.0 + 0.4
+				sb.uv = Vector2(C_METAL, 0.0)
+				sb.strut(Vector3(0, h * 0.5, -0.16), Vector3(cos(an) * 0.6, h * 0.5 + sin(an) * 0.6, -0.16), 0.07, Color(0.72, 0.6, 0.3, 0.0))
+			_bx(sb, Vector3(0, h + 0.1, 0.0), Vector3(w * 0.5, 0.14, 0.05), Color(1.0, 0.25, 0.2), C_STRIP, 2.0)
+		"cell_bars":
+			_bx(sb, Vector3(0, 0.02, 0), Vector3(w, 0.04, d), Color(0.1, 0.1, 0.11), C_METAL)
+			_bx(sb, Vector3(0, h - 0.04, -d * 0.5 + 0.05), Vector3(w, 0.1, 0.1), Color(0.35, 0.37, 0.42), C_METAL)
+			_bx(sb, Vector3(0, 1.1, -d * 0.5 + 0.05), Vector3(w, 0.07, 0.07), Color(0.35, 0.37, 0.42), C_METAL)
+			for k in 17:
+				_bx(sb, Vector3(-w * 0.5 + 0.04 + k * (w - 0.08) / 16.0, h * 0.5, -d * 0.5 + 0.05), Vector3(0.045, h, 0.045), Color(0.45, 0.47, 0.52), C_METAL)
+			for sx in [-1.0, 1.0]:
+				for k in 5:
+					_bx(sb, Vector3(sx * (w * 0.5 - 0.03), h * 0.5, -d * 0.5 + 0.05 + k * d / 5.0), Vector3(0.045, h, 0.045), Color(0.45, 0.47, 0.52), C_METAL)
+			_bx(sb, Vector3(0.45, 1.15, -d * 0.5), Vector3(0.14, 0.2, 0.08), Color(1.0, 0.3, 0.2), C_STRIP, 1.4)
+			_bx(sb, Vector3(-0.6, 0.45, 0.2), Vector3(1.2, 0.09, 0.45), Color(0.3, 0.22, 0.14))
+		"pool_table":
+			_bx(sb, Vector3(0, h - 0.1, 0), Vector3(w, 0.18, d), Color(0.2, 0.1, 0.05))
+			_bx(sb, Vector3(0, h, 0), Vector3(w - 0.24, 0.03, d - 0.24), Color(0.03, 0.32, 0.16))
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					_bx(sb, Vector3(sx * (w * 0.5 - 0.16), (h - 0.18) * 0.5, sz * (d * 0.5 - 0.16)), Vector3(0.14, h - 0.18, 0.14), Color(0.16, 0.08, 0.04))
+			for k in 9:
+				sb.uv = Vector2(C_METAL, 0.0)
+				var bc := Color.from_hsv(fposmod(k * 0.17, 1.0), 0.85, 0.8)
+				sb.sphere(Vector3(_rng.randf_range(-w * 0.35, w * 0.35), h + 0.05, _rng.randf_range(-d * 0.3, d * 0.3)), Vector3(0.045, 0.045, 0.045), 6, 4, Color(bc.r, bc.g, bc.b, 0.0))
+			sb.uv = Vector2(C_SOFT, 0.0)
+			sb.strut(Vector3(-0.7, h + 0.05, 0.3), Vector3(0.5, h + 0.07, 0.45), 0.025, Color(0.6, 0.45, 0.2, 0.0))
+			_bx(sb, Vector3(0, 2.25, 0), Vector3(1.4, 0.1, 0.4), Color(0.05, 0.2, 0.1))
+			_bx(sb, Vector3(0, 2.18, 0), Vector3(1.2, 0.03, 0.28), Color(1.0, 0.9, 0.65), C_STRIP, 1.6)
+		"water_cooler":
+			_bx(sb, Vector3(0, 0.5, 0), Vector3(w * 0.85, 1.0, d * 0.85), Color(0.62, 0.64, 0.66), C_METAL)
+			_cyl(sb, Vector3(0, 1.0, 0), 0.16, 0.34, Color(0.25, 0.6, 0.9), C_METAL, 0.3, 8)
+			_bx(sb, Vector3(0, 0.78, -d * 0.45), Vector3(0.1, 0.06, 0.05), Color(0.1, 0.3, 0.8))
+		"bar_cart":
+			for y in [0.35, h - 0.03]:
+				_bx(sb, Vector3(0, y, 0), Vector3(w, 0.04, d), Color(0.65, 0.5, 0.22), C_METAL)
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					_bx(sb, Vector3(sx * (w * 0.5 - 0.04), h * 0.5, sz * (d * 0.5 - 0.04)), Vector3(0.035, h, 0.035), Color(0.65, 0.5, 0.22), C_METAL)
+			for k in 6:
+				var bc := Color.from_hsv(_rng.randf(), 0.7, 0.6)
+				_cyl(sb, Vector3(-w * 0.4 + k * w * 0.16, h, _rng.randf_range(-0.1, 0.1)), 0.05, 0.28, bc, C_METAL, 0.35, 6)
+		"car_lift":
+			var paint := Color.from_hsv(_rng.randf(), 0.75, 0.45)
+			for sx in [-1.0, 1.0]:
+				_bx(sb, Vector3(sx * 1.2, 0.7, d * 0.5 - 0.08), Vector3(0.18, 1.4, 0.14), Color(0.75, 0.55, 0.05), C_METAL)
+				_bx(sb, Vector3(sx * 1.2, 0.7, -d * 0.5 + 0.08), Vector3(0.18, 1.4, 0.14), Color(0.75, 0.55, 0.05), C_METAL)
+				_bx(sb, Vector3(sx * 1.2, 0.48, 0), Vector3(0.14, 0.1, d - 0.2), Color(0.4, 0.3, 0.05), C_METAL)
+			_bx(sb, Vector3(0, 0.82, 0), Vector3(4.1, 0.42, 1.72), paint, C_METAL)
+			_bx(sb, Vector3(-0.25, 1.22, 0), Vector3(2.1, 0.4, 1.56), paint.darkened(0.15), C_METAL)
+			_bx(sb, Vector3(-0.25, 1.24, 0), Vector3(1.9, 0.3, 1.6), Color(0.08, 0.14, 0.2), C_METAL)
+			_bx(sb, Vector3(-0.25, 1.45, 0), Vector3(1.8, 0.07, 1.58), paint, C_METAL)
+			for sx in [-1.35, 1.35]:
+				for sz in [-0.86, 0.86]:
+					for k in 8:
+						var an := TAU * k / 8.0
+						_bx(sb, Vector3(sx + cos(an) * 0.22, 0.62 + sin(an) * 0.22, sz), Vector3(0.2, 0.2, 0.2), Color(0.03, 0.03, 0.035))
+					_bx(sb, Vector3(sx, 0.62, sz * 1.1), Vector3(0.2, 0.2, 0.06), Color(0.6, 0.62, 0.66), C_METAL)
+			for sz in [-0.6, 0.6]:
+				_bx(sb, Vector3(2.06, 0.86, sz), Vector3(0.04, 0.12, 0.3), Color(1.0, 0.95, 0.75), C_STRIP, 2.0)
+				_bx(sb, Vector3(-2.06, 0.88, sz), Vector3(0.04, 0.1, 0.3), Color(1.0, 0.1, 0.05), C_STRIP, 1.8)
 		"counter", "bar", "reception":
 			var top := trim.lerp(Color(0.3, 0.3, 0.33), 0.55)
 			_bx(sb, Vector3(0, h * 0.47, 0), Vector3(w, h * 0.94, d), tint, C_METAL)

@@ -203,7 +203,9 @@ func _roads() -> void:
 
 func _interiors_data() -> void:
 	TestLib.check(InteriorCountry.TYPES.size() >= 15, "at least fifteen outskirts interior layouts (%d)" % InteriorCountry.TYPES.size())
-	TestLib.check(InteriorData.TYPES.size() == 16 and InteriorGen.TYPES.size() == 16, "the sixteen city interior types are untouched")
+	const CITY16: Array[StringName] = [&"weapons", &"clinic", &"tech", &"bar", &"club", &"lobby", &"apartment", &"checkpoint", &"bodega", &"warehouse", &"corridor_lab", &"teleporter_hall", &"server_room", &"cargo_bay", &"med_bay", &"control_room"]
+	# w149: six more kinds follow them (offices, banks, stations, arcades, garages, penthouses); the sixteen stay, by name and in their order
+	TestLib.check(InteriorData.TYPES.slice(0, 16) == CITY16 and InteriorGen.TYPES.slice(0, 16) == CITY16 and InteriorData.TYPES == InteriorGen.TYPES, "the sixteen city interior types are untouched")
 	var used := {}
 	for d in SettlementData.doors():
 		used[d["type"]] = true

@@ -33,6 +33,8 @@ var npc := NpcLife.new()                 ## citizen schedules / reactions / bark
 var citizens := CitizenActors.new()      ## the nearest promoted citizens as real skinned humanoids (HumanoidVariants), the crowd skips them
 var quality := 1
 var density := 1.0
+var share_traffic := 1.0                     ## w149: the demo's TRAFFIC and PEOPLE settings (DemoCaps), shares of what the tier allows (never more than it)
+var share_crowd := 1.0
 ## The ambient clock in seconds of game time (drives the traffic shader).
 var clock := 0.0
 ## Master switch (tests, photo mode): false freezes the clock and hides nothing.
@@ -111,11 +113,11 @@ func _exit_tree() -> void:
 ## 0 low, 1 medium, 2 high (called by City.set_quality).
 func set_quality(level: int) -> void:
 	quality = clampi(level, 0, 2)
-	traffic.set_count(_traffic_n(density))
-	near_traffic.set_tier(quality, density)
-	road_traffic.set_tier(quality, density)
+	traffic.set_count(_traffic_n(density * share_traffic))
+	near_traffic.set_tier(quality, density * share_traffic)
+	road_traffic.set_tier(quality, density * share_traffic)
 	parked.set_tier(quality, density)
-	crowd.set_tier(quality, density)
+	crowd.set_tier(quality, density * share_crowd)
 	sky.set_enabled(quality >= 1)
 	fauna.set_tier(quality)
 	citizens.set_tier(quality)
@@ -135,11 +137,11 @@ func _traffic_n(f: float) -> int:
 ## Hour-of-day multiplier (DayNight): slightly fewer cars and people in the small hours, more at rush hour.
 func set_density(f: float) -> void:
 	density = f
-	traffic.set_count(_traffic_n(f))
-	near_traffic.set_tier(quality, f)
-	road_traffic.set_tier(quality, f)
+	traffic.set_count(_traffic_n(f * share_traffic))
+	near_traffic.set_tier(quality, f * share_traffic)
+	road_traffic.set_tier(quality, f * share_traffic)
 	parked.density = f                                         # the hour (DayNight.density_for): cells generated from now on are fuller at night
-	crowd.set_tier(quality, f)
+	crowd.set_tier(quality, f * share_crowd)
 
 
 func reset() -> void:

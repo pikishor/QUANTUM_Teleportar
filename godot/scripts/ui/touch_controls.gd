@@ -757,6 +757,21 @@ func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
 		var dv: Vector2 = pos - from
 		var swipe := absf(dv.y) > BLAST_SWIPE_OLD * _scale() and absf(dv.y) > absf(dv.x) * 1.2
 		if W140C:          # a quick flick off the disc, up or down (a thumb's arc leans sideways: mostly vertical is enough); a slow drift on a held aim is not a swipe
+			var quick := float(Time.get_ticks_msec() - int(_blast_at.get(id, 0))) <= BLAST_SWIPE_TIME * 1000.0
+			if SnakeSpecies.live() and from != Vector2.INF and quick and absf(dv.x) > BLAST_SWIPE * _scale() and absf(dv.x) > absf(dv.y) * 1.3:      # w149: a flick to the LEFT opens the ring of all snake types (flick, tap: any type in two touches), to the RIGHT throws a WEB SHOT
+				_blast_from[id] = Vector2.INF
+				SnakeBlasts.instance.open_ring()
+				if dv.x < 0.0:
+					var ba := pos
+					for bb: Dictionary in BUTTONS:
+						if bb["action"] == &"snake_blast":
+							ba = _button_center(bb)
+					wheel.open_at(&"ability", SnakeBlasts.ring_items(), wheel_centre(ba), _scale(), true, wheel_bounds())
+					Sfx.play(&"ui_tap")
+				elif SnakeWar.instance != null:
+					SnakeWar.instance.cast(&"sv_web")
+				_canvas.queue_redraw()
+				return
 			swipe = absf(dv.y) > BLAST_SWIPE * _scale() and absf(dv.y) >= absf(dv.x) and float(Time.get_ticks_msec() - int(_blast_at.get(id, 0))) <= BLAST_SWIPE_TIME * 1000.0
 		if from != Vector2.INF and swipe:
 			SnakeBlasts.instance.cycle(1 if dv.y < 0.0 else -1)
@@ -1059,7 +1074,8 @@ func _label_of(b: Dictionary) -> String:
 
 ## The English label of a button: USE reads ENTER on foot and EXIT in a car. DYNAMIC_LABELS lists every word this can return beside the table's own labels.
 const DYNAMIC_LABELS: Array[String] = ["USE", "BUY", "LAND FIRST", "EXIT", "ENTER", "JAMMED", "NO ANCHOR", "UP", "BRAKE", "HAND BRAKE", "SKIP STEP", "FLY", "LAND", "LET GO", "CLIMB", "BOOST", "SWING", "PULSE", "WARP",
-	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "MINIGUN", "QUANTUM", "QBOMB", "SMOKE", "FLARE", "COPIED", "SEND REPORT"]
+	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "MINIGUN", "QUANTUM", "QBOMB", "SMOKE", "FLARE", "COPIED", "SEND REPORT",
+	"WATCH", "DANCE", "HEAL", "FRESHEN", "REST", "CHANGE", "HACK", "WIPE", "ROB", "BREAK", "PICK", "PLAY", "LIFT", "STOP"]          # w149-freedom: the things to do in a room
 
 
 func label_en(b: Dictionary) -> String:
@@ -1292,6 +1308,10 @@ func _draw_wheel(c: Control, font: Font, s: float) -> void:
 			tint = UiUtil.AMBER
 		elif not bool(it["ready"]):
 			dim = 0.45
+		if it.has("color") and i != wheel.sel:                                    # w149: a snake type wears its own colour; the one in use glows
+			tint = it["color"]
+			if bool(it["active"]):
+				c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 1.16, Vector2.ONE * r * 2.32), false, Color(tint, 0.6))
 		if i == wheel.sel:
 			c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 1.12, Vector2.ONE * r * 2.24), false, Color(tint, 0.35))
 		c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 0.98, Vector2.ONE * r * 1.96), false, Color(0.02, 0.05, 0.08, 0.97))      # opaque: RELOAD / ABILITY never show through a disc
@@ -1806,6 +1826,8 @@ func _draw_ui_body() -> void:
 		if b["action"] == &"snake_blast":
 			SnakeBlasts.button_arcs(arcs, centre, r, s, sprites if W140C else null)               # wave 119 (w119-blasts): the species colour and the recharge arc (w140: the full ring is a sprite row, no draw call)
 			var sbx := SnakeBlasts.instance
+			if SnakeSpecies.live() and is_instance_valid(sbx):              # w149: what a flick does (left: every type, right: a web), small, under the disc: rows of the one label list
+				labels.append([centre + Vector2(-r * 1.8, r + 13.0 * s), "< " + Tr.t("TYPE") + "   " + Tr.t("WEB") + " >", r * 3.6, 0.75, 13])
 			if is_instance_valid(sbx) and sbx.pop_t > 0.0:           # w139-snakes: the species a swipe picked pops above the thumb (a row of the one label list: no draw call more)
 				labels.append([centre + Vector2(-r * 1.8, -r - 10.0 * s), String((SnakeBlasts.row(sbx.species) as Dictionary)["name"]), r * 3.6, clampf(sbx.pop_t / 0.3, 0.0, 1.0), int(b["fs"])])
 		if b.get("need", &"") == &"nitro":

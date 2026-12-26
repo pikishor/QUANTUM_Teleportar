@@ -99,7 +99,7 @@ func begin(p: Player, hit: Dictionary) -> void:
 	var dh := Vector3(dest.x - from.x, 0.0, dest.z - from.z)
 	dir = dh.normalized() if dh.length() > 0.1 else dir
 	var hand := st.hand_callable(1)
-	tendril = SnakeTendril.fire(hand, anchor, {"travel": -t, "wriggle": 0.35, "tension": 0.6, "thickness": 0.07, "braid": 3, "host": p})
+	tendril = SnakeTendril.fire(hand, anchor, {"travel": -t, "wriggle": 0.35, "tension": 0.6, "thickness": 0.07, "braid": 3, "host": p, "color": SnakeSpecies.tint(SnakeTendril.DEFAULT_COLOR), "pattern": SnakeSpecies.skin()})
 	tendril.user["keep"] = true
 	zips += 1
 	end_reason = &""
@@ -127,7 +127,7 @@ func start_line(p: Player, a: Vector3, b: Vector3) -> void:
 	dir = Vector3(b.x - a.x, 0.0, b.z - a.z).normalized() if Vector2(b.x - a.x, b.z - a.z).length() > 0.1 else dir
 	p.global_position = from
 	p.velocity = Vector3.ZERO
-	tendril = SnakeTendril.fire(a, b, {"travel": 0.12, "wriggle": 0.1, "tension": 1.0, "thickness": 0.065, "braid": 3, "host": p})
+	tendril = SnakeTendril.fire(a, b, {"travel": 0.12, "wriggle": 0.1, "tension": 1.0, "thickness": 0.065, "braid": 3, "host": p, "color": SnakeSpecies.tint(SnakeTendril.DEFAULT_COLOR), "pattern": SnakeSpecies.skin()})
 	tendril.user["keep"] = true
 	lines += 1
 	_prev = from
@@ -320,7 +320,7 @@ func _begin_haul(p: Player, stand: Vector3) -> void:
 		tendril.kill()
 	# the rope lets go of the wall and bites the edge of the roof
 	var edge := Vector3(_haul_from.x, stand.y + 0.05, _haul_from.z) + into * 0.55
-	tendril = SnakeTendril.fire(st.hand_callable(1), edge, {"travel": 0.08, "wriggle": 0.25, "tension": 1.0, "thickness": 0.07, "braid": 3, "host": p})
+	tendril = SnakeTendril.fire(st.hand_callable(1), edge, {"travel": 0.08, "wriggle": 0.25, "tension": 1.0, "thickness": 0.07, "braid": 3, "host": p, "color": SnakeSpecies.tint(SnakeTendril.DEFAULT_COLOR), "pattern": SnakeSpecies.skin()})
 	tendril.user["keep"] = true
 	Sfx.play(&"snk_fire", -5.0)
 	st.event.emit(&"zip_haul")

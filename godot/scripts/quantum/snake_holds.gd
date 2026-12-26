@@ -83,6 +83,7 @@ func hold(en: Node3D, secs: float, opts: Dictionary = {}) -> bool:
 	rec["disarm"] = bool(rec["disarm"]) or bool(opts.get("disarm", false))
 	var color: Color = opts.get("color", SnakeRows.VIOLET)
 	rec["color"] = color
+	rec["pattern"] = int(opts.get("pattern", 0))
 	_stun(en, t)
 	match kind:
 		&"net":
@@ -120,12 +121,14 @@ func drag(en: Node3D, to: Vector3, dur: float, after := 1.2) -> bool:
 
 ## The grab verb carries `en`: the verb moves the body, this keeps it stunned and wrapped until `release`.
 func lift(en: Node3D, color: Color = SnakeRows.MAGENTA) -> bool:
+	color = SnakeSpecies.tint(color)
 	if not SnakeAim.is_live_enemy(en) or SnakeAim.is_boss(en):
 		return false
 	var key := en.get_instance_id()
 	var rec: Dictionary = {"node": en, "kind": &"lift", "left": 8.0, "dps": 0.0, "acc": 0.0, "refresh": 0.0, "bodies": [], "disarm": false, "pulse": 0.0}
 	recs[key] = rec
 	lifts += 1
+	rec["pattern"] = SnakeSpecies.skin()
 	_stun(en, 0.6)
 	_coils(rec, en, 2, color, 8.0)
 	return true
@@ -199,7 +202,7 @@ func _coils(rec: Dictionary, en: Node3D, n: int, color: Color, secs: float) -> v
 	while bodies.size() < want:
 		var k := bodies.size()
 		var b := sw.spawn(&"coil", en.global_position, {"anchor": en, "radius": radius, "y0": 0.08 + 0.12 * float(k), "y1": top * (0.78 + 0.1 * float(k)), "turns": 2.2 + 0.4 * float(k % 2),
-				"spin": 2.2 + 0.5 * float(k), "phase": TAU * float(k) / float(maxi(want, 1)), "color": color, "thick": 0.1 + 0.015 * float(k % 2), "len": top * 3.2, "life": secs, "prio": 2, "head": 1.0})
+				"spin": 2.2 + 0.5 * float(k), "phase": TAU * float(k) / float(maxi(want, 1)), "color": color, "pattern": int(rec.get("pattern", 0)), "thick": 0.1 + 0.015 * float(k % 2), "len": top * 3.2, "life": secs, "prio": 2, "head": 1.0})
 		if b == null:
 			break
 		bodies.append(b)

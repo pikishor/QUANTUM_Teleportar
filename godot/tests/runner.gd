@@ -32,6 +32,7 @@ func _ready() -> void:
 		printerr("FAIL: '%s' has compile errors (see above). New class_name scripts also need tools/import.sh first." % path)
 		get_tree().quit(2)
 		return
+	ProfileFiles.remove([SnakeSpecies.SAVE] as Array[String])            # w149: a snake type an earlier test chose must not load into this one (its bite stuns, burns, ...)
 	var test = script.new()
 	await test.run(self)
 	TestLib.finish(get_tree())

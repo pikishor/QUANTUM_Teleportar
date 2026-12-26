@@ -973,6 +973,16 @@ func _shoot(d: float) -> void:
 		p.call(&"damage", float(cfg["dmg"]) * buff_dmg * InteriorGameplay.pressure(), origin)
 
 
+## w149 checker: one staged round at `to` (a gang fight nobody has joined yet): recoil, flash and tracer, no hit test.
+func act_shot(to: Vector3) -> void:
+	_kick = 1.0
+	if hanim != null:
+		hanim.fire()
+	var origin := _muzzle_pos()
+	FX.tracer(origin, to, _tracer_color())
+	FX.burst(origin, Color(1.0, 0.8, 0.45), 4, 2.5, 0.1, 0.0)
+
+
 func _animate(delta: float) -> void:
 	if em_ap != null:
 		_animate_clips(delta)
@@ -1044,9 +1054,9 @@ func _sync_hanim(delta: float, want_pitch: float) -> void:
 				hanim.set_state(HumanoidAnim.State.WINDUP)
 		elif st == HumanoidAnim.State.WINDUP:
 			hanim.set_state(HumanoidAnim.State.AIM)
-		elif aware and st == HumanoidAnim.State.IDLE:
+		elif (aware or act_at.is_finite()) and st == HumanoidAnim.State.IDLE:
 			hanim.set_state(HumanoidAnim.State.AIM)
-		elif not aware and st == HumanoidAnim.State.AIM:
+		elif not aware and not act_at.is_finite() and st == HumanoidAnim.State.AIM:
 			hanim.set_state(HumanoidAnim.State.IDLE)
 	hanim.update(delta, want_pitch)
 

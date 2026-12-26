@@ -46,6 +46,7 @@ var color := DEFAULT_COLOR
 var thickness := 0.075
 var wriggle := 0.45
 var tension := 0.55
+var pattern := 0                               ## w149: the skin of a snake type (SnakeBlasts.ROWS), 0 = plain
 var head_scale := 1.0
 var speed := 95.0
 var travel_time := 0.0                         ## seconds the head needs, computed when it leaves
@@ -106,6 +107,7 @@ func _setup(origin: Variant, target: Variant, opts: Dictionary) -> void:
 	thickness = float(opts.get("thickness", 0.075))
 	wriggle = float(opts.get("wriggle", 0.45))
 	tension = float(opts.get("tension", 0.55))
+	pattern = int(opts.get("pattern", 0))
 	head_scale = 1.0 if bool(opts.get("head", true)) else 0.0
 	life = float(opts.get("life", 0.0))
 	_on_attach = opts.get("on_attach", Callable())

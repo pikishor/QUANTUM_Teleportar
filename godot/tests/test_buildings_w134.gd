@@ -143,6 +143,9 @@ func _step(q: Vector3, limit: float) -> Dictionary:
 			break
 	L.fg.stick(Vector2.ZERO)
 	var col := L.p.get_last_slide_collision()
+	if col != null and col.get_collider() is Node3D:
+		var cn := col.get_collider() as Node3D
+		print("  blocked by %s at %s (%s)" % [cn.get_path(), cn.global_position, cn.get_script().resource_path if cn.get_script() != null else cn.get_class()])
 	return {"reached": false, "dist": Lib.flat(L.p.global_position, q), "block": [str((col.get_collider_shape() as Node).name) if col != null and col.get_collider_shape() is Node else "-"]}
 
 

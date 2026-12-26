@@ -894,8 +894,13 @@ func _step_music_district(delta: float) -> void:
 		_music_district = d
 
 
+var demo_track: StringName = &""             ## w149: the song the demo menu plays ("" = the score picks)
+
+
 ## Which track plays `state`: a calm one (explore, driving) goes to the district's or the ride's own track, every other as track_for_state says.
 func track_wanted(state: StringName) -> StringName:
+	if demo_track != &"":
+		return demo_track                                                       # w149: a song picked in the demo menu plays until another one or OFF
 	var t := track_for_state(state, music_track)
 	if t != &"explore" or not tracks_w148 or not variety_w146 or not auto_music or not (state == &"explore" or state == &"driving"):
 		return t

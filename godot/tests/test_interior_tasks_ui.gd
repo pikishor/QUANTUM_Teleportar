@@ -353,13 +353,18 @@ func _no_job_rooms() -> void:
 			continue
 		await bot.frames(10)
 		TestLib.check(m.kind == &"" and not st.is_running(), "no job %s: the room has no job" % type)
-		TestLib.check(InteriorGameplay.status_line.begins_with("NOTHING TO DO") or InteriorGameplay.status_line.begins_with("SHOP"), "no job %s: the status line says so ('%s')" % [type, InteriorGameplay.status_line])
+		# w149: a room with things to do names them (it said NOTHING TO DO HERE beside a terminal to hack); only an empty one says NOTHING
+		var free: Array = ig.deeds.spots.filter(func(s: Dictionary) -> bool: return not s["used"])
+		var line := InteriorGameplay.status_line
+		var names_one: bool = free.any(func(s: Dictionary) -> bool: return line.contains(str(InteriorDeeds.LABELS[s["deed"]]).get_slice("  ", 0)))
+		TestLib.check(line.begins_with("SHOP") or (names_one and not line.contains("NOTHING") if not free.is_empty() else line.begins_with("NOTHING TO DO")), "no job %s: the status line says what there is to do ('%s')" % [type, line])
 		TestLib.check(await bot.exit_control_visible(), "no job %s: a way out is on screen" % type)
 		await _leave_and_check("no job %s" % type)
 
 
 func _leave_anywhere() -> void:
 	# the LEAVE button works from the middle of the room; a job in progress asks to tap it twice
+	ig.done.clear()                        # w149 set-up: which checkpoint door is nearest depends on where the earlier checks left the hero (the new places moved some flats, stores and bars); this check needs one whose job is still open
 	if not await _enter(&"checkpoint", "leave anywhere"):
 		return
 	await bot.frames(8)

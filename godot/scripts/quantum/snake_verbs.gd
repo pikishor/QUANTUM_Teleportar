@@ -57,6 +57,7 @@ var trap_catches := 0
 var guards := 0
 var guard_bites := 0
 var loans := 0
+var webs := 0                                          ## w149: WEB SHOTs
 
 var shield: Dictionary = {}                            ## {left, hp, bodies, bite_t}
 var decoy: Dictionary = {}                             ## {node, left, hp, bodies}
@@ -89,8 +90,31 @@ func _hand(side: int) -> Callable:
 	return p.snake.hand_callable(side)
 
 
+## w149-freedom: every snake of every verb is a snake of the CHOSEN TYPE (SnakeSpecies): its colour, its skin, its shape.
+func _c(old: Color) -> Color:
+	return SnakeSpecies.tint(old)
+
+
+func _spawn(sw: SnakeSwarm, shape: StringName, pos: Vector3, opts: Dictionary) -> SnakeSwarm.Body:
+	if not opts.has("pattern"):
+		opts["pattern"] = SnakeSpecies.skin()
+	return sw.spawn(shape, pos, opts)
+
+
+func _hold(en: Node3D, secs: float, opts: Dictionary) -> bool:
+	if not opts.has("pattern"):
+		opts["pattern"] = SnakeSpecies.skin()
+	return war.holds.hold(en, secs, opts)
+
+
+## The bite of the chosen type (nothing without the system).
+func _bite(en: Node3D, power: float, src: StringName) -> void:
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.touch(en, power, src)
+
+
 func _tendril(side: int, target: Variant, opts: Dictionary) -> SnakeTendril:
-	var o := {"host": p, "wriggle": 0.4, "thickness": 0.07, "tension": 0.7, "color": SnakeRows.CYAN}
+	var o := {"host": p, "wriggle": 0.4, "thickness": 0.07, "tension": 0.7, "color": _c(SnakeRows.CYAN), "pattern": SnakeSpecies.skin()}
 	o.merge(opts, true)
 	return SnakeTendril.fire(_hand(side), target, o)
 
@@ -203,6 +227,10 @@ func handle(id: StringName, pressed: bool, held: bool, released: bool, alt_press
 				war.cast(id)
 			elif alt_pressed:
 				_pull(true)
+		&"sv_web":
+			if pressed or held:
+				if pressed or war.can_cast(id):
+					war.cast(id)
 		_:
 			if pressed:
 				war.cast(id)
@@ -216,6 +244,7 @@ func press(id: StringName, force := false) -> bool:
 		&"sv_disarm": return _disarm(force)
 		&"sv_yank": return _yank(force)
 		&"sv_net": return _net(force)
+		&"sv_web": return _web(force)
 		&"sv_lash": return _lash(false, force)
 		&"sv_shield": return _shield(force)
 		&"sv_decoy": return _decoy(force)
@@ -230,6 +259,7 @@ func preview_target(id: StringName) -> Dictionary:
 	match id:
 		&"sv_pull": return SnakeAim.pick(p, reach, [&"enemy", &"pickup", &"prop", &"car"])
 		&"sv_grab": return SnakeAim.pick(p, reach, [&"enemy", &"car", &"prop"])
+		&"sv_web": return SnakeAim.pick(p, reach, [&"enemy", &"car"], 0.12)
 		&"sv_disarm", &"sv_lash": return SnakeAim.pick(p, reach, [&"enemy"], 0.3)
 		&"sv_yank": return SnakeAim.pick(p, reach, [&"car", &"prop"])
 	return {}
@@ -258,10 +288,11 @@ func _pull(zip_to: bool, force := false) -> bool:
 		var to := _front(2.3)
 		to.y = p.global_position.y
 		var en := node
-		var tn := _tendril(1, _center_fn(en), {"travel": 0.08, "life": 0.0, "tension": 0.95, "thickness": 0.085, "color": SnakeRows.CYAN})
+		var tn := _tendril(1, _center_fn(en), {"travel": 0.08, "life": 0.0, "tension": 0.95, "thickness": 0.085, "color": _c(SnakeRows.CYAN)})
 		tn.user["keep"] = true
 		war.holds.drag(en, to, 0.34, 1.5)
 		_hurt(en, _dmg(14.0))
+		_bite(en, 0.6, &"pull")
 		var tref := tn
 		_after(0.5, func() -> void:
 			if tref != null and tref.is_alive():
@@ -275,11 +306,11 @@ func _pull(zip_to: bool, force := false) -> bool:
 				slot = s as Dictionary
 		if not slot.is_empty():
 			_pickups.append({"slot": slot, "from": pos, "t": 0.0})
-		_tendril(1, pos, {"travel": 0.08, "life": 0.2, "tension": 0.9, "color": SnakeRows.GOLD})
+		_tendril(1, pos, {"travel": 0.08, "life": 0.2, "tension": 0.9, "color": _c(SnakeRows.GOLD)})
 	elif kind == &"prop":
 		_tear_prop(int(t["idx"]), true)
-		_tendril(1, pos, {"travel": 0.08, "life": 0.2, "tension": 0.9, "color": SnakeRows.GREEN})
-	FX.burst(pos, SnakeRows.CYAN, 6, 4.0, 0.3, 2.0, 0.9)
+		_tendril(1, pos, {"travel": 0.08, "life": 0.2, "tension": 0.9, "color": _c(SnakeRows.GREEN)})
+	FX.burst(pos, _c(SnakeRows.CYAN), 6, 4.0, 0.3, 2.0, 0.9)
 	return true
 
 
@@ -315,15 +346,15 @@ func _on_zip_landed() -> void:
 		_hurt(n, _dmg(55.0))
 		if n.has_method(&"stagger"):
 			n.call(&"stagger", 1.5)
-		war.holds.hold(n, 1.4, {"kind": &"snare", "coils": 1})
-	FX.burst(n.global_position + Vector3(0.0, 1.0, 0.0), SnakeRows.CYAN, 10, 6.0, 0.4, 3.0, 1.1)
+		_hold(n, 1.4, {"kind": &"snare", "coils": 1})
+	FX.burst(n.global_position + Vector3(0.0, 1.0, 0.0), _c(SnakeRows.CYAN), 10, 6.0, 0.4, 3.0, 1.1)
 	Sfx.play_at(&"snw_slam", n.global_position, -8.0)
 	FX.shake(0.25)
 
 
 func on_drag_done(en: Node3D) -> void:
 	if is_instance_valid(en):
-		FX.burst(en.global_position + Vector3(0.0, 0.9, 0.0), SnakeRows.CYAN, 6, 4.0, 0.3, 1.0, 0.9)
+		FX.burst(en.global_position + Vector3(0.0, 0.9, 0.0), _c(SnakeRows.CYAN), 6, 4.0, 0.3, 1.0, 0.9)
 
 
 # props and pickups ----------------------------------------------------------------------------------------------------------------------
@@ -387,11 +418,11 @@ func _grab_start(force := false) -> bool:
 	elif t["kind"] == &"prop":
 		_take_prop_proxy(g)
 	var cf: Callable = _center_fn(node) if node != null else (func() -> Vector3: return _hold_point())
-	var tn := _tendril(1, (func() -> Vector3: return _grab_pos(g)), {"travel": 0.09, "tension": 0.95, "thickness": 0.095, "color": SnakeRows.MAGENTA, "life": 0.0})
+	var tn := _tendril(1, (func() -> Vector3: return _grab_pos(g)), {"travel": 0.09, "tension": 0.95, "thickness": 0.095, "color": _c(SnakeRows.MAGENTA), "life": 0.0})
 	tn.user["keep"] = true
 	g["tendril"] = tn
 	_grab = g
-	FX.burst(t["pos"], SnakeRows.MAGENTA, 8, 5.0, 0.35, 1.0, 1.0)
+	FX.burst(t["pos"], _c(SnakeRows.MAGENTA), 8, 5.0, 0.35, 1.0, 1.0)
 	return true
 
 
@@ -400,7 +431,7 @@ func _wrap_car(g: Dictionary, car: Node3D) -> void:
 	if sw == null:
 		return
 	for k in 2:
-		var b := sw.spawn(&"coil", car.global_position, {"anchor": car, "radius": 1.25, "y0": 0.1, "y1": 1.4, "turns": 2.0, "spin": 2.0 + float(k), "phase": PI * float(k), "color": SnakeRows.MAGENTA, "thick": 0.1, "len": 9.0, "life": GRAB_MAX + 1.0, "prio": 2})
+		var b := _spawn(sw, &"coil", car.global_position, {"anchor": car, "radius": 1.25, "y0": 0.1, "y1": 1.4, "turns": 2.0, "spin": 2.0 + float(k), "phase": PI * float(k), "color": _c(SnakeRows.MAGENTA), "thick": 0.1, "len": 9.0, "life": GRAB_MAX + 1.0, "prio": 2})
 		if b != null:
 			(g["coils"] as Array).append(b)
 
@@ -419,7 +450,7 @@ func _take_prop_proxy(g: Dictionary) -> void:
 		_proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var m := StandardMaterial3D.new()
 		m.emission_enabled = true
-		m.emission = SnakeRows.MAGENTA
+		m.emission = _c(SnakeRows.MAGENTA)
 		m.emission_energy_multiplier = 0.5
 		_proxy.material_override = m
 		p.add_child(_proxy)
@@ -509,7 +540,7 @@ func _grab_release(weak: bool) -> void:
 	if not weak:
 		Sfx.play(&"snw_throw", -2.0)
 		p.camera_rig.kick(0.04)
-		FX.burst(from, SnakeRows.MAGENTA, 8, 7.0, 0.3, 1.0, 1.0)
+		FX.burst(from, _c(SnakeRows.MAGENTA), 8, 7.0, 0.3, 1.0, 1.0)
 
 
 func _flight_tick(dt: float) -> void:
@@ -575,7 +606,7 @@ func _impact(f: Dictionary) -> void:
 		if node != null and is_instance_valid(node) and not bool(node.get(&"dead")):
 			if kind == &"enemy":
 				_hurt(node, _dmg(60.0))
-				war.holds.hold(node, 1.8, {"kind": &"snare", "coils": 1})
+				_hold(node, 1.8, {"kind": &"snare", "coils": 1})
 			elif kind == &"car":
 				node.call(&"damage", _dmg(90.0))
 		Sfx.play_at(&"snw_slam", pos, -2.0)
@@ -610,7 +641,7 @@ func _disarm(force := false) -> bool:
 	disarms += 1
 	Sfx.play(&"snw_pull", -3.0)
 	var hand := p.snake.hand_pos(1)
-	var tn := _tendril(1, _center_fn(en), {"travel": 0.07, "life": 0.0, "tension": 0.9, "color": SnakeRows.AMBER, "thickness": 0.07})
+	var tn := _tendril(1, _center_fn(en), {"travel": 0.07, "life": 0.0, "tension": 0.9, "color": _c(SnakeRows.AMBER), "thickness": 0.07})
 	var wid: StringName = LOAN_BY_TYPE.get(en.get(&"type"), &"carbine")
 	var en_ref := en
 	tn.attached.connect(func() -> void:
@@ -622,7 +653,7 @@ func _disarm(force := false) -> bool:
 		_begin_loan(wid)
 	else:
 		Game.say("NO GUN TO TAKE  STUNNED", 1.0)
-		war.holds.hold(en, 1.6, {"kind": &"snare", "coils": 1, "color": SnakeRows.AMBER})
+		_hold(en, 1.6, {"kind": &"snare", "coils": 1, "color": _c(SnakeRows.AMBER)})
 	return true
 
 
@@ -630,7 +661,7 @@ func _snatch_visual(en: Node3D, wid: StringName) -> void:
 	var from := SnakeAim.center_of(en) + Vector3(0.0, 0.1, 0.0)
 	var mesh: Mesh = WeaponModels.mesh(wid) if WeaponModels.has_model(wid) else null
 	if mesh == null:
-		FX.burst(from, SnakeRows.AMBER, 8, 5.0, 0.35, 1.0, 1.0)
+		FX.burst(from, _c(SnakeRows.AMBER), 8, 5.0, 0.35, 1.0, 1.0)
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -642,7 +673,7 @@ func _snatch_visual(en: Node3D, wid: StringName) -> void:
 	var tw := mi.create_tween()
 	tw.tween_method(_snatch_step.bind(mi, from), 0.0, 1.0, 0.28)
 	tw.tween_callback(mi.queue_free)
-	FX.burst(from, SnakeRows.AMBER, 8, 5.0, 0.35, 1.0, 1.0)
+	FX.burst(from, _c(SnakeRows.AMBER), 8, 5.0, 0.35, 1.0, 1.0)
 
 
 func _snatch_step(k: float, mi: MeshInstance3D, from: Vector3) -> void:
@@ -694,7 +725,7 @@ func _yank(force := false) -> bool:
 	war.commit(&"sv_yank", pos)
 	yanks += 1
 	Sfx.play(&"snw_pull", -3.0)
-	var tn := _tendril(-1, pos, {"travel": 0.08, "life": 0.0, "tension": 0.95, "thickness": 0.09, "color": SnakeRows.GREEN})
+	var tn := _tendril(-1, pos, {"travel": 0.08, "life": 0.0, "tension": 0.95, "thickness": 0.09, "color": _c(SnakeRows.GREEN)})
 	var kind: StringName = t["kind"]
 	var node := t["node"] as Node3D
 	var idx := int(t["idx"])
@@ -727,9 +758,9 @@ func _yank(force := false) -> bool:
 			_hurt(e, _dmg(38.0))
 			if e.has_method(&"stagger"):
 				e.call(&"stagger", 1.4)
-			war.holds.hold(e, 1.2, {"kind": &"snare", "coils": 1, "color": SnakeRows.GREEN})
+			_hold(e, 1.2, {"kind": &"snare", "coils": 1, "color": _c(SnakeRows.GREEN)})
 		Sfx.play_at(&"snw_slam", pos, -4.0)
-		FX.burst(pos + Vector3(0.0, 0.6, 0.0), SnakeRows.GREEN, 12, 7.0, 0.4, 3.0, 1.2)
+		FX.burst(pos + Vector3(0.0, 0.6, 0.0), _c(SnakeRows.GREEN), 12, 7.0, 0.4, 3.0, 1.2)
 		FX.shake(0.3)
 		tn.retract(0.2))
 	return true
@@ -748,7 +779,7 @@ func _net(force := false) -> bool:
 	war.commit(&"sv_net", at)
 	nets += 1
 	Sfx.play(&"snw_net", -3.0)
-	var tn := _tendril(1, at, {"travel": 0.16, "life": 0.0, "tension": 0.6, "thickness": 0.08, "color": SnakeRows.VIOLET})
+	var tn := _tendril(1, at, {"travel": 0.16, "life": 0.0, "tension": 0.6, "thickness": 0.08, "color": _c(SnakeRows.VIOLET)})
 	tn.attached.connect(func() -> void:
 		_net_land(at, radius)
 		tn.retract(0.2))
@@ -759,22 +790,77 @@ func _net_land(at: Vector3, radius: float) -> int:
 	var sw := _swarm()
 	if sw != null:
 		for k in 2:
-			sw.spawn(&"ring", at, {"radius": radius * (1.0 - 0.28 * float(k)), "thick": 0.07, "len": radius * 5.0, "color": SnakeRows.VIOLET, "life": 3.2, "spin": 1.6 if k == 0 else -1.9, "phase": float(k) * 1.7, "rise_t": 0.28, "prio": 1})
+			_spawn(sw, &"ring", at, {"radius": radius * (1.0 - 0.28 * float(k)), "thick": 0.07, "len": radius * 5.0, "color": _c(SnakeRows.VIOLET), "life": 3.2, "spin": 1.6 if k == 0 else -1.9, "phase": float(k) * 1.7, "rise_t": 0.28, "prio": 1})
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.webs.add(at, Vector3.UP, radius, SnakeSpecies.current(), {"life": 8.0, "src": &"net", "ground": true})
 	var caught := 0
 	for e: Node3D in Gear.living_enemies(p.get_tree()):
 		if e.get(&"friendly") == true:
 			continue
 		var d := Vector2(e.global_position.x - at.x, e.global_position.z - at.z).length()
 		if d <= radius and absf(e.global_position.y - at.y) < 6.0:
-			if war.holds.hold(e, 4.5, {"kind": &"net", "dps": 5.0, "coils": 2, "color": SnakeRows.VIOLET, "disarm": true}):
+			if _hold(e, 4.5, {"kind": &"net", "dps": 5.0, "coils": 2, "color": _c(SnakeRows.VIOLET), "disarm": true}):
 				caught += 1
 				_hurt(e, _dmg(10.0), false)
+				_bite(e, 1.0, &"net")
 			elif e.has_method(&"stagger"):
 				e.call(&"stagger", 1.0)
-	FX.burst(at + Vector3(0.0, 0.3, 0.0), SnakeRows.VIOLET, 14, 7.0, 0.5, 2.0, 1.2)
+	FX.burst(at + Vector3(0.0, 0.3, 0.0), _c(SnakeRows.VIOLET), 14, 7.0, 0.5, 2.0, 1.2)
 	FX.shake(0.2)
 	Sfx.play_at(&"snw_net", at, -4.0)
 	return caught
+
+
+# --- WEB SHOT (w149) ------------------------------------------------------------------------------------------------------------------------
+
+## A ball of thread of the chosen type at what the crosshair is on: an enemy is stuck and bitten, a car is webbed (and carries the web along), a wall or the street gets a web that waits.
+func _web(force := false) -> bool:
+	if not SnakeSpecies.live():
+		return _net(force)
+	var row := SnakeRows.row(&"sv_web")
+	var reach := float(row["range"])
+	var id := SnakeSpecies.current()
+	var t := SnakeAim.pick(p, reach, [&"enemy", &"car"], 0.12)
+	var at: Vector3 = t["pos"] if not t.is_empty() else SnakeAim.point(p, reach)
+	var node := t.get("node") as Node3D
+	war.commit(&"sv_web", at)
+	webs += 1
+	var from := p.snake.hand_pos(1)
+	var secs := clampf(from.distance_to(at) / 60.0, 0.08, 0.5)
+	Sfx.play(StringName("sn_%s_throw" % SnakeBlasts.VOICE[id]), -6.0, 1.2)
+	var sw := _swarm()
+	var goal := [at]
+	if sw != null:
+		_spawn(sw, &"ball", from, {"color": _c(SnakeRows.CYAN), "thick": 0.07, "len": 1.6, "radius": 0.22, "life": secs + 0.02, "prio": 3,
+			"tick": func(b: SnakeSwarm.Body, _dt: float) -> bool:
+				if node != null and is_instance_valid(node):
+					goal[0] = SnakeAim.center_of(node)
+				b.pos = from.lerp(goal[0], clampf(b.age / secs, 0.0, 1.0))
+				return true})
+	_after(secs, func() -> void: _web_land(id, goal[0], node, from))
+	return true
+
+
+func _web_land(id: StringName, at: Vector3, node: Node3D, from: Vector3) -> void:
+	if not SnakeSpecies.live():
+		return
+	var ws := SnakeSpecies.instance.webs
+	Sfx.play_at(StringName("sn_%s_web" % SnakeBlasts.VOICE[id]), at, -2.0)
+	SnakeSpecies.motes(id, at, 8, 1.2)
+	if node != null and is_instance_valid(node) and SnakeAim.is_live_enemy(node) and node.is_in_group(&"enemy"):
+		ws.stick(node, id, 3.0)
+		ws.add(node.global_position, Vector3.UP, 1.9, id, {"life": 7.0, "ground": true})       # and the street under him is webbed: his friends step into it
+	elif node != null and is_instance_valid(node) and node.is_in_group(&"vehicle"):
+		var away := (from - at).normalized()
+		_rq.from = at + away * 4.0
+		_rq.to = at
+		_rq.collision_mask = Game.L_VEHICLE
+		var r := p.get_world_3d().direct_space_state.intersect_ray(_rq)
+		_rq.collision_mask = Game.L_WORLD
+		ws.add(r["position"] if not r.is_empty() else at + away * 1.1, r["normal"] if not r.is_empty() else away, 1.3, id, {"life": 9.0, "host": node})
+		SnakeSpecies.instance.touch_car(node, 1.0, id)
+	else:
+		ws.add_facing(at, (from - at).normalized(), 2.0, id, {"life": 14.0})
 
 
 # --- SNAKE LASH --------------------------------------------------------------------------------------------------------------------------
@@ -809,7 +895,7 @@ func _lash(alt := false, force := false) -> bool:
 	var finisher := step >= 4 or (alt and step >= 2)
 	var en := target
 	var tn := _tendril(_lash_side, _center_fn(en), {"travel": 0.05, "life": 0.0, "tension": 0.9, "thickness": 0.06 + 0.012 * float(mini(step, 4)), "wriggle": 0.25,
-			"color": SnakeRows.CYAN if not finisher else SnakeRows.MAGENTA})
+			"color": _c(SnakeRows.CYAN) if not finisher else _c(SnakeRows.MAGENTA)})
 	Sfx.play(&"snw_lash", -4.0, 0.94 + 0.05 * float(mini(step, 4)))
 	tn.attached.connect(func() -> void:
 		_lash_hit(en, step, finisher)
@@ -836,15 +922,16 @@ func _lash_hit(en: Node3D, step: int, finisher: bool) -> void:
 		var hp := float(en.get(&"hp")) if en.get(&"hp") != null else 100.0
 		_hurt(en, hp + 5.0)
 		Game.say("SNAKE TAKEDOWN", 0.9)
-		FX.burst(c, SnakeRows.MAGENTA, 14, 8.0, 0.5, 3.0, 1.3)
+		FX.burst(c, _c(SnakeRows.MAGENTA), 14, 8.0, 0.5, 3.0, 1.3)
 		Sfx.play_at(&"snw_slam", c, -5.0)
 		return
 	var base: float = [26.0, 30.0, 38.0, 70.0][clampi(step - 1, 0, 3)]
 	_hurt(en, _dmg(base))
+	_bite(en, 1.0 if finisher else 0.45, &"lash")
 	bites += 1
 	if en.has_method(&"stagger"):
 		en.call(&"stagger", 0.9 + 0.3 * float(step))
-	FX.burst(c, SnakeRows.CYAN, 6 + 2 * step, 5.0, 0.3, 1.0, 1.0)
+	FX.burst(c, _c(SnakeRows.CYAN), 6 + 2 * step, 5.0, 0.3, 1.0, 1.0)
 	Sfx.play_at(&"snw_hit", c, -4.0, 0.9 + 0.06 * float(step))
 	p.camera_rig.kick(0.012 + 0.006 * float(step))
 	if finisher:
@@ -866,7 +953,7 @@ func _lash_hit(en: Node3D, step: int, finisher: bool) -> void:
 		if best.has_method(&"stagger"):
 			best.call(&"stagger", 0.8)
 		if FX.qvfx != null:
-			FX.qvfx.bolt(c, SnakeAim.center_of(best), SnakeRows.CYAN)
+			FX.qvfx.bolt(c, SnakeAim.center_of(best), _c(SnakeRows.CYAN))
 
 
 # --- SNAKE SHIELD ------------------------------------------------------------------------------------------------------------------------
@@ -881,12 +968,12 @@ func _shield(force := false) -> bool:
 	if sw != null:
 		var n := 3 + clampi(Game.quality, 0, 2)                                    # 3 snakes on LOW, 4 on MED, 5 on HIGH: slim, low and wide, so the hero stays in view from the shoulder camera
 		for k in n:
-			var b := sw.spawn(&"orbit", p.global_position, {"anchor": p, "radius": 1.15 + 0.1 * float(k % 2), "y0": 0.3, "y1": 1.25, "spin": 2.6 * (1.0 if k % 2 == 0 else -0.8), "phase": TAU * float(k) / float(n), "span": 2.4,
-					"color": SnakeRows.CYAN, "thick": 0.065, "len": 3.0, "life": SHIELD_SECONDS, "prio": 3, "stick": true, "head": 1.0, "rate": 1.2})
+			var b := _spawn(sw, &"orbit", p.global_position, {"anchor": p, "radius": 1.15 + 0.1 * float(k % 2), "y0": 0.3, "y1": 1.25, "spin": 2.6 * (1.0 if k % 2 == 0 else -0.8), "phase": TAU * float(k) / float(n), "span": 2.4,
+					"color": _c(SnakeRows.CYAN), "thick": 0.065, "len": 3.0, "life": SHIELD_SECONDS, "prio": 3, "stick": true, "head": 1.0, "rate": 1.2})
 			if b != null:
 				bodies.append(b)
 	shield = {"left": SHIELD_SECONDS, "hp": SHIELD_POOL * (1.0 if not SnakePower.unlimited() else 3.0), "bodies": bodies, "bite_t": 0.0, "flare": 0.0}
-	FX.burst(p.global_position + Vector3(0.0, 1.0, 0.0), SnakeRows.CYAN, 14, 6.0, 0.5, 1.0, 1.1)
+	FX.burst(p.global_position + Vector3(0.0, 1.0, 0.0), _c(SnakeRows.CYAN), 14, 6.0, 0.5, 1.0, 1.1)
 	return true
 
 
@@ -899,9 +986,11 @@ func shield_absorb(amount: float, from_pos: Vector3) -> bool:
 	var chest := p.global_position + Vector3(0.0, 1.2, 0.0)
 	var dir := (from_pos - chest) if from_pos != Vector3.ZERO else _fwd()
 	dir = dir.normalized() if dir.length() > 0.1 else _fwd()
-	FX.burst(chest + dir * 1.15, SnakeRows.CYAN, 9, 5.0, 0.3, 1.0, 1.1)
+	FX.burst(chest + dir * 1.15, _c(SnakeRows.CYAN), 9, 5.0, 0.3, 1.0, 1.1)
 	Sfx.play_at(&"snw_shield_hit", chest + dir, -3.0)
 	shield["flare"] = 0.25
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.answer(from_pos)
 	UiSettings.buzz(18)
 	if float(shield["hp"]) <= 0.0:
 		_end_shield(true)
@@ -917,7 +1006,7 @@ func _end_shield(burst: bool) -> void:
 			(b as SnakeSwarm.Body).life = (b as SnakeSwarm.Body).age + SnakeSwarm.FADE
 			(b as SnakeSwarm.Body).stick = false
 	if burst and p != null:
-		FX.burst(p.global_position + Vector3(0.0, 1.0, 0.0), SnakeRows.CYAN, 16, 8.0, 0.5, 2.0, 1.2)
+		FX.burst(p.global_position + Vector3(0.0, 1.0, 0.0), _c(SnakeRows.CYAN), 16, 8.0, 0.5, 2.0, 1.2)
 	shield = {}
 
 
@@ -935,11 +1024,12 @@ func _tick_shield(dt: float) -> void:
 			bites += 1
 			var c := SnakeAim.center_of(e)
 			_hurt(e, _dmg(20.0))
+			_bite(e, 0.6, &"shield")
 			if e.has_method(&"stagger"):
 				e.call(&"stagger", 1.0)
-			FX.burst(c, SnakeRows.CYAN, 6, 4.0, 0.3, 1.0, 1.0)
+			FX.burst(c, _c(SnakeRows.CYAN), 6, 4.0, 0.3, 1.0, 1.0)
 			Sfx.play_at(&"snw_hit", c, -6.0)
-			var tn := _tendril(1 if bites % 2 == 0 else -1, _center_fn(e), {"travel": 0.05, "life": 0.0, "tension": 0.8, "thickness": 0.06, "color": SnakeRows.CYAN})
+			var tn := _tendril(1 if bites % 2 == 0 else -1, _center_fn(e), {"travel": 0.05, "life": 0.0, "tension": 0.8, "thickness": 0.06, "color": _c(SnakeRows.CYAN)})
 			tn.attached.connect(func() -> void: tn.retract(0.08))
 			break
 
@@ -963,7 +1053,7 @@ func _hit_decoy() -> bool:
 		return false
 	decoy_hits += 1
 	decoy["hp"] = float(decoy["hp"]) - 26.0
-	FX.burst((decoy["node"] as Node3D).global_position + Vector3(0.0, 1.0, 0.0), SnakeRows.MAGENTA, 6, 4.0, 0.3, 1.0, 1.0)
+	FX.burst((decoy["node"] as Node3D).global_position + Vector3(0.0, 1.0, 0.0), _c(SnakeRows.MAGENTA), 6, 4.0, 0.3, 1.0, 1.0)
 	Sfx.play_at(&"snw_shield_hit", (decoy["node"] as Node3D).global_position, -6.0)
 	if float(decoy["hp"]) <= 0.0:
 		_end_decoy(true)
@@ -992,21 +1082,21 @@ func _decoy(force := false) -> bool:
 	var bodies: Array = []
 	if sw != null:
 		for k in 3:
-			var b := sw.spawn(&"coil", at, {"anchor": node, "radius": 0.42 + 0.08 * float(k % 2), "y0": 0.05, "y1": 1.8 - 0.08 * float(k), "turns": 3.0, "spin": 2.6 + 0.4 * float(k), "phase": TAU * float(k) / 3.0,
-					"color": SnakeRows.MAGENTA, "thick": 0.11, "len": 7.5, "life": DECOY_SECONDS + SkillTree.snakewar_grip(), "prio": 2, "head": 1.0})
+			var b := _spawn(sw, &"coil", at, {"anchor": node, "radius": 0.42 + 0.08 * float(k % 2), "y0": 0.05, "y1": 1.8 - 0.08 * float(k), "turns": 3.0, "spin": 2.6 + 0.4 * float(k), "phase": TAU * float(k) / 3.0,
+					"color": _c(SnakeRows.MAGENTA), "thick": 0.11, "len": 7.5, "life": DECOY_SECONDS + SkillTree.snakewar_grip(), "prio": 2, "head": 1.0})
 			if b != null:
 				bodies.append(b)
-		var cobra := sw.spawn(&"rise", at, {"color": SnakeRows.MAGENTA, "thick": 0.13, "len": 4.4, "height": 2.1, "rise_t": 0.35, "life": DECOY_SECONDS + SkillTree.snakewar_grip(), "prio": 2, "head": 1.3,
+		var cobra := _spawn(sw, &"rise", at, {"color": _c(SnakeRows.MAGENTA), "thick": 0.13, "len": 4.4, "height": 2.1, "rise_t": 0.35, "life": DECOY_SECONDS + SkillTree.snakewar_grip(), "prio": 2, "head": 1.3,
 				"heading": Vector3(-sin(p.yaw), 0.0, -cos(p.yaw)), "tension": 0.3})                  # a cobra stands up in the middle of the coils: a tall shape that is seen across a street
 		if cobra != null:
 			bodies.append(cobra)
-		var r := sw.spawn(&"ring", at, {"radius": 1.15, "thick": 0.07, "len": 5.0, "color": SnakeRows.MAGENTA, "life": DECOY_SECONDS + SkillTree.snakewar_grip(), "spin": 1.4, "prio": 1})
+		var r := _spawn(sw, &"ring", at, {"radius": 1.15, "thick": 0.07, "len": 5.0, "color": _c(SnakeRows.MAGENTA), "life": DECOY_SECONDS + SkillTree.snakewar_grip(), "spin": 1.4, "prio": 1})
 		if r != null:
 			bodies.append(r)
 	decoy = {"node": node, "left": DECOY_SECONDS + SkillTree.snakewar_grip(), "hp": DECOY_POOL, "bodies": bodies}
 	decoy_ref = node
-	FX.burst(at + Vector3(0.0, 1.0, 0.0), SnakeRows.MAGENTA, 14, 6.0, 0.5, 1.0, 1.1)
-	_tendril(1, at + Vector3(0.0, 1.0, 0.0), {"travel": 0.14, "life": 0.1, "tension": 0.6, "color": SnakeRows.MAGENTA})
+	FX.burst(at + Vector3(0.0, 1.0, 0.0), _c(SnakeRows.MAGENTA), 14, 6.0, 0.5, 1.0, 1.1)
+	_tendril(1, at + Vector3(0.0, 1.0, 0.0), {"travel": 0.14, "life": 0.1, "tension": 0.6, "color": _c(SnakeRows.MAGENTA)})
 	return true
 
 
@@ -1018,7 +1108,7 @@ func _end_decoy(burst: bool) -> void:
 			(b as SnakeSwarm.Body).life = (b as SnakeSwarm.Body).age + SnakeSwarm.FADE
 	var node := decoy["node"] as Node3D
 	if burst and is_instance_valid(node):
-		FX.burst(node.global_position + Vector3(0.0, 1.0, 0.0), SnakeRows.MAGENTA, 16, 8.0, 0.5, 2.0, 1.2)
+		FX.burst(node.global_position + Vector3(0.0, 1.0, 0.0), _c(SnakeRows.MAGENTA), 16, 8.0, 0.5, 2.0, 1.2)
 	if is_instance_valid(node):
 		node.queue_free()
 	decoy = {}
@@ -1045,19 +1135,25 @@ func _trap(force := false) -> bool:
 	var body: SnakeSwarm.Body = null
 	var nest: Array = []
 	if sw != null:
-		body = sw.spawn(&"ring", at, {"radius": 1.3, "thick": 0.1, "len": 6.0, "color": SnakeRows.GREEN, "life": TRAP_LIFE, "spin": 0.9, "prio": 1, "tension": 0.3, "rise_t": 0.3})
+		body = _spawn(sw, &"ring", at, {"radius": 1.3, "thick": 0.1, "len": 6.0, "color": _c(SnakeRows.GREEN), "life": TRAP_LIFE, "spin": 0.9, "prio": 1, "tension": 0.3, "rise_t": 0.3})
 		for k in 1 + mini(Game.quality, 1):                                                   # a nest: one coiled snake on LOW, two on MED and HIGH, lying in the ring
-			var nb := sw.spawn(&"coil", at, {"anchor_pos": at, "radius": 0.7 - 0.16 * float(k), "y0": 0.05, "y1": 0.4 + 0.16 * float(k), "turns": 2.4, "spin": 1.1 + 0.5 * float(k), "phase": PI * float(k),
-					"color": SnakeRows.GREEN, "thick": 0.13, "len": 4.4, "life": TRAP_LIFE, "prio": 1, "head": 1.0, "rise_t": 0.3})
+			var nb := _spawn(sw, &"coil", at, {"anchor_pos": at, "radius": 0.7 - 0.16 * float(k), "y0": 0.05, "y1": 0.4 + 0.16 * float(k), "turns": 2.4, "spin": 1.1 + 0.5 * float(k), "phase": PI * float(k),
+					"color": _c(SnakeRows.GREEN), "thick": 0.13, "len": 4.4, "life": TRAP_LIFE, "prio": 1, "head": 1.0, "rise_t": 0.3})
 			if nb != null:
 				nest.append(nb)
-	trap_list.append({"pos": at, "radius": radius, "left": TRAP_LIFE, "body": body, "nest": nest, "arm": 0.5})
-	_tendril(1, at, {"travel": 0.14, "life": 0.05, "tension": 0.5, "color": SnakeRows.GREEN})
-	FX.burst(at + Vector3(0.0, 0.2, 0.0), SnakeRows.GREEN, 8, 4.0, 0.4, 1.0, 1.0)
+	var web := {}
+	if SnakeSpecies.live():
+		web = SnakeSpecies.instance.webs.add(at, Vector3.UP, 1.9, SnakeSpecies.current(), {"life": TRAP_LIFE, "src": &"trap", "keep": true, "still": true, "ground": true})      # still: the trap springs for it (below), the web itself does not bite twice
+	trap_list.append({"pos": at, "radius": radius, "left": TRAP_LIFE, "body": body, "nest": nest, "arm": 0.5, "web": web, "sp": SnakeSpecies.current()})
+	_tendril(1, at, {"travel": 0.14, "life": 0.05, "tension": 0.5, "color": _c(SnakeRows.GREEN)})
+	FX.burst(at + Vector3(0.0, 0.2, 0.0), _c(SnakeRows.GREEN), 8, 4.0, 0.4, 1.0, 1.0)
 	return true
 
 
 func _drop_trap(t: Dictionary) -> void:
+	var web: Dictionary = t.get("web", {})
+	if not web.is_empty():
+		web["life"] = minf(float(web["life"]), float(web["age"]) + 0.35)
 	var b := t.get("body") as SnakeSwarm.Body
 	if b != null and not b.dead:
 		b.life = b.age + SnakeSwarm.FADE
@@ -1085,11 +1181,13 @@ func _tick_traps(dt: float) -> void:
 			var caught := 0
 			for e: Node3D in Gear.living_enemies(p.get_tree()):
 				if Vector2(e.global_position.x - at.x, e.global_position.z - at.z).length() <= float(t["radius"]) and absf(e.global_position.y - at.y) < 2.5:
-					if war.holds.hold(e, 4.5, {"kind": &"wrap", "dps": 9.0, "coils": 3, "color": SnakeRows.GREEN}):
+					if _hold(e, 4.5, {"kind": &"wrap", "dps": 9.0, "coils": 3, "color": _c(SnakeRows.GREEN)}):
 						caught += 1
 						_hurt(e, _dmg(30.0))
+						if SnakeSpecies.live():
+							SnakeSpecies.instance.touch(e, 1.3, &"trap", t.get("sp", &""))
 			trap_catches += maxi(caught, 1)
-			FX.burst(at + Vector3(0.0, 0.5, 0.0), SnakeRows.GREEN, 16, 7.0, 0.5, 3.0, 1.2)
+			FX.burst(at + Vector3(0.0, 0.5, 0.0), _c(SnakeRows.GREEN), 16, 7.0, 0.5, 3.0, 1.2)
 			Sfx.play_at(&"snw_net", at, -3.0)
 			FX.shake(0.15)
 			_drop_trap(t)
@@ -1115,11 +1213,11 @@ func _guard(force := false) -> bool:
 	for k in n:
 		var a := TAU * float(k) / float(n)
 		var at := p.global_position + Vector3(cos(a), 0.0, sin(a)) * 1.6
-		var b := sw.spawn(&"crawl", at, {"color": SnakeRows.GREEN, "thick": 0.1, "len": 2.8, "life": GUARD_SECONDS, "prio": 3, "stick": true, "head": 0.9, "heading": Vector3(cos(a), 0.0, sin(a)),
+		var b := _spawn(sw, &"crawl", at, {"color": _c(SnakeRows.GREEN), "thick": 0.1, "len": 2.8, "life": GUARD_SECONDS, "prio": 3, "stick": true, "head": 0.9, "heading": Vector3(cos(a), 0.0, sin(a)),
 				"speed": 11.0, "amp": 0.2, "tick": _guard_tick, "user": {"k": k, "bite_t": 0.0, "foe": null}})
 		if b != null:
 			guard_list.append(b)
-	FX.burst(p.global_position + Vector3(0.0, 0.4, 0.0), SnakeRows.GREEN, 14, 6.0, 0.5, 1.0, 1.1)
+	FX.burst(p.global_position + Vector3(0.0, 0.4, 0.0), _c(SnakeRows.GREEN), 14, 6.0, 0.5, 1.0, 1.1)
 	return true
 
 
@@ -1163,10 +1261,11 @@ func _guard_tick(b: SnakeSwarm.Body, dt: float) -> bool:
 		u["bite_t"] = 0.7
 		guard_bites += 1
 		_hurt(foe, _dmg(24.0))
+		_bite(foe, 0.5, &"guard")
 		if foe.has_method(&"stagger"):
 			foe.call(&"stagger", 0.8)
 		b.lift = 0.6
-		FX.burst(SnakeAim.center_of(foe), SnakeRows.GREEN, 5, 4.0, 0.3, 1.0, 1.0)
+		FX.burst(SnakeAim.center_of(foe), _c(SnakeRows.GREEN), 5, 4.0, 0.3, 1.0, 1.0)
 		Sfx.play_at(&"snw_hit", SnakeAim.center_of(foe), -6.0, 1.1)
 	return true
 

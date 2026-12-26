@@ -3,7 +3,7 @@ extends RefCounted
 ## Plain data of the interior gameplay: door types and names, actor budgets, vendor stock, rumours, mission definitions and the interior radio lines.
 ## Nothing here touches the scene tree; tests/test_interior_gameplay.gd checks the limits (radio lines fit a phone screen, actor budgets stay in 3..5).
 
-const TYPES: Array[StringName] = [&"weapons", &"clinic", &"tech", &"bar", &"club", &"lobby", &"apartment", &"checkpoint", &"bodega", &"warehouse", &"corridor_lab", &"teleporter_hall", &"server_room", &"cargo_bay", &"med_bay", &"control_room"]
+const TYPES: Array[StringName] = [&"weapons", &"clinic", &"tech", &"bar", &"club", &"lobby", &"apartment", &"checkpoint", &"bodega", &"warehouse", &"corridor_lab", &"teleporter_hall", &"server_room", &"cargo_bay", &"med_bay", &"control_room", &"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
 const VENDOR_TYPES: Array[StringName] = [&"weapons", &"clinic", &"tech", &"bar", &"bodega", &"clothes", &"motors"]       ## wave 122 (w122-shops): clothes and motors are walk-in street shops only (ShopFronts), not generator interiors
 const MISSION_TYPES: Array[StringName] = [&"lobby", &"apartment", &"club", &"checkpoint"]
 const ACTOR_CAP := 5
@@ -14,6 +14,7 @@ const TITLES := {
 	&"lobby": "OFFICE LOBBY", &"apartment": "APARTMENT", &"checkpoint": "VAEL CHECKPOINT", &"bodega": "CORNER STORE", &"warehouse": "WAREHOUSE",
 	&"corridor_lab": "LAB CORRIDOR", &"teleporter_hall": "TELEPORTER HALL", &"server_room": "SERVER ROOM", &"cargo_bay": "CARGO BAY", &"med_bay": "MED BAY", &"control_room": "CONTROL ROOM",
 	&"clothes": "CLOTHES SHOP", &"motors": "MOTOR SHOWROOM",
+	&"office": "OFFICE", &"bank": "BANK", &"police": "AUTHORITY STATION", &"arcade": "ARCADE", &"garage": "GARAGE", &"penthouse": "PENTHOUSE",
 }
 ## Door glow colours: vendors cyan, bars amber, mission interiors magenta (club, lobby, apartment) / red (Vael checkpoint).
 const COLORS := {
@@ -21,6 +22,7 @@ const COLORS := {
 	&"club": Color(1.0, 0.25, 0.75), &"lobby": Color(1.0, 0.45, 0.9), &"apartment": Color(1.0, 0.6, 0.35), &"checkpoint": Color(1.0, 0.3, 0.32),
 	&"bodega": Color(0.7, 1.0, 0.45), &"warehouse": Color(0.8, 0.8, 0.9),
 	&"corridor_lab": Color(0.45, 0.9, 1.0), &"teleporter_hall": Color(0.7, 0.55, 1.0), &"server_room": Color(0.35, 1.0, 0.85), &"cargo_bay": Color(0.9, 0.8, 0.5), &"med_bay": Color(0.5, 1.0, 0.75), &"control_room": Color(1.0, 0.55, 0.4),
+	&"office": Color(0.55, 0.8, 1.0), &"bank": Color(1.0, 0.85, 0.3), &"police": Color(0.3, 0.5, 1.0), &"arcade": Color(1.0, 0.35, 1.0), &"garage": Color(1.0, 0.6, 0.15), &"penthouse": Color(1.0, 0.7, 0.55),
 }
 const NAME_A: Array[String] = ["KESTREL", "NEON", "ROOK", "HALCYON", "SILT", "ORBIT", "VANTA", "CINDER", "TIDE", "LUMEN", "SABLE", "ARC"]
 const NAME_B := {
@@ -30,10 +32,12 @@ const NAME_B := {
 	&"bodega": ["MARKET", "GROCERY", "CORNER", "MART"], &"warehouse": ["STORAGE", "FREIGHT", "DEPOT", "YARD"],
 	&"corridor_lab": ["LAB", "RESEARCH", "ANNEX", "LABS"], &"teleporter_hall": ["TRANSIT", "GATEWAY", "RELAY", "HALL"], &"server_room": ["DATA", "SERVERS", "NODE", "CORE"],
 	&"cargo_bay": ["CARGO", "DOCK", "BAY", "HOLD"], &"med_bay": ["MEDICAL", "CARE BAY", "SURGERY", "BAY"], &"control_room": ["CONTROL", "COMMAND", "OPS", "DESK"],
+	&"office": ["OFFICES", "PARTNERS", "WORKS", "FLOOR"], &"bank": ["BANK", "TRUST", "SAVINGS", "RESERVE"], &"police": ["PRECINCT", "STATION", "WATCH", "POST"],
+	&"arcade": ["ARCADE", "PLAY", "PIXELS", "GAMES"], &"garage": ["GARAGE", "MOTORS", "AUTOWORKS", "TUNING"], &"penthouse": ["HEIGHTS", "SUITES", "SKY LOFT", "TERRACE"],
 }
 
 ## Door type weights (sum 1.0), used by CityDoors in the world module.
-const WEIGHTS: Array[float] = [0.115, 0.09, 0.09, 0.115, 0.075, 0.075, 0.08, 0.06, 0.075, 0.05, 0.03, 0.03, 0.03, 0.03, 0.03, 0.025]
+const WEIGHTS: Array[float] = [0.115, 0.09, 0.09, 0.115, 0.075, 0.075, 0.08, 0.06, 0.075, 0.05, 0.03, 0.03, 0.03, 0.03, 0.03, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 
 static func title(type: StringName) -> String:
@@ -95,7 +99,20 @@ const PLAN := {
 	&"cargo_bay": {"vendor": 0, "civilians": 1, "guards": 3},
 	&"med_bay": {"vendor": 0, "civilians": 3, "guards": 0},
 	&"control_room": {"vendor": 0, "civilians": 1, "guards": 3},
+	&"office": {"vendor": 0, "civilians": 3, "guards": 1},
+	&"bank": {"vendor": 0, "civilians": 3, "guards": 2},
+	&"police": {"vendor": 0, "civilians": 1, "guards": 3},
+	&"arcade": {"vendor": 0, "civilians": 3, "guards": 1},
+	&"garage": {"vendor": 0, "civilians": 2, "guards": 1},
+	&"penthouse": {"vendor": 0, "civilians": 3, "guards": 1},
 }
+
+## w149-freedom: places where the guards are part of the house, not a fight waiting: they stand about until a shot, a robbery or a punch (InteriorActors).
+const CIVIL: Array[StringName] = [&"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
+## w149-freedom: what city_doors gives the new places: this share of the common doors (the towers keep their lobby; its lift goes up to a penthouse).
+const NEW_TYPES: Array[StringName] = [&"office", &"bank", &"police", &"arcade", &"garage", &"penthouse"]
+const NEW_FROM: Array[StringName] = [&"apartment", &"bodega", &"bar"]      ## the three commonest rooms; the job rooms keep every door they had
+const NEW_SHARE := 0.4
 
 
 ## The plan for `type` with `followers` hunters that came in from the street: guards first, then civilians give way so the total stays within ACTOR_CAP.
