@@ -19,6 +19,7 @@ const NEAR_RADIUS := 24.0                ## everybody else is drawn with the cut
 const ARCHETYPES := 6                    ## the shader shows archetype floor(seed * 5.999) of the citizen mesh
 const BUILT := 100                       ## pool size = MultiMesh instances (the HIGH count)
 const COUNTS: Array[int] = [48, 84, 96]            ## LOW 48 (was 24: the market street must always hold 20+ people within 40 m of the hero, see LifeCensus / test_slice_life)
+const HELD_R := 230.0                                ## w149 checker: m: somebody a street happening needs stays this far out (it ends at 220 m)
 const RADII: Array[float] = [42.0, 58.0, 68.0]
 const LINE_OFF := 11.3                   ## sidewalk line offset from the road centre (kerb at 10, building faces from 12)
 const ROAD_SPAN := 22.6                  ## the part of a line that lies on a crossing road (zebra) : 2 * LINE_OFF
@@ -528,6 +529,8 @@ func scare_from(pos: Vector3, r: float) -> int:
 
 ## Person `i` runs away from `pos` (along its sidewalk line, away from the point's coordinate).
 func scare_person(i: int, pos: Vector3) -> void:
+	if _pin[i] == 2:
+		return                                               # w149 checker: held at gunpoint: he does not dare to run
 	_unpin(i)
 	var along := pos.x if _axis[i] == 0 else pos.z
 	var d := signf(_u[i] - along)
@@ -878,7 +881,7 @@ func _unpin(i: int) -> void:
 			_reline(i)                                       # w123-critic: a sitter who stands up or runs off goes back to the sidewalk line
 
 
-## w149 checker: a walker stays where he is, as himself, until unpin_here (the one who is robbed: no stall or bench takes him away meanwhile). A new life ends it too. He stays out to twice the ring (_pin 2).
+## w149 checker: a walker stays where he is, as himself, until unpin_here (the one who is robbed: no stall or bench takes him away meanwhile). A new life ends it too. He stays out to HELD_R, past the ring (_pin 2).
 func pin_here(i: int) -> void:
 	_pin[i] = 2
 
@@ -1177,7 +1180,7 @@ func step(delta: float, center: Vector3) -> void:
 			var pp := _position(i)
 			var pdx := pp.x - center.x
 			var pdz := pp.z - center.z
-			if pdx * pdx + pdz * pdz > r2 * (4.0 if _pin[i] == 2 else 1.0):
+			if pdx * pdx + pdz * pdz > (HELD_R * HELD_R if _pin[i] == 2 else r2):
 				_unpin(i)
 				_alive[i] = 0
 				_write(i, 0.0, false)

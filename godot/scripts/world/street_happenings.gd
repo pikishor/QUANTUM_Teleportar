@@ -146,7 +146,7 @@ func find_witness(pp: Vector3) -> bool:
 	var best := -1
 	var bd := 30.0
 	for i in int(crowd.get(&"count")):
-		if not bool(crowd.call(&"is_alive", i)) or bool(crowd.call(&"is_fleeing", i)):
+		if not bool(crowd.call(&"is_alive", i)) or bool(crowd.call(&"is_fleeing", i)) or i == _victim_index(event):
 			continue
 		var d := (crowd.call(&"person_position", i) as Vector3).distance_to(pp)
 		if d > 7.0 and d < bd:

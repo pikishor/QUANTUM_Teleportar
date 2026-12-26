@@ -28,6 +28,14 @@ func finger(id: StringName) -> bool:
 	return false
 
 
+## Frames until the happening is over (at most 90: a fast machine's frames are shorter than a slow one's).
+func over(sh: StreetHappenings) -> void:
+	for k in 90:
+		await frames(1)
+		if sh.event.is_empty():
+			return
+
+
 func run(h: Node) -> void:
 	host = h
 	Sfx.muted = true
@@ -111,20 +119,28 @@ func run(h: Node) -> void:
 		hp1 += d.hp
 	TestLib.check(hp1 < hp0, "the gangs shoot each other (%.0f -> %.0f hp)" % [hp0, hp1])
 	sh.event["ttl"] = 0.1
-	await frames(10)
-	TestLib.check(sh.event.is_empty() and sh.ignored >= 1, "left alone it ends")
+	await over(sh)
+	TestLib.check(sh.event.is_empty() and sh.ignored >= 1, "left alone it ends (state %s, ttl %.1f, hero %s, %.0f m, foes %s)" % [Game.state, float(sh.event.get("ttl", 0.0)), str(sh.event.get("hero", false)), p.global_position.distance_to(sh.event.get("pos", p.global_position)), str(sh.event.get("foes", []).map(func(d: Drone) -> bool: return d.aware))])
 	em.clear()
 	Game.heat = 0.0
 	TestLib.check(sh.start(&"chase", p.global_position), "a car chase starts")
+	for k in 4:                                    # (a runner may wreck himself in the traffic, far from the hero, before the hero gets to him: that chase is over and pays nothing; the next one)
+		if sh.event.is_empty():
+			sh.reset()
+			if not sh.start(&"chase", p.global_position):
+				break
+		var r0: Vehicle = sh.event["cars"][0]
+		var f0 := r0.global_position
+		await frames(120)
+		if not sh.event.is_empty():
+			TestLib.check(r0.global_position.distance_to(f0) > 8.0, "the runner drives (%.0f m)" % r0.global_position.distance_to(f0))
+			break
 	if not sh.event.is_empty():
 		var runner: Vehicle = sh.event["cars"][0]
-		var from := runner.global_position
-		await frames(120)
-		TestLib.check(runner.global_position.distance_to(from) > 8.0, "the runner drives (%.0f m)" % runner.global_position.distance_to(from))
 		p.teleport_to(runner.global_position + Vector3(2.5, 0.3, 2.5))
 		runner.damage(runner.max_hp * 0.8 / VehicleSpecs.EXTERNAL_DAMAGE)
-		await frames(6)
-		TestLib.check(sh.event.is_empty() and sh.won == 2, "wrecking the runner ends the chase")
+		await over(sh)
+		TestLib.check(sh.event.is_empty() and sh.won == 2, "wrecking the runner ends the chase (event %s, state %s, won %d, hp %.0f of %.0f, %.0f m)" % [str(sh.event.get("kind", "over")), Game.state, sh.won, runner.hp if is_instance_valid(runner) else -1.0, runner.max_hp if is_instance_valid(runner) else -1.0, p.global_position.distance_to(runner.global_position) if is_instance_valid(runner) else -1.0])
 	p.teleport_to(Vector3(Game.SPAWN.x, 0.3, Game.SPAWN.z))
 	await frames(10)
 	var cs := sh.start(&"crash", p.global_position)
@@ -161,9 +177,14 @@ func run(h: Node) -> void:
 		last[0] = h2
 	Game.heat_changed.connect(spy)
 	var waited := 0
-	while waited < 600 and not sh.witness.is_empty():
-		await frames(20)
-		waited += 20
+	for k in 4:                                    # (a witness may be scared off by something else in the street, which is the way to stop the call: then the next one films)
+		while waited < 600 * (k + 1) and not sh.witness.is_empty():
+			await frames(20)
+			waited += 20
+		if sh.calls > 0:
+			break
+		sh.set("_call_cd", 0.0)
+		sh.find_witness(p.global_position)
 	Game.heat_changed.disconnect(spy)
 	TestLib.check(sh.calls == 1 and not rises.is_empty(), "and calls the Authority (calls %d, heat rose by %s, state %s, witness %s)" % [sh.calls, str(rises), Game.state, str(sh.witness)])
 	Engine.time_scale = 1.0
