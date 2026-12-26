@@ -17,6 +17,7 @@ const FILM_SECS := 5.0            ## a witness films this long, then calls
 const CALL_HEAT := 0.5
 const CALL_COOLDOWN := 30.0
 const HOLD_UP_R := 9.0
+const NOTICE_R := 13.0            ## the men of a happening mind their own business until the hero comes this near, fires or is wanted
 
 static var on := OS.get_environment("W149H_OLD") != "1"
 static var current: StreetHappenings
@@ -201,12 +202,26 @@ func spot(pp: Vector3, near := 30.0, far := 70.0) -> Dictionary:
 	return {"pos": walk, "road_pos": want, "axis": axis, "road": road, "dir": 1 if (fwd.x if axis == 0 else fwd.z) >= 0.0 else -1}
 
 
+## The camera sees the spot: in its picture and nothing solid in between.
+func in_view(at: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var to := at + Vector3(0.0, 1.2, 0.0)
+	if cam == null or not cam.is_position_in_frustum(to):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, to, Game.L_WORLD)
+	return cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 func start(kind: StringName, pp: Vector3) -> bool:
 	if not event.is_empty():
 		return false
 	if absf(pp.x) > Game.HALF + 30.0 or absf(pp.z) > Game.HALF + 30.0 or pp.y > 12.0:
 		return false                                         # the streets' things happen in the city's streets
 	var s := spot(pp)
+	for n in 7:                                                # w149 checker: round a corner or behind the lens when there is such a place: men and wrecks do not pop up before his eyes
+		if not in_view(s["pos"]):
+			break
+		s = spot(pp, 45.0 if n > 3 else 30.0)
 	var e := {"kind": kind, "pos": s["pos"], "ttl": float(TTL[kind]), "t": 0.0, "foes": [], "sides": [], "cars": [], "fired": 0.0, "hero": false}
 	var em := Game.enemies as EnemyManager
 	var vm := Game.vehicles as VehicleManager
@@ -216,9 +231,22 @@ func start(kind: StringName, pp: Vector3) -> bool:
 		&"robbery":
 			if em == null:
 				return false
+			# w149 checker: two gangsters with their guns on somebody who cowers between them (it was two spiked swarm drones that blew themselves up)
+			var who := _victim(pos, pp)
+			var crowd0 := _crowd()
+			if who < 0 and crowd0 != null:                       # an empty sidewalk: somebody nobody sees steps in
+				who = int(crowd0.call(&"claim_slot", pp))
+				if who >= 0:
+					var ax := int(s["axis"])
+					crowd0.call(&"pin_vendor", who, ax, pos.z if ax == 0 else pos.x, pos.x if ax == 0 else pos.z, 0.0, 1, _rng.randf(), pos.y)
+			if who >= 0:
+				pos = crowd0.call(&"person_position", who)
+				e["pos"] = pos
+				e["victim"] = {"i": who, "life": (crowd0.get(&"life") as PackedInt32Array)[who]}
 			for k in 2:
-				var d := em.spawn(&"striker", pos + along * (float(k) * 2.2 - 1.1), false)
+				var d := em.spawn(&"operative", pos + along * (float(k) * 3.6 - 1.8), false, false, Factions.GANG, 2 if k == 0 else 0)
 				if d != null:
+					_stage(d, pos + Vector3(0.0, 0.8, 0.0))
 					e["foes"].append(d)
 			if e["foes"].is_empty():
 				return false
@@ -226,8 +254,10 @@ func start(kind: StringName, pp: Vector3) -> bool:
 			if em == null:
 				return false
 			for k in 4:
-				var d := em.spawn(&"striker" if k < 2 else &"operative", pos + along * (-6.0 if k < 2 else 6.0) + along.cross(Vector3.UP) * (float(k % 2) * 1.6 - 0.8), false)
+				var side := -1.0 if k < 2 else 1.0
+				var d := em.spawn(&"operative", pos + along * (6.0 * side) + along.cross(Vector3.UP) * (float(k % 2) * 2.4 - 1.2), false, false, Factions.GANG if k < 2 else Factions.VAEL, [2, 0, 0, 5][k])
 				if d != null:
+					_stage(d, pos - along * (6.0 * side) + Vector3(0.0, 1.2, 0.0))
 					e["foes"].append(d)
 					e["sides"].append(0 if k < 2 else 1)
 			if e["foes"].size() < 2:
@@ -279,9 +309,50 @@ func start(kind: StringName, pp: Vector3) -> bool:
 			_gather(crowd, e["pos"])
 		elif kind != &"chase":
 			crowd.call(&"scare_from", e["pos"], 9.0)
+			if e.has("victim"):
+				crowd.call(&"cower_person", int(e["victim"]["i"]), float(e["ttl"]))
 	Game.say("%s  %s" % [TITLES[kind], HOW[kind]], 3.2)
 	Sfx.play(&"radio_glitch", -10.0)
 	return true
+
+
+## A man of a happening: he stands with his gun on `at` until the hero comes near, shoots or is wanted.
+func _stage(d: Drone, at: Vector3) -> void:
+	d.friendly = false
+	d.aware_dist = NOTICE_R
+	d.act_at = at
+	d.yaw = atan2(-(at.x - d.global_position.x), -(at.z - d.global_position.z))
+	d.rotation.y = d.yaw
+
+
+## Somebody on foot near `at` to be robbed: alive, on his feet, not one of the hero's own neighbours (12 m). -1: nobody.
+func _victim(at: Vector3, pp: Vector3) -> int:
+	var crowd := _crowd()
+	if crowd == null:
+		return -1
+	var best := -1
+	var bd := 28.0
+	for i in int(crowd.get(&"count")):
+		if not bool(crowd.call(&"is_alive", i)) or bool(crowd.call(&"is_dying", i)) or bool(crowd.call(&"is_sitting", i)) or bool(crowd.call(&"is_pinned", i)) or bool(crowd.call(&"is_hidden", i)):
+			continue
+		var q: Vector3 = crowd.call(&"person_position", i)
+		if q.distance_to(pp) < 12.0:
+			continue
+		var d := q.distance_to(at)
+		if d < bd:
+			bd = d
+			best = i
+	return best
+
+
+func _victim_index(e: Dictionary) -> int:
+	if not e.has("victim"):
+		return -1
+	var crowd := _crowd()
+	var i := int(e["victim"]["i"])
+	if crowd == null or not bool(crowd.call(&"is_alive", i)) or (crowd.get(&"life") as PackedInt32Array)[i] != int(e["victim"]["life"]):
+		return -1
+	return i
 
 
 ## The people round a crash stop, turn to it and film.
@@ -354,8 +425,11 @@ func _gang_shot() -> void:
 	var b: Drone = to[_rng.randi() % to.size()]
 	var p0 := a.global_position + Vector3(0, 1.3, 0)
 	var p1 := b.global_position + Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(0.8, 1.8), _rng.randf_range(-0.6, 0.6))
-	FX.tracer(p0, p1, Color(1.0, 0.75, 0.3) if side == 0 else Color(0.5, 0.9, 1.0))
-	Sfx.play(&"dry_fire", -8.0)
+	if a is Operative:
+		(a as Operative).act_shot(p1)
+	else:
+		FX.tracer(p0, p1, Color(1.0, 0.75, 0.3) if side == 0 else Color(0.5, 0.9, 1.0))
+	Sfx.play_at(&"enemy_shot", p0, -4.0)
 	if _rng.randf() < 0.3:
 		b.hp = maxf(b.hp - b.max_hp * 0.2, 1.0)            # (they wound each other; a kill is the hero's to make)
 		FX.burst(p1, Color(1.0, 0.8, 0.4), 4, 3.0, 0.3, 8.0, 0.6)
@@ -369,10 +443,22 @@ func _end(joined: bool, say: bool) -> void:
 	event = {}
 	var kind: StringName = e["kind"]
 	var em := Game.enemies as EnemyManager
+	var pp := (Game.player as Node3D).global_position if is_instance_valid(Game.player) else Vector3.INF
 	if em != null:
 		for d in e["foes"]:
-			if is_instance_valid(d) and d.active and not d.dead and not d.aware:
-				em.release(d)
+			if is_instance_valid(d) and d.active and not d.dead:
+				d.act_at = Vector3.INF
+				if not d.aware and (not say or not pp.is_finite() or d.global_position.distance_to(pp) > 45.0):          # near the hero they walk on: nobody vanishes before his eyes
+					em.release(d)
+				else:
+					d.reinforce = true                              # (the manager takes them away once he has left them behind)
+	var who := _victim_index(e)
+	if who >= 0:
+		if joined and pp.is_finite():
+			_crowd().call(&"_unpin", who)
+			_crowd().call(&"attend", who, pp, 4.0)                  # the one he saved turns to him
+		else:
+			_crowd().call(&"scare_person", who, e["pos"])
 	for v in e["cars"]:
 		if is_instance_valid(v):
 			v.remove_meta(&"hold")

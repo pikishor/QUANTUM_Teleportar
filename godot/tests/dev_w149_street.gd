@@ -68,11 +68,15 @@ func run(h: Node) -> void:
 		await frames(10)
 		if sh.start(kind, p.global_position):
 			var at: Vector3 = sh.event["pos"]
-			var back := (Vector3(Game.SPAWN.x, 0, Game.SPAWN.z) - at)
-			back.y = 0.0
-			back = back.normalized()
-			look(at, at + back * (11.0 if kind == &"gang" else 8.0) + Vector3(0, 0.3, 0))
+			# from the road beside it: the sidewalk's own road is the open side
+			var ox := CityLayout.road_offset(at.x)
+			var oz := CityLayout.road_offset(at.z)
+			var half := CityLayout.ROAD * 0.5
+			var out := Vector3(-signf(ox), 0.0, 0.0) if absf(absf(ox) - half) < absf(absf(oz) - half) else Vector3(0.0, 0.0, -signf(oz))
+			look(at, at + out * (15.0 if kind != &"crash" else 9.0) + out.cross(Vector3.UP) * 3.0 + Vector3(0, 0.3, 0))
 			await frames(70 if kind != &"gang" else 100)
+			var ev := str(sh.event.get("foes", []).map(func(d: Drone) -> String: return "%s/%s aware=%s d=%.0f" % [d.type, d.camp, str(d.aware), d.global_position.distance_to(at)]))
+			printerr("EV %s %s victim=%s" % [kind, ev, str(sh.event.get("victim", "none"))])
 			await snap(kind)
 	sh.reset()
 	(Game.enemies as EnemyManager).clear()

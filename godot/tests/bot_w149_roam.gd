@@ -76,6 +76,12 @@ func vehicles() -> void:
 			at = Vector3(-53.6, -2.0, 1448.0) if kind == &"boat" else Vector3(25.6, -2.0, 1452.0)      # the harbour's own moorings (scripts/world/harbour.gd)
 			p.teleport_to(at + Vector3(0.0, 3.0, 0.0))
 			await wait(3.0)
+		var heading := 0.0
+		if kind in [&"plane", &"p_fighter"]:                       # a plane needs a runway: the airport's own threshold (on a street it ran into the traffic 7 m on)
+			at = Airport.to_world(Vector3(Airport.RUNWAY_X, 0.0, Airport.RUNWAY_S - 24.0))
+			heading = Airport.heading_world(0.0)
+			p.teleport_to(at + Vector3(0.0, 0.5, 6.0))
+			await wait(3.0)
 		for old: Vehicle in used:
 			if is_instance_valid(old) and old.active:
 				vm._release(old)
@@ -85,7 +91,7 @@ func vehicles() -> void:
 				vm._free_slot()
 		var v: Vehicle = vm.nearest(at, 8.0) if kind == &"boat" or kind == &"jetski" else null
 		if v == null or v.kind != kind:
-			v = vm.spawn_parked(kind, at, 0.0)
+			v = vm.spawn_parked(kind, at, heading)
 		if v == null:
 			say(false, "%s: could not be placed" % kind)
 			continue
@@ -102,7 +108,8 @@ func vehicles() -> void:
 			continue
 		var from := v.global_position
 		bot._stick(true, Vector2(0, -1), 1.0)
-		if v.craft != null:
+		var flies := kind in [&"heli", &"plane", &"p_fighter"]
+		if flies:                                                   # climb; on wheels, tracks and water the same button is the handbrake (it held the tank and the jet ski still)
 			Input.action_press(&"jump")
 		await wait(10.0 if v.craft != null else 5.0)
 		bot.release()

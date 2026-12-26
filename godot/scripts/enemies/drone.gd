@@ -75,6 +75,7 @@ var searching := false       ## w130-ci-apk: this frame the target is the hunter
 static var search_direct := OS.get_environment("W130CI_OLD") != "1"
 var home := Vector3.ZERO
 var yaw := 0.0
+var act_at := Vector3.INF          ## w149 checker: while unaware he stands and holds his gun on this point (a street robbery, a gang's stand-off: StreetHappenings)
 var center_y := 0.95
 var model: Node3D
 var uses_model := false
@@ -194,6 +195,7 @@ func activate(pos: Vector3, is_aware := false, is_reinforce := false) -> void:
 	search_t = 0.0
 	_lost_t = 0.0
 	aware_dist = AWARE_DIST
+	act_at = Vector3.INF
 	reinforce = is_reinforce
 	linked = null
 	los = false
@@ -677,6 +679,9 @@ func _pick_target(p: Node3D) -> bool:
 
 func _think_idle(delta: float) -> void:
 	var pos := global_position
+	if act_at.is_finite():
+		yaw = lerp_angle(yaw, atan2(-(act_at.x - pos.x), -(act_at.z - pos.z)), 1.0 - exp(-6.0 * delta))
+		return
 	if search_t > 0.0 or suspicion > 0.05:
 		var sx := last_known.x - pos.x
 		var sz := last_known.z - pos.z

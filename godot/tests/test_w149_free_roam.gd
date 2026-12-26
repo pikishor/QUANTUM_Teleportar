@@ -65,6 +65,18 @@ func run(h: Node) -> void:
 	em.clear()
 	TestLib.check(sh.start(&"robbery", p.global_position) and sh.markers().size() == 1, "a robbery starts and is on the radar")
 	var at: Vector3 = sh.event.get("pos", p.global_position)
+	# w149 checker: it reads as a robbery from across the street: gangsters on foot with their guns on somebody who cowers (two spiked swarm drones before, which blew up)
+	var men: Array = sh.event.get("foes", [])
+	var was: Array = men.map(func(d: Drone) -> Vector3: return d.global_position)
+	await frames(240)
+	var still := not men.is_empty()
+	for k in men.size():
+		var d: Drone = men[k]
+		var to: Vector3 = at - d.global_position
+		still = still and d is Operative and d.camp == Factions.GANG and d.active and not d.dead and not d.aware and d.global_position.distance_to(was[k]) < 1.5 and absf(angle_difference(d.yaw, atan2(-to.x, -to.z))) < 0.5
+	TestLib.check(still and not sh.event.is_empty(), "two gangsters stand over the spot with their guns on it until somebody comes (%s) [striker drones before]" % str(men.map(func(d: Drone) -> String: return "%s %s aware %s" % [d.type, d.camp, str(d.aware)])))
+	var vic := sh._victim_index(sh.event)
+	TestLib.check(vic >= 0 and bool(Game.world.ambient.crowd.is_cowering(vic)) and Game.world.ambient.crowd.person_position(vic).distance_to(at) < 1.0, "somebody cowers between them (%d)" % vic)
 	p.teleport_to(at + Vector3(3.0, 0.3, 3.0))             # beside it: a spot 14 m off can be inside a building, and the city puts him out on a far street
 	await frames(2)
 	var cr := prog.credits
