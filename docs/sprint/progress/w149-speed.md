@@ -88,8 +88,28 @@ and that the reach allowed for each mesh covers its real box.
 
 ## Regression runs of the systems touched (each alone, own empty user://, under the lock)
 test_w149_view_window, test_world (147 checks), test_big_city (49), test_art_library (77), test_w145_skyway, test_city_variety (213), test_w146_lantern_row,
-test_fps_w124, test_popin_turns_w135, test_popin_w133, test_identity_w133, test_w147_memory_tour (one run), test_w149_wildlife_cap: all PASS at the first run. They ran BEFORE local main's CI rounds 3 and 4 were
+test_fps_w124, test_popin_turns_w135, test_popin_w133, test_identity_w133, test_critic_w133, test_w147_memory_tour (one run), test_w149_wildlife_cap: all PASS at the first run. They ran BEFORE local main's CI rounds 3 and 4 were
 merged in (district rows and tests only).
+
+## FIXED / NOT FIXED
+| item | state | proof |
+|---|---|---|
+| (2) triangles freed for the other parts | FIXED: LOW 20,540, MED 40,596, HIGH 47,590 freed, nothing spent | old against new gate runs, frames, test_w149_view_window |
+| (2) LOW total draws freed | NOT FIXED: 95 before and after (MED 125 -> 123, HIGH 143 -> 142) | gate runs |
+| (1) slow-phone simulation | PARTLY: 81 to 88 ms -> 53 to 62 ms a frame at a quarter core, slow frames 170 -> 76 to 96 ms; still not smooth; a simulation, not a phone | throttled_pairs.txt |
+| (1) far ring of the land computed at every start | FIXED (18.5 ms -> 0.8 ms a tile on the workers) | test_w149_far_bake |
+| (3) node growth of a trip into the wilds | FIXED (pool of 12 bodies) | test_w149_wildlife_cap; test_w147_memory_tour passed once |
+| (3) first-hour F8 memory step | NOT CHECKED (no 60-minute run on this branch) | |
+| (4) test_melee_gadgets decoy check | FIXED at the set-up, the check unchanged (5 of 5) | commit 97388f2f |
+| (4) the other random failures of HANDOFF | NOT LOOKED AT | |
+| (5) trailer of real play with the game's own sound | DONE with limits: 23 s, four scenes, no flight, nobody has listened | docs/store/trailer/trailer_w149* |
+| (5) fresh tablet and Apple sets | NOT DONE (a launch took over 16 minutes of the shared lock; stopped) | |
+| (5) fresh phone set | NOT DONE on this branch (the Wave 148 set from main is in place) | |
+| (5) privacy policy blanks | LEFT as marked blanks for the owner | docs/PRIVACY_POLICY.md |
+
+Not done that a merger should know: `tests/test_w149_view_window.gd` has no `.uid` file yet (the editor import writes it); the perf numbers were measured before
+local main's CI rounds 3 and 4 were merged in (district rows built over several frames, tests); my `tools/air_perf.sh 2` run held the shared lock for over
+20 minutes (the HIGH air views are two long launches).
 
 ## Log
 - Store trailer of real play with the game's own sound: `godot/tests/dev_w149_trailer.gd` + `godot/tools/release/trailer_w149.sh` written (Movie Maker records picture and mix in one run).
