@@ -142,12 +142,24 @@ func _bar() -> void:
 		TestLib.check(Game.heat >= heat + 1.0, "and raises the heat (%.1f -> %.1f)" % [heat, Game.heat])
 		TestLib.check(bot.ig.actors.vendor != null and bot.ig.actors.vendor.hands_up, "the shopkeeper puts his hands up")
 		TestLib.check(people.scared_count() == people.patrons.size(), "every patron ducks or films (%d)" % people.scared_count())
+		# the lens: somebody standing where the camera is is not drawn (a head would fill the screen)
+		var eye := bot.p.camera_rig.camera.global_position
+		people.patrons[0]["pos"] = Vector3(eye.x, bot.p.global_position.y, eye.z)
+		people.patrons[0].erase("away")
+		people.tick(0.0)
+		var first := people.drawn - people.patrons.filter(func(pt: Dictionary) -> bool: return not pt.has("away")).size()
+		var buf: PackedFloat32Array = people.get("_buf")
+		var stride := buf.size() / InteriorPeople.CAP
+		TestLib.check(is_zero_approx(buf[first * stride]) and is_zero_approx(buf[first * stride + 5]), "nobody is drawn against the lens")
 		var before := bot.ig.actors.followers.size()
 		var waited := 0.0
 		while waited < 14.0 and bot.ig.actors.followers.size() == before:
 			await bot.frames(20)
 			waited += 20.0 / 60.0
 		TestLib.check(bot.ig.actors.followers.size() > before, "the Authority comes in at the door (%d)" % bot.ig.actors.followers.size())
+		for i in 12:
+			await bot.frames(20)
+		TestLib.check(Game.heat >= heat + 0.9, "the room he robbed is no hiding place while the alarm rings (heat %.1f after %d s more)" % [Game.heat, 4])
 
 
 func _club() -> void:
