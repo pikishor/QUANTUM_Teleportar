@@ -19,6 +19,7 @@ const NEAR_RADIUS := 24.0                ## everybody else is drawn with the cut
 const ARCHETYPES := 6                    ## the shader shows archetype floor(seed * 5.999) of the citizen mesh
 const BUILT := 100                       ## pool size = MultiMesh instances (the HIGH count)
 const COUNTS: Array[int] = [48, 84, 96]            ## LOW 48 (was 24: the market street must always hold 20+ people within 40 m of the hero, see LifeCensus / test_slice_life)
+const HELD_R := 230.0                                ## w149 checker: m: somebody a street happening needs stays this far out (it ends at 220 m)
 const RADII: Array[float] = [42.0, 58.0, 68.0]
 const LINE_OFF := 11.3                   ## sidewalk line offset from the road centre (kerb at 10, building faces from 12)
 const ROAD_SPAN := 22.6                  ## the part of a line that lies on a crossing road (zebra) : 2 * LINE_OFF
@@ -96,9 +97,9 @@ const BUILD_X: Array[float] = [1.0, 1.0, 1.0, 0.92, 0.97, 1.2, 0.8, 1.3, 1.0, 1.
 const BUILD_Z: Array[float] = [1.0, 1.0, 1.0, 0.92, 0.97, 1.15, 0.82, 1.25, 1.0, 1.12, 1.05, 1.12, 0.62]
 const ARCH_OPT: Array = [[0, 9, 11], [1, 12, 12], [2, 8, 8], [3, 6, 6], [4, 10, 10], [5, 7, 7]]
 const ARCH_CUT: Array = [[0.52, 0.85], [0.6, 1.0], [0.76, 1.0], [0.6, 1.0], [0.55, 1.0], [0.5, 1.0]]
-## OFF by default (W147_HI=1 turns it on): the detailed mesh needs a MultiMesh family of its own, one more than tests/test_art_library.gd allows (45). Until a family is folded, the nearest
-## people are drawn with the near mesh.
-static var hi_on := OS.get_environment("W147_HI") == "1"
+## w148-look: ON (W148_OLD=1 or W147_HI=0: off, the nearest people are drawn with the near mesh). It needs a MultiMesh family of its own; the plaza sets gave theirs up (CityKit.PLAZA), so the
+## city still has 45 (tests/test_art_library.gd).
+static var hi_on := OS.get_environment("W147_HI") != "0" and OS.get_environment("W148_OLD") != "1"
 var skinned := false
 var mm_hi: MultiMesh                     ## the nearest few people (detailed mesh); null with the old models; in the scene only with hi_on
 var _hi_n := 0                           ## people who hold a detailed slot now (they come out of the near crowd's NEAR_CAP)
@@ -179,6 +180,7 @@ var _hide := PackedByteArray()           ## 1: this person is drawn by a real 3D
 var _hp := PackedFloat32Array()          ## health per person (HP at spawn)
 var _dying := PackedFloat32Array()       ## seconds of the death left (0 = not dying): the person stands still, falls, dissolves; then the slot is free and respawns elsewhere
 var _fall := PackedFloat32Array()        ## +1 falls backwards, -1 forwards
+var _film := PackedFloat32Array()        ## w149-freedom: seconds left of filming the hero or a crash (0 = not filming)
 var killed_total := 0                    ## people killed so far (tests, stats); a dying person is not alive (is_alive) and is not scared, promoted or drawn by a 3D actor
 var _lingers := 0                        ## stops made at shops / bus stops so far (tests, debugging)
 
@@ -215,7 +217,7 @@ func build(light_map: Texture2D) -> void:
 	_gy.resize(BUILT)
 	_seed0.resize(BUILT)
 	life.resize(BUILT)
-	for a: PackedFloat32Array in [_cower, _goal, _hp, _dying, _fall]:
+	for a: PackedFloat32Array in [_cower, _goal, _hp, _dying, _fall, _film]:
 		a.resize(BUILT)
 	_hp.fill(HP)
 	for a: PackedFloat32Array in [_d2, _clip_t, _ph01, _yaw, _arch_seed, _steer, _bend]:
@@ -281,6 +283,7 @@ static func skin_params(m: ShaderMaterial) -> void:
 		a.append(Vector4(float(e["row"]), float(e["n"]), float(e["dur"]), 1.0 if float(e["stride"]) > 0.0 else 0.0))
 	m.set_shader_parameter(&"anim", skin_files()["anim"])
 	m.set_shader_parameter(&"anim_clip", a)
+	m.set_shader_parameter(&"live_look", 0.0 if DaylightW149.old() else 1.0)      # w149: they look round, lean and talk with their hands
 
 
 ## The archetype a seed decodes to (archetype_of() of the shader).
@@ -320,9 +323,17 @@ func clip_for(i: int) -> int:
 		return C_PANIC if (h5 < 0.5 or a == 12) and a != 11 else C_RUN
 	if _cower[i] > 0.0:
 		return C_COWER
+	if _film[i] > 0.0:
+		if _idle[i] > 0.0:
+			return C_PHONE
+		_film[i] = 0.0                                           # something moved him on: the phone goes down
 	if _sit[i] == 1:                                             # a table or a bench: talk, a coffee, the phone, just sit; everybody changes now and then
 		var k := (int(_time / 9.0 + h5 * 7.0) + int(h4 * 11.0)) % 6
 		return [C_SIT_TALK, C_SIT_DRINK, C_SIT, C_SIT_TALK, C_SIT_PHONE, C_SIT_DRINK][k]
+	if _sit[i] == 3 and a != 11:                                 # w148: two people talking: one speaks, the other nods, they change every few seconds
+		return C_TALK if (int(_time / 4.0) + (0 if _look[i] == LOOK_LAT_POS else 1)) % 2 == 0 else C_NOD
+	if _sit[i] == 4 and a != 11:                                 # w148: a shop keeper: busy at the counter, a word to the street, a pause
+		return [C_TRAY, C_TALK, C_IDLE, C_FOLD][(int(_time / 7.0) + int(h4 * 8.0)) % 4]
 	var umb := _umb[i] > 0.5 and a <= 5
 	if _idle[i] > 0.0 or _pin[i] != 0:
 		if a == 9:
@@ -518,6 +529,8 @@ func scare_from(pos: Vector3, r: float) -> int:
 
 ## Person `i` runs away from `pos` (along its sidewalk line, away from the point's coordinate).
 func scare_person(i: int, pos: Vector3) -> void:
+	if _pin[i] == 2:
+		return                                               # w149 checker: held at gunpoint: he does not dare to run
 	_unpin(i)
 	var along := pos.x if _axis[i] == 0 else pos.z
 	var d := signf(_u[i] - along)
@@ -550,6 +563,22 @@ func attend(i: int, toward: Vector3, seconds: float) -> void:
 	_flee[i] = 0.0
 	_cower[i] = 0.0
 	_idle[i] = seconds
+
+
+## w149-freedom: person `i` stops, turns to `toward` and holds his phone up to it for `seconds`.
+func film(i: int, toward: Vector3, seconds: float) -> void:
+	_unpin(i)
+	attend(i, toward, seconds)
+	_film[i] = seconds
+
+
+## w149-freedom: how many people hold a phone up right now (tests).
+func filming() -> int:
+	var n := 0
+	for i in count:
+		if _alive[i] != 0 and _film[i] > 0.0:
+			n += 1
+	return n
 
 
 ## What person `i` does now: &"flee", &"cower", &"linger" (at a shop or bus stop or turned to someone), &"idle" (a chat) or &"walk".
@@ -688,12 +717,23 @@ func is_sitting(i: int) -> bool:
 
 
 ## w123-life: pin slot `i` at (x, z) facing +lat (face 1) or -lat (face -1) of a line along `axis`, keeping its own look: `kind` 1 seated on a bench, 2 standing at a bus stop.
+## w148: 3 stands and talks to whoever is opposite, 4 keeps a shop (scripts/ambient/district_life.gd).
 func pin_sitter(i: int, x: float, z: float, face: int, axis := 0, kind := 1) -> void:
 	if axis == 0:
 		pin_vendor(i, 0, z, x, 0.0, face, _seed0[i])
 	else:
 		pin_vendor(i, 1, x, z, 0.0, face, _seed0[i])
 	_sit[i] = kind
+
+
+## w148: person `i` is posed at a place (sits, talks, keeps a shop): the crowd's skinned mesh acts it, a walking 3D actor (CitizenActors) would only stand there, arms down.
+func is_posed(i: int) -> bool:
+	return is_sitting(i) or is_seated(i, 3) or is_seated(i, 4)
+
+
+## w148: person `i` holds a place of `kind` (pin_sitter) and is alive and calm.
+func is_seated(i: int, kind: int) -> bool:
+	return i >= 0 and i < count and _sit[i] == kind and _alive[i] != 0 and _flee[i] <= 0.0
 
 
 ## w123-critic: a bench sitter stands up and walks on: back on the nearest sidewalk line, eased over from the seat by the side-step (no walk along the building fronts).
@@ -828,7 +868,7 @@ func pin_vendor(i: int, axis: int, lat: float, u: float, off: float, face: int, 
 
 
 func _unpin(i: int) -> void:
-	var was_sit := _sit[i] == 1
+	var was_sit := _sit[i] == 1 or _sit[i] >= 3
 	_sit[i] = 0
 	if _pin[i] != 0:
 		_pin[i] = 0
@@ -839,6 +879,19 @@ func _unpin(i: int) -> void:
 			_look[i] = LOOK_ALONG
 		if _sit[i] == 0 and was_sit and StreetLife.critic:
 			_reline(i)                                       # w123-critic: a sitter who stands up or runs off goes back to the sidewalk line
+
+
+## w149 checker: a walker stays where he is, as himself, until unpin_here (the one who is robbed: no stall or bench takes him away meanwhile). A new life ends it too. He stays out to HELD_R, past the ring (_pin 2).
+func pin_here(i: int) -> void:
+	_pin[i] = 2
+
+
+## He walks on (somebody put there by pin_vendor has no pace of his own yet).
+func unpin_here(i: int) -> void:
+	_unpin(i)
+	_cower[i] = 0.0
+	if _spd[i] <= 0.0:
+		_spd[i] = rng.randf_range(1.05, 1.65)
 
 
 func is_pinned(i: int) -> bool:
@@ -1127,7 +1180,7 @@ func step(delta: float, center: Vector3) -> void:
 			var pp := _position(i)
 			var pdx := pp.x - center.x
 			var pdz := pp.z - center.z
-			if pdx * pdx + pdz * pdz > r2:
+			if pdx * pdx + pdz * pdz > (HELD_R * HELD_R if _pin[i] == 2 else r2):
 				_unpin(i)
 				_alive[i] = 0
 				_write(i, 0.0, false)

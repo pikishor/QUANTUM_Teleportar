@@ -1,0 +1,401 @@
+CNT tier 0 NODES L  6
+CNT tier 0 NODES L city.gd 1
+CNT tier 0 NODES L drone.gd 12
+CNT tier 0 NODES L enemy_manager.gd 1
+CNT tier 0 NODES L explosion_pool.gd 1
+CNT tier 0 NODES L missions.gd 28
+CNT tier 0 NODES L outskirts_world.gd 2
+CNT tier 0 NODES L player_body.gd 4
+CNT tier 0 NODES L rail_world.gd 1
+CNT tier 0 NODES L vehicle.gd 1
+CNT tier 0 NODES L vehicle_manager.gd 1
+CNT tier 0 NODES M activities.gd 1
+CNT tier 0 NODES M airport_world.gd 15
+CNT tier 0 NODES M alien_fx.gd 46
+CNT tier 0 NODES M alien_world.gd 14
+CNT tier 0 NODES M ambient_city.gd 1
+CNT tier 0 NODES M blast_fx.gd 5
+CNT tier 0 NODES M boat_run.gd 2
+CNT tier 0 NODES M bridge_world.gd 24
+CNT tier 0 NODES M citizen_actors.gd 6
+CNT tier 0 NODES M city.gd 62
+CNT tier 0 NODES M drone.gd 18
+CNT tier 0 NODES M enemy_grenades.gd 4
+CNT tier 0 NODES M explosion_pool.gd 20
+CNT tier 0 NODES M fx.gd 30
+CNT tier 0 NODES M harbour_world.gd 5
+CNT tier 0 NODES M jobs.gd 1
+CNT tier 0 NODES M missions.gd 58
+CNT tier 0 NODES M mountain_weather.gd 1
+CNT tier 0 NODES M outskirts_world.gd 10
+CNT tier 0 NODES M player_body.gd 7
+CNT tier 0 NODES M quantum.gd 8
+CNT tier 0 NODES M quantum_vfx.gd 11
+CNT tier 0 NODES M rail_world.gd 62
+CNT tier 0 NODES M roam_marks.gd 36
+CNT tier 0 NODES M roam_runs.gd 5
+CNT tier 0 NODES M ship.gd 13
+CNT tier 0 NODES M ship_world.gd 2
+CNT tier 0 NODES M spike_strips.gd 2
+CNT tier 0 NODES M street_detail.gd 1
+CNT tier 0 NODES M terrain_world.gd 17
+CNT tier 0 NODES M tower_lift.gd 5
+CNT tier 0 NODES M train.gd 36
+CNT tier 0 NODES M vehicle.gd 22
+CNT tier 0 NODES M water_world.gd 2
+CNT tier 0 CROWD pool 48 alive 48 within40m 46 radius 42
+CNT tier 0 NEARCARS count 72
+CNT tier 0 meshnodes 552 lights 58 mm_families 85 mm_instances 6472 doors -1 vehicles 3
+CNT tier 0 MM AimLines 0
+CNT tier 0 MM AmbientCrowd 48
+CNT tier 0 MM AmbientCrowdNear 24
+CNT tier 0 MM AmbientCrowd_mirror 48
+CNT tier 0 MM AmbientFauna 28
+CNT tier 0 MM AmbientTraffic 140
+CNT tier 0 MM AmbientTraffic_mirror 140
+CNT tier 0 MM Awnings 160
+CNT tier 0 MM Barriers 0
+CNT tier 0 MM Bays 12
+CNT tier 0 MM Billboards 14
+CNT tier 0 MM Billboards_mirror 14
+CNT tier 0 MM BladeSigns 136
+CNT tier 0 MM BladeSigns_mirror 136
+CNT tier 0 MM Bolts 48
+CNT tier 0 MM Buildings_block 89
+CNT tier 0 MM Buildings_block_mirror 89
+CNT tier 0 MM Buildings_landmark 5
+CNT tier 0 MM Buildings_landmark_mirror 5
+CNT tier 0 MM Buildings_offset 77
+CNT tier 0 MM Buildings_offset_mirror 77
+CNT tier 0 MM Buildings_podium 62
+CNT tier 0 MM Buildings_podium_mirror 62
+CNT tier 0 MM Buildings_stepped 41
+CNT tier 0 MM Buildings_stepped_mirror 41
+CNT tier 0 MM Buildings_tiered 18
+CNT tier 0 MM Buildings_tiered_mirror 18
+CNT tier 0 MM BusStops 1
+CNT tier 0 MM CabinDoors 4
+CNT tier 0 MM CrateBeams 22
+CNT tier 0 MM Crates 22
+CNT tier 0 MM Debris 96
+CNT tier 0 MM DoorGlow 0
+CNT tier 0 MM Draw 0
+CNT tier 0 MM Dumpsters 17
+CNT tier 0 MM FacadeKit 92
+CNT tier 0 MM FireEscapes 3
+CNT tier 0 MM Glow 1129
+CNT tier 0 MM Glow_mirror 1129
+CNT tier 0 MM Halos 0
+CNT tier 0 MM Holes 0
+CNT tier 0 MM Holograms 16
+CNT tier 0 MM Holograms_mirror 16
+CNT tier 0 MM JobMarkers 30
+CNT tier 0 MM LampShafts 82
+CNT tier 0 MM Lamps 148
+CNT tier 0 MM Leaves 44
+CNT tier 0 MM MarketStalls 5
+CNT tier 0 MM Marks 120
+CNT tier 0 MM NearTraffic 8
+CNT tier 0 MM NearTrafficHi 3
+CNT tier 0 MM Panels 10
+CNT tier 0 MM Pips 0
+CNT tier 0 MM Planters 17
+CNT tier 0 MM Plazas 5
+CNT tier 0 MM Props 140
+CNT tier 0 MM RoadLamps 0
+CNT tier 0 MM RoadLamps_mirror 0
+CNT tier 0 MM RoofAC 123
+CNT tier 0 MM RoofCover 40
+CNT tier 0 MM RoofHouses 44
+CNT tier 0 MM RoofLadders 0
+CNT tier 0 MM RoofMasts 71
+CNT tier 0 MM RoofPipes 19
+CNT tier 0 MM RoofSkylights 24
+CNT tier 0 MM RoofTanks 40
+CNT tier 0 MM RoofVents 33
+CNT tier 0 MM Shards 30
+CNT tier 0 MM ShopSets 26
+CNT tier 0 MM Signals 41
+CNT tier 0 MM Skyline_block 0
+CNT tier 0 MM Skyline_block_mirror 0
+CNT tier 0 MM Skyline_stepped 0
+CNT tier 0 MM Skyline_stepped_mirror 0
+CNT tier 0 MM Skyline_tiered 0
+CNT tier 0 MM Skyline_tiered_mirror 0
+CNT tier 0 MM Specks 0
+CNT tier 0 MM Splashes 0
+CNT tier 0 MM Steam 36
+CNT tier 0 MM Streaks 979
+CNT tier 0 MM StreetDress 9
+CNT tier 0 MM StuntRamps 6
+CNT tier 0 MM Trash 24
+CNT tier 0 MM Wheels 8
+CNT tier 0 MM anon 228
+CNT tier 1 NODES L  6
+CNT tier 1 NODES L city.gd 1
+CNT tier 1 NODES L drone.gd 16
+CNT tier 1 NODES L enemy_manager.gd 1
+CNT tier 1 NODES L explosion_pool.gd 1
+CNT tier 1 NODES L missions.gd 28
+CNT tier 1 NODES L outskirts_world.gd 2
+CNT tier 1 NODES L player_body.gd 4
+CNT tier 1 NODES L rail_world.gd 1
+CNT tier 1 NODES L vehicle.gd 2
+CNT tier 1 NODES L vehicle_manager.gd 1
+CNT tier 1 NODES M activities.gd 1
+CNT tier 1 NODES M airport_world.gd 15
+CNT tier 1 NODES M alien_fx.gd 46
+CNT tier 1 NODES M alien_world.gd 14
+CNT tier 1 NODES M ambient_city.gd 1
+CNT tier 1 NODES M blast_fx.gd 5
+CNT tier 1 NODES M boat_run.gd 2
+CNT tier 1 NODES M bridge_world.gd 24
+CNT tier 1 NODES M citizen_actors.gd 6
+CNT tier 1 NODES M city.gd 63
+CNT tier 1 NODES M city_events.gd 1
+CNT tier 1 NODES M drone.gd 24
+CNT tier 1 NODES M enemy_grenades.gd 4
+CNT tier 1 NODES M explosion_pool.gd 20
+CNT tier 1 NODES M fx.gd 30
+CNT tier 1 NODES M harbour_world.gd 5
+CNT tier 1 NODES M jobs.gd 1
+CNT tier 1 NODES M missions.gd 58
+CNT tier 1 NODES M mountain_weather.gd 1
+CNT tier 1 NODES M outskirts_world.gd 10
+CNT tier 1 NODES M player_body.gd 7
+CNT tier 1 NODES M quantum.gd 8
+CNT tier 1 NODES M quantum_vfx.gd 11
+CNT tier 1 NODES M rail_world.gd 62
+CNT tier 1 NODES M roam_marks.gd 36
+CNT tier 1 NODES M roam_runs.gd 5
+CNT tier 1 NODES M ship.gd 13
+CNT tier 1 NODES M ship_world.gd 2
+CNT tier 1 NODES M spike_strips.gd 2
+CNT tier 1 NODES M street_detail.gd 1
+CNT tier 1 NODES M terrain_world.gd 17
+CNT tier 1 NODES M tower_lift.gd 5
+CNT tier 1 NODES M train.gd 36
+CNT tier 1 NODES M vehicle.gd 36
+CNT tier 1 NODES M water_world.gd 2
+CNT tier 1 CROWD pool 84 alive 82 within40m 67 radius 58
+CNT tier 1 NEARCARS count 88
+CNT tier 1 meshnodes 574 lights 63 mm_families 85 mm_instances 10552 doors -1 vehicles 5
+CNT tier 1 MM AimLines 0
+CNT tier 1 MM AmbientCrowd 84
+CNT tier 1 MM AmbientCrowdNear 24
+CNT tier 1 MM AmbientCrowd_mirror 84
+CNT tier 1 MM AmbientFauna 48
+CNT tier 1 MM AmbientTraffic 320
+CNT tier 1 MM AmbientTraffic_mirror 320
+CNT tier 1 MM Awnings 240
+CNT tier 1 MM Barriers 0
+CNT tier 1 MM Bays 12
+CNT tier 1 MM Billboards 26
+CNT tier 1 MM Billboards_mirror 26
+CNT tier 1 MM BladeSigns 194
+CNT tier 1 MM BladeSigns_mirror 194
+CNT tier 1 MM Bolts 48
+CNT tier 1 MM Buildings_block 122
+CNT tier 1 MM Buildings_block_mirror 122
+CNT tier 1 MM Buildings_landmark 5
+CNT tier 1 MM Buildings_landmark_mirror 5
+CNT tier 1 MM Buildings_offset 146
+CNT tier 1 MM Buildings_offset_mirror 146
+CNT tier 1 MM Buildings_podium 91
+CNT tier 1 MM Buildings_podium_mirror 91
+CNT tier 1 MM Buildings_stepped 79
+CNT tier 1 MM Buildings_stepped_mirror 79
+CNT tier 1 MM Buildings_tiered 18
+CNT tier 1 MM Buildings_tiered_mirror 18
+CNT tier 1 MM BusStops 1
+CNT tier 1 MM CabinDoors 4
+CNT tier 1 MM CrateBeams 22
+CNT tier 1 MM Crates 22
+CNT tier 1 MM Debris 96
+CNT tier 1 MM DoorGlow 0
+CNT tier 1 MM Draw 0
+CNT tier 1 MM Dumpsters 21
+CNT tier 1 MM FacadeKit 94
+CNT tier 1 MM FireEscapes 6
+CNT tier 1 MM Glow 1768
+CNT tier 1 MM Glow_mirror 1768
+CNT tier 1 MM Halos 0
+CNT tier 1 MM Holes 0
+CNT tier 1 MM Holograms 16
+CNT tier 1 MM Holograms_mirror 16
+CNT tier 1 MM JobMarkers 30
+CNT tier 1 MM LampShafts 112
+CNT tier 1 MM Lamps 232
+CNT tier 1 MM Leaves 44
+CNT tier 1 MM MarketStalls 5
+CNT tier 1 MM Marks 120
+CNT tier 1 MM NearTraffic 16
+CNT tier 1 MM NearTrafficHi 3
+CNT tier 1 MM Panels 10
+CNT tier 1 MM Pips 0
+CNT tier 1 MM Planters 24
+CNT tier 1 MM Plazas 6
+CNT tier 1 MM Props 140
+CNT tier 1 MM RoadLamps 0
+CNT tier 1 MM RoadLamps_mirror 0
+CNT tier 1 MM RoofAC 200
+CNT tier 1 MM RoofCover 70
+CNT tier 1 MM RoofHouses 76
+CNT tier 1 MM RoofLadders 2
+CNT tier 1 MM RoofMasts 108
+CNT tier 1 MM RoofPipes 34
+CNT tier 1 MM RoofSkylights 35
+CNT tier 1 MM RoofTanks 64
+CNT tier 1 MM RoofVents 49
+CNT tier 1 MM Shards 30
+CNT tier 1 MM ShopSets 34
+CNT tier 1 MM Signals 61
+CNT tier 1 MM Skyline_block 0
+CNT tier 1 MM Skyline_block_mirror 0
+CNT tier 1 MM Skyline_stepped 0
+CNT tier 1 MM Skyline_stepped_mirror 0
+CNT tier 1 MM Skyline_tiered 0
+CNT tier 1 MM Skyline_tiered_mirror 0
+CNT tier 1 MM Specks 0
+CNT tier 1 MM Splashes 630
+CNT tier 1 MM Steam 80
+CNT tier 1 MM Streaks 1680
+CNT tier 1 MM StreetDress 10
+CNT tier 1 MM StuntRamps 6
+CNT tier 1 MM Trash 29
+CNT tier 1 MM Wheels 8
+CNT tier 1 MM anon 228
+CNT tier 2 NODES L  6
+CNT tier 2 NODES L city.gd 1
+CNT tier 2 NODES L drone.gd 16
+CNT tier 2 NODES L enemy_manager.gd 1
+CNT tier 2 NODES L explosion_pool.gd 1
+CNT tier 2 NODES L missions.gd 28
+CNT tier 2 NODES L outskirts_world.gd 2
+CNT tier 2 NODES L player_body.gd 4
+CNT tier 2 NODES L rail_world.gd 1
+CNT tier 2 NODES L vehicle.gd 2
+CNT tier 2 NODES L vehicle_manager.gd 1
+CNT tier 2 NODES M activities.gd 1
+CNT tier 2 NODES M airport_world.gd 15
+CNT tier 2 NODES M alien_fx.gd 46
+CNT tier 2 NODES M alien_world.gd 14
+CNT tier 2 NODES M ambient_city.gd 1
+CNT tier 2 NODES M blast_fx.gd 5
+CNT tier 2 NODES M boat_run.gd 2
+CNT tier 2 NODES M bridge_world.gd 24
+CNT tier 2 NODES M citizen_actors.gd 12
+CNT tier 2 NODES M city.gd 65
+CNT tier 2 NODES M city_events.gd 1
+CNT tier 2 NODES M drone.gd 24
+CNT tier 2 NODES M enemy_grenades.gd 4
+CNT tier 2 NODES M explosion_pool.gd 20
+CNT tier 2 NODES M fx.gd 30
+CNT tier 2 NODES M harbour_world.gd 5
+CNT tier 2 NODES M jobs.gd 1
+CNT tier 2 NODES M missions.gd 58
+CNT tier 2 NODES M mountain_weather.gd 1
+CNT tier 2 NODES M outskirts_world.gd 10
+CNT tier 2 NODES M player_body.gd 7
+CNT tier 2 NODES M quantum.gd 8
+CNT tier 2 NODES M quantum_vfx.gd 11
+CNT tier 2 NODES M rail_world.gd 62
+CNT tier 2 NODES M roam_marks.gd 36
+CNT tier 2 NODES M roam_runs.gd 5
+CNT tier 2 NODES M ship.gd 13
+CNT tier 2 NODES M ship_world.gd 2
+CNT tier 2 NODES M spike_strips.gd 2
+CNT tier 2 NODES M street_detail.gd 1
+CNT tier 2 NODES M terrain_world.gd 162
+CNT tier 2 NODES M tower_lift.gd 5
+CNT tier 2 NODES M train.gd 36
+CNT tier 2 NODES M vehicle.gd 68
+CNT tier 2 NODES M water_world.gd 2
+CNT tier 2 CROWD pool 96 alive 92 within40m 63 radius 68
+CNT tier 2 NEARCARS count 100
+CNT tier 2 meshnodes 759 lights 63 mm_families 85 mm_instances 15614 doors -1 vehicles 8
+CNT tier 2 MM AimLines 0
+CNT tier 2 MM AmbientCrowd 96
+CNT tier 2 MM AmbientCrowdNear 24
+CNT tier 2 MM AmbientCrowd_mirror 96
+CNT tier 2 MM AmbientFauna 72
+CNT tier 2 MM AmbientTraffic 700
+CNT tier 2 MM AmbientTraffic_mirror 700
+CNT tier 2 MM Awnings 294
+CNT tier 2 MM Barriers 0
+CNT tier 2 MM Bays 12
+CNT tier 2 MM Billboards 36
+CNT tier 2 MM Billboards_mirror 36
+CNT tier 2 MM BladeSigns 243
+CNT tier 2 MM BladeSigns_mirror 243
+CNT tier 2 MM Bolts 48
+CNT tier 2 MM Buildings_block 156
+CNT tier 2 MM Buildings_block_mirror 156
+CNT tier 2 MM Buildings_landmark 5
+CNT tier 2 MM Buildings_landmark_mirror 5
+CNT tier 2 MM Buildings_offset 192
+CNT tier 2 MM Buildings_offset_mirror 192
+CNT tier 2 MM Buildings_podium 120
+CNT tier 2 MM Buildings_podium_mirror 120
+CNT tier 2 MM Buildings_stepped 110
+CNT tier 2 MM Buildings_stepped_mirror 110
+CNT tier 2 MM Buildings_tiered 18
+CNT tier 2 MM Buildings_tiered_mirror 18
+CNT tier 2 MM BusStops 1
+CNT tier 2 MM CabinDoors 4
+CNT tier 2 MM CrateBeams 22
+CNT tier 2 MM Crates 22
+CNT tier 2 MM Debris 96
+CNT tier 2 MM DoorGlow 0
+CNT tier 2 MM Draw 0
+CNT tier 2 MM Dumpsters 30
+CNT tier 2 MM FacadeKit 125
+CNT tier 2 MM FireEscapes 12
+CNT tier 2 MM Glow 2265
+CNT tier 2 MM Glow_mirror 2265
+CNT tier 2 MM Halos 1
+CNT tier 2 MM Holes 0
+CNT tier 2 MM Holograms 16
+CNT tier 2 MM Holograms_mirror 16
+CNT tier 2 MM JobMarkers 30
+CNT tier 2 MM LampShafts 142
+CNT tier 2 MM Lamps 303
+CNT tier 2 MM Leaves 44
+CNT tier 2 MM MarketStalls 7
+CNT tier 2 MM Marks 120
+CNT tier 2 MM NearTraffic 36
+CNT tier 2 MM NearTrafficHi 4
+CNT tier 2 MM Panels 10
+CNT tier 2 MM Pips 0
+CNT tier 2 MM Planters 34
+CNT tier 2 MM Plazas 12
+CNT tier 2 MM Props 140
+CNT tier 2 MM RoadLamps 0
+CNT tier 2 MM RoadLamps_mirror 0
+CNT tier 2 MM RoofAC 297
+CNT tier 2 MM RoofCover 100
+CNT tier 2 MM RoofHouses 101
+CNT tier 2 MM RoofLadders 2
+CNT tier 2 MM RoofMasts 135
+CNT tier 2 MM RoofPipes 47
+CNT tier 2 MM RoofSkylights 50
+CNT tier 2 MM RoofTanks 76
+CNT tier 2 MM RoofVents 70
+CNT tier 2 MM Shards 30
+CNT tier 2 MM ShopSets 44
+CNT tier 2 MM Signals 79
+CNT tier 2 MM Skyline_block 0
+CNT tier 2 MM Skyline_block_mirror 0
+CNT tier 2 MM Skyline_stepped 0
+CNT tier 2 MM Skyline_stepped_mirror 0
+CNT tier 2 MM Skyline_tiered 0
+CNT tier 2 MM Skyline_tiered_mirror 0
+CNT tier 2 MM Specks 0
+CNT tier 2 MM Splashes 1260
+CNT tier 2 MM Steam 110
+CNT tier 2 MM Streaks 3360
+CNT tier 2 MM StreetDress 12
+CNT tier 2 MM StuntRamps 6
+CNT tier 2 MM Trash 40
+CNT tier 2 MM Wheels 8
+CNT tier 2 MM anon 228

@@ -76,6 +76,11 @@ func _lane() -> bool:
 	return false
 
 
+## w149: "sv_web@sp_frost" = the power with that snake type chosen.
+func _cur() -> StringName:
+	return StringName(String(_ids[_i]).get_slice("@", 0))
+
+
 func _dir() -> Vector3:
 	return Vector3(-sin(_yaw), 0.0, -cos(_yaw))
 
@@ -130,6 +135,8 @@ func _stage() -> void:
 	if FX.car_debris != null:
 		FX.car_debris.clear()
 	_war.reset()
+	if SnakeSpecies.live():
+		SnakeSpecies.instance.webs.clear()
 	_mgr.clear()
 	_foes.clear()
 	if DamageWorld.current != null:
@@ -137,7 +144,9 @@ func _stage() -> void:
 	_p.teleport_to(_spot)
 	_p.camera_rig.reset_view(_yaw, -0.06)
 	var dist := _dist
-	var id := _ids[_i]
+	var id := _cur()
+	if String(_ids[_i]).contains("@"):
+		SnakeBlasts.instance.species = StringName(String(_ids[_i]).get_slice("@", 1))
 	if id == &"sv_lash":
 		dist = 4.5
 	var at := _spot + _dir() * dist
@@ -198,7 +207,7 @@ func _fire(id: StringName) -> void:
 		for k in SnakeBlasts.SPECIES.size():
 			var sid: StringName = SnakeBlasts.SPECIES[k]
 			var r := SnakeBlasts.row(sid)
-			var at := _spot + _dir() * 5.5 + _right() * (float(k) - 2.5) * 1.5 + Vector3(0.0, 0.25, 0.0)
+			var at := _spot + _dir() * 6.5 + _right() * (2.6 + float(k) - float(SnakeBlasts.SPECIES.size() - 1) * 0.5) * minf(1.5, 9.0 / float(SnakeBlasts.SPECIES.size())) + Vector3(0.0, 0.25, 0.0)
 			_war.swarm.spawn(&"crawl", at, {"color": r["color"], "thick": float(r["thick"]), "len": r["len"], "head": r["head"], "pattern": int(r["pattern"]), "life": 30.0, "prio": 3, "amp": 0.12,
 				"heading": Vector3.UP.lerp(-_dir(), 0.35).normalized(), "lift": 0.0, "tick": func(b: SnakeSwarm.Body, _dt: float) -> bool:
 					var ang := b.age * 2.4 + float(k)
@@ -242,7 +251,7 @@ func step(_t_unused: float, delta: float) -> bool:
 		_warm += delta
 		RenderingServer.render_loop_enabled = false
 		return false
-	var id := _ids[_i]
+	var id := _cur()
 	if _phase == 0:
 		RenderingServer.render_loop_enabled = false
 		_render_on = false
@@ -291,7 +300,7 @@ func step(_t_unused: float, delta: float) -> bool:
 			_render_on = true
 		if _t >= due and _render_on:
 			var img := _p.get_viewport().get_texture().get_image()
-			img.save_png("%s/%s_m%d.png" % [_out, id, _shots])
+			img.save_png("%s/%s_m%d.png" % [_out, String(_ids[_i]).replace("@", "_"), _shots])
 			var sw := SnakeSwarm.current
 			print("BOTSW ", id, " m", _shots, " t=", snappedf(_t, 0.01), " det ", snappedf(_det_t, 0.01), " bodies ", sw.count() if sw != null else -1, " b0 ", sw.bodies[0].pos if sw != null and sw.count() > 0 else Vector3.ZERO, " tendrils ", SnakeTendrilPool.current.count() if SnakeTendrilPool.current != null else -1,
 				" holds ", _war.holds.count(), " casts ", _war.casts, " car ", _car.global_position if _car != null and is_instance_valid(_car) else Vector3.ZERO, " foes ", _foes.map(func(f: Drone) -> Vector3: return f.global_position if is_instance_valid(f) else Vector3.ZERO))

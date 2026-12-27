@@ -69,3 +69,17 @@ Every frame of the sets is rendered AT the store's size from the current game (H
 upscale. They come from a software renderer: before upload, run the same scripts on a machine with a real GPU. The trailer has no sound track. The throttled-CPU
 numbers are a simulation on an x86 server core, not a phone; a closed test on real low-end phones is still open (see "Open" above).
 `godot/tests/test_w147_store.gd` checks that all of this is committed (sizes, real pictures, the H.264 stream, the hour's PASS line, the CI job).
+
+## Wave 149: a trailer of real play with the game's own sound
+| File | Made by |
+|---|---|
+| `trailer/trailer_w149_1280x720.mp4` (23.3 s, H.264 + AAC), `trailer_w149_poster.jpg`, `trailer_w149.txt` | `godot/tools/release/trailer_w149.sh` |
+
+Four scenes of the real game with the phone HUD on, every input a finger on the touch controls: a sprint along the avenue at dusk, a street fight, a car taken
+and driven, a singularity frag at night. The picture and the game's own music and sound mix are recorded together by the engine's Movie Maker; nothing is added
+afterwards. What is staged (place, hour, the enemies of the fights, the car at the kerb) is listed in `trailer_w149.txt`.
+Said plainly: nobody has listened to it (the sound was checked by loudness numbers only); it comes from a software renderer at a fixed 30 frames of game time
+a second, so it shows no real frame rate; each scene starts a new game, so the chapter card shows more than once; the helicopter scene did not work in two
+takes and is left out. The Wave 147 trailer (`trailer_1280x720.mp4`, silent) is still there.
+The tablet and Apple screenshot sets were NOT shot again in Wave 149 (one launch at 2560x1440 on the software renderer took over 16 minutes of the shared
+machine); they are the Wave 147 frames, the phone set is the Wave 148 one.

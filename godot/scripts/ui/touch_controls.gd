@@ -83,6 +83,7 @@ const BUTTONS := [
 	{"action": &"ammo_type", "dx": 268.0, "dy": 118.0, "r": 44.0, "fs": 18, "label": "ARMS", "need": &"arms_cycle", "top": true, "chip": true},       # w126-air: where WEAPON sits on foot: the next arm of the aircraft (ROCKET -> MISSILE -> BOMB ...)
 	{"action": &"arms_next", "dx": 268.0, "dy": 118.0, "r": 44.0, "fs": 18, "label": "ARMS", "need": &"tank_arms", "top": true, "chip": true},       # w127-arms: the next arm of a military vehicle (COAX -> ROOF MG -> ATGM ...)
 	{"action": &"flare", "dx": 305.0, "dy": 270.0, "r": 48.0, "fs": 22, "label": "SMOKE", "need": &"smoke"},       # w127-arms: the MID slot in a tank: the smoke launchers (TankArms)
+	{"action": &"pulse", "dx": 240.0, "dy": 52.0, "r": 44.0, "fs": 20, "label": "PULSE", "need": &"pulse"},       # w148-play: the second weapon verb (scripts/combat/pulse.gd), WARP in the air: one slot in every mode, beside the big one
 	{"action": &"sprint", "dx": 500.0, "dy": 105.0, "r": 52.0, "fs": 22, "label": "NITRO", "need": &"nitro"},       # w137 #3: the FAR slot of a car / boat / bike: the nitro (the ring is the tank); a full push of the stick no longer fires it
 ]
 ## The modes a `need` can show in (the sets of the table above). Two buttons that share no mode are never on screen together and may share a slot.
@@ -96,7 +97,7 @@ const NEED_MODES := {
 	&"foot_ground": [&"foot", &"interior"], &"horn": [&"car"], &"view_ground": [&"car", &"boat", &"tank"], &"view_air": [&"air"], &"shell": [&"tank"],
 	&"more": ON_FOOT, &"more_gadget": ON_FOOT, &"more_ammo": ON_FOOT, &"more_c4": ON_FOOT, &"more_ult": ON_FOOT, &"more_companion": ON_FOOT, &"more_garage": [&"foot", &"flight"],
 	&"grab": ON_FOOT, &"garage_open": DRIVEN, &"radio": DRIVEN, &"drive_more": DRIVEN, &"flare": [&"air"], &"arms_cycle": [&"air"],
-	&"tank_arms": [&"tank"], &"smoke": [&"tank"], &"nitro": [&"car", &"boat"],
+	&"tank_arms": [&"tank"], &"smoke": [&"tank"], &"nitro": [&"car", &"boat"], &"pulse": ALL_MODES,
 }
 
 
@@ -165,13 +166,17 @@ const MORE_CASTS: Array[StringName] = [&"ultimate", &"charge_place", &"throw_ite
 var _more_idle := 0.0
 var _more_fold_t := -1.0
 ## w146-more-fights (score_w145: "the heli / plane and tank HUDs still show 8 to 10 discs"): the vehicle HUD gets the on-foot tray's rule. A tank, a helicopter or a plane shows its
-## rare extras (VIEW, ARMS, SHELL: VEH_EXTRAS) for VEH_EXTRAS_SHOW s after the hero boards it, so they are seen and learned, then they fold into MORE. A finger on MORE brings every
-## one of them back (and the tray folds itself again after MORE_IDLE_FOLD s untouched, as on foot); a finger on one of them starts its clock again. FIRE, the second arm, UP / DOWN
-## or BRAKE, EXIT and the FLARE / SMOKE defence never fold: nothing a fight needs is behind MORE. A car and a boat keep their set (the owner's seven circles). W146V_OLD=1: wave 145.
+## rare extras (VIEW, ARMS, SHELL: VEH_EXTRAS) when the hero boards it, so they are seen and learned, and they fold into MORE. A finger on MORE brings every one of them back.
+## FIRE, the second arm, UP / DOWN or BRAKE, EXIT and the FLARE / SMOKE defence never fold: nothing a fight needs is behind MORE. A car and a boat keep their set (the owner's
+## seven circles). W146V_OLD=1: wave 145.
+## w148-play (score_w146: "tray folds only on a timer"): NO CLOCK. The extras stay until the hero DRIVES (a new push of the stick, a pedal or FIRE; lifting off with UP is not yet flying: ARMS is still there to pick from), and a tray opened at
+## the wheel or in the cockpit stays until he taps MORE again or starts a new drive input: what is on screen changes only when a finger does something. A held stick is not new.
+## w148 integration: FIRE is not a drive input (a tank commander picks SHELL and ARMS between shots), and in the cockpit view VIEW, the way out of it, never folds.
 static var W146V := OS.get_environment("W146V_OLD") != "1"
-const VEH_EXTRAS_SHOW := 12.0
+const VEH_DRIVE: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right"]
 const VEH_EXTRAS: Array[StringName] = [&"view_ground", &"view_air", &"shell", &"arms_cycle", &"tank_arms"]
-var _veh_extra_t := 0.0
+var _veh_folded := false
+var _veh_driving_now := false
 var _veh_was: Object = null
 var veh_folds := 0                  ## times the vehicle extras folded into MORE (tests)
 var more_folds := 0                 ## times the tray folded itself (tests)
@@ -220,6 +225,8 @@ var _shown_use: StringName = &""   ## w137 #11: the UseRouter target whose word 
 var _swap_finger := -1              ## the finger on SWAP, or -1
 var _swap_held := 0.0
 var _swap_from := Vector2.ZERO
+var _swap_slid := false             ## w148: the SWAP finger is off the button now (a lift there cancels)
+static var W148T := OS.get_environment("W148T_OLD") != "1"
 var _wheel_finger := -1             ## the finger dragging a wheel open from its button, or -1
 var _wheel_held := 0.0
 var _wheel_from_pos := Vector2.ZERO
@@ -261,7 +268,7 @@ func _ready() -> void:
 	touch_capable = controls_on
 	perf_on = controls_on or OS.get_cmdline_user_args().has("--perf")
 	perf_shown = OS.get_cmdline_user_args().has("--perf")
-	for act: StringName in [&"snake_zip", &"horn", &"snake_blast"]:           # wave 118: buttons of their own (ZIP beside SWING, HORN); no key is bound here
+	for act: StringName in [&"snake_zip", &"horn", &"snake_blast", &"pulse"]:           # wave 118: buttons of their own (ZIP beside SWING, HORN; w148 PULSE); no key is bound here
 		if not InputMap.has_action(act):
 			InputMap.add_action(act)
 	SnakeTraversal.split_buttons = controls_on
@@ -364,9 +371,9 @@ func _process(delta: float) -> void:
 	if drv != _was_driving:                          # getting in or out starts with the secondary cluster closed
 		_was_driving = drv
 		more_open = false
-	if W145H and more_open:
+	if W145H and more_open and not drv:            # w148: at the wheel no clock closes the tray (_veh_tick does, on a drive input)
 		_more_tick(delta)
-	_veh_tick(delta)
+	_veh_tick()
 	_grab_t -= delta
 	if _grab_t <= 0.0:
 		_grab_t = 0.25
@@ -634,26 +641,34 @@ func _more_tick(delta: float) -> void:
 			_canvas.queue_redraw()
 
 
-## w146: the vehicle extras' clock (see VEH_EXTRAS_SHOW): it starts when the hero boards a craft.
-func _veh_tick(delta: float) -> void:
+## w148: the vehicle extras and tray fold on the hero's own next drive input, never on a clock (see VEH_DRIVE).
+func _veh_tick() -> void:
 	var v: Object = Game.player.get("vehicle") if is_instance_valid(Game.player) else null
+	var now := false
+	for a: StringName in VEH_DRIVE:
+		now = now or Input.is_action_pressed(a)
 	if v != _veh_was:
 		_veh_was = v
-		_veh_extra_t = 0.0
+		_veh_folded = false
+		_veh_driving_now = now
 		return
-	if v == null or not Game.is_playing():
+	var fresh := now and not _veh_driving_now
+	_veh_driving_now = now
+	if v == null or not fresh or not Game.is_playing() or not W146V:
 		return
-	var was := veh_extras_shown()
-	_veh_extra_t += delta / maxf(Engine.time_scale, 0.05)
-	if was and not veh_extras_shown():
+	if more_open:
+		more_open = false
+		more_folds += 1
+	if not _veh_folded and _craft_class() in [&"heli", &"plane", &"tank"]:
+		_veh_folded = true
 		veh_folds += 1
-		if _canvas != null:
-			_canvas.queue_redraw()
+	if _canvas != null:
+		_canvas.queue_redraw()
 
 
-## w146: a tank, a helicopter or a plane shows its rare extras (VIEW, ARMS, SHELL) now: for VEH_EXTRAS_SHOW s after boarding or after a finger on one of them, and while MORE is open.
+## w146: a tank, a helicopter or a plane shows its rare extras (VIEW, ARMS, SHELL) now: from boarding until the first drive input, and while MORE is open.
 func veh_extras_shown() -> bool:
-	if not W146V or more_open or _veh_extra_t < VEH_EXTRAS_SHOW:
+	if not W146V or more_open or not _veh_folded:
 		return true
 	return not (_craft_class() in [&"heli", &"plane", &"tank"])
 
@@ -667,9 +682,7 @@ func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
 	if String(b.get("need", &"")).begins_with("more") or b.get("fn", &"") == &"more":
 		_more_idle = 0.0
 	if VEH_EXTRAS.has(b.get("need", &"")):
-		_more_idle = 0.0                                       # w146: a finger on a vehicle extra keeps it (and an open tray) up
-		if not more_open:
-			_veh_extra_t = 0.0
+		_more_idle = 0.0                                       # w146: a finger on a vehicle extra keeps an open tray up
 	if b.get("action", &"") != &"fire":                        # w137-audio A14: a glass button has no travel: a very short tick says the press landed (FIRE kicks with every shot already)
 		press_ticks += 1
 		UiSettings.buzz(PRESS_TICK_MS)
@@ -700,6 +713,7 @@ func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
 		return
 	if b["action"] == &"swap":                                 # a tap cycles (on release), a hold opens the wheel
 		_swap_finger = id
+		_swap_slid = false
 		_swap_held = 0.0
 		_swap_from = pos
 		return
@@ -734,11 +748,30 @@ func touch_move(id: int, pos: Vector2, rel: Vector2) -> void:
 		if pos.distance_to(_wheel_from_pos) > 24.0 * _scale():
 			_wheel_moved = true
 		return
+	if id == _swap_finger:
+		for sb: Dictionary in BUTTONS:
+			if sb["action"] == &"swap":
+				_swap_slid = pos.distance_to(_button_center(sb)) > hit_radius(sb) * 1.5
 	if _blast_from.has(id) and _held.has(id) and is_instance_valid(SnakeBlasts.instance):      # w139-snakes: a swipe on BLAST: up = the next species, down = the one before
 		var from: Vector2 = _blast_from[id]
 		var dv: Vector2 = pos - from
 		var swipe := absf(dv.y) > BLAST_SWIPE_OLD * _scale() and absf(dv.y) > absf(dv.x) * 1.2
 		if W140C:          # a quick flick off the disc, up or down (a thumb's arc leans sideways: mostly vertical is enough); a slow drift on a held aim is not a swipe
+			var quick := float(Time.get_ticks_msec() - int(_blast_at.get(id, 0))) <= BLAST_SWIPE_TIME * 1000.0
+			if SnakeSpecies.live() and from != Vector2.INF and quick and absf(dv.x) > BLAST_SWIPE * _scale() and absf(dv.x) > absf(dv.y) * 1.3:      # w149: a flick to the LEFT opens the ring of all snake types (flick, tap: any type in two touches), to the RIGHT throws a WEB SHOT
+				_blast_from[id] = Vector2.INF
+				SnakeBlasts.instance.open_ring()
+				if dv.x < 0.0:
+					var ba := pos
+					for bb: Dictionary in BUTTONS:
+						if bb["action"] == &"snake_blast":
+							ba = _button_center(bb)
+					wheel.open_at(&"ability", SnakeBlasts.ring_items(), wheel_centre(ba), _scale(), true, wheel_bounds())
+					Sfx.play(&"ui_tap")
+				elif SnakeWar.instance != null:
+					SnakeWar.instance.cast(&"sv_web")
+				_canvas.queue_redraw()
+				return
 			swipe = absf(dv.y) > BLAST_SWIPE * _scale() and absf(dv.y) >= absf(dv.x) and float(Time.get_ticks_msec() - int(_blast_at.get(id, 0))) <= BLAST_SWIPE_TIME * 1000.0
 		if from != Vector2.INF and swipe:
 			SnakeBlasts.instance.cycle(1 if dv.y < 0.0 else -1)
@@ -778,6 +811,9 @@ func touch_up(id: int, keep_fast := false) -> void:
 		return
 	if id == _swap_finger:
 		_swap_finger = -1
+		if W148T and _swap_slid:                              # w148: a finger that slid off the button and lifted elsewhere changed its mind: no weapon change
+			_swap_slid = false
+			return
 		Input.action_press(&"swap")
 		_swap_pulse = 0.12
 		return
@@ -912,7 +948,7 @@ func button_visible(b: Dictionary) -> bool:
 		&"view_ground":
 			return is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane"]) and veh_extras_shown()
 		&"view_air":
-			return is_instance_valid(Game.vehicles) and _driving() and _craft_class() in [&"heli", &"plane"] and veh_extras_shown()
+			return is_instance_valid(Game.vehicles) and _driving() and _craft_class() in [&"heli", &"plane"] and (veh_extras_shown() or HeliCockpit.active())
 		&"pedals":           # GAS and BRAKE: everything with wheels or a hull (a tank and the aircraft are driven by the stick alone)
 			return is_instance_valid(Game.vehicles) and _driving() and not (_craft_class() in [&"heli", &"plane", &"tank"])
 		&"handbrake":
@@ -954,6 +990,9 @@ func button_visible(b: Dictionary) -> bool:
 			return _driving() and _car_armed() and not (_craft_class() in [&"heli", &"plane", &"tank"])
 		&"more_btn":
 			return is_instance_valid(Game.player)
+		&"pulse":            # w148-play: there while there is something to use it on, and always in the MORE tray (the frame at rest keeps the owner's circles)
+			var pu := Pulse.of_hero()
+			return pu != null and Pulse.on and (more_open or pu.near())
 		&"foot":
 			return is_instance_valid(Game.player) and not _driving()
 		&"aim_btn":          # the AIM circle: snake flight and indoors
@@ -1034,11 +1073,14 @@ func _label_of(b: Dictionary) -> String:
 
 
 ## The English label of a button: USE reads ENTER on foot and EXIT in a car. DYNAMIC_LABELS lists every word this can return beside the table's own labels.
-const DYNAMIC_LABELS: Array[String] = ["USE", "BUY", "LAND FIRST", "EXIT", "ENTER", "JAMMED", "NO ANCHOR", "UP", "BRAKE", "HAND BRAKE", "SKIP STEP", "FLY", "LAND", "LET GO", "CLIMB", "BOOST", "SWING",
-	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "MINIGUN", "QUANTUM", "QBOMB", "SMOKE", "FLARE", "COPIED", "SEND REPORT"]
+const DYNAMIC_LABELS: Array[String] = ["USE", "BUY", "LAND FIRST", "EXIT", "ENTER", "JAMMED", "NO ANCHOR", "UP", "BRAKE", "HAND BRAKE", "SKIP STEP", "FLY", "LAND", "LET GO", "CLIMB", "BOOST", "SWING", "PULSE", "WARP",
+	"LEAVE", "TALK", "CRACK", "FREE", "SIT", "STAND", "TAKE", "MAN", "ROCKET", "MISSILE", "BOMB", "DROP", "LOCKED", "COAX", "MINIGUN", "QUANTUM", "QBOMB", "SMOKE", "FLARE", "COPIED", "SEND REPORT",
+	"WATCH", "DANCE", "HEAL", "FRESHEN", "REST", "CHANGE", "HACK", "WIPE", "ROB", "BREAK", "PICK", "PLAY", "LIFT", "STOP"]          # w149-freedom: the things to do in a room
 
 
 func label_en(b: Dictionary) -> String:
+	if b["action"] == &"pulse" and Pulse.of_hero() != null:
+		return Pulse.of_hero().label()                             # PULSE / WARP, the seconds while it charges
 	if b["action"] == &"snake_blast":
 		return SnakeBlasts.button_label()                          # wave 119 (w119-blasts): "FIRE 3", the species and the charges
 	if b["action"] == &"interact":
@@ -1266,6 +1308,10 @@ func _draw_wheel(c: Control, font: Font, s: float) -> void:
 			tint = UiUtil.AMBER
 		elif not bool(it["ready"]):
 			dim = 0.45
+		if it.has("color") and i != wheel.sel:                                    # w149: a snake type wears its own colour; the one in use glows
+			tint = it["color"]
+			if bool(it["active"]):
+				c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 1.16, Vector2.ONE * r * 2.32), false, Color(tint, 0.6))
 		if i == wheel.sel:
 			c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 1.12, Vector2.ONE * r * 2.24), false, Color(tint, 0.35))
 		c.draw_texture_rect(UiUtil.sprite(&"disc"), Rect2(ic - Vector2.ONE * r * 0.98, Vector2.ONE * r * 1.96), false, Color(0.02, 0.05, 0.08, 0.97))      # opaque: RELOAD / ABILITY never show through a disc
@@ -1676,6 +1722,36 @@ func _refresh_perf() -> void:
 # drawing
 # ---------------------------------------------------------------------------------------------------------------------
 
+## w149: in an aircraft UP and DOWN are ONE rocker (a single long plate with a notch in the middle), not two more discs. Both keep their own place, touch area and label. W149P_OLD=1: two discs.
+static var rocker_on := OS.get_environment("W149P_OLD") != "1"
+var rocker := Rect2()                  ## the plate drawn this frame (tests); empty when there is none
+
+
+func _flying_craft() -> bool:
+	return _driving() and _craft_class() in [&"heli", &"plane"]
+
+
+func _rocker_rect() -> Rect2:
+	if not rocker_on or not _flying_craft() or wheel.is_open:
+		return Rect2()
+	var up := {}
+	var dn := {}
+	for b: Dictionary in BUTTONS:
+		if (b["action"] == &"jump" or b["action"] == &"crouch") and button_visible(b):
+			if b["action"] == &"jump":
+				up = b
+			else:
+				dn = b
+	if up.is_empty() or dn.is_empty():
+		return Rect2()
+	var a := _button_center(up)
+	var z := _button_center(dn)
+	var r := maxf(draw_radius(up), draw_radius(dn))
+	if absf(a.y - z.y) > r or absf(a.x - z.x) > r * 3.6:                  # the player moved one of the two elsewhere (OPTIONS > TOUCH): two discs again
+		return Rect2()
+	return Rect2(Vector2(minf(a.x, z.x) - r, (a.y + z.y) * 0.5 - r), Vector2(absf(a.x - z.x) + r * 2.0, r * 2.0))
+
+
 func _draw_ui() -> void:
 	var t0 := PerfTimers.start()
 	_draw_ui_body()
@@ -1715,6 +1791,11 @@ func _draw_ui_body() -> void:
 	var down: Array = []
 	for b: Dictionary in _held.values():
 		down.append(b["action"])
+	rocker = _rocker_rect()
+	if rocker.has_area():
+		sprites.append([rocker, Color(UiUtil.CYAN, 0.85)])              # the discs' own sprite stretched to a long oval: the same batch, no draw call more
+		var notch := Vector2(9.0 * s, rocker.size.y * 0.7)
+		sprites.append([Rect2(rocker.get_center() - notch * 0.5, notch), Color(UiUtil.CYAN, 0.85)])
 	for b: Dictionary in BUTTONS:
 		if not button_visible(b) or wheel.is_open:                 # an open wheel is the only thing on the thumb side: no button shows under or beside it
 			continue
@@ -1745,6 +1826,8 @@ func _draw_ui_body() -> void:
 		if b["action"] == &"snake_blast":
 			SnakeBlasts.button_arcs(arcs, centre, r, s, sprites if W140C else null)               # wave 119 (w119-blasts): the species colour and the recharge arc (w140: the full ring is a sprite row, no draw call)
 			var sbx := SnakeBlasts.instance
+			if SnakeSpecies.live() and is_instance_valid(sbx):              # w149: what a flick does (left: every type, right: a web), small, under the disc: rows of the one label list
+				labels.append([centre + Vector2(-r * 1.8, r + 13.0 * s), "< " + Tr.t("TYPE") + "   " + Tr.t("WEB") + " >", r * 3.6, 0.75, 13])
 			if is_instance_valid(sbx) and sbx.pop_t > 0.0:           # w139-snakes: the species a swipe picked pops above the thumb (a row of the one label list: no draw call more)
 				labels.append([centre + Vector2(-r * 1.8, -r - 10.0 * s), String((SnakeBlasts.row(sbx.species) as Dictionary)["name"]), r * 3.6, clampf(sbx.pop_t / 0.3, 0.0, 1.0), int(b["fs"])])
 		if b.get("need", &"") == &"nitro":
@@ -1784,7 +1867,9 @@ func _draw_ui_body() -> void:
 			glows.append([Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), Color(tint, 0.35)])
 		if b["action"] == hinted:                       # wave 137: the button the hint on screen names has a slow amber ring (the hint says its label)
 			arcs.append([centre, r + (7.0 + 3.0 * sin(float(Time.get_ticks_msec()) * 0.006)) * s, -PI * 0.5 + TAU, Color(UiUtil.AMBER, 0.95)])
-		if b.get("chip", false):                        # wave 119: a small edge chip (rounded plate), not a round action button
+		if rocker.has_area() and (b["action"] == &"jump" or b["action"] == &"crouch"):
+			pass                                        # w149: the two halves of the rocker
+		elif b.get("chip", false):                        # wave 119: a small edge chip (rounded plate), not a round action button
 			chips.append([Rect2(centre - Vector2(r * 1.12, r), Vector2(r * 2.24, r * 2.0)), Color(tint, (1.0 if on else 0.8) * dim), on])
 		else:
 			sprites.append([Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), Color(tint, (1.0 if on else 0.85) * dim)])

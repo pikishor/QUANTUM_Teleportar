@@ -75,6 +75,7 @@ static var _flash_streak_tex: ImageTexture
 static var _flash_mat_star: StandardMaterial3D
 static var _flash_mat_streak: StandardMaterial3D
 
+static var pause_old := OS.get_environment("W149C_OLD") == "1"     ## the old code: the snake pose is added in every paused frame
 var muzzle: Node3D
 var _wp_mi: MeshInstance3D
 var _handling := WeaponHandling.new()           ## part motion of the weapon in the hand (slide, pump, rotor, magazine ...): scripts/player/weapon_handling.gd
@@ -154,6 +155,7 @@ var _rim_energy := 1.0
 var _back := 0.0                              ## 0..1 how far the camera sits behind the hero (eases in; drives the trim backlight)
 var _burst: CPUParticles3D                    ## quantum motes on a hit and on death (HeroPresentation)
 var _quality := 2
+var weight := HeroWeight.new()            ## w148-look: starts, stops, turns, landings and hits move the pelvis over planted feet
 var polish: HeroAnimPolish                ## the animation polish layer (hero_anim_tuning.gd holds its numbers)
 var foot_lock: HeroFootLock               ## w147-models-anim: the planted feet stand still in the world (hero_foot_lock.gd), the last stage of the leg pose
 var clips: HeroClips                      ## the captured locomotion (Quaternius Universal Animation Library, retargeted): legs, pelvis and lower spine of the superhero (hero_clips.gd)
@@ -262,6 +264,16 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 	var state := Game.state
 	var adt := 0.0 if state == &"paused" else dt          # a pause freezes the pose; the flash and light timers at the end run on real time
 	var dying := _dead_t >= 0.0
+	if rig != null and not dying and not room_pose.is_empty() and p.vehicle == null:      # w149-freedom: sitting on a chair or dancing in a room
+		_room_view(p, adt, dt)
+		return
+	if _room_posed:
+		_room_posed = false
+		if rig != null:
+			rig.seat = 0.0
+			rig.seat_hand_w = Vector2.ZERO
+		_gun_hide(false)
+		_have_last = false
 	if rig != null and not dying:                         # w128-anim: in a vehicle seat the hero sits at the controls (SeatPose); elsewhere the pose below
 		var seat := SeatPose.for_vehicle(p.vehicle) if p.vehicle != null else {}
 		if not seat.is_empty():
@@ -362,7 +374,8 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 				clips.update(adt, loco, disp.length(), not air_f, p.velocity.y, flat, p.cover != null and p.cover.crouching)
 		if p.snake != null:                                 # QUANTUM SNAKES: the arms reach for the rope / the wall, the legs hang, the captured clip steps aside (scripts/quantum/snake_pose.gd)
 			p.snake.pose.update(p.snake, adt)
-			p.snake.pose.rig_inputs(rig)
+			if adt > 0.0 or pause_old:                          # w149 CI: it ADDS to the hips the polish sets, and in a pause nothing sets them: behind a menu opened in a landing roll the hero sank 1.4 m a second
+				p.snake.pose.rig_inputs(rig)
 		if polish != null and adt > 0.0:                    # w128-anim: the cast gesture of a quantum verb (wind-up, release, back to the weapon)
 			cast.bind(p)
 			cast.update(adt, rig)
@@ -384,6 +397,12 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 					anim_tree.fire(&"vault")
 			anim_tree.step(adt, speed, grounded and p.air_time <= 0.14, p.aiming or _since_fire < 0.8)     # on the street FIRE is the aim (auto-aim)
 			anim_tree.apply_to(rig)
+		if polish != null and adt > 0.0:
+			var free: bool = not dying and not p.swim.active and polish.state not in [&"cover", &"peek", &"takedown", &"slam", &"glide", &"wall", &"vault", &"mantle"]
+			if free and p.snake != null and (rig.air > 0.35 or absf(rotation.x) > 0.1):
+				free = false
+			weight.update(adt, rig, Vector2(local.x, -local.z), loco.yaw_rate, p.air_time <= 0.14 and not (p.air_time > 0.0 and p.velocity.y > 2.0), p.velocity.y,
+					1.0 if p.aiming else (0.5 if _since_fire < 0.8 else 0.0), free)
 		rig.apply()
 		sync_muzzle()
 		if hero_mat != null:
@@ -466,6 +485,64 @@ func update_view(p: Player, dt: float, view_pos: Vector3, yaw: float) -> void:
 			else:
 				var f := _light_t[i] / LIGHT_TIME
 				_lights[i].light_energy = LIGHT_ENERGY * f * f
+
+
+# --- w149-freedom: the hero in a chair or on a dance floor ---------------------------------------------------------------
+var room_pose := {}                          ## {mode &"sit" / &"dance", at (floor point), yaw, seat_y}; InteriorDeeds sets and clears it
+var _room_posed := false
+var _room_t := 0.0
+
+
+func _room_view(p: Player, adt: float, dt: float) -> void:
+	if not _room_posed:
+		_room_posed = true
+		_room_t = 0.0
+		_gun_hide(true)
+		if _seat_v != null:
+			_leave_seat()
+	_room_t += adt
+	visible = true
+	var dance: bool = room_pose["mode"] == &"dance"
+	var yaw := float(room_pose["yaw"])
+	var hip_y := float(room_pose["seat_y"]) + 0.06
+	var beat := sin(_room_t * 7.3)
+	if dance:
+		hip_y = rig._hips_rest_y - 0.09 - 0.07 * absf(beat)
+		yaw += sin(_room_t * 1.9) * 0.9
+	var origin := Vector3(0.0, hip_y - rig._hips_rest_y, 0.0)
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), room_pose["at"]) * Transform3D(Basis.IDENTITY, origin) * CharacterRig.chain_to(rig.model, self).affine_inverse()
+	rig.seat = 1.0
+	rig.seat_hips = Vector3(0.0, rig._hips_rest_y, 0.0)
+	rig.seat_recline = 0.0 if dance else 0.08
+	if dance:
+		rig.seat_feet[0] = Vector3(-0.17, 0.02 + maxf(beat, 0.0) * 0.08, -0.04) - origin
+		rig.seat_feet[1] = Vector3(0.17, 0.02 + maxf(-beat, 0.0) * 0.08, 0.04) - origin
+		rig.seat_hands[0] = Vector3(-0.34 - 0.08 * beat, 1.55 + 0.25 * beat, -0.12) - origin
+		rig.seat_hands[1] = Vector3(0.34 - 0.08 * beat, 1.55 - 0.25 * beat, -0.12) - origin
+	else:
+		rig.seat_feet[0] = Vector3(-0.14, 0.02, -0.46) - origin
+		rig.seat_feet[1] = Vector3(0.14, 0.02, -0.46) - origin
+		rig.seat_hands[0] = Vector3(-0.17, float(room_pose["seat_y"]) + 0.14, -0.24) - origin
+		rig.seat_hands[1] = Vector3(0.17, float(room_pose["seat_y"]) + 0.14, -0.24) - origin
+	rig.seat_hand_w = Vector2.ONE
+	rig.hand_w = Vector2.ZERO
+	rig.clip_w = 0.0
+	rig.aim_pitch = 0.0
+	rig.recoil = 0.0
+	rig.flinch = 0.0
+	rig.reload = -1.0
+	rig.ready = 0.75
+	rig.dead = 0.0
+	rig.amp = 0.0
+	rig.air = 0.0
+	rig.pose_hips = Vector3.ZERO
+	rig.weight_hips = Vector3.ZERO
+	rig.head_yaw = sin(_room_t * 0.7) * 0.25
+	rig.breathe = sin(_room_t * 2.1) * 0.006
+	rig.apply()
+	sync_muzzle()
+	update_glow(dt)
+	update_character_lights(1.0, p.camera_rig.yaw if p.camera_rig != null else NAN)
 
 
 # --- w128-anim: the seated hero ----------------------------------------------------------------------------------------------------------------------------
@@ -551,6 +628,7 @@ func _seated_view(p: Player, adt: float, dt: float, seat: Dictionary) -> void:
 	rig.amp = 0.0
 	rig.air = 0.0
 	rig.pose_hips = Vector3.ZERO
+	rig.weight_hips = Vector3.ZERO
 	rig.head_yaw = clampf(-_seat_ctrl.x * 0.35, -0.5, 0.5)                        # the pilot looks into the turn
 	rig.breathe = sin(_clock * 2.1) * 0.006
 	rig.apply()
@@ -816,6 +894,7 @@ func flinch(strength := 1.0, from_pos := Vector3.ZERO) -> void:
 	_recoil_pitch = minf(_recoil_pitch + 0.1 * strength, 0.25)
 	_recoil_push = minf(_recoil_push + 0.06 * strength, 0.15)
 	_flinch = minf(_flinch + 0.55 * strength, 1.0)
+	weight.hit(_fdir if from_pos != Vector3.ZERO else Vector2(0.0, 1.0), strength)
 	if anim_tree != null:
 		anim_tree.fire(&"hit", clampf(_fdir.x * 2.0, -1.0, 1.0) if from_pos != Vector3.ZERO else 0.0, strength)
 	_fire_burst(global_position + Vector3(0.0, 1.3, 0.0), int(HeroPresentation.HIT_MOTES * clampf(strength, 0.4, 1.5)))
@@ -845,6 +924,7 @@ func reset_pose() -> void:
 	_recoil_pitch = 0.0
 	_kick = 0.0
 	_flinch = 0.0
+	weight.reset()
 	_since_fire = 99.0
 	_fdir = Vector2.ZERO
 	_have_last = false
@@ -1379,7 +1459,8 @@ func update_character_lights(lit := 1.0, fallback_yaw := NAN) -> void:
 	if not character_light or _key_light == null:
 		return
 	_key_light.light_energy = _key_energy * lit * (0.8 if _quality == 0 else 1.0)      # LOW: a softer key (no rim light there; the bright panel of a phone must not clip him)
-	_rim_light.light_energy = _rim_energy * lit
+	_rim_light.light_energy = _rim_energy * lit * lerpf(1.0, DaylightW149.HERO_RIM_DAY, DaylightW149.now)
+	_key_light.light_energy *= lerpf(1.0, DaylightW149.HERO_KEY_DAY, DaylightW149.now)      # w149: by day the sun and the sky do the work
 	var f := Vector3.ZERO
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam != null:

@@ -60,6 +60,8 @@ var missions: InteriorMissions
 var markers: DoorMarkers
 var vendor_screen: VendorScreen
 var tasks: InteriorTasks                     ## prompts, task status and the LEAVE button logic (interior_tasks.gd)
+var deeds: InteriorDeeds                     ## w149-freedom: the things to do in a room, and its patrons
+var car_waiting: StringName = &""            ## w149-freedom: a car taken in a garage, put at the kerb when the hero steps out
 var done := {}                               ## door id -> true (interior missions finished this campaign)
 var hinted := {}                             ## door id -> true (a rumour pointed at it)
 var rumour_index := 0
@@ -113,6 +115,9 @@ func _ready() -> void:
 	tasks = InteriorTasks.new()
 	add_child(tasks)
 	tasks.setup(self)
+	deeds = InteriorDeeds.new()
+	deeds.gameplay = self
+	add_child(deeds)
 	_fade_layer = CanvasLayer.new()
 	_fade_layer.layer = 60
 	add_child(_fade_layer)
@@ -289,10 +294,42 @@ func doors_of(type: StringName, from := Vector3.ZERO) -> Array[Dictionary]:
 	return out
 
 
+## w148: the doors by 16 m cells. The street scan (10 a second) measured the way to all 2431 doors of the city and the towns to find one within 3 m. The cells are built with the list and again
+## when the doors move (redo_markers). W148P_OLD=1: the whole list.
+static var by_cell := OS.get_environment("W148P_OLD") != "1"
+var looked := 0                             ## tests: doors measured
+var _dcells := {}
+var _dcells_src: Array[Dictionary] = []
+var _dcells_n := -1
+const DCELL := 16.0
+
+func _doors_near(pos: Vector3, r: float) -> Array:
+	var all := doors()
+	if not by_cell or r > DCELL * 2.0:
+		looked += all.size()
+		return all
+	if _dcells_n != all.size() or not is_same(all, _dcells_src):
+		_dcells_src = all
+		_dcells_n = all.size()
+		_dcells.clear()
+		for d in all:
+			var p: Vector3 = d["pos"]
+			var c := Vector2i(floori(p.x / DCELL), floori(p.z / DCELL))
+			if not _dcells.has(c):
+				_dcells[c] = []
+			(_dcells[c] as Array).append(d)
+	var out: Array = []
+	for cx in range(floori((pos.x - r) / DCELL), floori((pos.x + r) / DCELL) + 1):
+		for cz in range(floori((pos.z - r) / DCELL), floori((pos.z + r) / DCELL) + 1):
+			out.append_array(_dcells.get(Vector2i(cx, cz), []))
+	looked += out.size()
+	return out
+
+
 func nearest_door(pos: Vector3, max_dist := REACH_DOOR) -> Dictionary:
 	var best := {}
 	var bd := max_dist
-	for d in doors():
+	for d: Dictionary in _doors_near(pos, max_dist):
 		if d.get("walk_in", false) and (ShopFronts.enabled or d.get("tower", false)):
 			continue                                     # wave 122 (w122-shops): a walk-in street shop (ShopFronts): no USE door, the hero walks in; w134: a walk-in building too
 		var p: Vector3 = d["pos"]
@@ -324,6 +361,7 @@ func _sync_doors() -> void:
 ## w134: the doors moved (TowerFloors._claim_doors): build the glowing markers again.
 func redo_markers() -> void:
 	_doors_key = -1
+	_dcells_n = -1
 
 
 func _refresh_markers() -> void:
@@ -474,9 +512,10 @@ func _apply_enter(d: Dictionary) -> void:
 	if kind != &"" and not done.has(int(d["id"])):
 		missions.begin(interior, kind, int(d["id"]), actors)
 	enter_count += 1
+	deeds.begin(interior, type, seed_value)
 	tasks.begin_visit()
 	hud_line = missions.hud_line()                 # the room's own objective from the first frame (the street step's line must not show for one tick)
-	status_line = "NOTHING TO DO HERE  LEAVE ANY TIME" if hud_line == "" else ""
+	status_line = tasks.idle_line() if hud_line == "" else ""
 	_radio_enter(type, seed_value, followers.size() > 0)
 	Game.say("%s  %s" % [InteriorData.title(type), str(d["name"])], 2.2)
 	if autosave:
@@ -509,6 +548,7 @@ func _apply_exit() -> void:
 	if em != null:
 		for t in out_types:
 			em.spawn(t, Vector3(d["pos"]) + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)), true)
+	_deliver_car(d)
 	exit_count += 1
 	if enter_count % 3 == 1:
 		_exit_line_t = 1.5                  # a line for the street, said only when the player stays out
@@ -517,8 +557,33 @@ func _apply_exit() -> void:
 	exited.emit(d)
 
 
+## w149-freedom: a lift between floors: the room is changed for `d`'s type in place (same street door, same street).
+func ride_to(d: Dictionary) -> void:
+	if not active or busy:
+		return
+	var keep_heat := Game.heat
+	_apply_exit()
+	_apply_enter(d)
+	Game.heat = keep_heat
+
+
+## w149-freedom: the car taken in a garage stands at the kerb by the door.
+func _deliver_car(d: Dictionary) -> void:
+	if car_waiting == &"" or not is_instance_valid(Game.vehicles):
+		return
+	var vm: Object = Game.vehicles
+	var n: Vector3 = d.get("normal", Vector3.BACK)
+	var at: Vector3 = Vector3(d["pos"]) + n * 2.6
+	var v: Variant = vm.call(&"spawn_parked", car_waiting, at, atan2(n.z, -n.x))
+	if v is Vehicle:
+		(v as Vehicle).set_meta(&"called", true)
+		car_waiting = &""
+
+
 ## Tear the interior down and bring the street back. `with_stash`: put the stored enemies back (false on new game / next sector, where the manager rebuilds its patrols).
 func _restore_outside(with_stash: bool) -> void:
+	if is_instance_valid(deeds):
+		deeds.end()
 	if is_instance_valid(actors):
 		actors.clear()
 	if is_instance_valid(missions):
@@ -660,6 +725,7 @@ func force_exit(to_door: bool, with_stash := to_door) -> void:
 # --- game lifecycle -----------------------------------------------------------------------------------------------------
 
 func _on_new_game() -> void:
+	InteriorDeeds.emptied.clear()
 	var resume := _resume_flag()
 	if active:
 		force_exit(false)
@@ -793,6 +859,7 @@ func _tick_inside(delta: float) -> void:
 	inside_t += delta
 	actors.tick(delta)
 	missions.tick(delta)
+	deeds.tick(delta, Game.player.global_position if is_instance_valid(Game.player) else ORIGIN)
 	hud_line = missions.hud_line()
 	var p := Game.player
 	if not is_instance_valid(p):

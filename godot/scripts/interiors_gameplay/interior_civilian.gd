@@ -25,6 +25,10 @@ var home := Vector3.ZERO
 var spots: Array[Vector3] = []               ## places a civilian may drift to
 var tag := ""                                ## "SAFE" etc. for tests
 var freed := false
+var drawn_by_people := false                 ## w149-freedom: InteriorPeople draws this person (the street's skinned people); the box body stays hidden
+var person_seed := 0.1                       ## w149-freedom: which of the skinned people he is
+var person_size := 1.0
+var hands_up := false                        ## w149-freedom: held up in a robbery
 
 var _body: MeshInstance3D
 var _marker: MeshInstance3D
@@ -50,6 +54,8 @@ func setup(seed_value: int) -> void:
 		_body.queue_free()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 31 + 7
+	person_seed = (float(absi(seed_value) % 6) + 0.02 + 0.96 * float(absi(seed_value * 7919) % 1000) / 1000.0) / 6.0
+	person_size = 0.95 + 0.09 * float(absi(seed_value * 104729) % 1000) / 1000.0
 	var coat := COATS[rng.randi() % COATS.size()]
 	var shirt := SHIRTS[rng.randi() % SHIRTS.size()]
 	var skin := Color(0.62, 0.5, 0.42).lerp(Color(0.25, 0.18, 0.14), rng.randf())
@@ -139,6 +145,10 @@ func activate(r: StringName, at: Vector3, yaw: float, marker_color := Color.WHIT
 	rotation.y = yaw
 	state = &"idle"
 	freed = false
+	hands_up = false
+	drawn_by_people = false
+	if _body != null:
+		_body.visible = true
 	_t = 0.0
 	_wait = randf_range(0.5, 3.0)
 	_goal = at
@@ -152,7 +162,10 @@ func activate(r: StringName, at: Vector3, yaw: float, marker_color := Color.WHIT
 
 
 func deactivate() -> void:
+	drawn_by_people = false
+	hands_up = false
 	if _body != null:
+		_body.visible = true
 		_body.material_override = null
 	active = false
 	visible = false
@@ -198,6 +211,8 @@ func tick(delta: float) -> void:
 		_marker.position.y = 2.35 + sin(_t * 3.0) * 0.08
 		_marker.rotation.y += delta * 1.8
 	var p := global_position
+	if drawn_by_people and _body != null:
+		_body.visible = false
 	match state:
 		&"idle":
 			_wait -= delta

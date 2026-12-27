@@ -127,19 +127,27 @@ def cull_hidden(parts, probe=0.004, reach=0.6):
                 t = n.cross(Vector((1, 0, 0)))
             t.normalize()
             b = n.cross(t)
-            inside = 0
             dirs = [n] + [(n * math.cos(0.9) + (t * math.cos(a) + b * math.sin(a)) * math.sin(0.9)).normalized() for a in (0.4, 1.97, 3.54, 5.11)]
-            for d in dirs:
-                c = c0
-                hit = tree.ray_cast(c, d, reach)
-                guard = 0
-                while hit[0] is not None and owner[hit[2]] == me and guard < 3:      # our own (warped) face: look past it
-                    c = hit[0] + d * 0.0005
+            starts = [c0]
+            if os.environ.get("QT_CULL_CORNERS"):          # w148 (the hero's open shells): a face half under a neighbour was deleted whole and left a dark hole in the plate: the corners must be buried too
+                starts += [(c0 - n * probe).lerp(v.co, 0.92) + n * probe for v in f.verts]
+            buried = True
+            for st in starts:
+                inside = 0
+                for d in dirs:
+                    c = st
                     hit = tree.ray_cast(c, d, reach)
-                    guard += 1
-                if hit[0] is not None and hit[1].dot(d) > 0.0:
-                    inside += 1
-            if inside == len(dirs):
+                    guard = 0
+                    while hit[0] is not None and owner[hit[2]] == me and guard < 3:      # our own (warped) face: look past it
+                        c = hit[0] + d * 0.0005
+                        hit = tree.ray_cast(c, d, reach)
+                        guard += 1
+                    if hit[0] is not None and hit[1].dot(d) > 0.0:
+                        inside += 1
+                if inside != len(dirs):
+                    buried = False
+                    break
+            if buried:
                 kill.append(f)
         if kill:
             if os.environ.get("QT_DEBUG_CULL"):

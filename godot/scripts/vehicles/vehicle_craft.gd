@@ -8,6 +8,7 @@ extends RefCounted
 ## UP (`jump`, Space) climbs or pulls the nose up, DOWN (`crouch`, Ctrl) descends or pushes the nose down, `fire` shoots the mounted weapon.
 ## API: step(v, dt, thr, steer, up, boost) · sync(v, dt) · aim_dir(v) · muzzle(v) · can_exit(v) · altitude(v) · is_craft(cls) · State
 
+const RideCharacter := preload("res://scripts/vehicles/ride_character.gd")
 const CLASSES: Array[StringName] = [&"heli", &"plane", &"boat", &"tank"]
 const MIN_DEPTH := 0.6               ## boats: water must be this much deeper than the draft under the hull and the bow, else they run aground
 
@@ -82,6 +83,7 @@ class State extends RefCounted:
 	var trail: BoatWake               ## the foam ribbon behind the hull (created when the boat is near the player)
 	var mach: RefCounted              ## w129-machanim: the animation state of MachAnim (rotor cone and tilt, gear flex, control surfaces, lights, trails)
 	var thr_in := 0.0                 ## the stick's forward input of the last step (w129: the rotor head tilts with it)
+	var show := Vector2.ZERO          ## w149: the extra pitch / roll of the model (RideCharacter.air_attitude)
 	var lift_in := 0.0                ## UP minus DOWN of the last step (w129: the elevators follow it)
 
 	func reset(heading: float) -> void:
@@ -94,6 +96,7 @@ class State extends RefCounted:
 		turret_yaw = heading
 		gun_pitch = 0.0
 		down_in = 0.0
+		show = Vector2.ZERO
 		max_alt = 0.0
 		hard = 0.0
 		if trail != null:
@@ -607,7 +610,10 @@ static func _tank(v: Vehicle, dt: float, thr: float, steer: float, brake: bool) 
 	v.braking = brake
 	v.steer_in = steer
 	v.yaw_rate = -yr
+	RideCharacter.tank_step(v)                                  # w149: it rolls over the cars in its way
 	v._move(dt)
+	if thr > 0.05 and absf(steer) < 0.2:
+		RideCharacter.along_wall(v, dt)                         # w149 integration: a hull that meets a wall at a shallow angle turns along it
 	if TankMoves.on:
 		TankMoves.after_move(v, dt)
 	v.speed = v.vel.dot(v.forward())
@@ -704,7 +710,8 @@ static func sync(v: Vehicle, dt: float) -> void:
 			c.roll = Ah.roll
 			c.bob_t += dt
 			var bob := sin(c.bob_t * 2.1) * 0.06 * (1.0 if c.airborne else 0.0)
-			vis.model.rotation = Vector3(c.pitch, 0.0, c.roll)
+			var ex := RideCharacter.air_attitude(v, dt)                                       # w149: the nose dips under throttle, a flare, a deeper lean
+			vis.model.rotation = Vector3(c.pitch + ex.x, 0.0, c.roll + ex.y)
 			vis.model.position = Vector3(0.0, bob + flex, 0.0)
 			if v.driver_is_player:
 				AircraftFlight.tick_guide(v, dt)
@@ -718,7 +725,8 @@ static func sync(v: Vehicle, dt: float) -> void:
 			var Ap := AircraftFlight.air(c)
 			c.pitch = Ap.pitch
 			c.roll = Ap.roll
-			vis.model.rotation = Vector3(c.pitch, 0.0, c.roll)
+			var ex := RideCharacter.air_attitude(v, dt)                                       # w149: a steep bank clear of the ground
+			vis.model.rotation = Vector3(c.pitch + ex.x, 0.0, c.roll + ex.y)
 			vis.model.position = Vector3.ZERO
 			if not MachAnim.old:
 				MachAnim.plane(v, dt, near)                                               # w129: control surfaces, gear and doors, lights, trails

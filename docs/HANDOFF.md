@@ -2131,3 +2131,74 @@ Merged: vehicle-arms (gunship and tank get MINIGUN / QUANTUM / QBOMB arms throug
 - Suite (3 jobs, clean XDG_DATA_HOME, one retry): 518 files; the first-run hard fails passed on a serial rerun or were fixed above, except test_full_quick (140 s time-out, the same on origin/main). test_w146_more_jobs passes at about 133 s of 140 here (origin/main times out on this machine). The 125 files round the integration fixes were run again afterwards; its 3 hard fails (anim_w128, reach_w120, snake_traversal) passed alone.
 - Perf gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2`: all OK. LOW total 98/100 draws (death 106), 149.6k tris; MED 125 draws, 273,863/280,000 tris (death 268,777); HIGH 143 draws, 376.6k. Air views tiers 0, 1, 2 pass. Visual QA 27/27. No limit raised.
 - Open: LOW has 2 draws of headroom (95 on wave 146); the `first-hour` CI job can go red (memory step, F8, 2 of 5 runs on the branch); the detailed crowd mesh is off (`W147_HI=1`) until another MultiMesh family is folded; car and hero meshes unchanged; test_popin_forest_w134 and test_map_no_freeze are load-sensitive; rescue, escort, heist, stealth and demolition are not played by finger.
+
+### Wave 147 CI result, and two items the Wave 148 integrator must close before pushing
+CI run 51516660828 on 3cd62578: green on attempt 2 (one rerun of failed jobs, no code change). Two jobs failed on attempt 1; their causes are NOT known yet:
+- `tests/test_w147_chapter2.gd` failed twice in shard 5 (C3, C4), then passed: the LOSE THE AUTHORITY CARS step timed out (247 game s, 0 deaths). The step has no waypoint, so `_wheel_goal` in `tests/w147_jobs_lib.gd` steers for (220, 220) or its negative. Reproduce it, find out whether a patrol pins the car (a game fault a player can meet) or the test driver is at fault, and fix that cause. Do not loosen the check.
+- `first-hour` F8, minutes 40 to 60: static memory 640.6 to 664.1 MB (+3.7 %, limit 3 %), nodes 4215 to 4786 (+13.5 %, limit 10 %). Find what adds the nodes.
+
+### From the Wave 147 score (docs/sprint/score_w147.md): the Wave 148 integrator closes these too
+- REGRESSION of Wave 147: the very tall alien (archetype 6) has its neck stretched into a thin bare post with the head on top (`docs/sprint/score_w147/hero/people_lineup.jpg`, seventh figure; `people_lineup_w146look.jpg` is right). Fix it in every people mesh in use, the detailed ones included, with a test that fails on 3cd62578, and look at a new line-up frame of all archetypes.
+- A small-build sitter sinks into the terrace chair.
+- Failed once and passed on a rerun: the sprint foot check F4 of `test_w147_hero_feet`, and `test_w147_memory_tour`. Find the cause; do not loosen them.
+- Store: `play_phone` still shows the old people, and the trailer opens on black, with people blocking the lens. Shoot both again on the merged code.
+- Owner's input, do not invent it: the privacy policy's publisher name, contact and date.
+
+## Wave 148 integration (logs docs/sprint/progress/w148-look.md, w148-play.md, w148-world.md)
+- Merged all three branches (look, play, world) onto the Wave 147 merge without conflicts; nothing deleted against 3cd62578.
+- What players get: crash damage, leaning car bodies on planted wheels and skid marks, hero landing / hit weight; the PULSE disc (WARP in the air), PHASE WARD troopers, jobs playable by finger; street rows in every quarter, music per district and ride, a start that computes less on slow phones.
+- Wave 147 items closed: tall alien neck and sinking sitter (`aa053946`), sprint foot check F4 (`7c939821`), chapter 2 finger driver C3 / C4 (`9170def5`), decoy check flake (`140ba187`), store shots and trailer shot again. First-hour F8: w148-world's change (the land wakes after 90 s, collider pool trimmed).
+- Fixed at the cause in integration:
+  - FIRE folded a tank's ARMS and SHELL away between shots, and VIEW (the way out of the cockpit) could fold: neither does now (test_tank_arms_w127, test_helipads_w125).
+  - PULSE and WARP had no Spanish or Hindi word (test_w137_ui_rules).
+  - Test set-ups the merged game had outrun, checks unchanged: the soak's leak probe waits for the far ground to finish streaming (the quicker start left it filling during the rounds); the tank range is cleared of hunters and creatures before the guided missile; the HUD sweep opens MORE again when GAS or a cast folds the tray under it.
+- Perf gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2`: all OK, air views pass. LOW 97/100 total draws, 153,564/160,000 tris; MED 125/140 draws, 279,067/280,000 tris; HIGH 143/160 draws, 381,713/430,000 tris. No limit raised. Visual QA 27/27.
+- Suite (3 jobs, clean XDG_DATA_HOME, one retry): 540 files; 525 passed at once, 11 more on the retry (airfield_w129, buildings_w134, critic_w117, critic_w135_b, missions_w137_b, rope_w117, shotgun_ttk_w135, vehicles_city, w129_critic, w146_first_hour, wave2_integration); 4 failed both tries while other agents loaded the machine (anim_w128, map_no_freeze, real_fight, w146_more_jobs) and passed run alone. w146_more_jobs is near its 140 s limit (119 s alone).
+- Open: MED has under 1,000 triangles of headroom, free some before adding any; a worker-thread SCRIPT ERROR (`carve` on a GDScript, terrain_height.gd) shows in some headless runs, as it did before this wave (cause found and fixed in w149-freedom, below); a slow phone is still not smooth; the new music has not been heard by a person; `W147_GAP` stays off; `test_full_quick` halves and `test_w148_warp_race` are above the 70 s aim; store privacy policy still needs the publisher's name, contact and date from the owner.
+
+## Wave 149, w149-freedom part 1 (log docs/sprint/progress/w149-freedom.md)
+- `SnakeSpecies` (scripts/quantum/snake_species.gd): the one chosen type (`SnakeBlasts.species`, eight with VENOM and VOID) gives NET, TRAP, WEB SHOT, LASH, SHIELD, GUARD, PULL, the swing and zip ropes and the bullets of the gun in hand their colour, skin and bite. `touch()` / `touch_car()` are the bite. `SnakeWebs`: every web in one MultiMesh, hidden while none is out. A new verb or weapon calls `touch(enemy, power, source)`.
+- Choosing: flick LEFT on BLAST and one tap; flick RIGHT is a WEB SHOT; up / down still cycles. Snake rounds load once the player has chosen a type, cost snake energy and go plain under 30.
+- `DemoCaps` (scripts/demo/demo_caps.gd): every setting of the CAPABILITIES page. Something new that has ammo, energy or a cooldown must be filled in `DemoCaps.tick()`; a new kind of content gets its group in `DemoMode._catalog_w149` and its check in tests/demo_launch_lib.gd.
+- Switches for fail-first runs: `W149S_OLD=1` (snake types), `W149D_OLD=1` (demo), `W149FIT_OLD=1` (menu text).
+
+## Wave 149, w149-freedom part 2: buildings inside and FREE ROAM
+- Rooms: `InteriorDress` (scripts/interiors/interior_dress.gd) adds detail to the same merged meshes; a new interior kind needs its signature there. `InteriorPeople` draws every person of a room in one MultiMesh of the street's skinned people (shader flag `INSTANCE_CUSTOM.z < -1.5` = dancing). `InteriorDeeds` finds what to do in a room from the plan's props (`LABELS`, `perform`); a till, vault or port stays emptied 10 minutes.
+- Kinds: office, bank, police, arcade, garage, penthouse. `InteriorData.TYPES` has 22; their door weights are 0 and `city_doors.gd` hands them out from `NEW_FROM` (towers keep their lobby), so most other doors keep their type.
+- `FreeRoam` (scripts/progress/free_roam.gd): `on` holds back every automatic story start (campaign `_poll_start`, `Progress._begin_chapter_run`, the board's first job, prologue, intro). PLAY, CONTINUE, DEMO and a chapter pick end it.
+- `StreetHappenings` (scripts/world/street_happenings.gd): runs in FREE ROAM and the DEMO, never while a job runs; markers go through `CityEvents.markers()`.
+- Switches for fail-first runs: `W149R_OLD=1` (rooms), `W149H_OLD=1` (happenings).
+- Checker additions: `InteriorDress.FINISH` (wall finish of a kind: plaster, marble, panels, slats, neon grid), `InteriorTasks.idle_line()` (the plate names the things to do), the vault takes `CRACK_SECS` beside it. A door has `base`, its trade before the new room kinds: walk-in buildings (`TowerFloors`) and street shops (`ShopFronts`) keep it, the new kinds are for USE doors only.
+- `Drone.act_at`: an unaware foe stands with his gun on a point (happenings). `AmbientCrowd.pin_here / unpin_here`: a walker held where he is, past the ring too.
+- SOLVED: "Nonexistent function 'carve' in base 'GDScript'" (open since Wave 148). `ProfileFiles.reload_side()` called `OutskirtsSites.reload()` on the class: that is Godot's own `Script.reload()`, which compiles the script again in the running game while the vegetation thread uses it. Never name a static function `reload` and call it on the class.
+
+## Wave 149 integration (log docs/sprint/progress/w149-integ.md, owner list docs/sprint/w149_owner_test_guide.md)
+Five branches merged on d13d3060: w149-look, -autogfx, -speed, -play, -freedom. Branch logs are docs/sprint/progress/w149-*.md. Nothing was deleted.
+- Speed against look (`city_stream.gd`): the lens wedge and the roof test work on the same windows. A roof family is good for `ROOF_MOVE` metres only (`_far`), `late_view` also rebuilds
+  stale roof masks, `update_streaming` gives roof clutter back, a flat (orthogonal) camera skips the roof test. `test_w149_view_window` excuses a hidden roof piece only with its own line of sight.
+- Play against freedom: `air_rockets.gd` keeps both the demo's vehicle power and the strafe mark; `test_w128_open` keeps both diagnostics.
+- Fixed at the merge (each with a test that fails on the old code): a zip onto a target that was freed raised a script error every frame (`test_w149_zip_kick_freed`); a fresh NEW GAME paid
+  ARSENAL twice (300 credits, now 150) and announced "LEVEL 2" to a level 1 player (`test_w149_new_game_payout`); MED and HIGH drew the start street navy blue, the real shadow now lets
+  38 % through in full day, `DaylightW149.SHADE_DAY` (`test_w149_day_shade`); the FIRST LAUNCH notice lay under the first minute's toasts (`test_w149_notice_lane`); the city was drawn
+  behind the opaque result card (`test_w149_card_world`).
+- Found by the suite and fixed: the sunny-start prologue card was 89 characters (limit 70); a tank or bike held into a wall ground along it (`RideCharacter.along_wall`: with the stick
+  straight the nose turns off the wall; `test_w149_tank_wall`, `test_w149_bike_wall`, `test_w140_drive` #2 and #4).
+- Test set-ups the merged game had outrun, no check changed: `test_w140_drive` starts each part on a calm street (the tank now blows up cars, the police took the next part's bike), is
+  seeded and applies the stick on the same physics step; `w147_jobs_lib` steps round a lamp post it walks into head on; `test_w149_view_window` excuses roof clutter only with its own sight line.
+- WorldBake: no file of `SOURCES` changed, no rebake.
+- Tools: `tests/dev_w149_start.gd` (the real start on a real renderer), `dev_w149_msgs.gd` (what the first 40 s say), `dev_w149_owner.gd` / `_owner2.gd` (the owner's walk by finger, frames).
+  A flick on BLAST must be sent in one input flush under the software renderer (its frames are longer than the 0.45 s a flick may take).
+- Perf gate `PERF_CHECK=1 tools/perf_report.sh 0 1 2` on the merged game, all OK, air views pass: LOW 96/100 total draws, 137,760/160,000 tris; MED 123/140, 229,227/280,000; HIGH 142/160,
+  333,154/430,000. Death views 108/115, 137/150, 154/170. Rerun on the final code: all OK again. Worst air views: LOW 96 draws / 138,934; MED 121 / 166,778; HIGH 125 / 211,213.
+- The real 15:24 start (NEW GAME and FREE ROAM, new profile): LOW 75-99 draws / 95-126k tris; MED 105-136 / 207-251k; HIGH 110-125 / 261-290k. Video memory LOW 306, MED 360, HIGH 478 MB
+  (textures 143 / 189 / 298); static memory within 6 MB of each other; launch to title about the same on all tiers (software renderer, not a phone).
+- Outside the gate's views, still over the LOW 100 draws: chapter 3 dome 136, dome broken 151, tower fall 96-134; result card about 170 (2D only, was 249). Chapter 3 eye 98, arena 88-95.
+  MED street events now 199-235k triangles (were 281-290k).
+- Suite (3 jobs, clean XDG_DATA_HOME, one retry, in two halves): 572 files; 563 passed at once, 5 more on the retry (fps_w124, shooting_accuracy, slice_life, w137_integration_fade, w147_jobs_drive_b);
+  4 failed both tries (director_round2_a, w140_drive, w146_first_hour, w147_jobs_verbs). The first, second and fourth were real and are fixed
+  above; w146_first_hour passed alone (3 of 5 runs; the failures are its time limit). The 116 files that touch vehicles, jobs or this wave then ran again: 115 at once, 1 on the retry (vehicle_logic).
+- Visual QA 27/27. `git diff --no-renames --diff-filter=D --name-only d13d3060` is empty; no limit raised.
+- Open: nothing run on a real phone; a slow phone is still not smooth; the LOW views above; `test_w146_first_hour` sits near its 140 s limit (the board offers jobs at random; 100-121 s
+  when it passes) and `test_w140_drive` #4 is a finger ride that depends on the frame (about 1 run in 8 fails, passes the retry); the stealth sight-zone check of `test_w149_jobs` (M1)
+  failed once when rendered (passes headless); store tablet / Apple shots are old, privacy blanks are the owner's; commits of the branches carry other model names in their trailers
+  (history not rewritten).

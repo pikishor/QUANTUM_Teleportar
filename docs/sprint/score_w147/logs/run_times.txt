@@ -1,0 +1,43 @@
+07:16:13 start city_low
+07:27:52 end city_low
+07:27:52 start city_med
+07:38:58 end city_med
+07:38:58 start city_high
+07:51:41 end city_high
+07:51:41 start film
+08:04:35 end film
+08:04:35 start ch2
+08:06:02 end ch2 rc=0
+08:06:02 start drive
+08:11:02 end drive rc=1
+08:11:02 start chase
+08:16:32 end chase rc=0
+08:16:32 start convoy
+08:30:28 end convoy rc=0
+08:30:28 start foot
+08:40:22 end foot rc=0
+08:40:22 start ch2r
+08:48:37 end ch2r rc=0
+08:48:37 start air
+08:59:26 end air rc=0
+08:59:26 start store
+09:02:56 end store rc=0
+09:02:56 start feet
+09:06:22 end feet rc=1
+09:06:22 start people
+09:10:08 end people rc=0
+09:10:08 start veg_gate
+09:14:09 end veg_gate rc=0
+09:14:09 start mem
+10:14:45 end mem rc=1
+10:14:45 start wide_drive
+10:20:41 end wide_drive rc=0
+10:20:41 start wide_fly
+10:37:03 end wide_fly rc=0
+10:37:03 start wide_med
+11:35:43 end wide_med rc=1
+11:35:43 start wide_audit
+11:46:09 end wide_audit rc=0
+11:46:09 start wide_mix
+11:48:37 end wide_mix rc=0
+11:48:37 QUEUE DONE

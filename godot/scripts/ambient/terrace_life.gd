@@ -11,6 +11,7 @@ const REACH := 36.0                      ## terrace chairs within this of the he
 
 var crowd: RefCounted
 var cap := 6
+var pin_kind := 1                        ## w148: AmbientCrowd.pin_sitter's kind (1 seated; district_life.gd: 3 talks, 4 keeps a shop)
 var sat := 0                             ## people seated so far (tests)
 var _slot := PackedInt32Array()          ## per seat: the crowd slot on it (-1 none)
 var _until := PackedFloat32Array()
@@ -43,6 +44,11 @@ static func seats() -> Array[Vector4]:
 	return StreetDetail.instance.terrace_seats
 
 
+## w148: the places this object fills.
+func spots() -> Array[Vector4]:
+	return seats()
+
+
 func sitting_count() -> int:
 	var n := 0
 	for s in _slot:
@@ -53,7 +59,7 @@ func sitting_count() -> int:
 
 ## Seated terrace people within `r` of `pos` (tests, the census).
 func sitting_near(pos: Vector3, r: float) -> int:
-	var st := seats()
+	var st := spots()
 	var n := 0
 	for k in mini(_slot.size(), st.size()):
 		if _slot[k] >= 0 and Vector2(st[k].x - pos.x, st[k].y - pos.z).length() <= r:
@@ -67,10 +73,10 @@ func step(delta: float, center: Vector3) -> void:
 	if _t > 0.0 or crowd == null:
 		return
 	_t = EVERY
-	var st := seats()
+	var st := spots()
 	if st.size() != _n:
 		for k in _slot.size():
-			if _slot[k] >= 0 and crowd.is_sitting(_slot[k]):
+			if _slot[k] >= 0 and crowd.is_seated(_slot[k], pin_kind):
 				crowd.stand_up(_slot[k])
 		_n = st.size()
 		_slot.resize(_n)
@@ -84,7 +90,7 @@ func step(delta: float, center: Vector3) -> void:
 		if sl < 0:
 			continue
 		var p: Vector3 = crowd.person_position(sl)
-		if not crowd.is_sitting(sl) or Vector2(p.x - st[k].x, p.z - st[k].y).length() > 1.0:
+		if not crowd.is_seated(sl, pin_kind) or Vector2(p.x - st[k].x, p.z - st[k].y).length() > 1.0:
 			_slot[k] = -1                                    # he ran (gunfire), was shot, or the slot went back to the walkers
 		elif _clock > _until[k] or Vector2(st[k].x - center.x, st[k].y - center.z).length() > REACH * 1.6:
 			crowd.stand_up(sl)
@@ -105,7 +111,7 @@ func step(delta: float, center: Vector3) -> void:
 		var slot: int = crowd.claim_slot(center)
 		if slot < 0:
 			break
-		crowd.pin_sitter(slot, s4.x, s4.y, int(s4.w), int(s4.z))
+		crowd.pin_sitter(slot, s4.x, s4.y, int(s4.w), int(s4.z), pin_kind)
 		_slot[k] = slot
 		_until[k] = _clock + _rng.randf_range(SIT_STAY.x, SIT_STAY.y)
 		active += 1

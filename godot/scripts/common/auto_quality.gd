@@ -1,7 +1,7 @@
 class_name AutoQuality
 extends Node
 ## Adaptive graphics tier (composed by main.gd). Two jobs:
-##  * on a touchscreen the default tier is LOW until the player picks one (the saved choice in user://settings.cfg, or a --quality flag, always wins);
+##  * on a touchscreen the default tier follows the graphics chip and the memory (GpuClass, w149: LOW+ to HIGH; it was LOW for every phone) until the player picks one (the saved choice in user://settings.cfg, or a --quality flag, always wins);
 ##  * while playing, an average frame rate under LOW_FPS for LOW_FOR seconds drops ONE tier (never below LOW, at most once per MIN_GAP seconds) and shows a small
 ##    notice. It never writes the player's saved choice.
 ## w137: the governor works only while GRAPHICS is AUTO (no saved tier, UiSettings.s_quality < 0). A tier the player picked in OPTIONS is FIXED: it is never lowered. In AUTO a
@@ -54,7 +54,7 @@ func _ready() -> void:
 	Game.state_changed.connect(_on_state)
 	Game.quality_changed.connect(func(_q: int) -> void: _reset_window(true))
 	if wants_low_default():
-		Game.set_tier_index(LowPlus.device_default(RenderingServer.get_video_adapter_name()))        # a weak GPU starts on LOW+, any other touchscreen on LOW
+		Game.set_tier_index(GpuClass.start_index())        # by the graphics chip: weak LOW+, unknown LOW, middle MED, strong HIGH
 	_build_notice()
 	if not Game.autostart and first_launch_pending(settings_path) and not OS.get_cmdline_user_args().has("--governor-quiet"):
 		call_deferred(&"announce_first_launch")
@@ -69,7 +69,7 @@ static func first_launch_pending(path := UiSettings.DEFAULT_PATH) -> bool:
 ## The text of the first-launch notice in the active language: the tier and where to change it.
 static func first_launch_text() -> String:
 	var tier := PerfOverlay.recommended_tier()
-	var tname: String = "LOW+" if (tier == 0 and LowPlus.device_default(RenderingServer.get_video_adapter_name()) == 0) else ["LOW", "MED", "HIGH"][tier]
+	var tname: String = "LOW+" if (tier == 0 and GpuClass.start_index() == 0) else ["LOW", "MED", "HIGH"][tier]
 	return "%s %s\n%s" % [Tr.t("FIRST LAUNCH: RECOMMENDED GRAPHICS"), Tr.t(tname), Tr.t("CHANGE IT IN OPTIONS > GRAPHICS")]
 
 
@@ -83,19 +83,19 @@ func announce_first_launch() -> void:
 	st.save()
 
 
-## The tier index (0 LOW+ .. 3 HIGH) GRAPHICS: AUTO starts on: LOW+ or LOW on a touchscreen (by the GPU), the self-check's tier elsewhere.
+## The tier index (0 LOW+ .. 3 HIGH) GRAPHICS: AUTO starts on: by the graphics chip on a touchscreen (GpuClass), the self-check's tier elsewhere.
 static func auto_tier_index() -> int:
 	if DisplayServer.is_touchscreen_available() or Game.force_touch:
-		return LowPlus.device_default(RenderingServer.get_video_adapter_name())
+		return GpuClass.start_index()
 	return PerfOverlay.recommended_tier() + 1
 
 
 ## LOW+ for a touchscreen with a weak GPU (see LowPlus.weak_gpu) that has no saved choice; false everywhere else.
 static func wants_low_plus_default(settings_path := UiSettings.DEFAULT_PATH) -> bool:
-	return wants_low_default(settings_path) and LowPlus.device_default(RenderingServer.get_video_adapter_name()) == 0
+	return wants_low_default(settings_path) and GpuClass.start_index() == 0
 
 
-## Touchscreen, no tool run, no --quality flag and no saved choice: the first launch starts on LOW.
+## Touchscreen, no tool run, no --quality flag and no saved choice: the game picks the start tier (GpuClass; the name is from the time when that was always LOW).
 static func wants_low_default(settings_path := UiSettings.DEFAULT_PATH) -> bool:
 	if Game.autostart:
 		return false
@@ -227,5 +227,7 @@ func _place_notice() -> void:
 	_label.add_theme_font_size_override(&"font_size", int(18.0 * s))
 	_label.size = Vector2(vp.x, 52.0 * s)
 	_label.position = Vector2(0.0, 92.0 * s)           # under the objective line, clear of the bottom buttons and the dead screen's text
-	if Game.state == &"menu":                           # w145: the FIRST LAUNCH notice comes up on the TITLE, where y 92 is the emblem and the title plate (the first screen a
-		_label.position.y = vp.y - 64.0 * s             # store reviewer sees had two lines of text across its logo): at the foot of the screen there, under the title's buttons
+	# w145: on the TITLE y 92 is the emblem and the title plate (the first screen a store reviewer sees had two lines of text across its logo): at the foot there, under the
+	# title's buttons. w149: in play too: under the objective the first minute's toasts (a patrol, a street happening) lay across the two lines.
+	if Game.state == &"menu" or Game.state == &"play":
+		_label.position.y = vp.y - 64.0 * s

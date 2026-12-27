@@ -39,6 +39,10 @@ static var on := OS.get_environment("W130H_OLD") != "1"
 static var current: Hunters = null
 static var spawned_in_view := 0         ## spawns that had to go in view (no hidden point found): tests read it, should stay 0
 static var _night_n := 0
+## w148-play: found by playing RESCUE at night: at one star the night's "machine hunters" included the HOUND, the chapter boss, which drained the hostage in every try. It joins
+## the night hunt from BOSS_NIGHT_LEVEL stars now. W148H_OLD=1: the old list at any level.
+const BOSS_NIGHT_LEVEL := 4
+static var W148H := OS.get_environment("W148H_OLD") != "1"
 static var spawn_rejects := 0           ## candidate points refused because the camera saw them
 
 var lkp := Vector3.INF
@@ -171,6 +175,8 @@ static func night_type(type: StringName, em: EnemyManager) -> StringName:
 		return type
 	for k in NIGHT_TYPES.size():
 		var t: StringName = NIGHT_TYPES[(_night_n + k) % NIGHT_TYPES.size()]
+		if W148H and bool(EnemyTypes.get_cfg(t).get("boss", false)) and level() < BOSS_NIGHT_LEVEL:    # w148: a BOSS (the HOUND, 4400 hp) is no street hunter at one star
+			continue
 		if EnemyTypes.TYPES.has(t) and em.count_type(t) < EnemyTypes.tier_limit(t, Game.quality):
 			return t
 	return type

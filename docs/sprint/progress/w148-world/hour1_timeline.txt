@@ -1,0 +1,121 @@
+[   23 game s |    69 wall s] the first job done true; the round begins
+[   68 game s |    92 wall s] j02 firestorm DONE in 38 game s: 3 steps, 9 dropped, 164 shots, 153 m; card true, pay 676, STREAK x2  NEXT JOB +20% PAY
+[  134 game s |   130 wall s] drive compact: ENTER by finger, GAS 42 game s, 114 m, EXIT by finger true
+[  135 game s |   131 wall s] goals by finger: 5 of 8 FIRST STEPS done by play
+[  143 game s |   134 wall s] j03 at the wheel (reach): 5 game s, 7 m by GAS and the stick, steps done 0, seated false, job done false; ended by: out of the car (hull 1 % at the last look, car wrecked), backed off 0 times, hull 1 %, heat 1.5
+[  143 game s |   134 wall s] j03 hijack NOT finished by the fingers in 5 game s (steps 0, fails [], running true): ABANDON by finger
+[  215 game s |   166 wall s] drive taxi: ENTER by finger, GAS 42 game s, 182 m, EXIT by finger true
+[  219 game s |   167 wall s] j04: the board offers nothing the walking fingers play (["air_rings", "swing_city", "plane_delivery"])
+[  290 game s |   197 wall s] drive sedan: ENTER by finger, GAS 39 game s, 148 m, EXIT by finger true
+[  300 game s |   203 wall s] STAMP  5 min: at (-242.0, 0.0, 215.0) (slums), credits 1691, jobs done 2 dropped 1, deaths 0, pinch releases 0, walked 1549 m, driven 503 m (this window 2052 m), memory 667.4 MB, nodes 4232, orphans 0, objects 16857
+[  487 game s |   319 wall s] j04 escort NOT finished by the fingers in 193 game s (steps 1, fails ["1 escort ESCORT LOST"], running false): ABANDON by finger
+[  558 game s |   353 wall s] drive delivery: ENTER by finger, GAS 42 game s, 229 m, EXIT by finger true
+[  559 game s |   354 wall s] goals by finger: 6 of 8 FIRST STEPS done by play
+[  600 game s |   375 wall s] STAMP 10 min: at (-199.0, 0.0, -324.0) (market), credits 1905, jobs done 2 dropped 2, deaths 0, pinch releases 0, walked 4470 m, driven 737 m (this window 3155 m), memory 672.2 MB, nodes 4732, orphans 0, objects 17902
+[  626 game s |   396 wall s] j05 arena DONE in 61 game s: 2 steps, 19 dropped, 268 shots, 107 m; card true, pay 888, 
+[  708 game s |   445 wall s] drive compact: ENTER by finger, GAS 42 game s, 175 m, EXIT by finger true
+[  748 game s |   472 wall s] j06 patrol DONE in 35 game s: 2 steps, 4 dropped, 88 shots, 296 m; card true, pay 523, STREAK x2  NEXT JOB +20% PAY
+[  825 game s |   513 wall s] drive taxi: ENTER by finger, GAS 42 game s, 214 m, EXIT by finger true
+[  829 game s |   514 wall s] j07: the board offers nothing the walking fingers play (["air_dogfight", "swing_city", "plane_delivery"])
+[  900 game s |   549 wall s] STAMP 15 min: at (-58.0, 0.0, 167.0) (slums), credits 3215, jobs done 4 dropped 2, deaths 0, pinch releases 0, walked 6275 m, driven 1234 m (this window 2302 m), memory 673.6 MB, nodes 4339, orphans 0, objects 17132
+[  908 game s |   553 wall s] drive suv: ENTER by finger, GAS 42 game s, 96 m, EXIT by finger true
+[  909 game s |   553 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[  960 game s |   580 wall s] j07 defend DONE in 44 game s: 2 steps, 13 dropped, 117 shots, 415 m; card true, pay 871, STREAK x3  NEXT JOB +30% PAY
+[ 1038 game s |   624 wall s] drive delivery: ENTER by finger, GAS 42 game s, 102 m, EXIT by finger true
+[ 1065 game s |   640 wall s] j08 bounty DONE in 22 game s: 2 steps, 1 dropped, 9 shots, 264 m; card true, pay 680, STREAK x4  NEXT JOB +40% PAY
+[ 1139 game s |   684 wall s] drive compact: ENTER by finger, GAS 32 game s, 148 m, EXIT by finger true
+[ 1200 game s |   716 wall s] STAMP 20 min: at (164.0, 1.0, -167.0) (foundry), credits 4997, jobs done 6 dropped 2, deaths 0, pinch releases 0, walked 8176 m, driven 1515 m (this window 2182 m), memory 675.9 MB, nodes 4479, orphans 0, objects 17504
+[ 1216 game s |   726 wall s] j09 arena DONE in 72 game s: 2 steps, 16 dropped, 296 shots, 141 m; card true, pay 921, STREAK x5  NEXT JOB +50% PAY
+[ 1284 game s |   761 wall s] drive taxi: ENTER by finger, GAS 42 game s, 240 m, EXIT by finger true
+[ 1285 game s |   761 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 1289 game s |   763 wall s] j10: the board offers nothing the walking fingers play (["air_cargo", "swing_city", "plane_delivery"])
+[ 1363 game s |   805 wall s] drive sedan: ENTER by finger, GAS 42 game s, 150 m, EXIT by finger true
+[ 1408 game s |   836 wall s] j10 firestorm DONE in 38 game s: 3 steps, 4 dropped, 134 shots, 227 m; card true, pay 929, STREAK x6  NEXT JOB +50% PAY
+[ 1481 game s |   873 wall s] drive delivery: ENTER by finger, GAS 42 game s, 89 m, EXIT by finger true
+[ 1500 game s |   883 wall s] STAMP 25 min: at (-157.0, 0.0, -228.0) (market), credits 6717, jobs done 8 dropped 2, deaths 0, pinch releases 0, walked 9685 m, driven 2015 m (this window 2009 m), memory 675.9 MB, nodes 4457, orphans 0, objects 17405
+[ 1553 game s |   913 wall s] j11 firestorm DONE in 66 game s: 3 steps, 14 dropped, 336 shots, 273 m; card true, pay 1163, STREAK x7  NEXT JOB +50% PAY
+[ 1623 game s |   944 wall s] drive compact: ENTER by finger, GAS 42 game s, 183 m, EXIT by finger true
+[ 1624 game s |   945 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 1652 game s |   960 wall s] j12 bounty DONE in 22 game s: 2 steps, 1 dropped, 9 shots, 266 m; card true, pay 1081, STREAK x8  NEXT JOB +50% PAY
+[ 1720 game s |   995 wall s] drive taxi: ENTER by finger, GAS 42 game s, 188 m, EXIT by finger true
+[ 1723 game s |   997 wall s] j13: the board offers nothing the walking fingers play (["air_bomb", "swing_city", "plane_delivery"])
+[ 1792 game s |  1030 wall s] drive sedan: ENTER by finger, GAS 42 game s, 243 m, EXIT by finger true
+[ 1800 game s |  1034 wall s] STAMP 30 min: at (-321.0, 0.0, 124.0) (slums), credits 9017, jobs done 10 dropped 2, deaths 0, pinch releases 0, walked 11251 m, driven 2644 m (this window 2195 m), memory 675.9 MB, nodes 4353, orphans 0, objects 17220
+[ 1845 game s |  1058 wall s] j13 firestorm DONE in 48 game s: 3 steps, 2 dropped, 185 shots, 273 m; card true, pay 885, STREAK x9  NEXT JOB +50% PAY
+[ 1921 game s |  1093 wall s] drive delivery: ENTER by finger, GAS 42 game s, 98 m, EXIT by finger true
+[ 1922 game s |  1094 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 2100 game s |  1192 wall s] STAMP 35 min: at (-170.0, 0.0, 128.0) (slums), credits 9968, jobs done 11 dropped 2, deaths 0, pinch releases 0, walked 14093 m, driven 2752 m (this window 2949 m), memory 675.4 MB, nodes 4191, orphans 0, objects 16961
+[ 2166 game s |  1228 wall s] j14 demolition NOT finished by the fingers in 241 game s (steps 0, fails [], running true): ABANDON by finger
+[ 2246 game s |  1267 wall s] drive compact: ENTER by finger, GAS 42 game s, 242 m, EXIT by finger true
+[ 2295 game s |  1289 wall s] j15 at the wheel (reach): 49 game s, 107 m by GAS and the stick, steps done 0, seated false, job done false; ended by: out of the car (hull 0 % at the last look, car wrecked), backed off 1 times, hull 0 %, heat 0.1
+[ 2322 game s |  1301 wall s] j15 at the wheel (reach): 27 game s, 210 m by GAS and the stick, steps done 1, seated true, job done false; ended by: done, backed off 0 times, hull 61 %, heat 0.1
+[ 2400 game s |  1335 wall s] STAMP 40 min: at (24.0, 0.0, -157.0) (foundry), credits 10113, jobs done 11 dropped 3, deaths 0, pinch releases 0, walked 15345 m, driven 3402 m (this window 1903 m), memory 676.3 MB, nodes 4251, orphans 0, objects 17018
+[ 2402 game s |  1336 wall s] j15 story NOT finished by the fingers in 155 game s (steps 1, fails [], running true): ABANDON by finger
+[ 2483 game s |  1378 wall s] drive taxi: ENTER by finger, GAS 42 game s, 246 m, EXIT by finger true
+[ 2486 game s |  1379 wall s] j16: the board offers nothing the walking fingers play (["air_rescue", "swing_city", "plane_delivery"])
+[ 2561 game s |  1417 wall s] drive sedan: ENTER by finger, GAS 38 game s, 268 m, EXIT by finger true
+[ 2562 game s |  1417 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 2700 game s |  1497 wall s] STAMP 45 min: at (-400.0, 0.0, 182.0) (slums), credits 10523, jobs done 11 dropped 4, deaths 0, pinch releases 0, walked 17676 m, driven 3923 m (this window 2852 m), memory 677.3 MB, nodes 4389, orphans 0, objects 17323
+[ 2808 game s |  1569 wall s] j16 rescue NOT finished by the fingers in 240 game s (steps 1, fails ["1 escort ESCORT LOST"], running true): ABANDON by finger
+[ 2894 game s |  1614 wall s] drive delivery: ENTER by finger, GAS 42 game s, 156 m, EXIT by finger true
+[ 2957 game s |  1644 wall s] j17 firestorm DONE in 58 game s: 3 steps, 6 dropped, 37 shots, 158 m; card true, pay 914, 
+[ 3000 game s |  1664 wall s] STAMP 50 min: at (181.0, 0.0, -153.0) (foundry), credits 11474, jobs done 12 dropped 5, deaths 0, pinch releases 0, walked 20252 m, driven 4156 m (this window 2809 m), memory 677.4 MB, nodes 4340, orphans 0, objects 17259
+[ 3029 game s |  1677 wall s] drive compact: ENTER by finger, GAS 37 game s, 262 m, EXIT by finger true
+[ 3118 game s |  1727 wall s] j18 firestorm DONE in 82 game s: 3 steps, 8 dropped, 75 shots, 160 m; card true, pay 1070, STREAK x2  NEXT JOB +20% PAY
+[ 3198 game s |  1768 wall s] drive taxi: ENTER by finger, GAS 43 game s, 202 m, EXIT by finger true
+[ 3199 game s |  1768 wall s] goals by finger: 7 of 8 FIRST STEPS done by play
+[ 3203 game s |  1770 wall s] j19: the board offers nothing the walking fingers play (["air_bomb", "swing_city", "plane_delivery"])
+[ 3282 game s |  1810 wall s] drive suv: ENTER by finger, GAS 42 game s, 88 m, EXIT by finger true
+[ 3300 game s |  1820 wall s] STAMP 55 min: at (145.0, 0.0, 159.0) (towers), credits 12570, jobs done 13 dropped 5, deaths 0, pinch releases 0, walked 21653 m, driven 4671 m (this window 1916 m), memory 677.5 MB, nodes 4269, orphans 0, objects 17130
+[ 3526 game s |  1951 wall s] j19 airport_heist NOT finished by the fingers in 240 game s (steps 0, fails [], running true): ABANDON by finger
+[ 3600 game s |  1994 wall s] STAMP 60 min: at (-1.0, 0.0, 1034.0) (slums), credits 12621, jobs done 13 dropped 6, deaths 0, pinch releases 0, walked 24736 m, driven 4671 m (this window 3083 m), memory 693.4 MB, nodes 4940, orphans 0, objects 18828
+[ 3619 game s |  2007 wall s] drive sedan: ENTER by finger, GAS 16 game s, 221 m, EXIT by finger true
+[ 3620 game s |  2007 wall s] STAMP 60 min: at (-37.0, 1.0, 1233.0) (slums), credits 12716, jobs done 13 dropped 6, deaths 0, pinch releases 0, walked 24758 m, driven 4894 m (this window 244 m), memory 694.7 MB, nodes 4838, orphans 0, objects 18637
+[ 3621 game s |  2011 wall s] FRAME hour_000_m00_title.jpg: 341 colours
+[ 3621 game s |  2011 wall s] FRAME hour_001_m01_job_firestorm.jpg: 580 colours
+[ 3621 game s |  2011 wall s] FRAME hour_002_m01_drive_compact.jpg: 576 colours
+[ 3621 game s |  2011 wall s] FRAME hour_003_m01_drive_compact.jpg: 646 colours
+[ 3621 game s |  2011 wall s] FRAME hour_004_m02_drive_compact.jpg: 668 colours
+[ 3621 game s |  2011 wall s] FRAME hour_005_m05_stamp.jpg: 468 colours
+[ 3621 game s |  2011 wall s] FRAME hour_006_m10_stamp.jpg: 591 colours
+[ 3621 game s |  2011 wall s] FRAME hour_007_m10_job_arena.jpg: 473 colours
+[ 3621 game s |  2011 wall s] FRAME hour_008_m11_drive_compact.jpg: 543 colours
+[ 3621 game s |  2011 wall s] FRAME hour_009_m11_drive_compact.jpg: 609 colours
+[ 3621 game s |  2011 wall s] FRAME hour_010_m11_drive_compact.jpg: 609 colours
+[ 3621 game s |  2011 wall s] FRAME hour_011_m11_drive_compact.jpg: 555 colours
+[ 3621 game s |  2011 wall s] FRAME hour_012_m12_job_patrol.jpg: 491 colours
+[ 3621 game s |  2011 wall s] FRAME hour_013_m15_stamp.jpg: 542 colours
+[ 3621 game s |  2011 wall s] FRAME hour_014_m15_job_defend.jpg: 505 colours
+[ 3621 game s |  2011 wall s] FRAME hour_015_m17_job_bounty.jpg: 486 colours
+[ 3621 game s |  2011 wall s] FRAME hour_016_m18_drive_compact.jpg: 494 colours
+[ 3621 game s |  2011 wall s] FRAME hour_017_m18_drive_compact.jpg: 547 colours
+[ 3621 game s |  2011 wall s] FRAME hour_018_m18_drive_compact.jpg: 515 colours
+[ 3621 game s |  2011 wall s] FRAME hour_019_m20_stamp.jpg: 608 colours
+[ 3621 game s |  2011 wall s] FRAME hour_020_m20_job_arena.jpg: 499 colours
+[ 3621 game s |  2011 wall s] FRAME hour_021_m23_job_firestorm.jpg: 583 colours
+[ 3621 game s |  2011 wall s] FRAME hour_022_m25_stamp.jpg: 598 colours
+[ 3621 game s |  2011 wall s] FRAME hour_023_m25_job_firestorm.jpg: 493 colours
+[ 3621 game s |  2011 wall s] FRAME hour_024_m26_drive_compact.jpg: 540 colours
+[ 3621 game s |  2011 wall s] FRAME hour_025_m26_drive_compact.jpg: 618 colours
+[ 3621 game s |  2011 wall s] FRAME hour_026_m26_drive_compact.jpg: 543 colours
+[ 3621 game s |  2011 wall s] FRAME hour_027_m26_drive_compact.jpg: 520 colours
+[ 3621 game s |  2011 wall s] FRAME hour_028_m27_job_bounty.jpg: 525 colours
+[ 3621 game s |  2011 wall s] FRAME hour_029_m30_stamp.jpg: 490 colours
+[ 3621 game s |  2011 wall s] FRAME hour_030_m30_job_firestorm.jpg: 568 colours
+[ 3621 game s |  2011 wall s] FRAME hour_031_m35_stamp.jpg: 498 colours
+[ 3621 game s |  2011 wall s] FRAME hour_032_m36_drive_compact.jpg: 659 colours
+[ 3621 game s |  2011 wall s] FRAME hour_033_m37_drive_compact.jpg: 640 colours
+[ 3621 game s |  2011 wall s] FRAME hour_034_m37_drive_compact.jpg: 611 colours
+[ 3621 game s |  2011 wall s] FRAME hour_035_m37_drive_compact.jpg: 580 colours
+[ 3621 game s |  2011 wall s] FRAME hour_036_m40_stamp.jpg: 560 colours
+[ 3621 game s |  2011 wall s] FRAME hour_037_m45_stamp.jpg: 469 colours
+[ 3621 game s |  2011 wall s] FRAME hour_038_m49_job_firestorm.jpg: 438 colours
+[ 3621 game s |  2011 wall s] FRAME hour_039_m49_drive_compact.jpg: 602 colours
+[ 3621 game s |  2011 wall s] FRAME hour_040_m50_stamp.jpg: 637 colours
+[ 3621 game s |  2011 wall s] FRAME hour_041_m50_drive_compact.jpg: 667 colours
+[ 3621 game s |  2011 wall s] FRAME hour_042_m50_drive_compact.jpg: 587 colours
+[ 3621 game s |  2011 wall s] FRAME hour_043_m51_job_firestorm.jpg: 439 colours
+[ 3621 game s |  2011 wall s] FRAME hour_044_m55_stamp.jpg: 473 colours
+[ 3621 game s |  2011 wall s] FRAME hour_045_m60_stamp.jpg: 401 colours
+[ 3621 game s |  2011 wall s] FRAME hour_046_m60_stamp.jpg: 481 colours
+[ 3621 game s |  2011 wall s] FRAME hour_047_m60_end.jpg: 480 colours

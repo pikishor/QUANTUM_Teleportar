@@ -63,7 +63,7 @@ func step(delta: float, center: Vector3) -> void:
 			if want.size() >= cap:
 				break
 			var p: Vector3 = crowd.person_position(i)
-			if crowd.is_alive(i) and not (crowd.has_method(&"is_sitting") and crowd.is_sitting(i)) and (p.x - center.x) * (p.x - center.x) + (p.z - center.z) * (p.z - center.z) < SHOW_RADIUS * SHOW_RADIUS:
+			if crowd.is_alive(i) and not (crowd.has_method(&"is_posed") and crowd.is_posed(i)) and (p.x - center.x) * (p.x - center.x) + (p.z - center.z) * (p.z - center.z) < SHOW_RADIUS * SHOW_RADIUS:
 				want.append(i)
 	for k in range(slots.size() - 1, -1, -1):                 # release the ones that left the nearest set
 		if not (int(slots[k]["person"]) in want) or not crowd.is_alive(int(slots[k]["person"])):
@@ -119,7 +119,7 @@ func _want_w133(center: Vector3) -> Array[int]:
 		if i in want or i >= n or _seen_life[i] == lives[i]:
 			continue
 		var p: Vector3 = crowd.person_position(i)
-		if crowd.is_alive(i) and not crowd.is_hidden(i) and not (crowd.has_method(&"is_sitting") and crowd.is_sitting(i)) and (p.x - center.x) * (p.x - center.x) + (p.z - center.z) * (p.z - center.z) < SHOW_RADIUS * SHOW_RADIUS:
+		if crowd.is_alive(i) and not crowd.is_hidden(i) and not (crowd.has_method(&"is_posed") and crowd.is_posed(i)) and (p.x - center.x) * (p.x - center.x) + (p.z - center.z) * (p.z - center.z) < SHOW_RADIUS * SHOW_RADIUS:
 			if cam == null or not crowd.seen(cam, i):
 				want.append(i)
 				_actor_life[i] = lives[i]

@@ -730,12 +730,13 @@ func push_out_vehicle(v: Vehicle) -> int:
 ## only, so the static body of the kerb car was a wall). Returns the kerb cars it took.
 static var tank_crush_on := OS.get_environment("W127C_OLD") != "1"
 
-func crush_touching(v: Vehicle) -> int:
+## (`ahead`: s the tank's place is looked at in advance, w149.)
+func crush_touching(v: Vehicle, ahead := 0.0) -> int:
 	if not tank_crush_on:
 		return 0
 	var mgr := Game.vehicles as VehicleManager
 	var vf3 := v.forward()
-	var pos := v.global_position
+	var pos := v.global_position + v.vel * ahead
 	var n := 0
 	for i in _n:
 		if _alive[i] != 1:

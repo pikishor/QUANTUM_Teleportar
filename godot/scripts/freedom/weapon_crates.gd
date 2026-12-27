@@ -58,11 +58,35 @@ func markers(near := 300.0) -> Array[Dictionary]:
 	return out
 
 
+## w148: ten times a second the hero's distance to every crate of the world was taken three times over. The crates within NEAR_R are listed twice a second (or after a jump) and the ten looks a second
+## go over that list: nothing farther is opened, drawn or pictured (DRAW_R, and 60 m to spare for half a second at 430 km/h). W148P_OLD=1: all of them, always.
+static var by_list := OS.get_environment("W148P_OLD") != "1"
+const NEAR_R := DRAW_R + 60.0
+var looked := 0                             ## tests: distances taken
+var _near := PackedInt32Array()
+var _near_at := Vector3(1.0e9, 0.0, 0.0)
+var _near_t := 0.0
+
+func _look_near(pp: Vector3) -> void:
+	if by_list and _near_t > 0.0 and _near_at.distance_squared_to(pp) < 3600.0:
+		looked += _near.size()
+		return
+	_near_t = 0.5
+	_near_at = pp
+	_near.clear()
+	looked += count()
+	for i in count():
+		var cp := WeaponLadder.crate_pos(i)
+		if not by_list or cp.y < -900.0 or Vector2(cp.x - pp.x, cp.z - pp.z).length() <= NEAR_R:
+			_near.append(i)
+
+
 func _physics_process(dt: float) -> void:
 	if not Game.is_playing():
 		return
 	_t += dt
 	_poll += dt
+	_near_t -= dt
 	if _poll < 0.1:
 		return
 	_poll = 0.0
@@ -70,7 +94,8 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(p) or p.is_dead():
 		return
 	var pp := p.global_position
-	for i in count():
+	_look_near(pp)
+	for i in _near:
 		var cp := WeaponLadder.crate_pos(i)
 		if is_ready(i) and WeaponLadder.crate_known(i) and Vector2(cp.x - pp.x, cp.z - pp.z).length() <= WeaponLadder.CRATE_RADIUS and absf(pp.y - cp.y) < 6.0:
 			open(i, p)
@@ -153,7 +178,8 @@ func _refresh() -> void:
 	var p := Game.player
 	var pp := p.global_position if is_instance_valid(p) else Vector3(1.0e9, 0.0, 1.0e9)
 	var slot := 0                                                           # only the crates that are ready, known and near are written (and drawn): a MultiMesh draws every instance it holds, in view or not
-	for i in count():
+	_look_near(pp)
+	for i in _near:
 		var up := is_ready(i) and WeaponLadder.crate_known(i)
 		if not up:
 			continue
@@ -194,7 +220,7 @@ func _float_pictures(pp: Vector3) -> void:
 			add_child(sp)
 			_pics.append(sp)
 	var found: Array[Dictionary] = []
-	for i in count():
+	for i in _near:
 		var w := content(i)
 		if w == &"" or not is_ready(i) or not WeaponLadder.crate_known(i):
 			continue

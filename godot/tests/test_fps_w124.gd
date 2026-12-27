@@ -85,10 +85,20 @@ func run(h: Node) -> void:
 	var city := Game.world as City
 	var fams: Array = city.stream_families() if city.has_method(&"stream_families") else []
 	var now := await _props(city, fams, def_h)
+	# Wave 149 CI: the live window also leaves out what stands beside the lens (the view wedge) and behind roof edges, with the height rule on or off; "the old windows" of this test are
+	# wave 124's: the whole disc. So the height rule is judged with both wave 149 rules off for the new AND the old side (it has to hold the budget and the 90 % by itself).
+	var def_v := Stream.view_on
+	var def_r := Stream.roof_on
+	Stream.view_on = false
+	Stream.roof_on = false
+	var disc := await _props(city, fams, def_h)
 	var old := await _props(city, fams, false)
+	Stream.view_on = def_v
+	Stream.roof_on = def_r
 	TestLib.check(now[0] <= PROP_TRIS[tier] and now[1] <= PROP_FAMS[tier], "60 m up the street props submit %d triangles in %d families (budget %d / %d, tier %d)" % [now[0], now[1], PROP_TRIS[tier], PROP_FAMS[tier], tier])
 	TestLib.check(old[0] > PROP_TRIS[tier] or old[1] > PROP_FAMS[tier], "OLD windows over the same budget: %d triangles in %d families" % [old[0], old[1]])
-	TestLib.check(now[0] < old[0] * 0.9, "the windows that count the height submit under 90 %% of the old triangles (%d vs %d)" % [now[0], old[0]])
+	TestLib.check(disc[0] <= PROP_TRIS[tier] and disc[1] <= PROP_FAMS[tier], "... and in the whole disc, by the height rule alone, %d triangles in %d families (the same budget)" % [disc[0], disc[1]])
+	TestLib.check(disc[0] < old[0] * 0.9, "the windows that count the height submit under 90 %% of the old triangles (%d vs %d, the whole disc both)" % [disc[0], old[0]])
 	# --- street people script time in the air, throttled vs every frame ---
 	var t_off := await _street_ms(false)
 	var t_on := await _street_ms(def_t)

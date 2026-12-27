@@ -332,7 +332,7 @@ func _move_aware(delta: float, ux: float, uz: float, d: float, speed: float, rng
 		&"flanker":
 			_move_flanker(delta, ux, uz, d, speed)
 		&"sniper":
-			if d < 24.0:
+			if d < 24.0 and (los or not blind_fix):
 				_mx = -ux                                          # too close: back off and keep the lane
 				_mz = -uz
 				_speed = speed * 1.1
@@ -364,12 +364,18 @@ func _move_stalker(delta: float, ux: float, uz: float, d: float, speed: float, r
 	super._move_aware(delta, ux, uz, d, speed, rng)
 
 
+## w148 (the "a hunter stood stuck" fault of test_hunters_w130_c): a walker (22 m) and a sniper (24 m) backed off inside their stand-off and walked in outside it even with NO sight
+## line, so a blind one stepped out, in, out across that radius for good and never found an angle (a probe: 2 of 6 hunts, a walker on one spot at 22 m). Backing off now needs
+## sight of the hero; a blind one comes in (at an angle after FLANK_AFTER s). W148S_OLD=1: the old stand-off.
+static var blind_fix := OS.get_environment("W148S_OLD") != "1"
+
+
 ## Artillery: keeps 25 m+ away, stands still while a shell is in the air (the lock is the target's ground point, a sidestep dodges it).
 func _move_walker(delta: float, ux: float, uz: float, d: float, speed: float) -> void:
 	if _shell_t > 0.0:
 		_speed = 0.0
 		return
-	if d < 22.0:
+	if d < 22.0 and (los or not blind_fix):
 		_mx = -ux
 		_mz = -uz
 		_speed = speed
@@ -377,6 +383,9 @@ func _move_walker(delta: float, ux: float, uz: float, d: float, speed: float) ->
 		_mx = ux
 		_mz = uz
 		_speed = speed
+		if not los and blind_fix and _no_los > FLANK_AFTER:     # w148: blind: come round at an angle
+			_mx = ux * 0.6 - uz * 0.8 * _flank
+			_mz = uz * 0.6 + ux * 0.8 * _flank
 	else:
 		_speed = 0.0
 

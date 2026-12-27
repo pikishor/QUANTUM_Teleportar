@@ -15,6 +15,7 @@
 #include "res://assets/shaders/common.gdshaderinc"
 
 global uniform float wetness;
+global uniform float day_look;                             // w149 (DaylightW149)
 uniform sampler2D light_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 light_rect = vec4(-1104.0, -1104.0, 2208.0, 2208.0);
 uniform float lod_range_far = 100000.0;                // a person shrinks to nothing at this camera distance (the crowd ring is the real limit)
@@ -157,6 +158,22 @@ vec3 rot_xz(vec3 v, float a) {                          // yaw about the vertica
 }
 
 #ifdef SKINNED
+uniform float live_look = 1.0;                          // w149: 1 = the standing and seated people look round, lean, nod and gesture on top of their clips, 0 = the clips alone (W149_OLD=1)
+
+// 0..1: a value that rests for most of `per` seconds and then moves to the next one
+float live_hold(float t, float per, float s) {
+	float k = floor(t / per);
+	float f = smoothstep(0.0, 0.7 / per, fract(t / per));
+	return mix(fract(sin((k - 1.0) * 12.9898 + s * 78.233) * 43758.5453), fract(sin(k * 12.9898 + s * 78.233) * 43758.5453), f);
+}
+
+// w148: the skinned people. The bone clips sit the pelvis SIT_PELVIS over the floor (tools/citizen/build_citizen_w147.py SEAT_Y): a small or a tall build is brought back to that height
+// on a chair (a short leg hangs SIT_HANG free of the floor at most). NECK: the sylph's 0.3 m of extra neck stretched an 8 cm band of the mesh into a bare post with the head on top,
+// so the neck takes NECK_MAX of it over NECK_RAMP and the rest makes the whole figure taller.
+const float SIT_PELVIS = 0.555;
+const float SIT_HANG = 0.12;
+const float NECK_MAX = 0.1;
+const vec2 NECK_RAMP = vec2(1.44, 1.60);
 float bump(float x, float c, float w) {
 	float t = clamp(1.0 - abs(x - c) / w, 0.0, 1.0);
 	return t * t * (3.0 - 2.0 * t);
@@ -232,9 +249,19 @@ void vertex() {
 	if (piece == 1 || piece == 4 || piece == 6 || piece == 8 || piece == 9 || piece == 13 || (piece >= 15 && piece != 17)) {
 		hw = 1.0;
 	}
-	v.x *= mix(1.0, H.x, hw);
-	v.z *= mix(1.0, H.z, hw);
-	v.y = mix(v.y, 1.58 + (v.y - 1.58) * H.y + H.w, hw);
+	float neck = min(H.w, NECK_MAX);
+	float tall = 1.0 + (H.w - neck) / 1.75;                // the sylph keeps its height
+	if (H.w > NECK_MAX && (on_head || ba == 4) && piece == 0) {
+		hw = 1.0;
+		v.x *= mix(1.0, H.x, smoothstep(1.56, 1.62, v.y));      // only the head is small: the neck keeps its width
+		v.z *= mix(1.0, H.z, smoothstep(1.56, 1.62, v.y));
+		float up = smoothstep(NECK_RAMP.x, NECK_RAMP.y, v.y);
+		v.y = mix(v.y, 1.58 + (v.y - 1.58) * H.y, smoothstep(1.56, 1.62, v.y)) + neck * up;
+	} else {
+		v.x *= mix(1.0, H.x, hw);
+		v.z *= mix(1.0, H.z, hw);
+		v.y = mix(v.y, 1.58 + (v.y - 1.58) * H.y + neck, hw);
+	}
 	if (woman && abs(v.x) < 0.2 && ba != 5) {
 		v.x *= 1.0 - 0.13 * bump(v.y, 1.10, 0.16) + 0.05 * bump(v.y, 0.90, 0.14);
 		v.z -= 0.022 * bump(v.y, 1.27, 0.09) * step(v.z, -0.02);
@@ -242,8 +269,58 @@ void vertex() {
 	float armk = clamp(LIMBS[arch].x, 0.94, 1.1);
 	if (ba >= 6 && ba <= 11) {
 		v.x = sign(v.x) * (0.206 + (abs(v.x) - 0.206) * armk);
+		if (INSTANCE_CUSTOM.z < -1.5) {                    // w149-freedom: a DANCER (InteriorPeople): both arms up, pumping to the beat (turned about the shoulder before the bones)
+			float side = sign(v.x);
+			float beat = 0.5 + 0.5 * sin(TIME * 7.3 + seed * 40.0 + side * 1.4);
+			float lift_a = (1.05 + 1.25 * beat) * side;
+			vec2 q = vec2(v.x - side * 0.206, v.y - 1.42);
+			v.x = side * 0.206 + q.x * cos(lift_a) - q.y * sin(lift_a);
+			v.y = 1.42 + q.x * sin(lift_a) + q.y * cos(lift_a);
+		}
+	}
+	if (live_look > 0.5 && tag > 0.95 && VERTEX.y > 1.86) {   // w149: the umbrella is a dome over his head, not a tray
+		v.y = 1.86 + (VERTEX.y - 1.86) * 2.3 - 0.05;
 	}
 	v_bp = VERTEX;
+	// ---- w149: people who stand or sit LIVE on top of their clip: they look at each other and round the street, nod, lean in and back, and a speaker's hands talk. Rotations in the bind pose, before
+	// the bones (so they add to whatever the clip does); each one runs on the person's own clock, and holds a pose for some seconds instead of swinging like a pendulum.
+	vec3 bn = NORMAL;
+	float live_lean = 0.0;
+	float live_turn = 0.0;
+	if (live_look > 0.5 && abs(INSTANCE_CUSTOM.z) < 0.05) {
+		float lc = TIME + seed * 131.0;
+		int cl = int(COLOR.r + 0.5);
+		bool seated = flags > 3.5;
+		bool chat = seated || cl == 5 || flags > 1.5;
+		float speak = smoothstep(0.35, 0.65, live_hold(lc, 3.4 + h3 * 2.0, seed * 7.0 + 3.0));            // his turn to speak, or to listen
+		float gz = live_hold(lc, 2.3 + h2 * 1.8, seed * 5.0) * 2.0 - 1.0;
+		float gaze = gz * abs(gz) * (chat ? 0.85 : 1.15);
+		float nod = -0.10 + 0.24 * live_hold(lc, 3.1, seed * 3.0 + 9.0) + (chat ? 0.09 * sin(lc * 5.2) * (1.0 - speak) * step(0.5, live_hold(lc, 1.9, seed + 4.0)) : 0.0);
+		if (cl == 6 || cl == 16 || cl == 17) {              // on the phone or drinking: the head stays with the thing in the hand
+			gaze *= 0.45;
+			nod *= 0.3;
+		}
+		live_lean = seated ? (0.20 * live_hold(lc, 5.2 + h4 * 3.0, seed * 11.0) - 0.05) : 0.05 * live_hold(lc, 4.4, seed * 11.0);
+		live_turn = (live_hold(lc, 4.7 + h6 * 2.0, seed * 13.0) - 0.5) * (seated ? 0.42 : 0.55) + gaze * 0.18;
+		float hd = hw > 0.0 ? 1.0 : ((ba == 4 || bb == 4 || ba == 5) ? smoothstep(1.44, 1.54, VERTEX.y) : 0.0);
+		if (hd > 0.0) {
+			v = mix(v, rot_xz(rot_yz(v, 1.52, -nod), gaze), hd);
+			bn = mix(bn, rot_xz(rot_yz(bn, 0.0, -nod), gaze), hd);
+		}
+		if (chat && ba >= 6 && ba <= 11 && (cl == 4 || cl == 5 || cl == 14 || cl == 15)) {
+			float sd = v.x > 0.0 ? 1.0 : -1.0;
+			float fw = smoothstep(0.42, 0.50, abs(v.x));
+			float beat = 0.5 + 0.5 * sin(lc * (3.1 + h5) + sd * 1.1) + 0.35 * sin(lc * 5.3 + sd * 2.0);
+			float flex = speak * (sd * (h1 - 0.5) > -0.2 ? 1.0 : 0.35) * (0.25 + 0.62 * beat);
+			float ex = 0.46 * sd;
+			float cf = cos(flex * fw);
+			float sf = sin(flex * fw);
+			float dx = abs(v.x) - 0.46;
+			if (dx > -0.05) {
+				v = vec3(ex + sd * (dx * cf + v.z * sf * 1.0), v.y + 0.10 * fw * flex * max(dx, 0.0) * 4.0, v.z * cf - dx * sf);
+			}
+		}
+	}
 	// ---- the pose: two clips blended while the person changes what he does
 	float clk = TIME + seed * 97.0;
 	float wa = CUSTOM1.b;
@@ -252,8 +329,21 @@ void vertex() {
 		m = m * COLOR.b + skin_mat(ba, bb, wa, anim_row(int(COLOR.g + 0.5), clk, COLOR.a)) * (1.0 - COLOR.b);
 	}
 	v = (vec4(v, 1.0) * m).xyz;
-	vec3 n = normalize((vec4(NORMAL, 0.0) * m).xyz);
+	vec3 n = normalize((vec4(bn, 0.0) * m).xyz);
+	if (live_lean != 0.0 || live_turn != 0.0) {
+		float wy = flags > 3.5 ? 0.62 : 1.0;                // the waist of the posed body
+		float wu = (ba >= 6 && ba <= 11) ? 1.0 : smoothstep(0.98, 1.22, VERTEX.y);
+		v = mix(v, rot_xz(rot_yz(v, wy, -live_lean), live_turn), wu);
+		n = normalize(mix(n, rot_xz(rot_yz(n, 0.0, -live_lean), live_turn), wu));
+	}
 	v *= BUILD[arch];
+	v.y *= tall;
+	if (flags > 3.5) {                                     // seated: the pelvis on the chair, whatever the build and the size of the person
+		float size = max(length(MODEL_MATRIX[1].xyz), 0.001);
+		float hip = SIT_PELVIS * BUILD[arch].y * tall;
+		float lift = SIT_PELVIS / size - hip;
+		v.y += mix(max(lift - SIT_HANG, 0.0), lift, smoothstep(0.03, hip, v.y));
+	}
 	VERTEX = show ? v * (1.0 - smoothstep(lod_range_far * 0.8, lod_range_far, distance(o.xz, CAMERA_POSITION_WORLD.xz))) : vec3(0.0);
 	NORMAL = n;
 }
@@ -475,6 +565,13 @@ void vertex() {
 	}
 	v.y += bounce;
 	v *= BUILD[arch];
+	v.y *= tall;
+	if (flags > 3.5) {                                     // seated: the pelvis on the chair, whatever the build and the size of the person
+		float size = max(length(MODEL_MATRIX[1].xyz), 0.001);
+		float hip = SIT_PELVIS * BUILD[arch].y * tall;
+		float lift = SIT_PELVIS / size - hip;
+		v.y += mix(max(lift - SIT_HANG, 0.0), lift, smoothstep(0.03, hip, v.y));
+	}
 	VERTEX = show ? v * (1.0 - smoothstep(lod_range_far * 0.8, lod_range_far, distance(o.xz, CAMERA_POSITION_WORLD.xz))) : vec3(0.0);
 	NORMAL = n;
 	v_wn = (MODEL_MATRIX * vec4(n, 0.0)).xyz;
@@ -594,6 +691,8 @@ void fragment() {
 #ifdef SKINNED
 	visor *= piece == 17 ? 0.25 : 1.0;
 #endif
+	fill *= 1.0 - 0.7 * day_look;                                          // w149: by day the sun shapes them, not the glow of the street
+	rim *= 1.0 - 0.8 * day_look;
 	EMISSION = col * (v_pool * 0.8 + fill * 6.0) + vec3(0.10, 0.20, 0.28) * rim * 0.55 * v_shade + v_eye * visor * 1.6 + v_eye * mark * MARK_GLOW + vec3(0.5, 0.52, 0.55) * band * 0.25;
 #endif
 }

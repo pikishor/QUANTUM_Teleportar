@@ -117,8 +117,9 @@ func populate(room: Node3D, t: StringName, plan: Dictionary, follow_types: Array
 			var g := em.spawn(&"operative", pos, false)
 			if g == null:
 				continue
-			g.aware_dist = SHOP_DIST if InteriorData.has_vendor(t) else STEALTH_DIST
-			g.friendly = InteriorData.has_vendor(t)
+			var calm := InteriorData.has_vendor(t) or (InteriorData.CIVIL.has(t) and Game.heat < 1.0)    # w149-freedom: a bank or a station is not hostile to a clean visitor
+			g.aware_dist = SHOP_DIST if calm else STEALTH_DIST
+			g.friendly = calm
 			guards.append(g)
 			if mission == &"assassinate" and i == 0:
 				officer = g
@@ -211,6 +212,10 @@ func _on_player_fired() -> void:
 	if interior == null or not InteriorGameplay.active:
 		return
 	var p := Game.player.global_position
+	if InteriorDeeds.instance != null and is_instance_valid(InteriorDeeds.instance.people):   # w149-freedom: the patrons duck or film, the shopkeeper puts his hands up
+		InteriorDeeds.instance.people.scare(8.0)
+		if vendor != null and vendor.active:
+			vendor.hands_up = true
 	for c in civilians:
 		if c.active and c.global_position.distance_to(p) < SHOT_RADIUS:
 			c.flee_from(p)
@@ -218,6 +223,18 @@ func _on_player_fired() -> void:
 		if is_instance_valid(g) and g.active and not g.dead and not g.aware and g.global_position.distance_to(p) < SHOT_RADIUS and g != officer:
 			g.friendly = false
 			g.alert()
+
+
+## w149-freedom: one more hunter is called: he comes in at the door like the ones that followed the player.
+func call_in(t: StringName) -> void:
+	if _follow_types.is_empty():
+		_follow_t = FOLLOW_DELAY * 0.5
+	_follow_types.append(t)
+
+
+## w149-freedom: hunters still on their way to the door.
+func coming() -> int:
+	return _follow_types.size()
 
 
 ## Alert every guard (a safe alarm, a hack wave).

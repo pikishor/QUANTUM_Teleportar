@@ -35,6 +35,7 @@ static func draw(c: CanvasItem, id: StringName, r: Rect2, col: Color) -> void:
 		&"disarm": _disarm(ic)
 		&"yank": _yank(ic)
 		&"net": _net(ic)
+		&"web": _web(ic)
 		&"lash": _lash(ic)
 		&"shield": _shield(ic)
 		&"decoy": _decoy(ic)
@@ -102,6 +103,21 @@ static func _wave(x0: float, y0: float, x1: float, y1: float, amp: float, turns:
 
 static func _ring(ic: _Pen, cx: float, cy: float, r: float, col: Color, width := 1.0, a0 := 0.0, a1 := TAU) -> void:
 	ic.c.draw_arc(ic.p(cx, cy), ic.k(r), a0, a1, 28, col, ic.w * width, true)
+
+
+## WEB SHOT: an orb web, eight spokes and three sagging rings, a snake's head on its thread.
+static func _web(ic: _Pen) -> void:
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		ic.c.draw_line(ic.p(0.5, 0.5), ic.p(0.5 + cos(a) * 0.42, 0.5 + sin(a) * 0.42), ic.main, ic.w * 0.8, true)
+	for r: float in [0.14, 0.26, 0.38]:
+		var line := PackedVector2Array()
+		for i in 17:
+			var a := TAU * float(i) / 16.0
+			var k := r if i % 2 == 0 else r * 0.84
+			line.append(ic.p(0.5 + cos(a) * k, 0.5 + sin(a) * k))
+		ic.c.draw_polyline(line, ic.light, ic.w * 0.7, true)
+	_serpent(ic, [Vector2(0.92, 0.08), Vector2(0.72, 0.3), Vector2(0.56, 0.44)], true, 0.8)
 
 
 static func _dot(ic: _Pen, x: float, y: float, r: float, col: Color) -> void:

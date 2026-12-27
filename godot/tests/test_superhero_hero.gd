@@ -164,6 +164,7 @@ func run(host: Node) -> void:
 	p.quantum.aiming = false
 
 	# --- customisation through the look screen: person buttons rebuild the hero, saved with the look
+	await _until(host, func() -> bool: return absf(b.rotation.x) < 0.02 and absf(b.rotation.z) < 0.02, 600)     # the landing roll of the glide is over (w149 CI: a pause in the middle of it freezes him tipped over)
 	var hud: Hud = null
 	for n in main.find_children("*", "Hud", true, false):
 		hud = n as Hud

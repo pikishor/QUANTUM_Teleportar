@@ -1,0 +1,43 @@
+t_pulse exit 0 13 ok 0 fail 0 SE
+t_warp exit 0 4 ok 0 fail 0 SE
+t_warp_race exit 0 2 ok 0 fail 0 SE
+t_locks exit 0 6 ok 0 fail 0 SE
+t_heist_play exit 0 3 ok 0 fail 0 SE
+t_heist_door exit 0 2 ok 0 fail 0 SE
+t_multitouch exit 0 12 ok 0 fail 0 SE
+t_music exit 0 13 ok 0 fail 0 SE
+t_hero_weight exit 0 13 ok 0 fail 0 SE
+t_vehicle_feel exit 0 18 ok 0 fail 0 SE
+t_rows_spread exit 0 2 ok 0 fail 0 SE
+t_district_rows exit 0 11 ok 0 fail 0 SE
+t_people_shape exit 0 10 ok 0 fail 0 SE
+t_memory_step exit 0 7 ok 0 fail 0 SE
+t_cpu exit 0 10 ok 0 fail 0 SE
+t_world_bake exit 0 4 ok 0 fail 0 SE
+t_vehicle_hud exit 0 30 ok 0 fail 0 SE
+t_store exit 1 0 ok 8 fail 0 SE
+job_rescue exit 0 2 ok 0 fail 0 SE
+job_escort exit 0 2 ok 0 fail 0 SE
+job_demolition exit 0 2 ok 0 fail 0 SE
+job_stealth exit 0 2 ok 0 fail 0 SE
+job_heist exit 0 2 ok 0 fail 0 SE
+job_courier exit 0 4 ok 0 fail 0 SE
+job_hijack exit 0 4 ok 0 fail 0 SE
+job_chase exit 0 4 ok 0 fail 0 SE
+job_convoy exit 0 4 ok 0 fail 0 SE
+drive exit 0
+fly exit 0
+a_touch_audit exit 0 260 ok 0 fail 0 SE
+a_touch_audit_menus exit 0 33 ok 0 fail 0 SE
+a_touch_audit_screens exit 0 126 ok 0 fail 0 SE
+a_w137_touch_layout exit 0 61 ok 0 fail 0 SE
+a_w144_goals_touch exit 0 26 ok 0 fail 0 SE
+a_w145_wide exit 0 25 ok 0 fail 0 SE
+mix exit 0 18 ok 0 fail 0 SE
+verbs_q1 exit 0
+verbs_q2 exit 0
+pulse_render exit 0
+warp_render exit 0
+t_store2 exit 1 6 ok 2 fail 0 SE
+med exit 3
+t_store3 exit 0 8 ok 0 fail 0 SE

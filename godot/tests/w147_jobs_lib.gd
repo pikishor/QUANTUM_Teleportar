@@ -123,6 +123,7 @@ func _board() -> MissionBoard:
 func shot(name: String) -> void:
 	if frames_on:
 		await pr.shot(name)
+		print(PerfProbe.line("FRAME %s" % name, PerfProbe.snapshot(pr.L.p.get_viewport())))      # w149: what the frame cost (the perf gate does not look at a running job)
 
 
 ## True when the running step is one for the wheel.
@@ -220,6 +221,7 @@ func use_device(kind: StringName, count: String, before: int, tag: String) -> bo
 	var t0: float = m.clock
 	var waited := false
 	var seen := false
+	var held := [p.global_position, 0]
 	while m.clock - t0 < 90.0 and _board().is_running() and int(tw.get(count)) <= before:
 		if Game.state == &"dead":
 			await m._respawn_by_finger()
@@ -249,7 +251,12 @@ func use_device(kind: StringName, count: String, before: int, tag: String) -> bo
 		m._face(m._next_corner(at) if d > 6.0 else at, 0.12)
 		L.fg.stick(Vector2(0.0, -1.0) if d > 4.0 else Vector2(0.0, -0.6))
 		await m.gs(0.15)
+		await _round_a_post(held)
 	L.fg.stick(Vector2.ZERO)
+	if int(tw.get(count)) <= before:                                    # w149: why it was not used
+		var k := _camp()
+		var g1 := device(kind)
+		print("DEVICE %s NOT USED after %.0f game s: job running %s, step %d %s, device %s, hero at %s hp %.0f state %s" % [kind, m.clock - t0, _board().is_running(), k.step_index, k.kind, "gone" if g1.is_empty() else "%.1f m away" % j.Lib_flat(p.global_position, g1["pos"]), p.global_position, p.hp, Game.state])
 	return int(tw.get(count)) > before
 
 
@@ -258,6 +265,7 @@ func walk_first_reach() -> void:
 	var L = pr.L
 	var k := _camp()
 	var t0: float = m.clock
+	var held := [(L.p as Player).global_position, 0]
 	while k.kind == &"reach" and _board().is_running() and m.clock - t0 < 60.0:
 		if Game.state == &"dead":
 			await m._respawn_by_finger()
@@ -269,7 +277,22 @@ func walk_first_reach() -> void:
 		m._face(m._next_corner(k.pos) if d > 6.0 else k.pos, 0.12)
 		L.fg.stick(Vector2(0.0, -1.0))
 		await m.gs(0.15)
+		await _round_a_post(held)
 	L.fg.stick(Vector2.ZERO)
+
+
+## w149: a thumb that has pushed for 1.5 s without getting anywhere (a lamp post met head on stops the hero) steps to the side, as a player does. `held` = [where, pushes].
+func _round_a_post(held: Array) -> void:
+	var p := pr.L.p as Player
+	if j.Lib_flat(p.global_position, held[0]) > 0.4:
+		held[0] = p.global_position
+		held[1] = 0
+		return
+	held[1] = int(held[1]) + 1
+	if int(held[1]) >= 10:
+		pr.L.fg.stick(Vector2(1.0, -0.3))
+		await m.gs(0.5)
+		held[1] = 0
 
 
 ## True when any step of the running job is (or may be) played at the wheel.
@@ -301,6 +324,7 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 	var n_shot := 0
 	var t_shot: float = m.clock
 	var stuck := 0.0
+	var close_until := 0.0                  # w148: after a back-off the thumb follows the street's OWN next corner for a few seconds
 	while (b.is_running()) and m.clock - t0 < limit:
 		if Game.state == &"dead":
 			st["deaths"] += 1
@@ -344,7 +368,9 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 			var v := p.vehicle as Vehicle
 			var goal := _wheel_goal(far)
 			var direct: bool = j.Lib_flat(v.global_position, goal) < 24.0 or (k.kind == &"chase" and j.Lib_flat(v.global_position, goal) < 40.0)
-			var at := goal if direct else Wheel.corner(v, goal)
+			# w148 (CI run 51516660828, "LOSE THE AUTHORITY CARS" 247 s): the 14 m skip passes over a junction the car stands beside, so the thumb cut across the pavement into the same
+			# wall and backed off it for ever. After a back-off it takes the junction itself (skip 4 m), which is what a player does.
+			var at := goal if direct else Wheel.corner(v, goal, 4.0 if m.clock < close_until else 14.0)
 			var err: float = Wheel.err_to(v, at)
 			var spd := v.vel.length()
 			var want := 17.0
@@ -365,6 +391,7 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 					await m.gs(1.4)
 					j._pedal(false, false)
 					stuck = 0.0
+					close_until = m.clock + 8.0
 			else:
 				stuck = 0.0
 			continue
@@ -382,6 +409,17 @@ func play(tag: String, limit := 260.0) -> Dictionary:
 				await _fire_at_car(k.car)
 			else:
 				await m.gs(0.2)
+			continue
+		if k.kind == &"escape" and st["entered"]:
+			# w148 (CI run 51516660828, the same 247 s step): the car was wrecked mid-chase and the step went to the foot player, who has no escape verb and stood where he was while the
+			# patrol stayed on him. A player takes a car that is near, else he runs on the same way.
+			var car2 := _car_at_hand()
+			if car2 != null and j.Lib_flat(car2.global_position, p.global_position) < 20.0 and await j._enter(car2, 8.0):
+				continue
+			var away: Vector3 = m._next_corner(_wheel_goal(far))
+			m._face(away, 0.25)
+			L.fg.stick(Vector2(0.0, -1.0))
+			await m.gs(0.4)
 			continue
 		var pre := steps.size()
 		# a job with no step at the wheel is left to the foot player in one go: handing it over every 8 s reset its stuck handling and it could circle a wall for good

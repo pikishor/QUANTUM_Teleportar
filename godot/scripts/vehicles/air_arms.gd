@@ -465,8 +465,8 @@ func _mini(_k: StringName, d: Dictionary) -> void:
 		end = r["position"]
 		var col: Object = r["collider"]
 		if col != null and col.has_method(&"damage"):
-			if TankArmour.hit(col, end, dir, float(d["dmg"]), &"light") == &"":
-				col.call(&"damage", float(d["dmg"]))
+			if TankArmour.hit(col, end, dir, float(d["dmg"]) * DemoCaps.veh_k(car), &"light") == &"":
+				col.call(&"damage", float(d["dmg"]) * DemoCaps.veh_k(car))
 			if car.driver_is_player and col is Node and (col as Node).is_in_group(&"enemy"):
 				BlastCredit.dealt(col, float(d["dmg"]))
 			if car.weapons != null:

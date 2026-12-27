@@ -56,6 +56,16 @@ func live_count() -> int:
 	return _live.size()
 
 
+## w148 WARP: every missile that tracks `v` loses it and flies on straight. Returns how many.
+func lose(v: Node3D) -> int:
+	var n := 0
+	for r in _live:
+		if r["target"] != null and is_instance_valid(r["target"]) and r["target"] == v:
+			r["target"] = null
+			n += 1
+	return n
+
+
 func _launch(shooter: Vehicle, def: Dictionary, origin: Vector3, dir: Vector3, target: Node3D) -> bool:
 	if _live.size() >= POOL:
 		return false
@@ -186,8 +196,8 @@ func _physics_process(dt: float) -> void:
 		var def: Dictionary = r["def"]
 		var pos: Vector3 = r["pos"]
 		var vel: Vector3 = r["vel"]
-		var shooter := r["shooter"] as Vehicle
-		var tgt := r["target"] as Node3D
+		var shooter := (r["shooter"] if is_instance_valid(r["shooter"]) else null) as Vehicle      # w149: a shot-down bandit is freed while its missile still flies (a cast of a freed object is a script error every frame)
+		var tgt := (r["target"] if is_instance_valid(r["target"]) else null) as Node3D
 		r["age"] = float(r["age"]) + dt
 		var hom := float(def.get("homing", 0.0))
 		if hom > 0.0 and is_instance_valid(tgt) and AirArms.flaring(tgt):              # w126-air: flares pull the missile off (it flies on straight)
@@ -259,6 +269,16 @@ func _sweep(a: Vector3, b: Vector3, shooter: Vehicle) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
+## w149: THE HELICOPTER'S WEAPON MOMENT. Every rocket the player's helicopter puts on the ground throws a shock ring and a fan of fire splinters: a salvo walks across the street.
+static func _strafe_mark(at: Vector3, look: StringName, shooter: Vehicle) -> void:
+	if not Spectacle.on or look != &"rocket" or not is_instance_valid(shooter) or not shooter.driver_is_player or shooter.cls != &"heli":
+		return
+	var gy := TerrainHeight.height_at(at.x, at.z) if (absf(at.x) > TerrainHeight.CITY_HALF or absf(at.z) > TerrainHeight.CITY_HALF) else 0.0
+	if at.y - gy < 4.0:
+		Spectacle.ring(Vector3(at.x, gy + 0.2, at.z), 11.0, Color(1.0, 0.6, 0.2), 0.6)
+		Spectacle.shatter(Vector3(at.x, gy + 0.6, at.z), Vector3.ZERO, Color(1.0, 0.5, 0.1), true, gy)
+
+
 func _detonate(at: Vector3, def: Dictionary, col: Object, shooter: Vehicle = null, dir := Vector3.ZERO) -> void:
 	var look: StringName = def.get("look", &"rocket")
 	by_look[look] = int(by_look.get(look, 0)) + 1
@@ -272,7 +292,8 @@ func _detonate(at: Vector3, def: Dictionary, col: Object, shooter: Vehicle = nul
 		return
 	detonations += 1
 	last_blast = at
-	var dmg := float(def["dmg"])
+	var dmg := float(def["dmg"]) * DemoCaps.veh_k(shooter)
+	_strafe_mark(at, look, shooter)
 	if col != null and col.has_method(&"damage"):
 		if TankArmour.hit(col, at, dir, dmg, StringName(str(def.get("pen", "")))) == &"":       # w127-arms: a rocket or a guided missile strikes a tank on a zone (an ATGM's AP warhead cracks it)
 			col.call(&"damage", dmg)

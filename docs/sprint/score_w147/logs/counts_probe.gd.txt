@@ -1,0 +1,68 @@
+extends RefCounted
+const TIMEOUT_SECONDS := 140
+const R := preload("res://tests/w120_reach_lib.gd")
+
+func run(h: Node) -> void:
+	var L = R.new()
+	await L.start(h)
+	if NearTraffic.instance != null:
+		NearTraffic.instance.enabled = true
+		NearTraffic.instance.reset()
+	if RoadTraffic.instance != null:
+		RoadTraffic.instance.enabled = true
+	for q in [0, 1, 2]:
+		Game.set_quality(q)
+		for n in h.get_tree().root.find_children("*", "AutoQuality", true, false):
+			(n as AutoQuality).enabled = false
+		await L.f(240)
+		var mm := {}
+		var who := {}
+		for n in h.get_tree().root.find_children("*", "", true, false):
+			if n is MeshInstance3D or n is Light3D:
+				var a: Node = n.get_parent()
+				while a != null and a.get_script() == null:
+					a = a.get_parent()
+				var key := ("L " if n is Light3D else "M ") + (String((a.get_script() as Script).resource_path).get_file() if a != null else "?")
+				who[key] = int(who.get(key, 0)) + 1
+		var wk := who.keys()
+		wk.sort()
+		for k in wk:
+			print("CNT tier %d NODES %s %d" % [q, k, who[k]])
+		for c in h.get_tree().root.find_children("*", "", true, false):
+			if c.get_script() != null and String((c.get_script() as Script).resource_path).ends_with("ambient_city.gd"):
+				var cr = c.crowd
+				var p := (Game.player as Node3D).global_position
+				var alive := 0
+				var in40 := 0
+				var inrad := 0
+				for i in cr.count:
+					if cr._alive[i] == 0 or cr._hide[i] != 0:
+						continue
+					alive += 1
+					var v: Vector3 = cr._position(i)
+					if Vector2(v.x - p.x, v.z - p.z).length() < 40.0:
+						in40 += 1
+				print("CNT tier %d CROWD pool %d alive %d within40m %d radius %.0f" % [q, cr.count, alive, in40, cr.radius])
+		if NearTraffic.instance != null:
+			print("CNT tier %d NEARCARS count %d" % [q, NearTraffic.instance.count])
+		var meshes := 0
+		var lights := 0
+		for n in h.get_tree().root.find_children("*", "", true, false):
+			if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null:
+				var m := (n as MultiMeshInstance3D).multimesh
+				var k := String(n.name).rstrip("0123456789").replace("@MultiMeshInstance3D@", "anon")
+				var v := m.instance_count if m.visible_instance_count < 0 else m.visible_instance_count
+				mm[k] = int(mm.get(k, 0)) + v
+			elif n is MeshInstance3D:
+				meshes += 1
+			elif n is Light3D:
+				lights += 1
+		var tm := 0
+		var keys := mm.keys()
+		keys.sort()
+		for k in keys:
+			tm += mm[k]
+		print("CNT tier %d meshnodes %d lights %d mm_families %d mm_instances %d doors %d vehicles %d" % [q, meshes, lights, mm.size(), tm, (Game.world.interiors_doors_count() if Game.world.has_method("interiors_doors_count") else -1), (Game.vehicles as VehicleManager).list.size()])
+		for k in keys:
+			print("CNT tier %d MM %s %d" % [q, k, mm[k]])
+	L.finish()

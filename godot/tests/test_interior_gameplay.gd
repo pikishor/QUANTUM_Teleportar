@@ -89,7 +89,7 @@ func _data() -> void:
 	TestLib.check(ok, "every interior plan keeps 3..5 actors, with 0, 1 or 2 followers")
 	for t: StringName in InteriorData.VENDOR_TYPES:
 		TestLib.check((InteriorData.STOCK[t] as Array).size() >= 2, "vendor %s has stock" % t)
-	TestLib.check(InteriorData.TYPES.size() == 16 and InteriorData.WEIGHTS.size() == 16 and InteriorData.TYPES.size() == InteriorKinds.TYPES.size(), "sixteen interior types (ten classic + six kit) with weights")
+	TestLib.check(InteriorData.TYPES.size() == 22 and InteriorData.WEIGHTS.size() == 22 and InteriorData.TYPES.size() == InteriorKinds.TYPES.size(), "twenty-two interior types (ten classic + six kit + six of wave 149) with weights")
 	var wsum := 0.0
 	for w in InteriorData.WEIGHTS:
 		wsum += w
@@ -128,7 +128,7 @@ func _doors() -> void:
 	var again := CityDoorsProbe.compute(city)
 	var same := again.size() == doors.size()
 	for i in mini(again.size(), doors.size()):
-		same = same and again[i]["id"] == doors[i]["id"] and again[i]["type"] == doors[i]["type"] and (again[i]["pos"] as Vector3).is_equal_approx(doors[i].get("pos0", doors[i]["pos"]))     # pos0: a walk-in shop (wave 122 ShopFronts) moves its door to its glass front
+		same = same and again[i]["id"] == doors[i]["id"] and again[i]["type"] == doors[i].get("type0", doors[i]["type"]) and again[i]["base"] == doors[i]["base"] and (not doors[i].get("walk_in", false) or doors[i]["type"] == doors[i]["base"]) and (again[i]["pos"] as Vector3).is_equal_approx(doors[i].get("pos0", doors[i]["pos"]))     # pos0: a walk-in shop (wave 122 ShopFronts) moves its door to its glass front; type0 / base (w149): a walk-in building keeps its own trade
 	TestLib.check(same, "door placement is deterministic")
 	TestLib.check(ig.markers.mmi != null and ig.markers.count == doors.size() and ig.markers.mmi.multimesh.instance_count == doors.size(), "ONE MultiMesh holds every door marker")
 	var n_mmi := 0

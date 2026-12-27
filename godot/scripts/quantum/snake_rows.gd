@@ -22,6 +22,8 @@ const SLAM := &"sv_slam"                                ## the table entry of a 
 const LASH_FINISH := &"sv_lash_finish"                  ## the burst that ends a LASH combo
 
 const VERB_IDS: Array[StringName] = [&"sv_pull", &"sv_grab", &"sv_disarm", &"sv_yank", &"sv_net", &"sv_lash", &"sv_shield", &"sv_decoy", &"sv_trap", &"sv_guard"]
+## w149-freedom: the WEB SHOT stands beside the ten verbs on the SNAKE ring (and is the ALT of the NET); it exists only with the snake types (SnakeSpecies).
+const WEB_IDS: Array[StringName] = [&"sv_web"]
 const BOMB_IDS: Array[StringName] = [&"sb_coil", &"sb_swarm", &"sb_flare", &"sb_freeze", &"sb_seeker", &"sb_chain", &"sb_cluster", &"sb_constrict", &"sb_burrow", &"sb_gravity", &"sb_storm", &"sb_mega"]
 
 const VERBS := {
@@ -35,6 +37,8 @@ const VERBS := {
 		"note": "TEARS A CAR, CRATE OR BARRIER AWAY FROM IN FRONT OF THE ENEMY  IT FLIES AT THEM", "hold": false},
 	&"sv_net": {"name": "SNAKE NET", "tag": "NET", "cost": 26.0, "cd": 6.0, "range": 34.0, "radius": 6.0, "lvl": 1, "color": VIOLET, "icon": &"net", "alt": "",
 		"note": "A NET OF SNAKES  EVERYONE IN IT DROPS THEIR WEAPON AND CAN NOT MOVE", "hold": false},
+	&"sv_web": {"name": "WEB SHOT", "tag": "WEB", "cost": 9.0, "cd": 0.7, "range": 45.0, "radius": 0.0, "lvl": 1, "color": VIOLET, "icon": &"web", "alt": "",
+		"note": "A WEB OF YOUR SNAKE TYPE  IT STICKS TO WALLS, STREETS, CARS AND ENEMIES AND BITES WHAT TOUCHES IT", "hold": true},
 	&"sv_lash": {"name": "SNAKE LASH", "tag": "LSH", "cost": 3.0, "cd": 0.3, "range": 7.5, "radius": 0.0, "lvl": 1, "color": CYAN, "icon": &"lash", "alt": "FINISHER",
 		"note": "FAST SNAKE WHIPS  THREE HITS AND A FINISHER  A STUNNED ENEMY GOES DOWN AT ONCE", "hold": true},
 	&"sv_shield": {"name": "SNAKE SHIELD", "tag": "SHD", "cost": 30.0, "cd": 10.0, "range": 0.0, "radius": 3.5, "lvl": 1, "color": CYAN, "icon": &"shield", "alt": "",
@@ -148,6 +152,7 @@ static func ensure() -> void:
 static func ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	out.append_array(VERB_IDS)
+	out.append_array(WEB_IDS)
 	out.append_array(BOMB_IDS)
 	return out
 

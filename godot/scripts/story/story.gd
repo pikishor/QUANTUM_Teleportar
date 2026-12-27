@@ -512,7 +512,7 @@ func _on_new_game() -> void:
 	epilogue_seen = false
 	_low_cd = 0.0
 	# w1242-critic: not in the DEMO sandbox (its new run started the prologue: three cards that ate the first FIRE taps)
-	if enabled and not (DemoMode.active and OS.get_environment("W1242C_OLD") != "1"):
+	if enabled and not FreeRoam.on and not (DemoMode.active and OS.get_environment("W1242C_OLD") != "1"):
 		start_prologue()
 
 

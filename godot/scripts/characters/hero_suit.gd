@@ -22,6 +22,10 @@ const KIND_GLOW := 10.0
 const KIND_CANVAS := 11.0
 const KIND_GOLD := 12.0
 const KIND_CLOTH := 13.0
+const FLEX_Z0 := 0.050             ## w149: kit space z (towards the toe) where the boot starts to follow the toe joint ...
+const FLEX_Z1 := 0.092             ## ... and from where it is all toe (the ball of the foot, the widest place of the sole)
+const SHAFT_Y0 := 0.120            ## w149: kit space height (the ankle) from which the boot shaft starts to follow the shin ...
+const SHAFT_Y1 := 0.200            ## ... and from where it is all shin: the rigid shaft stood off the calf like a flap whenever the foot pointed
 const HARDPOINTS := {
 	&"emit_r": Vector3(0.705, 1.455, -0.065), &"emit_l": Vector3(-0.705, 1.455, -0.065),
 	&"core": Vector3(0.0, 1.335, -0.152), &"pack": Vector3(0.0, 1.285, 0.195),
@@ -33,7 +37,16 @@ static var _parts: Array[Dictionary] = []
 
 
 static func available() -> bool:
-	return ResourceLoader.exists(MODEL)
+	return ResourceLoader.exists(model_path())
+
+
+## w148-look: the kit with cut panels, vents, straps, hoses, a holster and boots of a human length. W148_OLD=1 = the wave 112 kit, kept in assets/models/w147/ (before / after frames).
+static func model_path() -> String:
+	return MODEL if OS.get_environment("W148_OLD") != "1" else "res://assets/models/w147/hero_suit.glb"
+
+
+static func tex_dir() -> String:
+	return TEX_DIR if OS.get_environment("W148_OLD") != "1" else TEX_DIR + "/w147"
 
 
 static func is_set(id: StringName) -> bool:
@@ -51,7 +64,7 @@ static func _load() -> void:
 	_loaded = true
 	if not available():
 		return
-	var ps := load(MODEL) as PackedScene
+	var ps := load(model_path()) as PackedScene
 	if ps == null:
 		return
 	var root := ps.instantiate()
@@ -169,6 +182,11 @@ static func pieces(set_id: StringName, bones: Dictionary) -> Array[Dictionary]:
 		var pc := PackedFloat32Array()
 		kind.resize(n)
 		pc.resize(n)
+		var calf := -1
+		var ball := -1                                          # w149: the front of the boot follows the toe joint (the old rigid boot stood on its toe cap while the toes inside it bent: the "claw")
+		if not DaylightW149.old() and (bname == "foot_l" or bname == "foot_r"):
+			ball = int(bones.get("ball" + bname.substr(4), -1))
+			calf = int(bones.get("calf" + bname.substr(4), -1))
 		var ys := PackedFloat32Array()
 		var cpos := PackedVector3Array()
 		if chain_names.size() == 3:
@@ -199,6 +217,15 @@ static func pieces(set_id: StringName, bones: Dictionary) -> Array[Dictionary]:
 				else:
 					bn[i * 4] = b2
 					wt[i * 4] = 1.0
+			elif ball >= 0 and (v[i].z > FLEX_Z0 or v[i].y > SHAFT_Y0):
+				var tb := smoothstep(FLEX_Z0, FLEX_Z1, v[i].z)
+				var tc := smoothstep(SHAFT_Y0, SHAFT_Y1, v[i].y) if calf >= 0 else 0.0
+				bn[i * 4] = bi
+				bn[i * 4 + 1] = ball
+				bn[i * 4 + 2] = maxi(calf, 0)
+				wt[i * 4] = (1.0 - tb) * (1.0 - tc)
+				wt[i * 4 + 1] = tb * (1.0 - tc)
+				wt[i * 4 + 2] = tc
 			else:
 				bn[i * 4] = bi
 				wt[i * 4] = 1.0

@@ -43,6 +43,13 @@ func _enemy(pos: Vector3, aware := false, type := &"operative") -> Drone:
 	return d
 
 
+func _hunters() -> int:
+	var n := 0
+	for d in em.list:
+		n += 1 if is_instance_valid(d) and d.active and d.reinforce else 0
+	return n
+
+
 func _clear_enemies() -> void:
 	for d in _spawned:
 		if is_instance_valid(d) and d.active:
@@ -292,15 +299,21 @@ func _throwables() -> void:
 	for d in em.list.duplicate():                      # w141: foes have 3.2x the health, the earlier gear leaves some alive and the cap is full: free all but the shared test foe
 		if d != e and is_instance_valid(d) and d.active:
 			em.release(d)
+	var heat0 := Game.heat
+	if OS.get_environment("W149D_OLD") != "1":
+		Game.heat = 0.0                                # w149: the frag and the mine left a wanted level: hunters kept arriving (EnemyManager._tick_reinforcements), aware, and one that came within
+		                                               # reach in these seconds woke the unaware foe by its squad callout before the decoy's first lure (2 runs of 5 failed here). No heat, no hunters.
 	var wary := _enemy(Vector3(0, 0, 500), false, &"sentinel")
 	TestLib.check(await _throw(t, &"decoy"), "a decoy is thrown")
 	live = await _live_ready(t, &"decoy")
 	if not live.is_empty() and wary != null:
 		wary.global_position = (live["pos"] as Vector3) + Vector3(6.0, 0.0, 0.0)
-		wary.suspicion = 0.0
+		wary.aware = false                         # w148: the check is about an UNAWARE foe. At heat left over from the blasts before (or a sight line) he could be aware already, and an aware
+		wary.suspicion = 0.0                       # one does not listen (Drone.hear): 3 runs in 6 failed, with no foe lured
 		var l0 := t.lured
 		var drawn := await _until(func() -> bool: return t.lured > l0 and wary.suspicion > 0.0, 3.0)
-		TestLib.check(drawn, "the decoy raises the suspicion of an unaware enemy near it")
+		TestLib.check(drawn, "the decoy raises the suspicion of an unaware enemy near it (lured %d -> %d, suspicion %.2f, aware %s, active %s, dead %s, %.1f m from the decoy, decoy state %s, in group %s; heat %.2f before / %.2f now, %d foes of which %d hunters)" % [l0, t.lured, wary.suspicion,
+			wary.aware, wary.active, wary.dead, wary.global_position.distance_to(live["pos"]), live.get("state"), wary.is_in_group(&"enemy"), heat0, Game.heat, em.list.size(), _hunters()])
 	else:
 		TestLib.check(false, "the decoy lands")
 	# phase shroud: an aware enemy inside it loses the hero

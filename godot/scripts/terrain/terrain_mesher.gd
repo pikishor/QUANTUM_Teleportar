@@ -8,16 +8,23 @@ extends RefCounted
 const ROAD_VERGE_NEAR := 70.0      ## the verge weight is only computed this close to a road (saves the road query elsewhere)
 
 
-static func build(x0: float, z0: float, size: float, cells: int, skirt: float, sink: float, want_faces: bool, morph_steps := Vector2i.ZERO) -> Dictionary:
+## w149-speed: `pre` = {"hs", "col"} of TerrainFarBake.tile (the stored heights and shade weights of a far tile): then the height function is not asked at all.
+static func build(x0: float, z0: float, size: float, cells: int, skirt: float, sink: float, want_faces: bool, morph_steps := Vector2i.ZERO, pre := {}) -> Dictionary:
 	var cell := size / float(cells)
 	var n1 := cells + 1
 	var n3 := cells + 3
 	var hs := PackedFloat32Array()
-	hs.resize(n3 * n3)
-	for j in n3:
-		var z := z0 + float(j - 1) * cell
-		for i in n3:
-			hs[j * n3 + i] = TerrainHeight.height_at(x0 + float(i - 1) * cell, z)
+	var baked := not pre.is_empty() and sink != 0.0
+	var pcol := PackedByteArray()
+	if baked:
+		hs = pre["hs"]
+		pcol = pre["col"]
+	else:
+		hs.resize(n3 * n3)
+		for j in n3:
+			var z := z0 + float(j - 1) * cell
+			for i in n3:
+				hs[j * n3 + i] = TerrainHeight.height_at(x0 + float(i - 1) * cell, z)
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -38,9 +45,12 @@ static func build(x0: float, z0: float, size: float, cells: int, skirt: float, s
 			var o := j * n1 + i
 			verts[o] = Vector3(x, h - sink, z)
 			norms[o] = Vector3(-dx, 1.0, -dz).normalized()
-			var c := TerrainBase.shade_weights(x, z, h)
-			c.a = TerrainRoads.shoulder_weight(x, z) if sink == 0.0 else 0.0
-			cols[o] = c
+			if baked:                                                 # the middle of the 8-bit step the mesh stores: the same byte comes out again
+				cols[o] = Color((float(pcol[o * 3]) + 0.5) / 255.0, (float(pcol[o * 3 + 1]) + 0.5) / 255.0, (float(pcol[o * 3 + 2]) + 0.5) / 255.0, 0.0)
+			else:
+				var c := TerrainBase.shade_weights(x, z, h)
+				c.a = TerrainRoads.shoulder_weight(x, z) if sink == 0.0 else 0.0
+				cols[o] = c
 			min_y = minf(min_y, h - sink)
 			max_y = maxf(max_y, h - sink)
 	var idx := PackedInt32Array()

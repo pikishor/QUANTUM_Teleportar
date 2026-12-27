@@ -651,6 +651,14 @@ func _move_aware(delta: float, ux: float, uz: float, d: float, speed: float, rng
 		_mz = uz
 		_speed = speed
 		return
+	if ward_hp > 0.0:                                          # w148: behind a ward he takes no cover and walks in on the hero (which brings him into PULSE reach)
+		if _cover_state != 0 and not _retreating:
+			_leave_cover(1.0)
+		if d > 6.0 or not los:
+			_mx = ux
+			_mz = uz
+			_speed = speed * 1.15
+		return
 	if _cover_on and _assigned_t <= 0.0 and _cover_move(delta, ux, uz, d, speed, rng):
 		return
 	if _assigned_t > 0.0 and d > rng * 0.45:                  # an assigned flank: arc round the target even while it can see us
@@ -965,6 +973,16 @@ func _shoot(d: float) -> void:
 		p.call(&"damage", float(cfg["dmg"]) * buff_dmg * InteriorGameplay.pressure(), origin)
 
 
+## w149 checker: one staged round at `to` (a gang fight nobody has joined yet): recoil, flash and tracer, no hit test.
+func act_shot(to: Vector3) -> void:
+	_kick = 1.0
+	if hanim != null:
+		hanim.fire()
+	var origin := _muzzle_pos()
+	FX.tracer(origin, to, _tracer_color())
+	FX.burst(origin, Color(1.0, 0.8, 0.45), 4, 2.5, 0.1, 0.0)
+
+
 func _animate(delta: float) -> void:
 	if em_ap != null:
 		_animate_clips(delta)
@@ -1036,9 +1054,9 @@ func _sync_hanim(delta: float, want_pitch: float) -> void:
 				hanim.set_state(HumanoidAnim.State.WINDUP)
 		elif st == HumanoidAnim.State.WINDUP:
 			hanim.set_state(HumanoidAnim.State.AIM)
-		elif aware and st == HumanoidAnim.State.IDLE:
+		elif (aware or act_at.is_finite()) and st == HumanoidAnim.State.IDLE:
 			hanim.set_state(HumanoidAnim.State.AIM)
-		elif not aware and st == HumanoidAnim.State.AIM:
+		elif not aware and not act_at.is_finite() and st == HumanoidAnim.State.AIM:
 			hanim.set_state(HumanoidAnim.State.IDLE)
 	hanim.update(delta, want_pitch)
 

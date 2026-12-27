@@ -16,6 +16,8 @@ signal mission_finished(id: String, ok: bool)
 signal scene_started(key: String)
 signal story_finished
 
+const RelaySpire := preload("res://scripts/story/relay_spire.gd")      ## w149: chapter 3's set piece
+var spire: Node3D
 var board: MissionBoard
 var enabled := false
 var scenes_as_radio := 0                   ## scenes told as radio lines instead of a cutscene (tests)
@@ -129,6 +131,13 @@ func on_started(o: Dictionary) -> void:
 	running_id = str(o["story_id"])
 	running_index = int(o["story_index"])
 	_hook_campaign()
+	if spire != null and is_instance_valid(spire):
+		spire.queue_free()
+		spire = null
+	if running_id == RelaySpire.ID and Spectacle.on:
+		spire = RelaySpire.new()
+		add_child(spire)
+		spire.setup(self)
 	mission_started.emit(running_id)
 	if int(o.get("from_step", 0)) == 0:
 		_queue_brief(running_index)
@@ -147,6 +156,8 @@ func on_finished(o: Dictionary, ok: bool) -> void:
 		return
 	var id := str(o["story_id"])
 	var idx := int(o["story_index"])
+	if ok and spire != null and is_instance_valid(spire):
+		spire.overload()
 	running_id = ""
 	running_index = -1
 	if ok:

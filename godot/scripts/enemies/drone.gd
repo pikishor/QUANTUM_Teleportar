@@ -10,6 +10,18 @@ extends StaticBody3D
 
 signal died(drone: Drone)
 
+## w148 PHASE WARD (give_ward): a shell round the body that takes the damage in his place. A PULSE collapses it; fire only leaks WARD_LEAK of its damage into it (WARD_HP, so an amped
+## carbine needs about ten seconds); WARD_BACK s after it fell it closes again.
+const WARD_HP := 600.0
+const WARD_LEAK := 0.1
+const WARD_BACK := 8.0
+var ward_hp := 0.0
+var ward_max := 0.0
+var _ward_back := 0.0
+var _ward_node: MeshInstance3D
+static var _ward_mesh: SphereMesh
+static var ward_told := false
+
 const FAR_GLOW := Vector2(9.0, 30.0)         ## metres: the body glow in the role colour grows from 0 to full (hero_body.gdshader far_k)
 const FAR_SCALE := Vector2(12.0, 38.0)       ## metres: the drawn size grows from 1.0 to DIST_SCALE_MAX
 const DIST_SCALE_MAX := 1.35
@@ -46,6 +58,20 @@ var _pip_t := 0.0            ## seconds the '!' pip still shows after becoming a
 var _was_aware := false
 var _unaware_hit := false     ## the damage in progress hits an unaware enemy (a silent takedown when it kills)
 var dead := false
+## w149-play: a kill flings the body (_fling), a SQUAD LINK shields it (guard_by, scripts/enemies/squad_tactics.gd), a boss PHASE DOME that only the PULSE breaks (dome_at / dome).
+const LINK_LEAK := 0.2                        ## share of damage a linked body still takes
+const DOME_TIME := 30.0                       ## s after which an ignored dome gives by itself (a fight is never locked)
+var guard_by: Drone = null
+var dome_at := 0.0                            ## share of max_hp at which the dome rises (0 = none)
+var dome := false
+var dome_t := 0.0
+var domes := 0                                ## times its dome rose (tests)
+var flung := 0.0                              ## m the corpse was thrown (tests)
+var channel := 0.0                            ## w149-play: s left of standing still and signalling (SquadTactics)
+var _fling := Vector3.ZERO
+var _fling_floor := 0.0
+var _last_hit := 0.0
+var _spray_cd := 0.0
 var slipped := 0                                ## physics ticks scaled by TIME SLIP (tests wait on it)
 var reinforce := false
 var active := false          ## in play (pooled drones are inactive, hidden and out of the group)
@@ -63,6 +89,7 @@ var searching := false       ## w130-ci-apk: this frame the target is the hunter
 static var search_direct := OS.get_environment("W130CI_OLD") != "1"
 var home := Vector3.ZERO
 var yaw := 0.0
+var act_at := Vector3.INF          ## w149 checker: while unaware he stands and holds his gun on this point (a street robbery, a gang's stand-off: StreetHappenings)
 var center_y := 0.95
 var model: Node3D
 var uses_model := false
@@ -165,6 +192,19 @@ func activate(pos: Vector3, is_aware := false, is_reinforce := false) -> void:
 	_d_unstick_t = 0.0
 	_d_last_xz = Vector2.INF
 	drone_unsticks = 0
+	ward_max = 0.0
+	ward_hp = 0.0
+	_ward_back = 0.0
+	if _ward_node != null:
+		_ward_node.visible = false
+	guard_by = null
+	channel = 0.0
+	dome_at = 0.0
+	dome = false
+	domes = 0
+	_fling = Vector3.ZERO
+	flung = 0.0
+	_last_hit = 0.0
 	buff_dmg = 1.0
 	buff_speed = 1.0
 	camp = &""
@@ -177,6 +217,7 @@ func activate(pos: Vector3, is_aware := false, is_reinforce := false) -> void:
 	search_t = 0.0
 	_lost_t = 0.0
 	aware_dist = AWARE_DIST
+	act_at = Vector3.INF
 	reinforce = is_reinforce
 	linked = null
 	los = false
@@ -342,6 +383,162 @@ func disable(seconds: float) -> void:
 	_stagger = maxf(_stagger, seconds)
 
 
+## w148: this body gets a phase ward (EnemyManager.maybe_ward, the jobs' lock guards).
+func give_ward() -> void:
+	ward_max = WARD_HP
+	ward_hp = ward_max
+	_ward_back = 0.0
+	if _ward_node == null:
+		if _ward_mesh == null:
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.albedo_texture = EnemyTells.shield_texture()
+			m.uv1_scale = Vector3(4.0, 2.0, 1.0)
+			m.albedo_color = Color(1.0, 0.35, 1.0, 0.75)
+			_ward_mesh = SphereMesh.new()
+			_ward_mesh.radius = 1.0
+			_ward_mesh.height = 2.0
+			_ward_mesh.radial_segments = 16
+			_ward_mesh.rings = 8
+			_ward_mesh.material = m
+		_ward_node = MeshInstance3D.new()
+		_ward_node.name = "Ward"
+		_ward_node.mesh = _ward_mesh
+		_ward_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ward_node)
+	_ward_node.position = Vector3(0.0, center_y, 0.0)
+	_ward_node.scale = Vector3(0.95, 1.35, 0.95)
+	_ward_node.visible = true
+
+
+func break_ward() -> void:
+	if ward_hp <= 0.0:
+		return
+	ward_hp = 0.0
+	_ward_back = WARD_BACK
+	if dome:
+		dome = false
+		ward_max = 0.0                                  # a boss dome does not come back
+		disable(3.0)
+		Spectacle.shatter(center(), Vector3.ZERO, Color(1.0, 0.4, 1.0), true, global_position.y)
+		Spectacle.ring(Vector3(global_position.x, global_position.y + 0.15, global_position.z), 12.0, Color(1.0, 0.6, 1.0), 0.7)
+		FX.shake(0.8)
+		GameFeel.fire(&"slam")
+	if _ward_node != null:
+		_ward_node.visible = false
+	_burst(center(), Color(1.0, 0.4, 1.0), 24, 9.0, 0.6, 6.0, 1.6)
+	Sfx.play_at(&"boom", center(), -6.0, 1.9)
+	Game.say("WARD DOWN: SHOOT!", 1.4)
+
+
+func _ward_absorb(amount: float) -> void:
+	aware = true
+	friendly = false
+	_bar_t = BAR_SECONDS
+	if dome:
+		_ward_node.scale = Vector3(3.6, 3.0, 3.6)
+		Sfx.play_at(&"hit", center(), -4.0, 1.8)
+		return
+	ward_hp -= amount * WARD_LEAK
+	if _ward_node != null:
+		_ward_node.scale = Vector3(1.1, 1.5, 1.1)
+	Sfx.play_at(&"hit", center(), -4.0, 1.8)
+	if not ward_told:
+		ward_told = true
+		Game.say("PHASE WARD: GUNS BOUNCE. GET CLOSE AND PULSE!", 3.5)
+	if ward_hp <= 0.0:
+		ward_hp = 0.001
+		break_ward()
+
+
+func _tick_ward(delta: float) -> void:
+	if ward_hp > 0.0:
+		var k := 1.0 + 0.05 * sin(_t * 7.0)
+		var size := Vector3(3.4, 2.8, 3.4) if dome else Vector3(0.95, 1.35, 0.95)
+		_ward_node.scale = _ward_node.scale.lerp(size * k, minf(delta * 10.0, 1.0))
+		if dome:
+			dome_t -= delta
+			if dome_t <= 0.0:
+				break_ward()
+		return
+	_ward_back -= delta
+	if _ward_back <= 0.0:
+		give_ward()
+
+
+## The share of a blow that gets through: a live, working shielder within reach takes most of it.
+func link_factor() -> float:
+	var g := guard_by
+	if not is_instance_valid(g) or g == self or g.dead or not g.active or g.is_disabled():
+		return 1.0
+	return LINK_LEAK
+
+
+func _away() -> Vector3:
+	var pl := Game.player as Node3D
+	if pl == null or not is_instance_valid(pl):
+		return Vector3.ZERO
+	var d := global_position - pl.global_position
+	d.y = 0.0
+	return d.normalized() if d.length() > 0.05 else Vector3.ZERO
+
+
+func _hit_spray() -> void:
+	if not Spectacle.on or hp <= 0.0 or _spray_cd > 0.0:
+		return
+	_spray_cd = 0.12
+	Spectacle.spray(center(), _away(), Color(0.55, 0.95, 1.0))
+
+
+## A kill: the body is thrown back (higher for a blow far past what was needed) and bursts into shards over a shock ring. A silent takedown stays quiet.
+func _kill_fling() -> void:
+	_fling = Vector3.ZERO
+	if not Spectacle.on or (_unaware_hit and InteriorGameplay.active):
+		return
+	var away := _away()
+	var heavy := _last_hit >= max_hp * 0.6 or bool(cfg.get("boss", false))
+	_fling_floor = global_position.y
+	_fling = away * (9.0 if heavy else 6.0) + Vector3(0.0, 5.5 if heavy else 3.2, 0.0)
+	var col: Color = cfg.get("color", Color(0.55, 0.95, 1.0))
+	Spectacle.shatter(center(), away, col.lerp(Color(1.0, 0.55, 0.15), 0.6), heavy, _fling_floor)      # amber: it reads against the cyan and magenta street
+
+
+func _tick_fling(delta: float) -> void:
+	if _fling == Vector3.ZERO:
+		return
+	var from := global_position
+	var y := global_position.y
+	_step(_fling.x * delta, _fling.z * delta)
+	_fling.y -= 20.0 * delta
+	y = maxf(y + _fling.y * delta, _fling_floor)
+	global_position.y = y
+	flung += Vector2(global_position.x - from.x, global_position.z - from.z).length()
+	if y <= _fling_floor and _fling.y < 0.0:
+		_fling = Vector3.ZERO
+
+
+## The boss phase: a dome of phase glass round it. Guns bounce; only the PULSE (from close) opens it, or DOME_TIME.
+func raise_dome() -> void:
+	if dome or dome_at <= 0.0:
+		return
+	dome_at = 0.0
+	give_ward()
+	dome = true
+	dome_t = DOME_TIME
+	domes += 1
+	_ward_node.scale = Vector3(3.4, 2.8, 3.4)
+	Spectacle.ring(Vector3(global_position.x, global_position.y + 0.15, global_position.z), 9.0, Color(1.0, 0.35, 1.0), 0.8)
+	FX.shake(0.5)
+	Sfx.play_at(&"boom", center(), -2.0, 0.6)
+	Game.say("PHASE DOME! GET CLOSE AND PULSE IT", 3.5)
+	var pl := Game.player as Player
+	if pl != null and is_instance_valid(pl) and pl.pulse != null:
+		pl.add_energy(60.0)
+		pl.pulse.cool = 0.0
+
+
 func is_disabled() -> bool:
 	return _off > 0.0
 
@@ -350,6 +547,16 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 	if dead or not active:
 		return
 	_unaware_hit = not aware and not mirrored
+	if ward_hp > 0.0 and (dome or not mirrored):
+		_ward_absorb(amount)
+		return
+	if guard_by != null:
+		amount *= link_factor()
+	if dome_at > 0.0 and hp - amount < max_hp * dome_at:          # the boss phase: no single blow skips it
+		hp = max_hp * dome_at
+		raise_dome()
+		return
+	_last_hit = amount
 	hp -= amount
 	aware = true
 	friendly = false                     # provoked: an allied camp's enemy fights back
@@ -358,6 +565,7 @@ func damage(amount: float, crit := false, mirrored := false) -> void:
 	_flash = 0.1
 	_hit_kick(amount, crit)
 	_hit_effect(crit)
+	_hit_spray()
 	Sfx.play_at(&"hit", center(), -5.0)
 	if not mirrored:
 		var mgr := Game.enemies as EnemyManager
@@ -404,6 +612,8 @@ func die() -> void:
 	if dead:
 		return
 	dead = true
+	if _ward_node != null:
+		_ward_node.visible = false
 	_lod_shadow = false                    # a dissolving corpse casts no shadow: four deaths at once would cost a shadow draw per body surface in the death-spike frames
 	_apply_shadow(false)
 	_lod_parts = false
@@ -416,6 +626,7 @@ func die() -> void:
 	if is_in_group(&"enemy"):
 		remove_from_group(&"enemy")           # corpses are not targets, minimap dots or explosion victims
 	_death_effect()
+	_kill_fling()
 	_drop_pending = true
 	Game.score += int(cfg["score"])
 	SkillTree.add_xp(SkillTree.kill_xp(int(cfg["score"])))
@@ -496,8 +707,10 @@ func _physics_process_body(delta: float) -> void:
 	if not Game.is_playing() or (TestMode.freeze and not dead):
 		return
 	if dead:
+		_tick_fling(delta)
 		_tick_dead(delta)
 		return
+	_spray_cd -= delta
 	if QuantumVerbs.slip_on:                                    # TIME SLIP bubble: this enemy runs slower while inside it (flankers / stalkers resist, bosses most)
 		var ss := QuantumVerbs.slip_scale(global_position, cfg.get("role", &""), self is Overseer or self is VerbBoss)
 		if ss < 1.0:
@@ -517,6 +730,8 @@ func _physics_process_body(delta: float) -> void:
 		_animate(delta)
 		_bar_t = maxf(_bar_t - delta, 0.0)
 		return
+	if ward_max > 0.0:
+		_tick_ward(delta)
 	var p := Game.player
 	_retarget -= delta
 	if _retarget <= 0.0:
@@ -554,6 +769,11 @@ func _physics_process_body(delta: float) -> void:
 		_think_aware(delta, dx, dz, d)
 		if dead:
 			return
+	if channel > 0.0:
+		channel -= delta
+		_mx = 0.0
+		_mz = 0.0
+		_tele = 0.0
 	_separate()
 	var sp := _speed * buff_speed * camp_speed * (0.35 if _stagger > 0.0 else 1.0)
 	_moved = sp
@@ -585,6 +805,9 @@ func _pick_target(p: Node3D) -> bool:
 
 func _think_idle(delta: float) -> void:
 	var pos := global_position
+	if act_at.is_finite() and search_t <= 0.0:
+		yaw = lerp_angle(yaw, atan2(-(act_at.x - pos.x), -(act_at.z - pos.z)), 1.0 - exp(-6.0 * delta))
+		return
 	if search_t > 0.0 or suspicion > 0.05:
 		var sx := last_known.x - pos.x
 		var sz := last_known.z - pos.z

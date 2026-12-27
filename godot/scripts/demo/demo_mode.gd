@@ -12,6 +12,7 @@ const INTERIORS := "user://demo_interiors.cfg"
 const ACTIVITIES := "user://demo_activities.cfg"
 const FILES: Array[String] = [SAVE, SAVE + ".tmp", MAP, INTERIORS, ACTIVITIES]
 const CREDITS := 999999
+const DistrictRows := preload("res://scripts/world/city_district_rows.gd")
 const CityEventsScript := preload("res://scripts/world/city_events.gd")
 
 static var active := false
@@ -47,6 +48,7 @@ static func enter() -> bool:
 		ProfileFiles.reload_all()
 	_point_files(true, prog)
 	_grant_all(prog)
+	DemoCaps.begin()                                    # w149: every power unlimited and settable (the CAPABILITIES page)
 	var m := Game.missions as Missions
 	if m != null and m.campaign != null:
 		m.campaign.enabled = false                      # a sandbox: no scripted step starts by itself (the DEMO menu starts chapters on request)
@@ -77,6 +79,7 @@ static func _on_state(s: StringName) -> void:
 
 static func _finish() -> void:
 	var prog := Game.progress as Progress
+	DemoCaps.end()                                      # w149: while the demo is still active: nothing of it is written to the real profile
 	active = false
 	if ProfileFiles.on:
 		ProfileFiles.reload_all()                           # w137-stability: the real module files again (nothing of the demo is kept)
@@ -240,6 +243,8 @@ static func catalog() -> Array[Dictionary]:
 	var ev: Array[Dictionary] = []
 	for k: StringName in CityEventsScript.KINDS:
 		ev.append({"id": k, "label": String(CityEventsScript.DEF[k]["label"])})
+	for k: StringName in StreetHappenings.KINDS:                       # w149-freedom: the street's own happenings
+		ev.append({"id": StringName("street:%s" % k), "label": String(StreetHappenings.TITLES[k])})
 	out.append({"kind": &"event", "title": "EVENTS", "items": ev})
 	var cons: Array[Dictionary] = []
 	for k: StringName in TestMode.CONTRACTS:
@@ -290,7 +295,52 @@ static func catalog() -> Array[Dictionary]:
 		if not seen.has(id):
 			wps.append({"id": id, "label": WeaponDefs.title(id), "cls": "OTHER"})
 	out.append({"kind": &"weapon", "title": "WEAPONS  EVERY GUN, TAP TO EQUIP (FULL AMMO)", "items": wps})
+	if not DemoCaps.old:                                  # w149: what the waves since 143 added had no entry: the story, the board's jobs, the powers, the songs, the districts
+		_catalog_w149(out)
 	return out
+
+
+## w149-freedom: STORY (the twelve missions of THE LONG TOMORROW), JOBS (every kind of the Mission Board: city, big world, air, tank, quantum, snake), POWERS (PULSE, WARP, the quantum
+## verbs, the ultimates, every snake verb and bomb, a BLAST of each snake type, every throwable and gadget), SONGS (every track of the score and every station of the car radio),
+## PLACES (the four districts of the core at their named rows, and every travel pad of the big world).
+static func _catalog_w149(out: Array[Dictionary]) -> void:
+	var st: Array[Dictionary] = []
+	for i in StoryActs.count():
+		st.append({"id": i, "label": "%d  %s" % [i + 1, String(StoryActs.mission(i)["title"])]})
+	out.append({"kind": &"story", "title": "STORY  THE LONG TOMORROW", "items": st})
+	var jobs: Array[Dictionary] = []
+	for src: Array in [[MissionBoard.TYPES, MissionBoard.DEFS], [WorldMissions.TYPES, WorldMissions.DEFS], [AirMissions.TYPES, AirMissions.DEFS], [TankMissions.TYPES, TankMissions.DEFS],
+			[QuantumJobs.TYPES, QuantumJobs.DEFS], [SnakeMissions.TYPES, SnakeMissions.DEFS], [SnakeWarMissions.TYPES, SnakeWarMissions.DEFS]]:
+		for t: StringName in src[0]:
+			jobs.append({"id": t, "label": String(((src[1] as Dictionary)[t] as Dictionary)["title"])})
+	out.append({"kind": &"job", "title": "JOBS  EVERY KIND OF THE MISSION BOARD", "items": jobs})
+	var pw: Array[Dictionary] = [{"id": "pulse", "label": "QUANTUM PULSE", "cls": "QUANTUM"}, {"id": "warp", "label": "WARP (IN A HELICOPTER)", "cls": "QUANTUM"}]
+	for id: StringName in QuantumVerbs.TITLES:
+		pw.append({"id": "verb:%s" % id, "label": String(QuantumVerbs.TITLES[id]), "cls": "QUANTUM"})
+	for id: StringName in BlastTable.ids_in(&"ultimate"):
+		pw.append({"id": "ult:%s" % id, "label": String(BlastTable.entry(id)["name"]), "cls": "ULTIMATES"})
+	for id: StringName in SnakeBlasts.SPECIES:
+		pw.append({"id": "blast:%s" % id, "label": String(SnakeBlasts.row(id)["name"]), "cls": "SNAKE TYPES  A BLAST OF EACH, THE TYPE STAYS CHOSEN"})
+	for id: StringName in SnakeRows.ids():
+		pw.append({"id": "snake:%s" % id, "label": String(SnakeRows.row(id)["name"]), "cls": "SNAKE POWERS"})
+	for id: StringName in Gear.THROW_IDS:
+		pw.append({"id": "throw:%s" % id, "label": Gear.title(id), "cls": "THROWABLES"})
+	for id: StringName in Gear.GADGET_IDS:
+		pw.append({"id": "gadget:%s" % id, "label": Gear.title(id), "cls": "GADGETS"})
+	out.append({"kind": &"power", "title": "POWERS  TAP: IT IS USED AT ONCE", "items": pw})
+	var sg: Array[Dictionary] = [{"id": "off", "label": "LET THE SCORE PICK", "cls": "THE SCORE"}]
+	for t: StringName in Sfx.TRACKS:
+		sg.append({"id": "track:%s" % t, "label": String(t).to_upper(), "cls": "THE SCORE"})
+	for i in CarRadio.STATIONS.size():
+		for k in RadioShows.songs(i).size():
+			sg.append({"id": "radio:%d:%d" % [i, k], "label": String((RadioShows.songs(i)[k] as Array)[0]), "cls": "CAR RADIO  %s" % String(CarRadio.STATIONS[i]["name"])})
+	out.append({"kind": &"song", "title": "SONGS", "items": sg})
+	var pl: Array[Dictionary] = []
+	for d in 4:
+		pl.append({"id": "row:%d" % d, "label": DistrictRows.GATE_NAMES[d], "cls": "THE FOUR DISTRICTS"})
+	for pad: Dictionary in RoamData.PAD_DEFS:
+		pl.append({"id": "pad:%s" % pad["id"], "label": String(pad["name"]), "cls": "THE BIG WORLD"})
+	out.append({"kind": &"place", "title": "PLACES", "items": pl})
 
 
 ## w128-open: the demo VEHICLES and AIRCRAFT tabs: every ground vehicle kind (cars, bikes, hover craft, boats, tanks) and every aircraft kind (helicopters, planes), by class.
@@ -456,6 +506,11 @@ static func launch(kind: StringName, id: Variant) -> String:
 		&"contract":
 			_prepare()
 			return TestMode.start_contract(StringName(id))
+		&"story": return start_story(int(id))
+		&"job": return start_job(StringName(id))
+		&"power": return use_power(str(id))
+		&"song": return play_song(str(id))
+		&"place": return go_to_place(str(id))
 		&"interior":
 			_prepare(false)
 			return InteriorTestActions.enter(StringName(id))
@@ -478,6 +533,8 @@ static func _prepare(leave_interior := true, leave_car := false) -> void:
 	var m := Game.missions as Missions
 	if m == null:
 		return
+	if not DemoCaps.old and m.board != null and m.board.state != &"idle":          # w149: a running job of the board was dropped only by its campaign: the board still counted as busy and refused the next start
+		m.board.abandon("DEMO")
 	if m.sides != null and m.sides.active:
 		m.sides.abort("DEMO")
 	if m.contracts != null and bool(m.contracts.is_active()):
@@ -492,6 +549,242 @@ static func _prepare(leave_interior := true, leave_car := false) -> void:
 		m.stealth.abort("DEMO")
 	if m.arena != null and m.arena.is_running():
 		m.arena.abort("DEMO")
+
+
+## w149: one story mission of THE LONG TOMORROW (0..11): the demo profile counts the ones before it as done.
+static func start_story(i: int) -> String:
+	var m := Game.missions as Missions
+	var prog := Game.progress as Progress
+	if m == null or m.board == null or prog == null or i < 0 or i >= StoryActs.count():
+		return ""
+	if not m.board.story.enabled:
+		m.board.set_story_acts(true)
+	_prepare(true, true)
+	for k in StoryActs.count():
+		var sid := str(StoryActs.mission(k)["id"])
+		if k < i:
+			prog.story_done[sid] = maxi(int(prog.story_done.get(sid, 0)), 1)
+		else:
+			prog.story_done.erase(sid)
+	prog.story_cp = {}
+	if is_instance_valid(Game.enemies):
+		(Game.enemies as EnemyManager).clear()
+	return "STORY  %s" % String(StoryActs.mission(i)["title"]) if m.board.accept_offer(m.board.story.card()) else ""
+
+
+## w149: one job of the Mission Board by its kind, built where the hero stands (the world, air and tank jobs at their own site) and started.
+static func start_job(t: StringName) -> String:
+	var m := Game.missions as Missions
+	var p := Game.player as Player
+	if m == null or m.board == null or p == null:
+		return ""
+	_prepare(true, true)
+	Game.heat = 0.0
+	for tries in 4:                                       # a street point can fail once: the next seed finds another
+		var o := m.board.build(t, p.global_position)
+		if not o.is_empty() and m.board.accept_offer(o):
+			return "JOB  %s" % String(o["title"])
+	return ""
+
+
+## w149: uses one power right now ("pulse", "warp", "verb:arc", "ult:..", "blast:sp_frost", "snake:sv_net", "throw:emp", "gadget:turret"). What needs a target takes one put in front of the hero.
+static func use_power(key: String) -> String:
+	var p := Game.player as Player
+	if p == null:
+		return ""
+	var kind := key.get_slice(":", 0)
+	var id := StringName(key.get_slice(":", 1))
+	if kind == "warp":
+		return _use_warp(p)
+	if is_instance_valid(p.vehicle) and is_instance_valid(Game.vehicles):
+		(Game.vehicles as VehicleManager).exit_vehicle()
+	p.energy = p.max_energy
+	if p.snake != null:
+		p.snake.energy = SnakePower.max_energy()
+	match kind:
+		"pulse":
+			p.pulse.cool = 0.0
+			return "QUANTUM PULSE" if p.pulse.cast() else ""
+		"verb":
+			if id == &"arc":
+				_target(p)
+			return TestMode.use_verb(id)
+		"ult":
+			var ops := BlastOps.shared(p.get_tree())
+			return String(BlastTable.entry(id)["name"]) if ops != null and ops.cast(id, p, true) else ""
+		"blast":
+			var sb := SnakeBlasts.instance
+			if not is_instance_valid(sb) or not sb.select(id):
+				return ""
+			sb.charges = SnakeBlasts.CHARGES
+			return String(SnakeBlasts.row(id)["name"]) if sb.throw() else ""
+		"snake":
+			var war := SnakeWar.of(p)
+			if war == null or not SnakeRows.has(id):
+				return ""
+			_power_target(p, id, true)
+			war.cd.clear()
+			war.arm(id)
+			_cast_soon(war, id)
+			return String(SnakeRows.row(id)["name"])
+		"throw":
+			Gear.give(id)
+			Gear.equip(id)
+			p.throwables.refill()
+			p.throwables._cool = 0.0
+			if p.throwables.live_count() >= Throwables.MAX_LIVE:
+				p.throwables.clear()
+			return Gear.title(id) if p.throwables.throw(id) else ""
+		"gadget":
+			Gear.give(id)
+			Gear.equip(id)
+			p.gadgets._cd.clear()
+			return Gear.title(id) if p.gadgets.use(id) else "%s EQUIPPED  THE GADGET BUTTON USES IT" % Gear.title(id)
+	return ""
+
+
+const TARGETED: Array[StringName] = [&"sv_pull", &"sv_grab", &"sv_disarm", &"sv_lash", &"sb_seeker"]      ## snake powers that need a foe in front of him
+
+
+## The view turns to the target first (the camera follows a frame later), then the power goes off: it is tried again for a second, then it stays armed for FIRE.
+static func _cast_soon(war: SnakeWar, id: StringName) -> void:
+	for i in 60:
+		if not is_instance_valid(war) or war.armed != id or not active:
+			return
+		if i >= 3 and war.cast(id, true):
+			return
+		if i % 12 == 11:                                # he walked out of the aim, or the last power has him: the view goes to him, or to a new one
+			_power_target(war.p, id, i == 35)
+		await war.get_tree().physics_frame
+
+
+## What a snake power needs in front of him: a foe, or for YANK COVER a car (`fresh`: a new one is put there when none stands near).
+static func _power_target(p: Player, id: StringName, fresh := false) -> void:
+	if id in TARGETED:
+		_target(p, 4.0 if id == &"sv_lash" else 8.0)
+	elif id == &"sv_yank" and is_instance_valid(Game.vehicles):
+		if fresh:
+			TestMode.spawn_vehicle(&"sedan")
+		var best := 24.0
+		var at := Vector3.INF
+		for v: Vehicle in (Game.vehicles as VehicleManager).list:
+			if is_instance_valid(v) and v.active and not v.dead and v != p.vehicle:
+				var d := v.global_position.distance_to(p.global_position)
+				if d < best and d > 2.0:
+					best = d
+					at = v.global_position + Vector3(0.0, 0.7, 0.0)
+		if at.is_finite():
+			p.camera_rig.aim_at(at)
+
+
+## A target in front of the hero for a power that needs one, the camera on it. The street keeps him.
+static func _target(p: Player, dist := 8.0) -> Drone:
+	var mgr := Game.enemies as EnemyManager
+	if mgr == null:
+		return null
+	for e: Drone in mgr.list:
+		var far := e.global_position.distance_to(p.global_position) if is_instance_valid(e) and not e.dead and e.active and e.is_inside_tree() else INF
+		if far < dist + 2.0 and (dist < 6.0 or far > 3.5) and not SnakeAim.is_boss(e):             # not the one PULL has just laid at his feet, and nobody too big to lift
+			p.camera_rig.aim_at(SnakeAim.center_of(e))
+			return e
+	if mgr.alive_count() >= mgr.cap() and not mgr.list.is_empty():
+		mgr.release(mgr.list[0])
+	var at := p.global_position + Vector3(-sin(p.yaw), 0.0, -cos(p.yaw)) * dist
+	var d := mgr.spawn(&"operative", PlayerUtil.safe_spot(at, Game.world, p.get_world_3d().direct_space_state), true)
+	if d != null:
+		p.camera_rig.aim_at(SnakeAim.center_of(d))
+	return d
+
+
+## WARP belongs to an aircraft: he sits in one that flies (the helicopter of the demo when he is in none), then it warps.
+static func _use_warp(p: Player) -> String:
+	var v := p.vehicle as Vehicle if is_instance_valid(p.vehicle) else null
+	if v == null or v.craft == null:
+		if spawn_any(&"heli") == "":
+			return ""
+		var vm := Game.vehicles as VehicleManager
+		v = null
+		for k: Vehicle in vm.list:
+			if is_instance_valid(k) and k.has_meta(&"demo_v"):
+				v = k
+		if v == null:
+			return ""
+		vm.enter(v)
+		v.global_position.y += 45.0
+	p.pulse.cool = 0.0
+	return "WARP" if p.vehicle == v and p.pulse.cast() else ""
+
+
+## w149: a song of the score plays until another one or LET THE SCORE PICK; a song of the car radio puts the hero at the wheel with the station on that song.
+static func play_song(key: String) -> String:
+	var a := key.split(":")
+	match a[0]:
+		"off":
+			Sfx.demo_track = &""
+			Sfx.set_music_state(Sfx.music_state)
+			return "THE SCORE PICKS"
+		"track":
+			var t := StringName(a[1])
+			if Sfx._build_track(t) == null:
+				return ""
+			if is_instance_valid(Game.vehicles) and (Game.vehicles as VehicleManager).radio != null and (Game.vehicles as VehicleManager).radio.on:
+				(Game.vehicles as VehicleManager).radio.turn_off()             # or nobody hears it
+			Sfx.demo_track = t
+			Sfx.set_music_state(Sfx.music_state)
+			return "SONG  %s" % a[1].to_upper()
+		"radio":
+			var p := Game.player as Player
+			var vm := Game.vehicles as VehicleManager
+			if p == null or vm == null or vm.radio == null:
+				return ""
+			if not is_instance_valid(p.vehicle):
+				if not spawn_any(&"sport").begins_with("SPAWNED"):
+					return ""
+				for k: Vehicle in vm.list:
+					if is_instance_valid(k) and k.has_meta(&"demo_v"):
+						vm.enter(k)
+			vm.radio.set_station(int(a[1]))
+			var want := String((RadioShows.songs(int(a[1]))[int(a[2])] as Array)[0])
+			for i in 40:
+				var sg := RadioShows.segment(int(a[1]), i)
+				if String(sg["kind"]) == "song" and String(sg["name"]) == want:
+					vm.radio.seg_index = i
+					vm.radio._start_segment()
+					return "RADIO  %s" % want if is_instance_valid(p.vehicle) else ""
+	return ""
+
+
+## w149: the named row of a district ("row:0".."row:3", market, foundry, slums, towers) or a pad of the big world ("pad:airport").
+static func go_to_place(key: String) -> String:
+	var p := Game.player as Player
+	if p == null:
+		return ""
+	_prepare(true, true)
+	var kind := key.get_slice(":", 0)
+	var id := key.get_slice(":", 1)
+	var to := Vector3.INF
+	var name := ""
+	if kind == "row":
+		var d := clampi(int(id), 0, 3)
+		name = DistrictRows.GATE_NAMES[d]
+		var best := INF
+		for n in Game.get_tree().root.find_children("*", "StreetDetail", true, false):
+			for it: Dictionary in (n as StreetDetail).district_rows.items:
+				var at: Vector3 = it["pos"]
+				if int(it["district"]) == d and at.length() < best:
+					best = at.length()
+					to = at
+		if not to.is_finite():
+			to = PlayerUtil.nearest_street(Vector3(-90.0 if d % 2 == 0 else 90.0, 0.0, -90.0 if d < 2 else 90.0))
+	else:
+		for pad: Dictionary in RoamData.pads():
+			if String(pad["id"]) == id:
+				to = pad["pos"]
+				name = String(pad["name"])
+	if not to.is_finite():
+		return ""
+	p.teleport_to(to + Vector3(0.0, 0.3, 0.0))
+	return "PLACE  %s" % name
 
 
 static func _stop_everything() -> void:
@@ -676,6 +969,8 @@ static func start_activity(id: StringName) -> String:
 
 ## Spawns a city event of `kind` near the player (running events are cleared first so the cap and the cooldown never refuse).
 static func start_event(kind: StringName) -> String:
+	if String(kind).begins_with("street:"):
+		return _start_happening(StringName(String(kind).trim_prefix("street:")))
 	var ev := Game.get_tree().get_first_node_in_group(&"city_events")
 	var p := Game.player as Player
 	if ev == null or p == null:
@@ -683,6 +978,24 @@ static func start_event(kind: StringName) -> String:
 	ev.call(&"reset")
 	var e: Dictionary = ev.call(&"spawn_near", p.global_position, kind)
 	return "EVENT  %s" % String(kind).to_upper() if not e.is_empty() else ""
+
+
+## w149-freedom: a robbery, gang fight, chase or crash on the street by the hero (from a room he is put back on the street first).
+static func _start_happening(kind: StringName) -> String:
+	var sh := StreetHappenings.current
+	var p := Game.player as Player
+	if sh == null or p == null:
+		return ""
+	_prepare()
+	sh.reset()
+	var em := Game.enemies as EnemyManager
+	if em != null:
+		em.clear()
+	var at := p.global_position
+	if absf(at.x) > Game.HALF or absf(at.z) > Game.HALF or at.y > 12.0:      # the streets' things happen in the city's streets
+		p.teleport_to(Vector3(Game.SPAWN.x, 0.3, Game.SPAWN.z))
+		at = p.global_position
+	return "EVENT  %s" % String(kind).to_upper() if sh.start(kind, at) else ""
 
 
 ## RECRUIT puts the Vael defector next to the hero (it stays until DISMISS, a new run or the title); DISMISS sends it away.

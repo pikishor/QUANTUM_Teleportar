@@ -106,6 +106,7 @@ var body: PlayerBody
 var weapon: PlayerWeapon
 var cover: PlayerCover
 var melee: Melee                          ## light / heavy / finisher melee (scripts/combat/melee.gd)
+var pulse: Pulse                  ## w148-play: the second weapon verb (scripts/combat/pulse.gd)
 var throwables: Throwables                ## singularity frag, flux mine, decoy, shroud, EMP
 var qverbs: QuantumVerbs                ## PHASE SHIELD, TIME SLIP, ARC (scripts/quantum/quantum_verbs.gd)
 var gadgets: Gadgets                      ## scanner pulse, drone buddy, grapple hook
@@ -249,6 +250,11 @@ func _ensure_children() -> void:
 		qverbs = QuantumVerbs.new()
 		qverbs.name = "QuantumVerbs"
 		add_child(qverbs)
+	pulse = get_node_or_null("Pulse") as Pulse
+	if pulse == null:
+		pulse = Pulse.new()
+		pulse.name = "Pulse"
+		add_child(pulse)
 	gadgets = get_node_or_null("Gadgets") as Gadgets
 	if gadgets == null:
 		gadgets = Gadgets.new()
@@ -885,7 +891,7 @@ func _foot_tick(dt: float) -> void:
 		weapon.tick(dt, Input.is_action_pressed(&"fire"), reload_pressed, aiming, false)
 		return
 	var boost := speed_boost if speed_boost >= 1.0 else 1.0 + speed_boost
-	var top_speed := (AIM_SPEED if aiming else WALK_SPEED) * (SPRINT_MULT * HeroPower.f("sprint") if want_sprint else 1.0) * boost * cover.speed_mult() * swim.wade_mult
+	var top_speed := (AIM_SPEED if aiming else WALK_SPEED) * (SPRINT_MULT * HeroPower.f("sprint") if want_sprint else 1.0) * boost * cover.speed_mult() * swim.wade_mult * DemoCaps.speed_k()
 	var k := GROUND_ACCEL if on_floor else AIR_ACCEL * snake.air_k_scale()      # a released snake keeps its speed for a moment
 	velocity.x = PlayerUtil.damp(velocity.x, wish.x * top_speed, k, dt)
 	velocity.z = PlayerUtil.damp(velocity.z, wish.z * top_speed, k, dt)

@@ -22,6 +22,7 @@ var heading := 0.0                  ## radians, = rotation.y
 ## the shop), the street's traffic kept running while the hero was in a USE-door room (AmbientCity) and promoted a passing car into a real one INSIDE the room (the room stands on the
 ## city's east boundary road), and a tier change inside showed the cars within 140 m of the room.
 const DOOR_BLOCK := 1 << 11
+const RideCharacter := preload("res://scripts/vehicles/ride_character.gd")
 static var SEAL_ON := OS.get_environment("W133S_OLD") != "1"
 var driver_is_player := false
 var active := false                 ## in play (a pooled car is inactive, hidden, out of the group and its collider is off)
@@ -122,6 +123,7 @@ var _since_nudge := 99.0
 var _wall_n := Vector3.ZERO           ## w140: the normal of the last wall / post the hull met
 const BIKE_HULL_SECS := 0.9          ## w140: a bike held still against a car this long backs out (a car in a queue never does: w137 #16)
 const ESCAPE_SECS := 0.5
+static var recycle_w149 := OS.get_environment("W149C_OLD") != "1"     ## W149C_OLD=1: a recycled vehicle keeps its wedge state, a tank backs out for 0.9 s
 var _rev := 0.0
 var _ram_cd := 0.0
 var _siren_t := 0.0
@@ -219,6 +221,7 @@ func publish_hull(standing := false) -> void:
 ## Put the car into play at `pos` (ground position), parked and repaired. Call set_traffic() afterwards for a moving one.
 func activate(pos: Vector3, h: float) -> void:
 	if visual != null:
+		RideCharacter.restore(self)
 		visual.restore_wheels()
 		var tur := visual.parts.get("Turret") as Node3D
 		if tur != null:
@@ -267,6 +270,18 @@ func activate(pos: Vector3, h: float) -> void:
 	_prev_h = h
 	_fx_t = 0.0
 	_stuck = 0.0
+	if recycle_w149:                                                    # w149 CI: a recycled vehicle does not carry on the BACKING OUT of the last ride (it reversed by itself, or backed out half as far again)
+		_wedge_t = 0.0
+		_nudge_t = 0.0
+		_nudge_steer = 0.0
+		wedge_count = 0
+		_held_still = 0.0
+		_escape_t = 0.0
+		_since_nudge = 99.0
+		_crash_age = 99.0
+		_world_touch = 99.0
+		_hull_touch = 99.0
+		_wall_n = Vector3.ZERO
 	_rev = 0.0
 	_ram_cd = 0.0
 	_warned = 0
@@ -718,6 +733,13 @@ func explode() -> void:
 	var pos := global_position
 	var mgr := manager as VehicleManager
 	var thrown := false
+	if Spectacle.on and has_meta(&"air_bandit"):              # w149: a kill in a dogfight is an event: it comes apart in shards, rings run through the air, the view jolts
+		for off: Vector3 in [Vector3.ZERO, Vector3(5, 1, 0), Vector3(-5, -1, 2)]:
+			Spectacle.shatter(pos + off, Vector3.ZERO, Color(1.0, 0.65, 0.25), true, pos.y - 30.0)
+		Spectacle.ring(pos, 45.0, Color(1.0, 0.8, 0.5), 0.9)
+		Spectacle.ring(pos, 25.0, Color(0.6, 0.95, 1.0), 0.6)
+		FX.shake(0.9)
+		GameFeel.fire(&"slam")
 	if driver_is_player:
 		thrown = VehicleManager.W137
 		if mgr != null:
@@ -862,7 +884,7 @@ func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := f
 			if _wedge_t > VehicleSpecs.WEDGE_SECS:
 				_wedge_t = 0.0
 				_held_still = 0.0
-				_nudge_t = VehicleSpecs.NUDGE_SECS * (1.5 if (body_w140 and _since_nudge < 6.0) else 1.0)       # w140: the second try in a row backs out further
+				_nudge_t = VehicleSpecs.NUDGE_SECS * (1.5 if (body_w140 and (_since_nudge < 6.0 or (recycle_w149 and tank_wedge))) else 1.0)       # w140: the second try in a row backs out further; w149 CI: a tank always does (after 0.9 s its nose still pointed at the next house front)
 				var again := body_w140 and _since_nudge < 6.0 and _nudge_steer != 0.0
 				var last_steer := _nudge_steer
 				_nudge_steer = -signf(steer) if absf(steer) > 0.1 else (1.0 if randf() < 0.5 else -1.0)
@@ -889,6 +911,8 @@ func step_drive(dt: float, thr: float, steer: float, handbrake: bool, boost := f
 		_drive_car(dt, thr, steer, handbrake, boost)
 	else:
 		_drive_arcade(dt, thr, steer, handbrake, boost)
+		if cls == &"bike" and thr > 0.05 and absf(steer) < 0.2:
+			RideCharacter.along_wall(self, dt, RideCharacter.BIKE_STEEP)       # w149 integration: it does not grind a wall with its nose in it
 
 
 ## Tyre force curve: x = slip angle / the peak slip angle. Rises to the peak at x = 1, then the tyre starts to slide and keeps only SLIDE_GRIP of its peak force.
@@ -1993,9 +2017,48 @@ func _sync_body(dt: float, yaw_est: float) -> void:
 		lat = lat_acc
 	var tp := clampf(acc * VehicleSpecs.BODY_PITCH, -VehicleSpecs.BODY_PITCH_MAX, VehicleSpecs.BODY_PITCH_MAX)
 	var tr := clampf(-lat * VehicleSpecs.BODY_ROLL, -VehicleSpecs.BODY_ROLL_MAX, VehicleSpecs.BODY_ROLL_MAX)
+	if sus148:
+		var kr := 1.0 if visual.wheels.size() == 4 else 0.65                    # (a body without wheels of its own leans as before)
+		tp = clampf(acc * VehicleSpecs.BODY_PITCH_148 * kr, -VehicleSpecs.BODY_PITCH_MAX_148, VehicleSpecs.BODY_PITCH_MAX_148)
+		tr = clampf(-lat * VehicleSpecs.BODY_ROLL_148 * kr, -VehicleSpecs.BODY_ROLL_MAX_148, VehicleSpecs.BODY_ROLL_MAX_148)
+	var sway := RideCharacter.sway(self)                          # w149: a tall body sways, a low one stays flat; the nitro lifts the nose
+	tp = clampf(tp * sway + RideCharacter.nose_lift(self), -0.13, 0.13)
+	tr = clampf(tr * sway, -0.15, 0.15)
 	body_spring(dt, tp, tr, cls == &"car")
 	visual.model.rotation = Vector3(_pitch + ground_pitch, 0.0, _roll - 0.02 * visual.deform + ground_roll)
 	visual.model.position = Vector3(0.0, _heave - 0.05 * visual.deform, 0.0)
+	if sus148:
+		_sync_wheels(dt)
+
+
+## w148-look: the wheels stand on the road while the body moves over them. They were part of the body: in a corner the inner wheels lifted off the asphalt and the outer ones sank into it,
+## and under the brake the rear pair hung in the air. Each hub is now moved against the body's roll, dive and heave (as far as its spring goes), and a road seam lifts the front axle first
+## and the rear axle a wheelbase later. W148_OLD=1: as before.
+static var sus148 := OS.get_environment("W148_OLD") != "1"
+var _axle := [0.0, 0.0]                  ## m the front / rear axle rides over a seam now
+var _axle_v := [0.0, 0.0]
+var _axle_wait := [-1.0, -1.0]           ## s until the seam reaches the axle
+var _seam_h := 0.0
+
+
+func _sync_wheels(dt: float) -> void:
+	if visual.wheels.size() != 4:
+		return
+	var h := minf(dt, 0.033)
+	for a in 2:
+		if _axle_wait[a] >= 0.0:
+			_axle_wait[a] -= dt
+			if _axle_wait[a] < 0.0:
+				_axle_v[a] += _seam_h
+		_axle_v[a] += (-900.0 * _axle[a] - 34.0 * _axle_v[a]) * h                # an axle is light and its spring is stiff: a quick knock
+		_axle[a] = clampf(_axle[a] + _axle_v[a] * h, -0.02, 0.06)
+	var b := Basis.from_euler(Vector3(_pitch, 0.0, _roll - 0.02 * visual.deform))
+	var y := _heave - 0.05 * visual.deform
+	var off := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	for i in 4:
+		var c := visual.wheel_home(i)
+		off[i] = clampf(c.y - (b * c).y - y + float(_axle[0 if i < 2 else 1]), -VehicleSpecs.WHEEL_DROOP, VehicleSpecs.WHEEL_BUMP)
+	visual.set_suspension(off)
 
 
 ## The body on its springs, one tick: pitch and roll chase tp / tr (rad), the heave settles to 0; crash() and the road seams (`road`) kick the rates. Cars, bikes and tanks.
@@ -2006,6 +2069,10 @@ func body_spring(dt: float, tp: float, tr: float, road: bool) -> void:
 			_road_t = randf_range(2.0, 6.0) / maxf(absf(speed), 4.0)
 			_heave_v += randf_range(-1.0, 1.0) * VehicleSpecs.ROAD_KICK * clampf(absf(speed) / 20.0, 0.2, 1.4)
 			_pitch_v += randf_range(-1.0, 1.0) * VehicleSpecs.ROAD_KICK * 0.25
+			if sus148 and _axle_wait[1] < 0.0:
+				_seam_h = randf_range(0.6, 1.5) * clampf(absf(speed) / 14.0, 0.3, 1.0)
+				_axle_wait[0] = 0.0
+				_axle_wait[1] = float(VehicleSpecs.wheelbase(kind)) / maxf(absf(speed), 4.0)
 	var left := minf(dt, 0.05)
 	while left > 0.0:
 		var h := minf(left, 0.012)
@@ -2063,6 +2130,8 @@ func _sync_hover(dt: float) -> void:
 ## Finish and tyre smoke, only for cars near the player: thin-film / flicker shimmer, wet gloss, drift smoke from the rear tyres.
 func _finish_fx(dt: float) -> void:
 	_fin_t += dt
+	if SkidMarks.on and cls == &"car" and (driver_is_player or _dist < 45.0):
+		_mark_road(dt)
 	if _dist < 60.0 or driver_is_player:
 		_fin_acc += dt
 		if _fin_acc > 0.1:
@@ -2079,6 +2148,42 @@ func _finish_fx(dt: float) -> void:
 				var c := Color(0.8, 0.82, 0.86, 0.55)
 				FX.burst(global_position + back + side + Vector3(0.0, 0.2, 0.0), c, 2, 1.2, 0.8, -1.0, 2.2)
 				FX.burst(global_position + back - side + Vector3(0.0, 0.2, 0.0), c, 2, 1.2, 0.8, -1.0, 2.2)
+
+
+## w148-look: rubber on the road under the tyres that slide, and smoke from the ones that lock or spin (only a sideways slide smoked before).
+var _was_marking := false
+var _lock_t := 0.0
+
+
+func _mark_road(dt: float) -> void:
+	var k := skid
+	if not driver_is_player:
+		k = clampf((absf(slip) - 2.5) / 5.0, 0.0, 1.0)                      # traffic and patrol cars: their side slip
+		if braking and speed > 9.0 and long_acc < -7.0:
+			k = maxf(k, 0.6)                                                 # an emergency stop
+	var laying := k > SkidMarks.SKID_MIN and (absf(speed) > 1.5 or wheelspin > 0.4)
+	if not laying and not _was_marking:
+		return
+	_was_marking = laying
+	var pts := PackedVector3Array()
+	var st := PackedFloat32Array()
+	var s := clampf((k - SkidMarks.SKID_MIN) / 0.4, 0.0, 1.0) * 0.65 + 0.35 if laying else 0.0
+	var front := s * (0.8 if braking and wheelspin < 0.3 else (0.55 if absf(slip) > 4.5 else 0.0))
+	var hw := float(spec["wid"]) * 0.42
+	var hb := float(VehicleSpecs.wheelbase(kind)) * 0.5
+	var f := forward()
+	var r := right()
+	for i in 4:
+		var c := visual.wheel_home(i) if visual.wheels.size() == 4 else Vector3(hw * (-1.0 if i % 2 == 0 else 1.0), 0.0, hb * (-1.0 if i < 2 else 1.0))
+		pts.append(global_transform * (Basis.from_euler(Vector3(ground_pitch, 0.0, ground_roll)) * Vector3(c.x, 0.0, c.z)))
+		st.append(front if i < 2 else s)
+	SkidMarks.of(get_parent()).track(get_instance_id(), pts, st, r, 0.24)
+	if laying and not drifting and k > 0.5 and (driver_is_player or _dist < 25.0):
+		_lock_t -= dt
+		if _lock_t <= 0.0:
+			_lock_t = VehicleSpecs.TYRE_SMOKE_EVERY * 1.5
+			for i: int in [2, 3]:
+				FX.burst(pts[i] + Vector3(0.0, 0.2, 0.0) - f * 0.3, Color(0.8, 0.82, 0.86, 0.45), 2, 1.0, 0.7, -1.0, 1.9)
 
 
 ## Lights follow the state: parked cars glow faintly, moving ones show full headlights, brake lights flare.

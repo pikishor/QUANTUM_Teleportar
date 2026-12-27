@@ -844,9 +844,22 @@ func press_button(id: StringName) -> bool:
 				return false
 			_chapters_open = false
 			Sfx.play(&"ui_back")
+		&"freeroam":                                                # w149-freedom: the same save, no story step: the whole city
+			if Game.state != &"menu" or Game.progress == null:
+				return false
+			FreeRoam.on = true                                          # before the run starts: no prologue, no chapter
+			if _has_save:
+				if not bool(Game.progress.call(&"continue_game")):
+					FreeRoam.end()
+					return false
+			else:
+				Game.start_new_game()
+			FreeRoam.begin()
+			Sfx.play(&"ui_confirm")
 		&"continue":
 			if Game.state != &"menu" or Game.progress == null or not _has_save:
 				return false
+			FreeRoam.end()
 			if not bool(Game.progress.call(&"continue_game")):
 				return false
 			Sfx.play(&"ui_confirm")
@@ -977,8 +990,10 @@ func press_button(id: StringName) -> bool:
 				(Game.progress as Progress).backup_old()             # and keeps the old save as save.cfg.old
 			new_armed = false
 			Sfx.play(&"ui_confirm")
+			FreeRoam.end()
 			Game.start_new_game()
 		&"demo":
+			FreeRoam.end()
 			if Game.state != &"menu" or not DemoMode.enter():
 				return false
 			Sfx.play(&"ui_confirm")
@@ -1182,6 +1197,8 @@ func _sync_toast() -> void:
 
 ## "QUANTUM CORES  2 / 6   NEAREST  143 M" with the horizontal distance to the nearest core (the Missions module may not exist).
 func objective_text() -> String:
+	if FreeRoam.holds_story():
+		return "FREE ROAM"
 	var m: Object = Game.missions if is_instance_valid(Game.missions) else null
 	if m == null:
 		return "NO ACTIVE OBJECTIVE"
@@ -2365,7 +2382,8 @@ func _ensure_layout() -> void:
 			elif _gear_open:
 				_layout_more(vp, cx, s)
 			else:                                                      # PLAY / CONTINUE, OPTIONS, MORE: nothing else on the title
-				_add_card(&"continue" if _has_save else &"deploy", Rect2(cx - 204.0 * s, (310.0 + dy) * s, 408.0 * s, 76.0 * s), "CONTINUE" if _has_save else "PLAY", &"play", "", true)
+				_add_card(&"continue" if _has_save else &"deploy", Rect2(cx - 204.0 * s, (310.0 + dy) * s, 200.0 * s, 76.0 * s), "CONTINUE" if _has_save else "PLAY", &"play", "Story", true)
+				_add_card(&"freeroam", Rect2(cx + 4.0 * s, (310.0 + dy) * s, 200.0 * s, 76.0 * s), "FREE ROAM", &"map", "Do anything")
 				_add_card(&"options", Rect2(cx - 204.0 * s, (398.0 + dy) * s, 200.0 * s, 68.0 * s), "OPTIONS", &"options")
 				_add_card(&"menu_gear", Rect2(cx + 4.0 * s, (398.0 + dy) * s, 200.0 * s, 68.0 * s), "EXTRAS", &"more")
 		&"paused":
@@ -3395,7 +3413,7 @@ func has_step_line() -> bool:
 ## True while the scripted campaign is switched on and not finished: its step line, the compass and the beacon are then the only goal on screen (the old sector core counter stays out).
 func campaign_owns_goal() -> bool:
 	var k := _campaign()
-	return k != null and bool(k.get(&"enabled")) and StringName(str(k.get(&"state"))) != &"done"
+	return k != null and bool(k.get(&"enabled")) and StringName(str(k.get(&"state"))) != &"done" and not FreeRoam.holds_story()
 
 
 ## True while the fallback "QUANTUM CORES 0 / 6  NEAREST 197 M" line must stay off: inside a building or in a car

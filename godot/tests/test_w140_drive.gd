@@ -21,6 +21,7 @@ var spot := Vector3(12.0, 0.5, 40.0)
 
 
 func run(h: Node) -> void:
+	seed(20260101)                                                 # w149 set-up: the same traffic and the same side of a back-out every run
 	L = Lib.new()
 	h.get_tree().root.size = Vector2i(844, 390)
 	await L.start(h)
@@ -40,6 +41,9 @@ func _leave() -> void:
 	L.fg.up_all()
 	if p.vehicle != null:
 		vm.exit_vehicle()
+	Game.heat = 0.0                                                # w149 set-up: the tank now rolls over cars and they blow up, so a part began hunted (police took its bike, an
+	if Game.enemies != null:                                       # interceptor stood in its tank's road); every part starts on a calm street, the checks are unchanged
+		(Game.enemies as EnemyManager).clear()
 	for v in vm.list.duplicate():
 		if v != vm.starter:
 			vm._release(v)
@@ -75,6 +79,7 @@ func _tank_by_touch() -> void:
 		await L.secs(0.25)
 		t += 0.25
 		L.fg.stick(Vector2(0.3 if (t > 2.0 and t < 4.0) else 0.0, -1.0))
+		Input.flush_buffered_events()                              # w149 set-up: the stick moves on this physics step, not one later on a busy machine (the ride hung on it)
 		if is_equal_approx(t, 7.0):
 			at7 = tank.global_position
 		if t > 7.0:
@@ -175,6 +180,7 @@ func _tank_clear() -> void:
 		await L.secs(0.25)
 		t += 0.25
 		L.fg.stick(Vector2(0.3 if (t > 2.0 and t < 4.0) else 0.0, -1.0))
+		Input.flush_buffered_events()                              # w149 set-up: the stick moves on this physics step, not one later on a busy machine (the ride hung on it)
 		if is_equal_approx(t, 13.0):
 			at13 = tank.global_position
 		if OS.get_environment("TRACE") != "":

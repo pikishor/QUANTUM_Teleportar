@@ -5,7 +5,6 @@ render_mode cull_back;
 // hides the rest (a collapsed triangle costs nothing to rasterise), re-proportions the shell with the anchors of prop_nearcar_tables.gdshaderinc and places the wheels. The fragment stage is
 // prop_nearcar_common.gdshaderinc (shared with the far part, prop_nearcar.gdshader).
 #include "res://assets/shaders/prop_nearcar_common.gdshaderinc"
-#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
 
 uniform float debug_raw = 0.0;
 

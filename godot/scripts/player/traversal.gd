@@ -25,6 +25,15 @@ const CAPSULE_RADIUS := 0.35
 static var zones: Array[Dictionary] = []
 static var ladder_down := OS.get_environment("W134_OLD") != "1"     ## w134-buildings: walking off a roof into the top of a ladder climbs DOWN it (before: a ladder only went up)
 
+## w148: the ladders by 4 m cells (every ladder within 2 m of a point is in its cell or one beside it): walking against a wall looked at every ladder of the city on every physics tick.
+## W148P_OLD=1: the walk over the whole list.
+static var by_cell := OS.get_environment("W148P_OLD") != "1"
+static var zones_rev := 0                                   ## raised by whoever changes `zones` in place (TowerFloors); a change of length is seen without it
+static var looked := 0                                      ## tests: ladders looked at
+static var _cells := {}
+static var _cells_key := Vector2i(-1, -1)
+const CELL := 4.0
+
 var kind := Kind.NONE
 var last_kind := Kind.NONE                  ## what happened last (tests, animation)
 var count := 0                              ## traversals started since the object was made (tests wait on this, not on frames)
@@ -42,6 +51,36 @@ var _rq := PhysicsRayQueryParameters3D.new()
 
 static func clear_zones() -> void:
 	zones.clear()
+	zones_rev += 1
+
+
+## The ladders whose foot can be within 2 m of (x, z), in the order of the list.
+static func zones_near(x: float, z: float) -> Array[Dictionary]:
+	if not by_cell:
+		looked += zones.size()
+		return zones
+	if _cells_key != Vector2i(zones.size(), zones_rev):
+		_cells_key = Vector2i(zones.size(), zones_rev)
+		_cells.clear()
+		for i in zones.size():
+			var b: Vector3 = zones[i]["base"]
+			var c := Vector2i(floori(b.x / CELL), floori(b.z / CELL))
+			var ids_c: PackedInt32Array = _cells.get(c, PackedInt32Array())
+			ids_c.append(i)
+			_cells[c] = ids_c
+	var ids := PackedInt32Array()
+	for cx in range(floori((x - 2.0) / CELL), floori((x + 2.0) / CELL) + 1):
+		for cz in range(floori((z - 2.0) / CELL), floori((z + 2.0) / CELL) + 1):
+			var got: Variant = _cells.get(Vector2i(cx, cz))
+			if got != null:
+				ids.append_array(got)
+	if ids.size() > 1:
+		ids.sort()
+	var out: Array[Dictionary] = []
+	for i in ids:
+		out.append(zones[i])
+	looked += out.size()
+	return out
 
 
 ## A ladder up a wall: base = foot of the ladder on the wall face, out = horizontal outward normal of the wall, top_y = roof height.
@@ -208,7 +247,7 @@ func _finish(p: Player) -> void:
 
 func _try_ladder(p: Player, dir: Vector3) -> bool:
 	var o := p.global_position
-	for z: Dictionary in zones:
+	for z: Dictionary in zones_near(o.x, o.z):
 		var base: Vector3 = z["base"]
 		if o.y < base.y - 0.5 or o.y > float(z["top_y"]) - 0.5:
 			continue
@@ -233,7 +272,7 @@ func _try_ladder(p: Player, dir: Vector3) -> bool:
 ## w134: from a roof, walking toward the edge where a ladder tops out (within a metre of it) takes the ladder downward.
 func _try_ladder_down(p: Player, dir: Vector3) -> bool:
 	var o := p.global_position
-	for z: Dictionary in zones:
+	for z: Dictionary in zones_near(o.x, o.z):
 		var top_y: float = z["top_y"]
 		if absf(o.y - top_y) > 0.45:
 			continue

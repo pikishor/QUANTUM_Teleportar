@@ -786,7 +786,7 @@ func _trace_pellet() -> void:
 	elif def.has("mist"):                                           # the cold and toxic sprayers: a coloured mist along the line
 		mech.mist_puffs(mz, hit)
 	else:
-		FX.tracer(mz, hit, def["tracer"])
+		FX.tracer(mz, hit, SnakeSpecies.tracer(def["tracer"]))
 		FX.qvfx.weapon_shot(current, mz, hit)
 
 	var from_d := float(def["falloff_from"])
@@ -805,6 +805,7 @@ func _trace_pellet() -> void:
 		_hit_world(hit, normal)
 	if def.has("splash") and (hit_something or target != null):          # plasma pop, explosive round, beam impact: a blast where the round landed (EnergyArms)
 		arms.splash(hit, shots_fired)
+	SnakeSpecies.shot(self, mz, hit, normal, target, hit_something and civ.is_empty() and animal.is_empty())      # w149: the rounds of the chosen snake type
 	mech.after_shot(last_shot, k)                                    # pierce_n, ricochet (WeaponMech)
 
 
@@ -885,7 +886,7 @@ func _blocked_between(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) 
 
 func _hit_target(target: Node, hit: Vector3, normal: Vector3, k := 1.0, zone: StringName = &"") -> void:
 	var p := _player
-	k *= _alt_k * float(ammo_info()["dmg"]) * mech.hit_mult(target)
+	k *= _alt_k * float(ammo_info()["dmg"]) * mech.hit_mult(target) * SnakeSpecies.soft(target)
 	var is_vehicle := target.is_in_group(&"vehicle") and not target.is_in_group(&"enemy")
 	var crit := false
 	var human := false
@@ -1073,6 +1074,8 @@ func _hit_world(hit: Vector3, normal: Vector3) -> void:
 		var cs := (_last_collider as Node3D).get_child(0) as CollisionShape3D                                      # a tree: wood on the trunk, leaves in the upper crown (wave 114: impact by material)
 		if cs != null and cs.shape is CylinderShape3D and hit.y > (_last_collider as Node3D).global_position.y + 0.1 * (cs.shape as CylinderShape3D).height:
 			surface = &"foliage"
+	if is_instance_valid(_last_collider) and (_last_collider as Node).has_meta(&"on_shot"):      # w149: a thing in the world that answers to rounds (the demolition tower)
+		((_last_collider as Node).get_meta(&"on_shot") as Callable).call(hit)
 	if is_instance_valid(_last_collider) and Breakables.current != null:
 		Breakables.current.hit_at(_last_collider, hit, n)
 	if is_instance_valid(_last_collider) and WorldBlasters.current != null:
@@ -1182,7 +1185,7 @@ func _fire_lance(c: float, aiming: bool) -> void:
 		_hit_animal(an, origin + dir * float(an["t"]), dir, scale * 4.0)
 	var mz := p.body.muzzle.global_position
 	var end := origin + dir * wall_t
-	FX.tracer(mz, end, def["tracer"])
+	FX.tracer(mz, end, SnakeSpecies.tracer(def["tracer"]))
 	FX.qvfx.weapon_shot(current, mz, end)
 	p.body.fire_flash(float(def["flash"]))
 	for v: Array in victims:
@@ -1193,6 +1196,7 @@ func _fire_lance(c: float, aiming: bool) -> void:
 				if pw < float(v[0]):
 					k *= float(def.get("wall_k", 0.7))
 			_hit_target(e, origin + dir * float(v[0]), -dir, k, v[2])
+	SnakeSpecies.shot(self, mz, end if victims.is_empty() else origin + dir * float(victims[0][0]), wall_normal, wall_collider if victims.is_empty() else victims[0][1], wall_collider != null)      # w149: the snake round of a beam bites the first in line
 	if wall_collider != null:
 		var veh := _damageable_of(wall_collider)
 		if veh != null and veh.is_in_group(&"vehicle") and not veh.is_in_group(&"enemy"):
@@ -1804,6 +1808,7 @@ func _melee_hit(e: Node, c: Vector3, k: float, finisher: bool) -> void:
 	if def.has("stun") and not _is_dead(e):
 		_stun(e)
 	mech.on_hit(e, c, finisher)
+	SnakeSpecies.shot(self, c, c, Vector3.UP, e, false)                      # w149: CLAW: a blow carries the snake type too
 	var kill := _is_dead(e)
 	if kill:
 		mech.on_kill(e)

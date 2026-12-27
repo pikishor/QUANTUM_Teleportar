@@ -115,6 +115,18 @@ func _facade(a: int, line: float, u: float, sg: float, y: float) -> float:
 
 
 func _fit(a: int, k: int, j: int) -> Dictionary:
+	var it := _find(a, k, j)
+	if it.is_empty():
+		return it
+	it["full"] = make_geo(it, 2)
+	it["near"] = make_geo(it, 1)
+	it["tris_full"] = int((it["full"] as Dictionary)["count"]) / 3
+	it["tris_near"] = int((it["near"] as Dictionary)["count"]) / 3
+	return it
+
+
+## The row a span can carry (its strings, no geometry yet), {} when too few strings find their facades.
+func _find(a: int, k: int, j: int) -> Dictionary:
 	var line := CityLayout.road_center(k)
 	var u0 := CityLayout.road_center(j) + END_CLEAR
 	var u1 := CityLayout.road_center(j + 1) - END_CLEAR
@@ -146,10 +158,6 @@ func _fit(a: int, k: int, j: int) -> Dictionary:
 	var d := Districts.at(pos.x, pos.z)
 	var it := {"a": a, "line": line, "u0": u0, "u1": u1, "mid": pos, "pos": pos, "district": d, "seed": 0.37 + 0.05 * float(items.size()), "strings": strings,
 		"road": k, "span": j}
-	it["full"] = make_geo(it, 2)
-	it["near"] = make_geo(it, 1)
-	it["tris_full"] = int((it["full"] as Dictionary)["count"]) / 3
-	it["tris_near"] = int((it["near"] as Dictionary)["count"]) / 3
 	return it
 
 
@@ -283,12 +291,7 @@ static func append(items_in: Array, cam: Vector2, everything: bool, v: PackedVec
 			continue
 		var g: Dictionary = it["full" if lvl == 2 else "near"]
 		var o: Vector3 = it["pos"]
-		var verts := g["v"] as PackedVector3Array
-		var moved := PackedVector3Array()
-		moved.resize(verts.size())
-		for i in verts.size():
-			moved[i] = verts[i] + o
-		v.append_array(moved)
+		v.append_array(Transform3D(Basis.IDENTITY, o) * (g["v"] as PackedVector3Array))         # (w148: moved by the engine in one call, not vertex by vertex here)
 		nr.append_array(g["n"])
 		uv.append_array(g["uv"])
 		uv2.append_array(g["uv2"])

@@ -48,7 +48,7 @@
    "lufs_itu": -29.8,
    "peak_db": -16.53,
    "seam": 0.303,
-   "bytes": 246577,
+   "bytes": 231928,
    "midi": "midi/explore_pad.mid"
   },
   {
@@ -64,7 +64,7 @@
    "lufs_itu": -27.7,
    "peak_db": -14.64,
    "seam": 0.084,
-   "bytes": 290808,
+   "bytes": 285381,
    "midi": "midi/explore_pulse.mid"
   },
   {
@@ -80,7 +80,7 @@
    "lufs_itu": -26.8,
    "peak_db": -11.89,
    "seam": 0.011,
-   "bytes": 136463,
+   "bytes": 130266,
    "midi": "midi/explore_bass.mid"
   },
   {
@@ -96,7 +96,7 @@
    "lufs_itu": -28.4,
    "peak_db": -8.87,
    "seam": 0.006,
-   "bytes": 288907,
+   "bytes": 282383,
    "midi": "midi/explore_perc.mid"
   },
   {
@@ -112,7 +112,7 @@
    "lufs_itu": -21.6,
    "peak_db": -13.28,
    "seam": 0.099,
-   "bytes": 255068,
+   "bytes": 236454,
    "midi": "midi/explore_lead.mid"
   },
   {
@@ -128,7 +128,7 @@
    "lufs_itu": -26.1,
    "peak_db": -12.52,
    "seam": 0.076,
-   "bytes": 267314,
+   "bytes": 255488,
    "midi": "midi/menu_pad.mid"
   },
   {
@@ -144,7 +144,7 @@
    "lufs_itu": -32.9,
    "peak_db": -17.28,
    "seam": 0.012,
-   "bytes": 230898,
+   "bytes": 216632,
    "midi": "midi/menu_pulse.mid"
   },
   {
@@ -160,7 +160,7 @@
    "lufs_itu": -26.8,
    "peak_db": -18.96,
    "seam": 0.033,
-   "bytes": 212956,
+   "bytes": 204771,
    "midi": "midi/menu_bass.mid"
   },
   {
@@ -176,7 +176,7 @@
    "lufs_itu": -29.7,
    "peak_db": -13.03,
    "seam": 0.01,
-   "bytes": 208052,
+   "bytes": 195675,
    "midi": "midi/menu_perc.mid"
   },
   {
@@ -192,7 +192,7 @@
    "lufs_itu": -20.6,
    "peak_db": -11.42,
    "seam": 0.149,
-   "bytes": 234473,
+   "bytes": 209147,
    "midi": "midi/menu_lead.mid"
   },
   {
@@ -208,7 +208,7 @@
    "lufs_itu": -26.3,
    "peak_db": -13.86,
    "seam": 0.369,
-   "bytes": 257331,
+   "bytes": 236180,
    "midi": "midi/combat_pad.mid"
   },
   {
@@ -224,7 +224,7 @@
    "lufs_itu": -26.0,
    "peak_db": -12.57,
    "seam": 0.028,
-   "bytes": 260149,
+   "bytes": 253239,
    "midi": "midi/combat_pulse.mid"
   },
   {
@@ -240,7 +240,7 @@
    "lufs_itu": -31.2,
    "peak_db": -18.3,
    "seam": 0.065,
-   "bytes": 237519,
+   "bytes": 221068,
    "midi": "midi/combat_bass.mid"
   },
   {
@@ -256,7 +256,7 @@
    "lufs_itu": -23.4,
    "peak_db": -6.71,
    "seam": 0.084,
-   "bytes": 293742,
+   "bytes": 284691,
    "midi": "midi/combat_perc.mid"
   },
   {
@@ -272,7 +272,7 @@
    "lufs_itu": -17.9,
    "peak_db": -8.81,
    "seam": 0.102,
-   "bytes": 301691,
+   "bytes": 265987,
    "midi": "midi/combat_lead.mid"
   },
   {
@@ -288,7 +288,7 @@
    "lufs_itu": -28.6,
    "peak_db": -14.43,
    "seam": 0.485,
-   "bytes": 247531,
+   "bytes": 235706,
    "midi": "midi/chase_pad.mid"
   },
   {
@@ -304,7 +304,7 @@
    "lufs_itu": -28.6,
    "peak_db": -16.95,
    "seam": 0.155,
-   "bytes": 233879,
+   "bytes": 222359,
    "midi": "midi/chase_pulse.mid"
   },
   {
@@ -320,7 +320,7 @@
    "lufs_itu": -30.0,
    "peak_db": -17.06,
    "seam": 0.017,
-   "bytes": 318105,
+   "bytes": 291481,
    "midi": "midi/chase_bass.mid"
   },
   {
@@ -336,7 +336,7 @@
    "lufs_itu": -23.5,
    "peak_db": -8.81,
    "seam": 0.036,
-   "bytes": 303587,
+   "bytes": 294018,
    "midi": "midi/chase_perc.mid"
   },
   {
@@ -352,7 +352,7 @@
    "lufs_itu": -16.3,
    "peak_db": -7.08,
    "seam": 0.074,
-   "bytes": 304753,
+   "bytes": 267570,
    "midi": "midi/chase_lead.mid"
   },
   {
@@ -368,7 +368,7 @@
    "lufs_itu": -21.9,
    "peak_db": -9.67,
    "seam": 0.011,
-   "bytes": 289940,
+   "bytes": 282219,
    "midi": "midi/layer_district_0.mid"
   },
   {
@@ -384,7 +384,7 @@
    "lufs_itu": -20.7,
    "peak_db": -8.8,
    "seam": 0.06,
-   "bytes": 264121,
+   "bytes": 256747,
    "midi": "midi/layer_district_1.mid"
   },
   {
@@ -400,7 +400,7 @@
    "lufs_itu": -18.7,
    "peak_db": -8.57,
    "seam": 0.461,
-   "bytes": 289138,
+   "bytes": 280081,
    "midi": "midi/layer_district_2.mid"
   },
   {
@@ -416,7 +416,7 @@
    "lufs_itu": -21.8,
    "peak_db": -9.53,
    "seam": 0.055,
-   "bytes": 283171,
+   "bytes": 266857,
    "midi": "midi/layer_district_3.mid"
   },
   {
@@ -432,7 +432,7 @@
    "lufs_itu": -20.9,
    "peak_db": -9.13,
    "seam": 0.012,
-   "bytes": 268832,
+   "bytes": 261237,
    "midi": "midi/layer_night.mid"
   },
   {
@@ -448,7 +448,7 @@
    "lufs_itu": -21.2,
    "peak_db": -8.73,
    "seam": 0.218,
-   "bytes": 259652,
+   "bytes": 254309,
    "midi": "midi/layer_boss.mid"
   },
   {
@@ -464,7 +464,7 @@
    "lufs_itu": -17.5,
    "peak_db": -8.56,
    "seam": 0.465,
-   "bytes": 274900,
+   "bytes": 266323,
    "midi": "midi/layer_chase.mid"
   }
  ]

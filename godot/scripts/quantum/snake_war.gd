@@ -99,6 +99,7 @@ func _ready() -> void:
 	Game.quality_changed.connect(func(_l: int) -> void: swarm = SnakeSwarm.get_swarm(p))
 	bombs.connect_ops()
 	SnakeBlasts.attach(self)                                           # wave 119: the six snake species of the SNAKE BLAST button (scripts/quantum/snake_blasts.gd)
+	SnakeSpecies.attach(self)                                          # w149-freedom: the chosen type drives every web, whip, shield, rope and round (scripts/quantum/snake_species.gd)
 	if p.weapon != null and not p.weapon.weapon_changed.is_connected(_on_weapon_changed):
 		p.weapon.weapon_changed.connect(_on_weapon_changed)                    # any equip (a pickup, the shop, a mission, the auto swap) brings the gun back
 
@@ -195,7 +196,7 @@ func commit(id: StringName, at := Vector3.INF) -> void:
 	counts[id] = int(counts.get(id, 0)) + 1
 	last_used = id
 	used.emit(id)
-	HeroLook.pulse_glow(SnakeRows.color_of(id), 1.0, 0.4)
+	HeroLook.pulse_glow(look_color(id), 1.0, 0.4)
 	UiSettings.buzz(26 if SnakeRows.is_bomb(id) else 14)
 	if react != null:
 		react.on_power(id, at if at != Vector3.INF else p.global_position)
@@ -255,9 +256,14 @@ func disarm() -> void:
 	armed_changed.emit(&"")
 
 
+## w149: a verb (hands, aim ring) shines in the colour of the chosen snake type; a bomb keeps its own.
+static func look_color(id: StringName) -> Color:
+	return SnakeRows.color_of(id) if SnakeRows.is_bomb(id) else SnakeSpecies.tint(SnakeRows.color_of(id))
+
+
 ## The suit's hands burn in the colour of the power in hand (HeroGlow layer `flow`: the snake emitters), a flash on every cast.
 func _glow_hands(on: bool, id: StringName = &"") -> void:
-	var c: Color = SnakeRows.color_of(armed if on else id)
+	var c: Color = look_color(armed if on else id)
 	HeroLook.set_glow(c, 0.85 if on else 0.0, &"flow")
 
 
@@ -290,6 +296,8 @@ func reset() -> void:
 		bombs.reset()
 	if react != null:
 		react.reset()
+	if SnakeSpecies.live():                                          # w149: the webs, poisons and biters of the fight before
+		SnakeSpecies.instance.reset()
 	_holster(false)
 	_hide_preview()
 	armed_changed.emit(&"")
@@ -384,7 +392,7 @@ func _update_preview(dt: float, aim_at := Vector3.INF) -> void:                 
 		_la._build()
 	var row := SnakeRows.row(armed)
 	var reach := maxf(float(row.get("range", 30.0)), 12.0)
-	var col: Color = row.get("color", SnakeRows.CYAN)
+	var col: Color = look_color(armed)
 	_la.active = true
 	if SnakeRows.is_bomb(armed):
 		var e := BlastTable.entry(armed)

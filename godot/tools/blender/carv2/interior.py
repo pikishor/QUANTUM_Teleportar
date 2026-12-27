@@ -146,7 +146,7 @@ def cabin(d, lod, driver_on=True):
     return m
 
 
-def liner(d, info, lod, inset=0.05):
+def liner(d, info, lod, inset=0.075):
     """A plain dark cabin shell (floor, inner door panels, headliner) built from the loft rings between the cabin's front and rear stations, inset a little and facing inwards.
     It closes the cabin, so the side windows show a dark interior with the seats in it instead of the street behind."""
     rings = info["rings"]
@@ -159,7 +159,7 @@ def liner(d, info, lod, inset=0.05):
     sel = sel[::3] if sel[-1] in sel[::3] else sel[::3] + [sel[-1]]
     K = info["K"]
     n_up = info.get("n_up", 9)
-    slots = [0, 2, n_up - 1] if lod == 0 else [0, 1, n_up - 1]
+    slots = [0, 3, n_up - 1] if lod == 0 else [0, 1, n_up - 1]
     slots = [j for j in slots if j < n_up]
     loops = []
     for i in sel:
@@ -170,7 +170,7 @@ def liner(d, info, lod, inset=0.05):
             p = r[j].copy()
             q = p.copy()
             q[0] = p[0] - inset if p[0] > 0.05 else 0.0
-            q[2] = p[2] - (inset if j <= 2 else 0.0)
+            q[2] = p[2] - (inset if j <= 3 else 0.0)
             right.append(q)
         fl = right[-1].copy()
         fl[2] = c["floor_z"]

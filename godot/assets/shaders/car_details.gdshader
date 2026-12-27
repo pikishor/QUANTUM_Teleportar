@@ -25,6 +25,8 @@ uniform float wheel_roll = 0.0;         // radians
 uniform float wheel_steer = 0.0;        // radians, the front pair (wheel 1 and 2)
 uniform float wheel_flat = 0.0;         // bit k = wheel k + 1 is flat (wave 113: a shot tyre: the lower half sags towards the rim)
 uniform float wheel_lost = 0.0;         // bit k = wheel k + 1 has flown off (collapsed into its hub)
+uniform vec4 wheel_sus = vec4(0.0);      // w148: how far each hub stands above its rest place in the body (the wheels stay on the road, the body moves)
+uniform vec4 wheel_bend[4];             // w148: x camber, y toe of a wheel a crash has bent
 uniform float wheel_dirt = 0.0;
 uniform sampler2D tread : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tread_repeat = 8.0;
@@ -67,6 +69,18 @@ void vertex() {
 			off.y = off.y < 0.0 ? off.y * 0.62 : off.y;        // the tyre (class 20): its underside flattens
 			off.x *= 1.0 + 0.1 * smoothstep(0.0, -0.3, off.y);
 		}
+		vec4 bd = wheel_bend[k];
+		if (abs(bd.x) + abs(bd.y) > 0.001) {
+			float wob = 1.0 + 0.35 * sin(wheel_roll);              // a buckled rim wobbles as it turns
+			float cb = bd.x * wob;
+			mat3 rz = mat3(vec3(cos(cb), sin(cb), 0.0), vec3(-sin(cb), cos(cb), 0.0), vec3(0.0, 0.0, 1.0));
+			mat3 rt = mat3(vec3(cos(bd.y), 0.0, -sin(bd.y)), vec3(0.0, 1.0, 0.0), vec3(sin(bd.y), 0.0, cos(bd.y)));
+			mat3 b2 = rt * rz;
+			off = b2 * off;
+			n = b2 * n;
+			r = b2 * r;
+		}
+		c.y += wheel_sus[k];
 		tg = r * tg;
 		bn = r * bn;
 		bool gone = ((int(wheel_lost + 0.5) >> k) & 1) == 1;

@@ -15,6 +15,8 @@ uniform float hood_pop = 0.0;           // 0 .. 1: the hood lifted on its hinge 
 uniform vec4 hood_hinge = vec4(0.0, 0.95, -0.45, 0.0);   // y and z of the hinge line (model space, the rear edge of the hood), w unused
 uniform float part_lost = 0.0;          // bit k set = body part k is gone (1 front bumper, 2 rear bumper, 3 hood, 4 trunk, 5 door FL, 6 door FR, 7 door RL, 8 door RR)
 
+uniform float crumple = 0.0;            // w148: 1 = a deep dent folds the sheet metal (creases) and scrapes the paint to primer and steel; 0 = the smooth bowl of wave 147
+
 varying vec3 v_obj;                     // model space position (after the dents)
 varying vec3 v_nobj;                    // model space normal
 varying float v_dent;                   // 0 .. 1 how much a dent pushed this vertex
@@ -34,6 +36,15 @@ float car_vertex(inout vec3 vtx, inout vec3 nrm, float part_id) {
 			float face = smoothstep(-0.15, 0.45, -dot(nrm, d));
 			float w = (1.0 - q) * (1.0 - q) * face;
 			vtx += d * (dent_b[i].w * w);
+			if (crumple > 0.5 && dent_b[i].w > 0.09) {
+				// folds: the panel buckles into ridges round the point of impact, sharper towards its middle
+				vec3 rr = rel - d * dot(rel, d);
+				float ph = length(rr) * 17.0 + rel.y * 9.0 + sin(rel.x * 13.0 + rel.z * 11.0) * 1.7;
+				float am = (dent_b[i].w - 0.06) * 0.30 * w * 1.6;
+				vtx -= d * (abs(sin(ph)) * 2.0 - 1.0) * am;
+				vtx += vec3(sin(rel.y * 21.0), sin(rel.z * 19.0 + rel.x * 15.0) * 0.8, 0.0) * am * 0.6;
+				nrm = normalize(nrm + normalize(rr + vec3(0.001)) * cos(ph) * sign(sin(ph)) * 0.9 * w);
+			}
 			vec3 radial = rel - d * dot(rel, d);
 			nrm = normalize(nrm - radial * (dent_b[i].w * 4.0 * (1.0 - q) * face / (r * r)));
 			dent = max(dent, w);
@@ -55,6 +66,58 @@ float car_vertex(inout vec3 vtx, inout vec3 nrm, float part_id) {
 		}
 	}
 	return dent;
+}
+
+
+// w148: the paint of a crumpled panel. Irregular flakes (value noise, stretched along the car), never regular lines: stripes a few centimetres apart turned into white
+// streaks at 390 lines and read as a broken picture, not as a crash.
+float dent_hash(vec3 p) {
+	p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float dent_noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(dent_hash(i), dent_hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dent_hash(i + vec3(0.0, 1.0, 0.0)), dent_hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+			mix(mix(dent_hash(i + vec3(0.0, 0.0, 1.0)), dent_hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dent_hash(i + vec3(0.0, 1.0, 1.0)), dent_hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+// x = bare steel (the heart of the hit), y = grey primer round it, z = shadow in the deepest folds.
+vec3 scrape_mask(vec3 p, float dent) {
+	if (crumple < 0.5 || dent < 0.02) {
+		return vec3(0.0);
+	}
+	float n = dent_noise(p * vec3(9.0, 12.0, 6.0)) * 0.65 + dent_noise(p * vec3(24.0, 29.0, 15.0)) * 0.35;
+	float k = dent * 0.8 + (n - 0.5) * 1.5;
+	float on = smoothstep(0.12, 0.3, dent);
+	float steel = smoothstep(0.80, 0.86, k) * on;
+	float primer = smoothstep(0.66, 0.72, k) * on * (1.0 - steel);
+	return vec3(steel, primer, smoothstep(0.55, 1.0, dent) * smoothstep(0.55, 0.25, n) * 0.6);
+}
+
+// The buckled sheet: flat facets about 16 cm wide with a sharp crease between them. xyz = the tilt of this facet (-0.5 .. 0.5), w = 0 on a crease .. 1 inside a facet.
+vec4 crease_facet(vec3 p) {
+	vec3 q = p * vec3(6.0, 7.0, 5.0);
+	vec3 i = floor(q - 0.5);
+	float d1 = 9.0;
+	float d2 = 9.0;
+	vec3 id = i;
+	for (int k = 0; k < 8; k++) {
+		vec3 c = i + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+		vec3 pt = c + 0.15 + 0.7 * vec3(dent_hash(c), dent_hash(c + 19.1), dent_hash(c + 47.3));
+		float d = distance(q, pt);
+		if (d < d1) {
+			d2 = d1;
+			d1 = d;
+			id = c;
+		} else {
+			d2 = min(d2, d);
+		}
+	}
+	return vec4(dent_hash(id + 3.7) - 0.5, dent_hash(id + 11.9) - 0.5, dent_hash(id + 29.3) - 0.5, smoothstep(0.0, 0.14, d2 - d1));
 }
 
 

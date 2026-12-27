@@ -8,7 +8,7 @@ const S := {
 	"VAEL BROADCAST": "EMISIÓN VAEL",
 	"They farm your fear. Be in two places.": "Cultivan tu miedo. Estate en dos lugares.",
 	"NEO-MERIDIAN  //  2091": "NEO-MERIDIAN  //  2091",
-	"The rift closed. Something walked out. The rain never stopped.": "La grieta se cerró. Algo salió de ella. La lluvia nunca paró.",
+	"The rift closed. Something walked out. At last the rain stopped.": "La grieta se cerró. Algo salió de ella. Por fin paró la lluvia.",
 	"THE VAEL": "LOS VAEL",
 	"Faceless drones drink your coherence. Do not look back.": "Drones sin rostro beben tu coherencia. No mires atrás.",
 	"My blood is split in two states. I can fold space. Move.": "Mi sangre está partida en dos estados. Puedo plegar el espacio. Muévete.",

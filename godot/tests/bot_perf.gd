@@ -158,7 +158,7 @@ func _census(label: String) -> void:
 	var world: Node = Game.world
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
-		if n == world:
+		if n == world and OS.get_environment("BOT_DUMP") != "2":          # w149: BOT_DUMP=2 lists the city's own families too
 			continue
 		stack.append_array(n.get_children())
 		if n is GeometryInstance3D and (n as GeometryInstance3D).is_visible_in_tree() and not (n as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:

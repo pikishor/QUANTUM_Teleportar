@@ -204,7 +204,7 @@ func _tables() -> void:
 		ok = ok and nm == nm.to_upper() and float(r["cost"]) > 0.0 and float(r["cd"]) > 0.0 and String(r["note"]) != "" and r["color"] is Color and int(r["lvl"]) >= 1
 		names[nm] = true
 		icons[r["icon"]] = true
-	TestLib.check(ok and names.size() == 22 and icons.size() == 22, "every power has a plain upper-case name, a cost, a cooldown, a note, a colour and an icon of its own (%d names, %d icons)" % [names.size(), icons.size()])
+	TestLib.check(ok and names.size() == 23 and icons.size() == 23, "every power has a plain upper-case name, a cost, a cooldown, a note, a colour and an icon of its own (%d names, %d icons)" % [names.size(), icons.size()])
 	var reg := true
 	var ids := BlastTable.ids_in(&"snake")
 	for id in SnakeRows.BOMB_IDS:
@@ -438,9 +438,10 @@ func _lash() -> void:
 	war.verbs._lash_cd = 0.0
 	war.cd.clear()
 	war._gcd = 0.0
-	war.verbs._lash(true, true)
-	await until(func() -> bool: return en.dead or war.verbs.takedowns > 0, 2.0)
-	TestLib.check(war.verbs.takedowns >= 1 and (en.dead or en.hp <= 0.0), "a stunned enemy is taken down with one lash")
+	var t0 := war.verbs.takedowns                      # an earlier lash may have been a takedown already
+	var hit := war.verbs._lash(true, true)
+	await until(func() -> bool: return en.dead or war.verbs.takedowns > t0, 2.0)
+	TestLib.check(war.verbs.takedowns > t0 and (en.dead or en.hp <= 0.0), "a stunned enemy is taken down with one lash (lash %s, takedowns %d, dead %s, hp %.0f, stunned %s, %.1f m away)" % [hit, war.verbs.takedowns, en.dead, en.hp, en.is_disabled(), en.global_position.distance_to(p.global_position)])
 	war.disarm()
 
 
@@ -731,7 +732,7 @@ func _wheel() -> void:
 	var ring := WeaponWheel.ring_items(SnakeUi.TAB_VERBS, 0, p.weapon.current)
 	TestLib.check(ring.size() == 9 and StringName(ring[8]["type"]) == &"page" and StringName(ring[0]["type"]) == &"snake_power", "the ring of the verbs shows eight powers and a NEXT disc (%d discs)" % ring.size())
 	var ring2 := WeaponWheel.ring_items(SnakeUi.TAB_VERBS, 1, p.weapon.current)
-	TestLib.check(ring2.size() == 3, "the second page shows the last two verbs and the NEXT disc (%d)" % ring2.size())
+	TestLib.check(ring2.size() == 4, "the second page shows the last three verbs (w149: WEB SHOT) and the NEXT disc (%d)" % ring2.size())
 	var bring := WeaponWheel.ring_items(SnakeUi.TAB_BOMBS, 0, p.weapon.current)
 	TestLib.check(bring.size() == 9 and bring[0]["icon"] == &"sb_coil", "the ring of the bombs starts with the coil bomb")
 	var locked := 0

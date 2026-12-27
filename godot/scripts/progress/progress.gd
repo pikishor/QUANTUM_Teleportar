@@ -493,6 +493,8 @@ func new_campaign() -> void:
 	checkpoint.clear()
 	roam_pos = Vector3.ZERO
 	started = false
+	var judge := achievements.enabled                   # w149: the resets below emit `changed`: judged half wiped, ARSENAL paid twice on a fresh profile and announced a level
+	achievements.enabled = false                        # the SkillTree reset then took back. Judged once, when everything is wiped.
 	collectibles.reset()
 	achievements.reset()
 	garage.reset()
@@ -505,6 +507,7 @@ func new_campaign() -> void:
 	MissionRewards.reset()
 	_frac = 0.0
 	_apply_to_player()
+	achievements.enabled = judge
 	changed.emit()
 
 
@@ -536,6 +539,8 @@ func _on_new_game() -> void:
 			                                                        # Safehouses.chapter_ok reads from it, stayed open in the new game). new_campaign() alone still keeps it (CHAPTERS select)
 		if not W137M.old and not DemoMode.active:
 			ProfileFiles.wipe_side()                                # w137-missions #15: a NEW game forgets the side progress files as well
+		if autosave_enabled and not DemoMode.active:
+			FirstLight.begin()                                      # w149: a new game starts in the sun
 		if autosave_enabled:
 			save_file()
 
@@ -654,6 +659,7 @@ func clear_checkpoint() -> void:
 
 ## Title / pause chapter select: starts unlocked chapter `index` from its first step, keeping credits, upgrades, weapons and reputation. Only on the title or pause screen. False otherwise.
 func start_chapter(index: int) -> bool:
+	FreeRoam.end()                                                  # w149-freedom: picking a chapter is picking the story
 	if Game.state != &"menu" and Game.state != &"paused":
 		return false
 	if index < 0 or index >= chapters_unlocked():
@@ -683,7 +689,7 @@ func _begin_chapter_run(chapter: int, cp := {}, explicit := false) -> void:
 		m.rounds = chapter
 		if not m.board_mode:
 			m.new_round(mini(Missions.CORE_MAX, 6 + chapter))          # the Mission Board has no core hunt (board_mode, the live game)
-		if m.campaign != null and m.campaign.enabled:                 # off under tools / tests / bots (Game.autostart): they keep the plain core hunt
+		if m.campaign != null and m.campaign.enabled and not FreeRoam.on:          # off under tools / tests / bots (Game.autostart); w149: and in FREE ROAM
 			if m.board_mode and not explicit and (cp.is_empty() or (not W137M.old and m.board != null and m.board.story_acts)):
 				if not W137M.old:
 					checkpoint.clear()                                # w137-missions #1: the live game never resumes a scripted chapter on CONTINUE (story missions resume through StoryRunner.story_cp)

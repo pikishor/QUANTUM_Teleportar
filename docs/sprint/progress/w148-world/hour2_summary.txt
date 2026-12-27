@@ -1,0 +1,16 @@
+w147 first hour with frames: 3600 game seconds, exit 0, 1613 wall s (the wait for the lock included), 41 frames
+ok: F1 the hour starts as a reviewer's does: the title with PLAY and no CONTINUE, PLAY by finger, 1 prologue taps, the first job starts by itself true and is played to its end by finger true (2 steps, 19 game s), paid 300 -> 892 cr
+ok: F2 the game clock reached 3647 s (60.8 min) in 22 rounds, 1546 wall s; the fingers got back to play every round (misses 0); the least the hero moved in a 300 s window: 1406 m (want 40 or more)
+ok: F3 jobs finished by finger: 10 (want 8 or more) of 5 kinds ["story", "firestorm", "bounty", "defend", "patrol"], dropped 7 { "heist": 1, "demolition": 1, "escort": 1, "rescue": 1, "airport_heist": 1, "story": 1, "hijack": 1 }, 93 flying / driving offers left on the board; credits 300 -> 12982; board count 10, streak 4
+ok: F4 the walk: 25522 m by the stick (want 1500), districts stood in: [&"market", &"foundry", &"towers", &"slums"]
+ok: F5 the drives: 19 cars entered and left by finger of 22 tried (want 4; a press on ENTER that seated nobody: 3), 4358 m driven (want 600)
+ok: F6 deaths 0, each answered by RESPAWN by finger (0)
+ok: F7 the goals list by finger, 8 times: FIRST STEPS done by play 4 -> 7 of 8
+ok: F8 no leak in the steady state: from minute 40 to minute 61 static memory 686.3 -> 689.6 MB (limit x1.03), nodes 4331 -> 4358 (limit x1.10), orphans 0 -> 0, objects 17937 -> 18097
+ok: F8 the whole hour: static memory 663.6 MB at the first stamp, 689.6 MB at the end (x1.04, limit x1.20: the world streams in and pools fill), the most nodes at any stamp 4504 (limit 7000)
+ok: F9 the hour is on the profile: autosave true (CONTINUE on the next launch), story missions done ["landfall"], credits 12982
+ok: F10 frames of the hour itself: 41 JPG saved (title, 13 of 13 stamps, job cards, drives, the end), none flat or black (the least: 344 colours of 4096, want 150 or more)
+RESULT: PASS
+SCRIPT ERROR lines: 0
+leaked at exit lines: 0
+still in use at exit lines: 0

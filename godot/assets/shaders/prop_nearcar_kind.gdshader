@@ -4,7 +4,6 @@ render_mode cull_back;
 // The body is the kind's own archetype (the shape of the real car the hero drives): it is drawn as it is, nothing is re-proportioned; only the four base wheels are placed on the
 // kind's axles by the tables (prop_nearcar_tables.gdshaderinc, the same archetype numbers). The fragment stage is the shared near look (prop_nearcar_common.gdshaderinc).
 #include "res://assets/shaders/prop_nearcar_common.gdshaderinc"
-#include "res://assets/shaders/city_sun_shadow.gdshaderinc"
 
 void vertex() {
 	int kind = int(INSTANCE_CUSTOM.y + 0.5);
@@ -18,7 +17,11 @@ void vertex() {
 	vec3 n = NORMAL;
 	v_base = VERTEX;
 	vec2 wl = vec2(0.0);
-	if (vk >= 0 && vk != kind) {
+	bool sedans = vk == 12 && (kind == 0 || kind == 4 || kind == 9);       // w148: one shell for the sedan, the taxi and the patrol car
+	if (sedans) {
+		v.x *= C_TAB[kind * 9 + 6];                                    // (the patrol car is wider)
+	}
+	if (vk >= 0 && vk != kind && !sedans) {
 		v = vec3(0.0, -80.0, 0.0);                                     // another kind's vertex: collapsed (a degenerate triangle is not rasterised)
 	} else if (part == 6) {
 		near_wheel(kind, fam_b, int(aux + 0.5) - 1, v, wl);

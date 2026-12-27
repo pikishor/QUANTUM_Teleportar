@@ -196,6 +196,15 @@ static func _run(prof: PackedFloat32Array) -> Array:
 ## search: a small local search round it (the same code, 36 m at 6 m steps) finds the same cliff in a few ms; only when the terrain changed under the hint (another builder moved a road or
 ## a pad) the whole region is searched again.
 static func _find_fall(c: Vector2, rad: float, label: String, hint := Vector2.INF) -> Dictionary:
+	var stored: Variant = WorldBake.get_value("fall " + label)                       # w148
+	if stored != null:
+		return stored
+	var out := _look_for_fall(c, rad, label, hint)
+	WorldBake.keep("fall " + label, out)
+	return out
+
+
+static func _look_for_fall(c: Vector2, rad: float, label: String, hint := Vector2.INF) -> Dictionary:
 	if hint.is_finite() and not ignore_hints:
 		var quick := _search_fall(hint, 36.0, 6.0, label)
 		if not quick.is_empty():
@@ -350,6 +359,15 @@ static func _make_fall(b: Dictionary, label: String) -> Dictionary:
 # --- airstrips ------------------------------------------------------------------------------------------------------------------------------
 
 static func _find_strip(c: Vector2, rad: float, label: String, hint := Vector2.INF) -> Dictionary:
+	var stored: Variant = WorldBake.get_value("strip " + label)                       # w148
+	if stored != null:
+		return stored
+	var out := _look_for_strip(c, rad, label, hint)
+	WorldBake.keep("strip " + label, out)
+	return out
+
+
+static func _look_for_strip(c: Vector2, rad: float, label: String, hint := Vector2.INF) -> Dictionary:
 	if hint.is_finite() and not ignore_hints:
 		var quick := _search_strip(hint, 45.0, 15.0, label)
 		if not quick.is_empty():

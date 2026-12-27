@@ -193,7 +193,7 @@ func _process_body(delta: float) -> void:
 		return
 	var freeze := frozen or UiSettings.s_freeze_time
 	if not freeze and Game.is_playing():
-		hour = fposmod(hour + delta * 24.0 / CYCLE, 24.0)
+		hour = fposmod(hour + delta * 24.0 / CYCLE * FirstLight.rate(hour, delta), 24.0)        # w149: the first afternoon of a new game lasts longer
 	_acc += delta
 	if _acc >= (GRADE_TICK if grade_moving else (1.0 if tier == 0 else 0.25)):
 		_grade_dt = _acc
@@ -250,6 +250,7 @@ func apply() -> void:
 	if not ArtDirection.old:
 		e.adjustment_saturation = float(e.get_meta(&"sat_base", 1.0)) * float(g["sat"])
 		e.adjustment_contrast = float(e.get_meta(&"contrast_base", e.adjustment_contrast)) * float(g["contrast"])
+	DaylightW149.apply(e, sun, n, tw, oc, LowPlus.on() and tier == 0, tier)     # w149: clear day air, a real sun, the day paint of the shaders (`day_look`)
 	density = density_for(hour)
 	if ambient != null and absf(density - _density_applied) > 0.02 and ambient.has_method(&"set_density"):
 		_density_applied = density

@@ -757,7 +757,7 @@ LOOP_BLOCKS = 20672             # one loop pass = 1,323,008 samples = 30.00018 s
 PASS_SAMPLES = LOOP_BLOCKS * BLOCK
 
 
-def render_midi(midi_path, sf2, loop_ticks):
+def render_midi(midi_path, sf2, loop_ticks, chorus_hz=0.3):
     """Plays a MIDI file (the loop written REPEATS times) through FluidSynth + the SoundFont, one event per 64-sample block, and returns the THIRD pass as a (2, N) float array.
 
     A pass is mapped to exactly LOOP_BLOCKS blocks (ticks are scaled by LOOP_BLOCKS / loop_ticks, a stretch of 6 ppm): block-quantised note starts then repeat exactly from pass to
@@ -775,7 +775,7 @@ def render_midi(midi_path, sf2, loop_ticks):
     fs.setting("synth.polyphony", 256)
     sfid = fs.sfload(sf2)
     fs.set_reverb(roomsize=0.6, damping=0.35, width=0.5, level=0.7)
-    fs.set_chorus(nr=3, level=1.2, speed=0.3, depth=6.0, type=0)      # 0.3 Hz = 9 whole LFO cycles per 30 s pass, so even the chorus repeats
+    fs.set_chorus(nr=3, level=1.2, speed=chorus_hz, depth=6.0, type=0)      # 0.3 Hz = 9 whole LFO cycles per 30 s pass, so even the chorus repeats
     total_blocks = 3 * LOOP_BLOCKS + 8
     chunks = []
     at = 0

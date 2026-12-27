@@ -46,7 +46,8 @@ const FLORA_PLANT := 20
 const FLORA_ROCK := 21
 const KC_FIRST := 22                  ## the city-kit kinds (city_kit_world.gd, Quaternius CC0 pieces): facade bands, rooftop units, street furniture, road markings
 const DRESS_FIRST := KC_FIRST + KitWorld.DRESS_FIRST  ## first of the district dressing kinds (city_kit_dress.gd)
-const TOTAL_KINDS := KC_FIRST + KitWorld.COUNT
+const PLAZA := KC_FIRST + KitWorld.COUNT              ## w148-look: the plaza furniture sets, folded like the hydrants: the MultiMesh family that frees carries the detailed people (AmbientCrowdHi)
+const TOTAL_KINDS := KC_FIRST + KitWorld.COUNT + 1
 
 const MODE_KERB := 1
 const MODE_ALLEY := 2
@@ -103,6 +104,7 @@ const KINDS: Array[Dictionary] = [
 	{"name": "DrCluster", "hw": 1.2, "hd": 0.6, "mode": 0, "far": 0.0, "w": [0, 0, 0, 0], "col": [0, Vector3(1.8, 1.0, 1.0), Vector3(0.0, 0.5, 0.0)]},
 	{"name": "DrBladeSign", "hw": 0.1, "hd": 0.6, "mode": 0, "far": 0.0, "w": [0, 0, 0, 0], "col": []},
 	{"name": "DrLedge", "hw": 2.0, "hd": 0.3, "mode": 0, "far": 0.0, "w": [0, 0, 0, 0], "col": []},
+	{"name": "PlazaSet", "hw": 0.0, "hd": 0.0, "mode": 0, "far": 240.0, "w": [0, 0, 0, 0], "fam": "Plazas", "col": []},
 ]
 
 const CELL := 20.0
@@ -225,11 +227,13 @@ static func _flat(b: MB) -> Dictionary:
 
 
 ## Geometry of one kind: near (full detail) or far (simplified, only for kinds with a far radius). Returns {} when the kind has no far level.
-static func make_geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
+static func make_geo(kind: int, near: bool, d: int, variant: int, rich := false) -> Dictionary:
 	if not near and far_radius(kind) <= 0.0:
 		return {}
 	var p := _pal(d, variant)
 	var b := _mb(0.5, 0.6)
+	MB.chamfer = 0.035 if near and rich and not DaylightW149.old() else 0.0      # w149: bevelled edges on the props close to the camera
+	StreetShapesW149.rich = near and rich and not DaylightW149.old()
 	match kind:
 		STANDPIPE:
 			_standpipe(b, p)
@@ -263,6 +267,8 @@ static func make_geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
 			_crates(b, p)
 		LANTERN:
 			_lantern(b, p)
+	MB.chamfer = 0.0
+	StreetShapesW149.rich = false
 	return _flat(b)
 
 
@@ -472,6 +478,14 @@ static func _stall(b: MB, p: Pal, near: bool) -> void:
 	b.uv2 = Vector2(0.0, 0.8)
 	b.box(Vector3(0, 1.5, -0.85), Vector3(2.8, 1.6, 0.04), p.t(Color(0.05, 0.05, 0.055, 0.0)), false)
 	b.uv2 = Vector2(0.0, 0.3)
+	if StreetShapesW149.rich:                                                   # w149: fruit in trays instead of glowing cubes
+		var fr: Array[Color] = [Color(0.78, 0.26, 0.02, 0.0), Color(0.55, 0.03, 0.03, 0.0), Color(0.20, 0.42, 0.05, 0.0), Color(0.80, 0.55, 0.05, 0.0)]
+		for k in 4:
+			StreetShapesW149.fruit_tray(b, Vector3(-0.96 + 0.64 * float(k), 0.90, 0.2), 0.56, 0.6, fr[(k + p.variant) % 4], Color(0.24, 0.16, 0.08, 0.0), k)
+		b.uv2 = Vector2(0.0, 0.4)
+		for x in [-0.9, 0.9]:
+			b.sphere(Vector3(x, 1.95, 0.85), Vector3(0.14, 0.18, 0.14), 6, 4, p.glow(0.8, x > 0.0))
+		return
 	var wares := [[-0.85, 0.3, 0.22], [-0.2, 0.22, 0.3], [0.5, 0.26, 0.2], [1.0, 0.18, 0.24]]
 	for w in wares:
 		b.box(Vector3(w[0], 0.9 + w[1] * 0.5, 0.1), Vector3(w[2], w[1], w[2]), p.glow(0.55, w[0] > 0.0), false)
@@ -512,6 +526,11 @@ static func _crates(b: MB, p: Pal) -> void:
 	b.uv2 = Vector2(0.0, 0.8)
 	for k in 3:
 		b.box(Vector3(-0.35 + 0.35 * float(k), 0.05, 0.0), Vector3(0.2, 0.1, 1.0), dark, false)
+	if StreetShapesW149.rich:                                                   # w149: boards, posts and gaps
+		StreetShapesW149.crate(b, Vector3(-0.05, 0.45, 0.0), Vector3(1.0, 0.7, 0.9), 0.0, wood * 1.7)
+		StreetShapesW149.crate(b, Vector3(-0.1, 1.1, 0.0), Vector3(0.8, 0.6, 0.78), 0.35, wood * 2.0)
+		StreetShapesW149.crate(b, Vector3(0.85, 0.3, 0.1), Vector3(0.7, 0.5, 0.8), 0.0, wood * 1.4)
+		return
 	b.box(Vector3(-0.05, 0.45, 0.0), Vector3(1.0, 0.7, 0.9), wood, false)
 	b.box_yaw(Vector3(-0.1, 1.1, 0.0), Vector3(0.8, 0.6, 0.78), 0.35, p.t(Color(0.13, 0.1, 0.07, 0.0)), false)
 	b.box(Vector3(0.85, 0.3, 0.1), Vector3(0.7, 0.5, 0.8), dark, false)
@@ -534,7 +553,9 @@ static func _lantern(b: MB, p: Pal) -> void:
 
 
 ## Hand an existing family (its mesh and [Transform3D, Color(seed, ...)] items) over to the merged window instead of drawing it as a MultiMesh of its own.
-func fold_family(kind: int, mesh: ArrayMesh, items: Array) -> void:
+func fold_family(kind: int, mesh: ArrayMesh, items: Array, far_mesh: ArrayMesh = null) -> void:
+	if far_mesh != null:
+		_folded_geo[-kind] = geo_from_mesh(far_mesh)
 	_folded_geo[kind] = geo_from_mesh(mesh)
 	_folded.append([kind, items])
 
@@ -960,24 +981,29 @@ func _add_glow(props: RefCounted) -> void:
 # --- the geometry cache ------------------------------------------------------------------------------------------------------
 
 ## Cached geometry of (kind, level, district, variant); {} when the kind has no far level.
-func geo(kind: int, near: bool, d: int, variant: int) -> Dictionary:
+func geo(kind: int, near: bool, d: int, variant: int, rich := false) -> Dictionary:
+	if kind == PLAZA:                                     # the far cells keep a simple one
+		return _folded_geo.get(kind if near else -kind, {})
 	if kind >= KC_FIRST:
 		if not near:
 			var fkey := ((kind * 4 + d) * 4 + (variant & 3)) + 200000
 			if not _geo.has(fkey):
 				_geo[fkey] = KitWorld.make_far(kind - KC_FIRST, d, variant & 3)
 			return _geo[fkey]
-		var ckey := ((kind * 4 + d) * 4 + (variant & 3)) + 100000
+		var round_one := rich and kind == DRESS_FIRST + KitWorld.Dress.CLUSTER      # w149: the cafe umbrella of the set
+		var ckey := ((kind * 4 + d) * 4 + (variant & 3)) + (300000 if round_one else 100000)
 		if not _geo.has(ckey):
+			StreetShapesW149.rich = round_one
 			_geo[ckey] = KitWorld.make_geo(kind - KC_FIRST, d, variant & 3, Districts.palette(d)["tint"])
+			StreetShapesW149.rich = false
 		return _geo[ckey]
 	if kind >= FLORA_TREE:
 		return CreatureKit.geo(kind, variant) if near else {}
 	if kind >= KIND_COUNT:
 		return _folded_geo.get(kind, {}) if near else {}
-	var key := ((kind * 2 + (1 if near else 0)) * 4 + d) * 4 + variant
+	var key := ((kind * 2 + (1 if near else 0)) * 4 + d) * 4 + variant + (400000 if rich else 0)
 	if not _geo.has(key):
-		_geo[key] = make_geo(kind, near, d, variant)
+		_geo[key] = make_geo(kind, near, d, variant, rich)
 	return _geo[key]
 
 

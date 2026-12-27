@@ -68,6 +68,8 @@ func _ready() -> void:
 	add_child(_root_far)
 	_make_materials()
 	_build_roads()
+	if TerrainFarBake.enabled:
+		TerrainFarBake.warm()                                    # w149-speed: the stored far ring is read here, on the main thread
 	ridges = TerrainRidges.new()
 	add_child(ridges)                                            # the far horizon: distant ranges beyond the world over the sea
 	set_quality(Game.quality if Game != null else 1)
@@ -300,6 +302,7 @@ func update_visibility() -> void:
 		return
 	var env := vp.world_3d.environment if vp.world_3d != null else null
 	var dens := env.fog_density if env != null and env.fog_enabled else 0.0
+	dens /= maxf(DaylightW149.thin, 0.05)
 	vis_dist = clampf(5.0 / maxf(dens, 0.0003), 700.0, 14000.0)
 	var c := Vector2(cam.global_position.x, cam.global_position.z)
 	var hidden := 0
@@ -419,8 +422,9 @@ func _queue_far(p: Vector3) -> void:
 	var tj2 := best % 100
 	var box := _tile_box(ti2, tj2)
 	var res := {}
+	var pre := TerrainFarBake.tile(box.position.x, box.position.y, FAR_TILE, FAR_CELLS)      # w149-speed: the stored heights of the tile (main thread), {} when there are none
 	var work := func() -> void:
-		res["d"] = TerrainMesher.build(box.position.x, box.position.y, FAR_TILE, FAR_CELLS, SKIRT_FAR, FAR_SINK, false)
+		res["d"] = TerrainMesher.build(box.position.x, box.position.y, FAR_TILE, FAR_CELLS, SKIRT_FAR, FAR_SINK, false, Vector2i.ZERO, pre)
 	var id := -1
 	if threaded:
 		id = WorkerThreadPool.add_task(work)

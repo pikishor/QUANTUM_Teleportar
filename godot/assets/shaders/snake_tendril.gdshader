@@ -21,6 +21,7 @@ uniform float glow = 1.0;
 uniform float pulse_speed = 9.0;
 uniform float scale_cells = 0.16;
 uniform float body_split = 0.78;   // share of the mesh rings that make the body; the rest are packed into the head so a long snake keeps a round head
+uniform float ring_n = 18.0;       // w149: mesh rings along the snake (a species' silhouette is cut ring by ring, so it is as sharp on LOW as on HIGH)
 uniform vec3 sun_dir = vec3(0.36, 0.84, 0.4);   // w139: the two-tone light (no scene light is read: still unshaded, no extra pass)
 
 varying vec4 v_col;
@@ -124,9 +125,14 @@ void vertex() {
 		v_out = dot(out_v, out_v) > 0.000001 ? normalize(out_v) : vec3(0.0);
 		v_strand = 1.0;
 		// three snakes, three skins: the hero's cyan, a green one and a violet one
-		if (strand == 2) { tint = mix(tint, vec3(0.1, 1.0, 0.4), 0.8); }
-		if (strand == 3) { tint = mix(tint, vec3(0.62, 0.3, 1.0), 0.85); }
-		if (strand == 4) { tint = mix(tint, vec3(1.0, 0.8, 0.3), 0.8); }
+		if (INSTANCE_CUSTOM.z > 1.5) {                      // w149: a rope of the chosen species: three snakes of ONE type (a light one and a deep one among them), with its skin
+			if (strand == 2) { tint = mix(tint, vec3(1.0), 0.3); }
+			if (strand == 3) { tint *= 0.62; }
+		} else {
+			if (strand == 2) { tint = mix(tint, vec3(0.1, 1.0, 0.4), 0.8); }
+			if (strand == 3) { tint = mix(tint, vec3(0.62, 0.3, 1.0), 0.85); }
+			if (strand == 4) { tint = mix(tint, vec3(1.0, 0.8, 0.3), 0.8); }
+		}
 	}
 	float head_len = (COLOR.a > 0.01 ? max(head_base, thick * 6.5) * COLOR.a : 0.0);
 	v_hk = 0.42 / max(head_len, 0.42);
@@ -174,6 +180,24 @@ void vertex() {
 	// wave 115 look critic: a body close to the lens was a screen-filling band (the rope that passes the camera in every swing, the head that leaves the hand: 80 to 100 px wide in a 1200 px frame):
 	// it slims down within about 3 m of the camera, to 40 % of its radius at 0.7 m.
 	r *= near_k;
+	// w149-freedom: THE SILHOUETTE OF A SPECIES (z = tension + 2 * pattern): each type is told by its shape in a still, not only by its colour. Not on the head's own rings.
+	float vpat = floor(INSTANCE_CUSTOM.z * 0.5);
+	if (vpat > 0.5 && sv <= body_split) {
+		float odd = mod(floor(sv * ring_n + 0.5), 2.0);
+		float mid = smoothstep(0.03, 0.12, u) * (1.0 - smoothstep(0.90, 0.99, sv / body_split));
+		if (vpat < 1.5) { hoff += nn * step(0.2, up) * odd * mid * thick * (1.5 + 0.5 * sin(TIME * 11.0 + sv * 40.0)); }        // BLAZE: a crest of flame teeth along the back
+		else if (vpat < 2.5) { r *= mix(1.0, mix(0.62, 1.4, odd), mid); sx *= mix(1.0, 1.25, odd * mid); }                       // FROST: a string of ice crystals
+		else if (vpat < 3.5) { hoff += bn * (odd * 2.0 - 1.0) * mid * thick * 1.25; r *= mix(1.0, 0.8, mid); }                    // SHOCK: a broken zigzag
+		else if (vpat < 4.5) { r *= 1.0 + mid * 0.5 * sin(sv * ring_n * 1.05 + TIME * 2.4); hoff -= nn * step(up, -0.2) * odd * mid * thick * 0.9; }   // ACID: swollen lumps that drip
+		else if (vpat < 5.5) { r *= mix(1.0, mix(0.5, 1.3, odd), mid); }                                                          // SWARM: beads, a chain of small bodies
+		else if (vpat < 6.5) { r *= mix(1.0, mix(0.78, 1.7, odd * step(0.5, fract(sv * ring_n * 0.25))), mid); }                   // GRAVITY: a heavy body in wide rings
+		else if (vpat < 7.5) {                                                                                                     // VENOM: the flat spread hood of a cobra behind the head
+			float hood = strand > 0 ? 0.0 : smoothstep(0.70, 0.84, sv / body_split) * (1.0 - smoothstep(0.94, 1.0, sv / body_split));
+			sx *= 1.0 + 2.4 * hood;
+			sy *= 1.0 - 0.45 * hood;
+		}
+		else { r *= mix(1.0, mix(0.22, 1.2, step(0.5, fract(sv * ring_n * 0.25 + 0.1))), mid); }                                   // VOID: torn into shards that hang together by a thread
+	}
 	vec3 radial = bn * side * sx + nn * up * sy;
 	VERTEX = pos + radial * r + hoff * near_k;
 	NORMAL = normalize(bn * side * sy + nn * up * sx);
@@ -231,7 +255,9 @@ void fragment() {
 		else if (pat < 3.5) { mk = step(abs(fract(ar * 2.0) - 0.5 - 0.18 * sin(m * 16.0)), 0.09); pc = vec3(0.55, 0.8, 1.0) * (0.8 + 0.4 * sin(TIME * 40.0 + m * 9.0)); }  // SHOCK: a crackling blue zigzag on a yellow body
 		else if (pat < 4.5) { mk = step(length(vec2(fract(m * 4.0) - 0.5, fract(ar * 5.0 + floor(m * 4.0) * 0.5) - 0.5)), 0.24); pc = vec3(0.2, 0.3, 0.02); }  // ACID: dark blotches
 		else if (pat < 5.5) { mk = step(abs(fract(ar * 2.0) - 0.5), 0.1); pc = vec3(1.0, 0.85, 0.1); }                          // SWARM: two yellow stripes
-		else { mk = step(fract(m * 1.6 + ar), 0.22); pc = vec3(1.0, 0.85, 1.0); }                                               // GRAVITY: a spiral
+		else if (pat < 6.5) { mk = step(fract(m * 1.6 + ar), 0.22); pc = vec3(1.0, 0.85, 1.0); }                                 // GRAVITY: a spiral
+		else if (pat < 7.5) { mk = step(0.62, abs(sin(m * 9.0)) * (0.55 + 0.45 * v_up)); pc = vec3(0.10, 0.0, 0.05); }           // VENOM (w149): black saddles on a pink back
+		else { mk = 1.0 - 0.85 * fres; pc = vec3(0.0, 0.0, 0.03); }                                                             // VOID (w149): a black body with only its edge lit
 		emit = mix(emit, pc * (pat > 3.5 && pat < 4.5 ? 0.15 : 1.1), mk * 0.85);
 	}
 	// head: dark plated skull with lit cheek lines and two eyes

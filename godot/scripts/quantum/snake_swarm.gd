@@ -227,6 +227,7 @@ func _build(level: int) -> void:
 		var v := 1.0 - float(i) / float(_npts - 1)
 		_env[i] = sin(clampf(v / 0.6, 0.0, 1.0) * PI * 0.5) * (1.0 - 0.5 * smoothstep(0.6, 1.0, v))
 	_mat.set_shader_parameter("body_split", float(row[2]) / float(int(row[2]) + int(row[4])))
+	_mat.set_shader_parameter("ring_n", float(int(row[2]) + int(row[4])))
 	for i in _cap:
 		_mm.set_instance_transform(i, Transform3D.IDENTITY)
 	_mm.visible_instance_count = 0

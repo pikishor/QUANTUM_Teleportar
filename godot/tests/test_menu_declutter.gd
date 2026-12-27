@@ -93,7 +93,7 @@ func run(h: Node) -> void:
 func _title(tag: String) -> void:
 	_state(&"menu")
 	var ids := _ids()
-	TestLib.check(ids.size() == 3 and ids.has(&"options") and ids.has(&"menu_gear") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title shows PLAY / CONTINUE, OPTIONS and MORE only (%s)" % [tag, str(ids)])
+	TestLib.check(ids.size() == 4 and ids.has(&"options") and ids.has(&"menu_gear") and ids.has(&"freeroam") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title shows PLAY / CONTINUE, FREE ROAM (w149, the owner's order), OPTIONS and MORE only (%s)" % [tag, str(ids)])
 	var main_label := String((_btn(&"continue") if ids.has(&"continue") else _btn(&"deploy"))["label"])
 	TestLib.check(main_label == "PLAY" or main_label == "CONTINUE", "%s: the first button reads %s" % [tag, main_label])
 	_sane(tag + " title")

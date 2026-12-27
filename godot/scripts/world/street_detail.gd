@@ -18,6 +18,7 @@ extends Node3D
 const MB := preload("res://scripts/world/mesh_builder.gd")
 const Skyway := preload("res://scripts/world/city_skyway.gd")
 const LanternRow := preload("res://scripts/world/city_lantern_row.gd")
+const DistrictRows := preload("res://scripts/world/city_district_rows.gd")
 const Kit := preload("res://scripts/world/city_kit.gd")
 const Districts := preload("res://scripts/world/city_districts.gd")
 
@@ -64,16 +65,16 @@ const BRANDS: Array[String] = ["SKYNOODLE", "RIFT TAXI", "QUANTA CELL", "VOLT CO
 
 ## 5 x 7 block font (own-made): rows top to bottom, '#' = lit.
 const FONT := {
-	"A": ".###.#...##...########...##...##...#", "B": "####.#...#####.#...##...##...#####.", "C": ".###.#...##....#....#....#...#.###.", "D": "####.#...##...##...##...##...#####.",
+	"A": ".###.#...##...#######...##...##...#", "B": "####.#...#####.#...##...##...#####.", "C": ".###.#...##....#....#....#...#.###.", "D": "####.#...##...##...##...##...#####.",
 	"E": "######....####.#....#....#....#####", "F": "######....####.#....#....#....#....", "G": ".###.#...##....#.####...##...#.####", "H": "#...##...##...#######...##...##...#",
 	"I": ".###...#....#....#....#....#...###.", "J": "..###...#....#....#....##...#.###..", "K": "#...##..#.#.#..##...#.#..#..#.#...#", "L": "#....#....#....#....#....#....#####",
 	"M": "#...###.###.#.##...##...##...##...#", "N": "#...###..##.#.##..###...##...##...#", "O": ".###.#...##...##...##...##...#.###.", "P": "####.#...##...#####.#....#....#....",
 	"Q": ".###.#...##...##...##.#.##..#..##.#", "R": "####.#...##...#####.#.#..#..#.#...#", "S": ".####.....#.....###.....#....#####.", "T": "#####..#....#....#....#....#....#..",
 	"U": "#...##...##...##...##...##...#.###.", "V": "#...##...##...##...##...#.#.#...#..", "W": "#...##...##...##.#.##.#.##.#.#.#.#.", "X": "#...##...#.#.#...#...#.#.#...##...#",
 	"Y": "#...##...#.#.#...#....#....#....#..", "Z": "#####....#...#...#...#...#....#####", "0": ".###.#...##..###.#.###..##...#.###.", "1": "..#...##....#....#....#....#...###.",
-	"2": ".###.#...#....#...#...#...#...#####", "3": "#####...#...#.....#....##...#.###.", "4": "...#...##..#.#.#..#.#####...#....#.", "5": "######....####.....#....##...#.###.",
+	"2": ".###.#...#....#...#...#...#...#####", "3": "#####...#...#.....#.....##...#.###.", "4": "...#...##..#.#.#..#.#####...#....#.", "5": "######....####.....#....##...#.###.",
 	"6": "..##..#...#....####.#...##...#.###.", "7": "#####....#...#...#...#....#....#...", "8": ".###.#...##...#.###.#...##...#.###.", "9": ".###.#...##...#.####....#...#..##..",
-	"-": "...............###...............", ".": "..............................##...", "&": ".##..#..#.#.#...#...#.#.##..#..##.#",
+	"-": "................###................", ".": "..............................##...", "&": ".##..#..#.#.#...#...#.#.##..#..##.#",
 }
 
 var cells := {}                         ## cell key -> PackedFloat32Array, stride 8: kind, x, y, z, yaw, seed, variant, text id
@@ -95,9 +96,15 @@ var setpiece_levels := [0, 0, 0]          ## bridges in the window at [full, bod
 var lanterns: Array = []
 var lantern_tris := 0
 var lantern_levels := [0, 0]              ## rows in the window at [full, body]
+## w148-world: the DISTRICT ROWS (city_district_rows.gd): SPICE BAZAAR, FORGE ROW, WASH LANE and HALO WALK streets, in this one mesh too.
+var district_rows := DistrictRows.new()
+var row_tris := 0
+var row_levels := [0, 0, 0]               ## rows in the window at [full, body, gates only]
 var rebuilds := 0
 var _built_at := Vector2(1.0e9, 1.0e9)
 var _sig := -1
+var _rich_all := false                 ## w149: every prop with the round shapes (show_all); else the ones within StreetShapesW149.PROP_R
+var rich_props := 0
 var _geo := {}
 var _space := {}                        ## own spacing grid: key -> Array[Vector3(x, z, r)]
 var _city: Node3D
@@ -168,6 +175,10 @@ func _process(_delta: float) -> void:
 		_built_at = Vector2(1.0e9, 1.0e9)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
+		var h := cam.global_position.y
+		if (h > DistrictRows.OVER + 1.0 and DistrictRows.eye_y < DistrictRows.OVER) or (h < DistrictRows.OVER - 1.0 and DistrictRows.eye_y > DistrictRows.OVER):
+			DistrictRows.eye_y = h                                            # w148: over the roofs' edge or down again: the rows of the other avenues come into sight or go
+			_built_at = Vector2(1.0e9, 1.0e9)
 		update(Vector2(cam.global_position.x, cam.global_position.z))
 
 
@@ -180,6 +191,7 @@ func near_radius() -> float:
 func build() -> void:
 	built = true
 	cells.clear()
+	_felled.clear()
 	placements.clear()
 	texts = [""]
 	_space.clear()
@@ -220,6 +232,39 @@ func build() -> void:
 	_billboards(layout)
 	_outskirts()
 	_terraces(layout)                                                   # w146: last, so no placement above moves
+	var taken := {}                                                     # w148: the district rows, after everything else for the same reason
+	for it: Dictionary in lanterns:
+		taken["%d_%d_%d" % [int(it["a"]), int(it["road"]), int(it["span"])]] = true
+	district_rows.build_rows(layout, _city.building_data, taken, self)
+
+
+## w148 (city_district_rows.gd): a spot of radius `r` is taken from now on.
+func reserve(x: float, z: float, r: float) -> void:
+	var sk := _skey(x, z)
+	if not _space.has(sk):
+		_space[sk] = []
+	(_space[sk] as Array).append(Vector3(x, z, r))
+
+
+## w148: a city door within `r` (square) of `c`.
+func door_near(c: Vector3, r: float) -> bool:
+	return _near_other_door(_city.doors, -1, c, r)
+
+
+## w148: nothing of the street stands within `r` of (x, z): no door lane, bench, stop, kit prop or prop of this layer, not on the road.
+func front_free(x: float, z: float, r: float) -> bool:
+	if CityLayout.on_road(x, z, 0.1 - r) or StreetClutter.blocks_lane(lanes, x, z, r) or ArmourSites.keeps_clear(x, z):
+		return false
+	var kit = _city.call(&"street_kit") if _city.has_method(&"street_kit") else null
+	if kit != null and not kit._free(x, z, r):
+		return false
+	var gk := Vector2i(floori(x / 8.0), floori(z / 8.0))
+	for ix in range(gk.x - 1, gk.x + 2):
+		for iz in range(gk.y - 1, gk.y + 2):
+			for o: Vector3 in _seat_grid.get(Vector2i(ix, iz), []):
+				if Vector2(o.x - x, o.y - z).length() < r + o.z:
+					return false
+	return _space_free(x, z, r)
 
 
 ## w146-world-hero: cafe terraces on the wide sidewalks of the core (score_w145 gap 1: "denser sidewalk life"). A set stands TERRACE_U m from the block centre, where the
@@ -565,6 +610,53 @@ func _outskirts() -> void:
 			total += seg
 
 
+# --- a tank rolls over it (w149) ----------------------------------------------------------------------------------------------------------------
+
+const FELLED_DOWN := 60.0                ## m a felled prop is put under the street (drawn and solid alike)
+const FELLED_BACK := 130.0               ## m from the camera at which it stands again
+var _felled: Array[Vector2i] = []        ## (cell, offset)
+var felled_total := 0
+
+
+## The street trees, news boxes and bins inside the box (centre `pos`, forward `f` on the ground, half length `hl`, half width `hw`) are flattened: a battle tank used to stop dead at a
+## sapling. Returns where they stood.
+func fell(pos: Vector3, f: Vector3, hl: float, hw: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if not built or not solid_on or _built_at.x > 1.0e8:
+		return out
+	var k0 := _key(pos.x - 8.0, pos.z - 8.0)
+	var k1 := _key(pos.x + 8.0, pos.z + 8.0)
+	for kx in range(k0 / 1024, k1 / 1024 + 1):
+		for kz in range(k0 % 1024, k1 % 1024 + 1):
+			var k := kx * 1024 + kz
+			if not cells.has(k):
+				continue
+			var arr: PackedFloat32Array = cells[k]
+			for o in range(0, arr.size(), 8):
+				var kind := int(arr[o])
+				if (kind != TREE and kind != NEWS_BOX and kind != CLUTTER) or absf(arr[o + 2] - pos.y) > 1.5:
+					continue
+				var d := Vector2(arr[o + 1] - pos.x, arr[o + 3] - pos.z)
+				if absf(d.x * f.x + d.y * f.z) > hl + 0.35 or absf(d.x * f.z - d.y * f.x) > hw + 0.35:
+					continue
+				out.append(Vector3(arr[o + 1], arr[o + 2], arr[o + 3]))
+				cells[k][o + 2] -= FELLED_DOWN
+				_felled.append(Vector2i(k, o))
+	if not out.is_empty():
+		felled_total += out.size()
+		update(_built_at, true)
+	return out
+
+
+func _stand_again(cam: Vector2) -> void:
+	for i in range(_felled.size() - 1, -1, -1):
+		var c := _felled[i]
+		var arr: PackedFloat32Array = cells[c.x]
+		if Vector2(arr[c.y + 1], arr[c.y + 3]).distance_to(cam) > FELLED_BACK:
+			cells[c.x][c.y + 2] += FELLED_DOWN
+			_felled.remove_at(i)
+
+
 # --- the window --------------------------------------------------------------------------------------------------------------------
 
 func update(cam: Vector2, force := false) -> void:
@@ -572,6 +664,7 @@ func update(cam: Vector2, force := false) -> void:
 		return
 	if not force and cam.distance_to(_built_at) < STEP:
 		return
+	_stand_again(cam)
 	_built_at = cam
 	var rn := near_radius()
 	var rf := FAR_BILLBOARD * q_scale
@@ -593,6 +686,8 @@ func update(cam: Vector2, force := false) -> void:
 			if dd <= rn:
 				sel_near.append(k)
 				s = s * 1000003 + k * 2 + 1
+				if dd < StreetShapesW149.PROP_R:
+					s = StreetShapesW149.ring_sig(cells[k], 8, 3, cam, s)
 			elif dd <= rf:
 				sel_far.append(k)
 				s = s * 1000003 + k * 2
@@ -600,9 +695,12 @@ func update(cam: Vector2, force := false) -> void:
 		s = s * 1000003 + Skyway.level_at(it, cam) + 17
 	for it: Dictionary in lanterns:
 		s = s * 1000003 + LanternRow.level_at(it, cam) + 29
+	for it: Dictionary in district_rows.items:
+		s = s * 1000003 + DistrictRows.row_sig(it, cam) + 41
 	if s == _sig and not force:
 		return
 	_sig = s
+	_rich_all = false
 	_fill(sel_near, sel_far)
 
 
@@ -613,6 +711,7 @@ func show_all() -> void:
 	for k: int in cells.keys():
 		all.append(k)
 	_sig = -1
+	_rich_all = not DaylightW149.old()
 	_fill(all, [])
 
 
@@ -625,6 +724,7 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 	var col := PackedColorArray()
 	var sd := PackedFloat32Array()
 	near_props = 0
+	rich_props = 0
 	for level in 2:
 		var list := sel_near if level == 0 else sel_far
 		for k in list:
@@ -633,7 +733,11 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 				var kind := int(arr[o])
 				if level == 1 and kind != BILLBOARD:
 					continue
-				var g := _geo_of(kind, int(arr[o + 6]), int(arr[o + 7]), Districts.look_at(arr[o + 1], arr[o + 3]), level == 0)
+				var near_v := 1 - level
+				if level == 0 and (_rich_all or StreetShapesW149.near_enough(arr[o + 1], arr[o + 3], _built_at)):
+					near_v = 2
+					rich_props += 1
+				var g := _geo_of(kind, int(arr[o + 6]), int(arr[o + 7]), Districts.look_at(arr[o + 1], arr[o + 3]), near_v)
 				if g.is_empty():
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3]))
@@ -654,6 +758,9 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 	var lr := LanternRow.append(lanterns, _built_at, _built_at.x > 1.0e8, v, nr, uv, uv2, col, sd)       # w146: show_all holds every lantern row at full detail
 	lantern_tris = int(lr[0])
 	lantern_levels = [int(lr[1]), int(lr[2])]
+	var dr := DistrictRows.append_rows(district_rows.items, _built_at, _built_at.x > 1.0e8, v, nr, uv, uv2, col, sd)       # w148
+	row_tris = int(dr[0])
+	row_levels = [int(dr[1]), int(dr[2]), int(dr[3])]
 	_fill_solids(sel_near)
 	mesh.clear_surfaces()
 	triangles = v.size() / 3
@@ -722,21 +829,33 @@ func _fill_solids(sel_near: Array[int]) -> void:
 			var xf := Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3])) * (e[1] as Transform3D)
 			PhysicsServer3D.body_add_shape(_body, e[0], xf)
 			solids += 1
+	for it: Dictionary in district_rows.items:                                  # w148: the tables, drums and shop fronts of the district rows near the camera
+		if DistrictRows.row_level(it, _built_at) != 2:
+			continue
+		for sb: Array in it["solid"]:
+			var he: Vector3 = sb[1]
+			if not _shapes.has(he):
+				var bs := PhysicsServer3D.box_shape_create()
+				PhysicsServer3D.shape_set_data(bs, he)
+				_shapes[he] = [bs, Transform3D.IDENTITY]
+			PhysicsServer3D.body_add_shape(_body, _shapes[he][0], Transform3D(Basis.IDENTITY, sb[0]))
+			solids += 1
 
 
-func _geo_of(kind: int, variant: int, tid: int, d: int, near: bool) -> Dictionary:
-	var key := (((kind * 4 + variant) * 4 + d) * 2 + (1 if near else 0)) * 4096 + tid
+func _geo_of(kind: int, variant: int, tid: int, d: int, near: int) -> Dictionary:
+	var key := (((kind * 4 + variant) * 4 + d) * 3 + near) * 4096 + tid
 	if not _geo.has(key):
-		_geo[key] = make_geo(kind, variant, texts[tid] if tid < texts.size() else "", d, near)
+		_geo[key] = make_geo(kind, variant, texts[tid] if tid < texts.size() else "", d, near > 0, near == 2)
 	return _geo[key]
 
 
 # --- geometry (local: +Z = the front, towards the street; y = 0 the ground or the roof) ----------------------------------------------
 
-static func make_geo(kind: int, variant: int, text: String, d: int, near := true) -> Dictionary:
+static func make_geo(kind: int, variant: int, text: String, d: int, near := true, rich := false) -> Dictionary:
 	var p := Kit._pal(d, variant)
 	var b := MB.new()
 	b.uv2 = Vector2(0.5, 0.6)
+	MB.chamfer = 0.03 if rich and kind in [NEWS_BOX, CLUTTER, METER] else 0.0
 	match kind:
 		NEWS_BOX:
 			_news_box(b, p, variant)
@@ -745,7 +864,7 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 		METER:
 			_meter(b, p)
 		TREE:
-			_tree(b, p, variant)
+			_tree(b, p, variant, rich)
 		TRAFFIC_SIGN:
 			_traffic_sign(b, p, variant)
 		NAME_SIGN:
@@ -755,7 +874,7 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 		SHOP_SIGN:
 			_shop_sign(b, p, text, variant)
 		AWNING:
-			_awning(b, p, variant)
+			_awning(b, p, variant, rich)
 		DOOR_FRAME:
 			_door_frame(b, p, variant)
 		DISPLAY:
@@ -763,16 +882,25 @@ static func make_geo(kind: int, variant: int, text: String, d: int, near := true
 		SHUTTER:
 			_shutter(b, p, variant)
 		CLUTTER:
-			_clutter(b, p, variant)
+			_clutter(b, p, variant, rich)
 		TERRACE:
-			_terrace(b, p, variant)
+			_terrace(b, p, variant, rich)
+	MB.chamfer = 0.0
 	return Kit._flat(b)
 
 
 ## w146: a cafe terrace set (local +Z towards the street, x along the facade): a round table on a pedestal, two chairs facing each other across it, a fabric parasol.
-static func _terrace(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _terrace(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	var metal := p.t(Color(0.06, 0.06, 0.065))
 	var wood: Color = [Color(0.22, 0.14, 0.08, 0.0), Color(0.12, 0.12, 0.13, 0.0), Color(0.26, 0.2, 0.12, 0.0), Color(0.08, 0.09, 0.1, 0.0)][variant % 4]
+	if rich:                                                                    # w149: round tops, bent chair backs, a curved canopy with a scalloped edge, cups on the table
+		var fa: Color = p.cloth()
+		var fb := Color(minf(fa.r * 1.6 + 0.12, 1.0), minf(fa.g * 1.6 + 0.12, 1.0), minf(fa.b * 1.6 + 0.12, 1.0), 0.0)
+		StreetShapesW149.table(b, wood, metal, _glow(Color(1.0, 0.62, 0.28), 0.5), variant)
+		for sg2: float in [-1.0, 1.0]:
+			StreetShapesW149.chair(b, Vector3(sg2 * SEAT_X, 0, 0), sg2, wood, metal)
+		StreetShapesW149.parasol(b, Vector3(0, 0.72, 0), 1.32, 2.22, 2.72, fa, fb, metal)
+		return
 	b.uv2 = Vector2(0.7, 0.4)
 	b.cylinder(Vector3(0, 0.0, 0), 0.24, 0.04, 8, metal, -1.0, true)          # the foot
 	b.box(Vector3(0, 0.37, 0), Vector3(0.07, 0.7, 0.07), metal, false)
@@ -857,7 +985,7 @@ static func _meter(b: MB, p: Kit.Pal) -> void:
 	b.quad(Vector3(-0.07, 1.22, 0.082), Vector3(0.07, 1.22, 0.082), Vector3(0.07, 1.33, 0.082), Vector3(-0.07, 1.33, 0.082), Vector3.BACK, _glow(p.accent, 0.35))
 
 
-static func _tree(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _tree(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	var iron := p.t(Color(0.05, 0.05, 0.05))
 	b.uv2 = Vector2(0.6, 0.6)
 	# the grate: a dark square flush with the paving, a frame and two bars (top faces only: it is flat)
@@ -872,8 +1000,16 @@ static func _tree(b: MB, p: Kit.Pal, variant: int) -> void:
 	b.cylinder(Vector3(0, 0, 0), 0.11, 2.7 + lift, 5, bark, 0.08)
 	var leaf: Color = [Color(0.06, 0.16, 0.05), Color(0.09, 0.15, 0.04), Color(0.05, 0.12, 0.08)][variant % 3]
 	var hgt := 3.4 + lift + 0.3 * float(variant)
-	b.sphere(Vector3(0, hgt, 0), Vector3(1.45, 1.15, 1.45), 6, 3, Color(leaf.r, leaf.g, leaf.b, 0.0))
-	b.sphere(Vector3(0.45, hgt + 0.65, 0.2), Vector3(0.9, 0.75, 0.9), 5, 3, Color(leaf.r * 1.25, leaf.g * 1.25, leaf.b * 1.25, 0.0))
+	if rich:                                                                    # w149: a branching top and a crown of leaf sprays instead of two smooth blobs (same room underneath)
+		for k in 3:
+			var ab := TAU * float(k) / 3.0 + float(variant)
+			b.strut(Vector3(0, 2.35 + lift, 0), Vector3(cos(ab) * 0.75, hgt - 0.25, sin(ab) * 0.75), 0.07, bark, false)
+		var lf := Color(leaf.r * 1.35, leaf.g * 1.35, leaf.b * 1.2, 0.0)
+		StreetShapesW149.crown(b, Vector3(0, hgt + 0.05, 0), Vector3(1.38, 1.0, 1.38), lf, 52, variant)
+		StreetShapesW149.crown(b, Vector3(0.45, hgt + 0.75, 0.2), Vector3(0.9, 0.75, 0.9), lf, 26, variant + 5)
+	else:
+		b.sphere(Vector3(0, hgt, 0), Vector3(1.45, 1.15, 1.45), 6, 3, Color(leaf.r, leaf.g, leaf.b, 0.0))
+		b.sphere(Vector3(0.45, hgt + 0.65, 0.2), Vector3(0.9, 0.75, 0.9), 5, 3, Color(leaf.r * 1.25, leaf.g * 1.25, leaf.b * 1.25, 0.0))
 	b.uv2 = Vector2(0.85, 0.4)
 	for q2: Vector2 in [Vector2(-0.22, -0.22), Vector2(0.22, 0.22)]:
 		b.box(Vector3(q2.x, 0.55, q2.y), Vector3(0.035, 1.1, 0.035), iron, false, b.uv2, MB.F_TOP)
@@ -959,9 +1095,12 @@ static func _shop_sign(b: MB, p: Kit.Pal, text: String, variant: int) -> void:
 	_text(b, text, Vector3(-0.042, 3.2, 0.62), Vector3.BACK, px, _glow(p.accent, 1.0))
 
 
-static func _awning(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _awning(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	var cloth := p.cloth()
 	var dark := Color(cloth.r * 0.6, cloth.g * 0.6, cloth.b * 0.6, 0.0)
+	if rich:
+		StreetShapesW149.awning(b, AWNING_HW, cloth, Color(0.55, 0.54, 0.50, 0.0), p.t(Color(0.05, 0.05, 0.05)), variant)
+		return
 	b.uv2 = Vector2(0.0, 0.85)
 	var hw := AWNING_HW
 	var stripes := 6
@@ -1037,8 +1176,23 @@ static func _shutter(b: MB, p: Kit.Pal, variant: int) -> void:
 		_text(b, ["CLOSED", "TO LET"][variant % 3], Vector3(0, 1.3, 0.075), Vector3.RIGHT, 0.06, Color(0.5, 0.48, 0.44, 0.0))
 
 
-static func _clutter(b: MB, p: Kit.Pal, variant: int) -> void:
+static func _clutter(b: MB, p: Kit.Pal, variant: int, rich := false) -> void:
 	b.uv2 = Vector2(0.3, 0.7)
+	if rich and variant % 4 < 2:                                                # w149: bins on wheels with a bowed lid; slatted crates, one full of oranges
+		if variant % 4 == 0:
+			StreetShapesW149.wheelie(b, Vector3(-0.36, 0, 0), p.t(Color(0.03, 0.09, 0.045, 0.0)))
+			StreetShapesW149.wheelie(b, Vector3(0.36, 0, 0.03), p.t(Color(0.04, 0.05, 0.08, 0.0)))
+			return
+		var wd := Color(0.30, 0.20, 0.10, 0.0)
+		for k in 3:
+			b.box(Vector3(0, 0.045, -0.42 + 0.42 * float(k)), Vector3(1.2, 0.09, 0.09), wd * 0.6, false)
+		for k in 5:
+			b.box(Vector3(-0.48 + 0.24 * float(k), 0.115, 0), Vector3(0.17, 0.03, 1.0), wd * (0.8 + 0.08 * float(k % 3)), false)
+		StreetShapesW149.crate(b, Vector3(-0.25, 0.43, 0.05), Vector3(0.6, 0.6, 0.6), 0.0, wd)
+		StreetShapesW149.crate(b, Vector3(0.33, 0.35, -0.1), Vector3(0.5, 0.44, 0.5), 0.12, wd * 0.85)
+		StreetShapesW149.crate(b, Vector3(-0.22, 0.90, 0.05), Vector3(0.45, 0.32, 0.45), 0.4, wd * 1.1)
+		StreetShapesW149.fruit_tray(b, Vector3(0.33, 0.575, -0.1), 0.48, 0.44, Color(0.75, 0.24, 0.02, 0.0), wd, variant)
+		return
 	match variant % 4:
 		0:                                                              # two wheelie bins
 			for x in [-0.36, 0.36]:
@@ -1061,6 +1215,45 @@ static func _clutter(b: MB, p: Kit.Pal, variant: int) -> void:
 				b.box(Vector3(x, 0.02, 0.1), Vector3(0.34, 0.04, 0.34), Color(0.05, 0.05, 0.05, 0.0), false)
 
 
+## The dots of a letter as rectangles [x0, y0, x1, y1] (dots, y down): runs along and down, the bigger first (w148: runs along only made an upright stem of an H seven quads; the same dots
+## are covered, once each, with a third to a half fewer triangles).
+static var _letters := {}
+## w148: each rectangle is drawn this much (in dots) past its dots on every side. A stroke one dot wide was about a pixel on a LOW phone frame and dropped out in places ("SPICE BAZAAR" read
+## "SPICE 3AZAFR", "HALO WALK" lost its bars); no triangle more.
+const LETTER_PAD := 0.14
+
+static func _letter(ch: String) -> Array:
+	if _letters.has(ch):
+		return _letters[ch]
+	var g: String = FONT.get(ch, "")
+	var out: Array = []
+	var open := {}
+	for i in g.length():
+		if g[i] == "#":
+			open[Vector2i(i % 5, i / 5)] = true
+	while not open.is_empty():
+		var best := []
+		var area := 0
+		for at: Vector2i in open:
+			var w := 5
+			for h in range(1, 8 - at.y):
+				var n := 0
+				while n < w and open.has(Vector2i(at.x + n, at.y + h - 1)):
+					n += 1
+				w = n
+				if w == 0:
+					break
+				if w * h > area:
+					area = w * h
+					best = [at.x, at.y, at.x + w, at.y + h]
+		for x in range(best[0], best[2]):
+			for y in range(best[1], best[3]):
+				open.erase(Vector2i(x, y))
+		out.append(best)
+	_letters[ch] = out
+	return out
+
+
 ## Block letters as quads (runs of lit pixels merged per row), centred on `centre`, along `right`, facing right x up (the front normal), letter height h (7 pixels).
 static func _text(b: MB, s: String, centre: Vector3, right: Vector3, h: float, col: Color) -> void:
 	var px := h / 7.0
@@ -1073,19 +1266,10 @@ static func _text(b: MB, s: String, centre: Vector3, right: Vector3, h: float, c
 		if g.length() < 35:
 			x0 += 6.0
 			continue
-		for row in 7:
-			var c := 0
-			while c < 5:
-				if g[row * 5 + c] != "#":
-					c += 1
-					continue
-				var e := c
-				while e < 5 and g[row * 5 + e] == "#":
-					e += 1
-				var xa := (x0 + float(c)) * px
-				var xb := (x0 + float(e)) * px
-				var ya := (3.5 - float(row) - 1.0) * px
-				var yb := (3.5 - float(row)) * px
-				b.quad(centre + right * xa + up * ya, centre + right * xb + up * ya, centre + right * xb + up * yb, centre + right * xa + up * yb, nrm, col)
-				c = e
+		for r: Array in _letter(s[ci]):
+			var xa := (x0 + float(r[0]) - LETTER_PAD) * px
+			var xb := (x0 + float(r[2]) + LETTER_PAD) * px
+			var ya := (3.5 - float(r[3]) - LETTER_PAD) * px
+			var yb := (3.5 - float(r[1]) + LETTER_PAD) * px
+			b.quad(centre + right * xa + up * ya, centre + right * xb + up * ya, centre + right * xb + up * yb, centre + right * xa + up * yb, nrm, col)
 		x0 += 6.0

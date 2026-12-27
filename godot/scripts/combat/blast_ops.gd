@@ -621,6 +621,8 @@ func _detonate(it: Dictionary, at: Vector3, _collider: Node = null) -> void:
 	if float(e.get("cone", 0.0)) > 0.0 and it.has("face"):
 		opts["dir"] = it["face"]
 	BlastTable.apply(id, at, src, opts)
+	if StringName(e.get("cat", &"")) != SnakeRows.CAT and BlastTable._is_hero(src, {}) and not (Game.player as Player).vehicle:
+		SnakeSpecies.launched(at, float(e.get("radius", 4.0)))                 # w149: the hero's launchers carry the snake type: a web where the round went off
 	detonated.emit(id, at)
 	it["alive"] = false
 
@@ -1025,12 +1027,12 @@ static func is_shell_gun(kind: StringName) -> bool:
 
 ## True when the hero may cast at least one ultimate (the touch button shows only then).
 static func ultimates_open() -> bool:
-	return WeaponDefs.hero_mode or SkillTree.level() >= 5
+	return WeaponDefs.hero_mode or DemoCaps.live or SkillTree.level() >= 5
 
 
 ## Unlocked by hero mode, or by the hero's skill level (the n-th ultimate at level 5 x n).
 func unlocked(id: StringName) -> bool:
-	if WeaponDefs.hero_mode:
+	if WeaponDefs.hero_mode or DemoCaps.live:
 		return true
 	var e := BlastTable.entry(id)
 	if e.is_empty():

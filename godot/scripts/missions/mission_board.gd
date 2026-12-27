@@ -824,6 +824,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _tick_first(delta: float) -> void:
+	if FreeRoam.on:
+		return                                                  # w149-freedom: FREE ROAM forces no first job (it waits for PLAY / CONTINUE)
 	var st: Object = Game.story if is_instance_valid(Game.story) else null
 	if st != null and st.has_method(&"cards_active") and bool(st.call(&"cards_active")):
 		return                                                  # the prologue lines (at most 3 s) are the only thing that can hold it

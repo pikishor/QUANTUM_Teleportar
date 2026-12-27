@@ -114,6 +114,8 @@ var terrain: TerrainWorld           ## the land outside the city (scripts/terrai
 
 func _ready() -> void:
 	Game.world = self
+	if not RenderingServer.frame_pre_draw.is_connected(_late_view):
+		RenderingServer.frame_pre_draw.connect(_late_view)             # w149-speed: the windows follow the lens to the last moment before the frame is drawn
 	layout = CityLayout.new()
 	intersections = CityLayout.make_intersections()
 	all_intersections = CityLayout.make_all_intersections()
@@ -198,7 +200,7 @@ func _physics_process_body(delta: float) -> void:
 	var p := _follow_point()
 	if p != Vector3.INF:
 		_colliders.follow(p, delta)
-		_chunks.follow(p)
+		_chunks.follow(p, delta)
 
 
 func _follow_point() -> Vector3:
@@ -240,12 +242,60 @@ func _process_body(_delta: float) -> void:
 	if cam != null:
 		var p := cam.global_position
 		_stream.cam_y = p.y
+		_stream.eye_known = cam.projection == Camera3D.PROJECTION_PERSPECTIVE      # w149: the roof test casts lines from the eye; a flat projection has none
 		_high_shadow(p, _delta)
-		_stream.update(Vector2(p.x, p.z))
+		_set_view(cam)
+		_stream.update(Vector2(p.x, p.z), false, true)
 		_kit_window.update(Vector2(p.x, p.z))
 		AirDraws.city_cull(self, p, _delta)                # w129-airdraws: empty families and the far mirror leave the layers
 		if lamp_cones != null and lamp_cones.visible and Vector2(p.x, p.z).distance_to(_cones_at) > CONE_STEP:
 			_refresh_cones(Vector2(p.x, p.z))
+
+
+## w149-speed (city_stream.gd `view_on`): the horizontal wedge of the lens for the families' windows. The four corner rays of the frustum, laid flat: every point the
+## camera can see lies between the two outermost of them. No wedge (the whole disc) when a corner ray points backwards (looking steeply down or up) or the camera
+## is orthogonal.
+static func view_of(cam: Camera3D) -> Array:
+	if cam.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		return [Vector2.ZERO, -1.0]
+	var b := cam.global_transform.basis.orthonormalized()
+	var fw := Vector2(-b.z.x, -b.z.z)
+	if fw.length() < 0.15:
+		return [Vector2.ZERO, -1.0]
+	fw = fw.normalized()
+	var size := Vector2(cam.get_viewport().get_visible_rect().size) if cam.is_inside_tree() else Vector2(844.0, 390.0)
+	var aspect := size.x / maxf(size.y, 1.0)
+	var t := tan(deg_to_rad(clampf(cam.fov, 1.0, 179.0)) * 0.5)
+	var tx := t if cam.keep_aspect == Camera3D.KEEP_WIDTH else t * aspect
+	var ty := t / aspect if cam.keep_aspect == Camera3D.KEEP_WIDTH else t
+	var half := 0.0
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var w: Vector3 = b * Vector3(sx * tx, sy * ty, -1.0)
+			var u := w.x * fw.x + w.z * fw.y
+			if u <= 0.02:
+				return [Vector2.ZERO, -1.0]
+			half = maxf(half, atan2(absf(w.x * fw.y - w.z * fw.x), u))
+	return [fw, half]
+
+
+func _set_view(cam: Camera3D) -> void:
+	var v := view_of(cam)
+	_stream.view_dir = v[0]
+	_stream.view_half = v[1]
+
+
+## Just before the frame is drawn: the camera rig may have turned the lens after this node's _process; a window the view has left is built again now.
+func _late_view() -> void:
+	if not stream_enabled or not Stream.view_on or not is_inside_tree():
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	_set_view(cam)
+	var p := cam.global_position
+	_stream.cam_y = p.y
+	_stream.late_view(Vector2(p.x, p.z))
 
 
 ## w1242-fps: high over the outskirts the sun's shadow range (MED 55 m, HIGH 130 m from the camera) ends in the air: no ground, tree or roof is inside it, yet its pass
@@ -276,6 +326,7 @@ func _high_shadow(p: Vector3, delta: float) -> void:
 ## themselves every frame; this is for tests, cutscenes and cameras that cut).
 func update_streaming(cam_xz: Vector2, force := true) -> void:
 	if stream_enabled:
+		_stream.eye_known = false                          # w149: only x and z are given: without the height of the eye nothing on a roof can be called hidden
 		_stream.update(cam_xz, force)
 		_kit_window.update(cam_xz, force)
 		if lamp_cones != null and (force or cam_xz.distance_to(_cones_at) > CONE_STEP):
@@ -397,6 +448,7 @@ func set_quality(level: int) -> void:
 		m.set_shader_parameter(&"detail", 1.0 if quality >= 1 else 0.0)
 	_building_mat.set_shader_parameter(&"detail", 1.0 if quality >= 1 else 0.0)
 	_building_mat.set_shader_parameter(&"near_rooms", ShopFronts.near_rooms(quality))      # wave 122 (w122-shops): LOW / LOW+ windows near the street show the room behind the glass
+	_building_mat.set_shader_parameter(&"shop_look", 0.0 if DaylightW149.old() else 1.0)      # w149: the shop fronts are rooms with depth
 	_apply_surfaces()
 	_building_mat.set_shader_parameter(&"far_fade_start", 240.0 if quality >= 1 else 110.0)
 	_building_mat.set_shader_parameter(&"far_fade_end", 800.0 if quality >= 1 else 420.0)
@@ -436,6 +488,11 @@ func _apply_surfaces() -> void:
 ## enemies, vehicles) add their own unshaded, mirrored meshes there to get a reflection: see MirrorProxy. Never hide, reparent or transform it.
 func get_mirror_root() -> Node3D:
 	return _mirror_root
+
+
+## The stream itself (tests: view_rebuilds, view_dir).
+func stream_object() -> Stream:
+	return _stream
 
 
 ## The windowed families (city_stream.gd Family objects): name, mm, total, shown, radius, cells ... for tests and the budget report.
@@ -638,6 +695,18 @@ func _shader_mat(shader: Shader, priority := 0) -> ShaderMaterial:
 	return m
 
 
+const ROOF_FAMILIES: Array[String] = ["RoofAC", "RoofVents", "RoofPipes", "RoofSkylights", "RoofCover", "RoofTanks", "RoofMasts", "RoofHouses"]
+
+
+## The roof plate under (x, z): [x0, x1, z0, z1] of the topmost part of the building there, or [] (no building, or one of the open walk-in ones).
+func _roof_edges(x: float, z: float) -> Array:
+	var lot := layout.lot_at(x, z)
+	if lot == null or lot.index == ShopFronts.open_lot or lot.index == TowerFloors.open_lot:
+		return []
+	var tp: Array = BM.top_part((building_data[lot.index] as Buildings.Building).cls)
+	return [lot.cx + float(tp[0]) * lot.w, lot.cx + float(tp[1]) * lot.w, lot.cz + float(tp[2]) * lot.d, lot.cz + float(tp[3]) * lot.d]
+
+
 func _build_props() -> void:
 	_props.doors = doors                                 # w123-clutter: props keep the door lanes clear (StreetClutter)
 	_props.build(layout, building_data)
@@ -667,6 +736,10 @@ func _build_props() -> void:
 						mats.append(mmat)
 					var fam := _stream.add(part["name"], mm, radius, Stream.mesh_triangles(mm.mesh), mats)
 					fam.height_fade = true                   # prop_core fades by the camera's height over a prop too (w1242-fps)
+					if part["name"] in ROOF_FAMILIES:            # w149-look: what stands behind its own roof edge is not drawn from the street
+						var bb := mm.mesh.get_aabb()
+						var reach := Vector2(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.z), absf(bb.end.z))).length()
+						_stream.roof_info(fam, _roof_edges, bb.end.y, reach)
 			&"glow":
 				add_multimesh(part["name"], mm, glow_mat, glow_mirror if mirror else null, false)
 				var gmats: Array[ShaderMaterial] = [glow_mat]

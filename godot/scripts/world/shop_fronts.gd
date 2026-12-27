@@ -102,7 +102,7 @@ func _collect() -> void:
 		for t: Dictionary in TowerFloors.instance.towers:
 			tw[(t["lot"] as CityLayout.Lot).index] = true
 	for d: Dictionary in city.doors:
-		var type: StringName = d["type"]
+		var type: StringName = d.get("base", d["type"])          # w149 checker: a street shop stays the shop it was: the new room kinds are for USE doors
 		var kind: StringName = FROM_TYPE.get(type, &"")
 		var lot_i := int(d["id"])
 		if kind == &"" and OTHER_TYPES.has(type):
@@ -141,6 +141,9 @@ func _collect() -> void:
 		if not d.has("pos0"):
 			d["pos0"] = d["pos"]                                  # w122 integrator: the USE-door spot city_doors.gd placed (tests/test_interior_gameplay.gd checks it is deterministic)
 		d["pos"] = door_pt + n * 1.3
+		if not d.has("type0"):
+			d["type0"] = d["type"]
+		d["type"] = type
 		shops.append({"lot": lot, "door": d, "kind": kind, "title": title, "n": n, "t": t, "base": base, "fw": fw, "depth": depth, "s0": s0, "s1": s1, "sd": sd, "d": dd,
 				"wall": door_pt, "normal": n, "along": t})
 

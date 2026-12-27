@@ -30,9 +30,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	# LOW tier (saved choice, --quality=0, or a touchscreen's first launch): the model atlases drop to 1024 px before any model is instantiated (scripts/common/texture_budget.gd)
-	if (not Game.autostart or OS.get_cmdline_user_args().has("--halve-textures")) and (Game.quality == 0 or UiSettings.new().quality == 0 or AutoQuality.wants_low_default()):
+	var auto_q := AutoQuality.auto_tier_index() - 1 if AutoQuality.wants_low_default() else -2       # w149: the tier AUTO starts this phone on (-2: not a phone on AUTO)
+	if (not Game.autostart or OS.get_cmdline_user_args().has("--halve-textures")) and ((auto_q == -2 and Game.quality == 0) or UiSettings.new().quality == 0 or (auto_q > -2 and auto_q <= 0)):
 		TextureBudget.halve_models()
-	elif (not Game.autostart or OS.get_cmdline_user_args().has("--high-textures")) and (Game.quality >= 2 or UiSettings.new().quality >= 2):
+	elif (not Game.autostart or OS.get_cmdline_user_args().has("--high-textures")) and ((auto_q == -2 and Game.quality >= 2) or UiSettings.new().quality >= 2 or auto_q >= 2):
 		TextureBudget.upgrade_high()
 	var loaded := 0
 	for i in MODULES.size():
@@ -52,7 +53,7 @@ func _ready() -> void:
 		_build_placeholder()
 	Game.set_quality(Game.quality)      # every module starts on the same graphics tier (--quality=N, saved setting)
 	add_child(PerfTiers.new())          # mesh LOD threshold, anisotropy and mip bias per tier, Compatibility pool caps (scripts/common/perf_tiers.gd)
-	add_child(AutoQuality.new())        # touchscreens start on LOW until the player chooses; a sustained low frame rate drops one tier
+	add_child(AutoQuality.new())        # touchscreens start on the tier of their graphics chip until the player chooses; a sustained low frame rate drops one tier
 	add_child(PerfOverlay.new())        # phone profiling: frame time percentiles, device report, user://perf_log.txt, governor log (long-press the FPS box)
 	add_child(BenchmarkRun.new())       # OPTIONS > RUN BENCHMARK: 30 s fixed route on LOW / MED / HIGH with a result panel (scripts/common/benchmark_run.gd)
 	add_child(Stability.new())          # watchdog: held input, time scale, camera / player / HUD consistency, hurt and death feedback
@@ -61,6 +62,7 @@ func _ready() -> void:
 	add_child(TowerFloors.new())        # w121-floors: walk-in towers with stairs, floors and a roof door, built in place (scripts/interiors/tower_floors.gd)
 	add_child(InteriorGameplay.new())   # enterable interiors: doors, fades, vendors, actors, missions (scripts/interiors_gameplay/)
 	add_child(preload("res://scripts/world/city_events.gd").new())   # city events: ambush, race, rescue, drop, rift (actors, rewards, minimap markers, rift gravity)
+	add_child(StreetHappenings.new())                                 # w149-freedom: robberies, gang fights, chases, crashes and witnesses (FREE ROAM and the DEMO)
 	add_child(Breakables.new())         # breakable props (crates, glass, poles ...), pooled debris, bullet decal surfaces (scripts/world/breakables.gd)
 	add_child(DamageWorld.new())        # damage everywhere (wave 113): hits, plates, splatter, statuses and deaths of people, bullet holes and wrecks of cars (scripts/damage/damage_world.gd)
 	add_child(Wanted.new())             # wanted v2: patrol responses by level, roadblocks, hide-and-lose (scripts/enemies/wanted.gd; factions in factions.gd)

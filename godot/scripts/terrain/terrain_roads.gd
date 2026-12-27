@@ -324,6 +324,16 @@ static func _find_road(road_name: String) -> int:
 ## Grade-limited route between two points: A* over a GRID m lattice in a corridor around the straight line. A step costs its length, plus a steep penalty above 60 % of the road's grade,
 ## is forbidden above 1.6 x the grade, and the sea and open water cost a lot (a crossing happens only when it saves a detour: the profile then becomes a causeway).
 static func _route(a: Vector2, b: Vector2, grade: float, wide := false) -> PackedVector2Array:
+	var key := "route %.3f %.3f %.3f %.3f %.4f %s" % [a.x, a.y, b.x, b.y, grade, wide]          # w148: the way over the hills is stored (WorldBake)
+	var stored: Variant = WorldBake.get_value(key)
+	if stored != null:
+		return stored
+	var way := _route_search(a, b, grade, wide)
+	WorldBake.keep(key, way)
+	return way
+
+
+static func _route_search(a: Vector2, b: Vector2, grade: float, wide := false) -> PackedVector2Array:
 	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(CORRIDOR, CORRIDOR)
 	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(CORRIDOR, CORRIDOR)
 	var lim := TerrainHeight.WORLD_HALF - 120.0

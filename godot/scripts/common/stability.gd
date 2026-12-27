@@ -396,7 +396,7 @@ func _audit_systems(p: Player, fixed: Array[String]) -> void:
 ## The cinematics themselves may hold the camera during play (never today: the boss beats run in the cutscene state), nothing else may.
 func _cine_allowed() -> bool:
 	var cine := get_tree().get_first_node_in_group(&"cinematics")
-	return cine != null and bool(cine.get(&"active"))
+	return (cine != null and bool(cine.get(&"active"))) or get_tree().get_first_node_in_group(&"wide_shot") != null      # w149: a set piece's short wide shot (RelaySpire) runs during play; it ends by itself
 
 
 func _find_hud() -> Object:
