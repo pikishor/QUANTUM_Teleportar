@@ -82,6 +82,7 @@ func _make_materials() -> void:
 	var pal: Dictionary = plan.pal
 	_mat_surface = ShaderMaterial.new()
 	_mat_surface.shader = SURFACE_SHADER
+	RoomsTex.bind(_mat_surface)
 	var amb: Color = pal["amb"]
 	var amb_l := amb.get_luminance()
 	amb = amb.lerp(Color(amb_l * 0.95, amb_l, amb_l * 1.08), 0.45)             # a neutral-cool fill under the warm key: shadows are not tinted with the kind's accent

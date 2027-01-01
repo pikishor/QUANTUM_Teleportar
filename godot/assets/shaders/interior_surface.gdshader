@@ -59,6 +59,8 @@ float hash21(vec2 p) {
 	return fract(p.x * p.y);
 }
 
+#include "res://assets/shaders/rooms_tex.gdshaderinc"
+
 float vnoise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -436,21 +438,53 @@ void fragment() {
 		}
 	}
 
+	// w150-rooms: real normal maps under the baked light (walls, floors, ceilings, props), and grain on the furniture
+	vec3 bn = wnrm;
+	if (lit) {
+		float layer = -1.0;
+		float sc = 1.5;
+		float ns = 1.1;
+		bool tint = false;
+		if (cls < 0.5) {
+			float sty = floor(vcol.a * 4.0 + 0.5);
+			layer = sty > 2.5 ? 5.0 : (sty > 0.5 && sty < 1.5 && h < 1.06 ? 6.0 : 3.0);
+		} else if (cls < 1.5) {
+			float fsty = floor(vcol.a * 4.0 + 0.5);
+			layer = fsty > 2.5 ? 5.0 : (fsty > 1.5 ? 0.0 : 2.0);
+			tint = fsty > 1.5 && fsty < 2.5;
+			sc = fsty > 1.5 ? 1.6 : 1.8;
+		} else if (cls < 2.5) {
+			layer = 3.0; sc = 2.5; ns = 0.5; tint = true;
+		} else if (cls < 3.5) {
+			layer = 5.0; sc = 0.6; ns = 0.25; tint = true;
+		} else if (cls < 4.5) {
+			// warm colours read as wood, the rest as cloth
+			bool wood = vcol.r > vcol.b * 1.25 && vcol.r >= vcol.g;
+			layer = wood ? 7.0 : 8.0; sc = wood ? 0.9 : 0.5; ns = 0.8; tint = true;
+		}
+		if (layer >= 0.0) {
+			vec3 m = rooms_surf(wpos, bn, layer, sc, ns);
+			if (tint) {
+				alb *= mix(vec3(1.0), m, 0.8);
+			}
+		}
+	}
+
 	// ---- baked light: ambient + pools (+ glossy reflection of the pools on shiny surfaces)
 	vec3 vw = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);   // surface -> camera, world space
-	vec3 rv = reflect(-vw, wnrm);
+	vec3 rv = reflect(-vw, bn);
 	vec3 pl = ambient_col;
 	vec3 pa = vec3(0.0);
 	vec3 gsum = vec3(0.0);
 	vec3 gacc = vec3(0.0);
-	add_pool(pool_pos0, pool_col0, 0.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos1, pool_col1, 1.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos2, pool_col2, 2.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos3, pool_col3, 3.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos4, pool_col4, 4.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos5, pool_col5, 5.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos6, pool_col6, 6.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos7, pool_col7, 7.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos0, pool_col0, 0.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos1, pool_col1, 1.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos2, pool_col2, 2.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos3, pool_col3, 3.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos4, pool_col4, 4.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos5, pool_col5, 5.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos6, pool_col6, 6.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos7, pool_col7, 7.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
 	// colour balance: the pools stack up (key, neon, street glow); a saturated sum turns the whole room one colour, so the baked light keeps `balance` of its saturation (the club: all of it).
 	// ACCENT pools (negative radius) are local on purpose (two or three per room, a few metres wide) and keep their colour: that is where the room gets its hues.
 	float pl_l = dot(pl, vec3(0.2126, 0.7152, 0.0722));

@@ -93,6 +93,12 @@ var _c := PackedColorArray()
 var _uv := PackedVector2Array()
 var _gl := PackedVector3Array()   ## w1242-street: glass panes in the window holes (second surface, transparent)
 var glass_panes := 0              ## w1242-street: panes in the open tower's mesh (tests)
+var _cy := 0.0                    ## w150-rooms: world height of the ceiling over the quads being written (UV.y: the shader's lamps and occlusion)
+var _sh_v := PackedVector3Array() ## w150-rooms: soft contact shadows (a multiplying surface)
+var _sh_c := PackedColorArray()
+var _doors: Array[RoomDoor] = []
+var _dead := PackedVector3Array()  ## w150-rooms: lamps shot out (cell u, cell v, ceiling y)
+var broken := {}                   ## w150-rooms: lot -> {"floor:box": true} things smashed this session
 var _cls := 0.0                   ## surface class of the quads being written (w122: 0 furniture, 1 floor, 2 wall, 3 ceiling; the shader draws tiles / plaster / panels by class)
 var _actors: Array[InteriorCivilian] = []
 var _actor_mat: ShaderMaterial
@@ -112,6 +118,9 @@ func _ready() -> void:
 	name = "TowerFloors"
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
+	RoomsTex.bind(_mat)
+	_dead.clear()
+	Game.exploded.connect(func(pos: Vector3, radius: float) -> void: damage_at(pos, radius))
 	_actor_mat = ShaderMaterial.new()
 	_actor_mat.shader = SHADER
 	_actor_mat.set_shader_parameter(&"actors", 1.0)
@@ -720,6 +729,10 @@ func close(handoff := false) -> void:
 		Traversal.zones_rev += 1
 	_zones.clear()
 	_ladders.clear()
+	for d in _doors:
+		if is_instance_valid(d):
+			d.queue_free()
+	_doors.clear()
 	_set_city_boxes((_cur["lot"] as CityLayout.Lot).index, false, _cur.has("h"))
 	if is_instance_valid(_door_bar):
 		_door_bar.queue_free()
@@ -961,7 +974,174 @@ func _room_floors() -> Array[int]:
 
 ## Boxes of a floor's rooms and furniture: [u0, v0, y0, u1, v1, y1, solid, colour, glow, tag]. w122-rooms: furnished by kind (_room_boxes_w122); W122_OLD=1 the wave 121 boxes.
 func _room_boxes(k: int) -> Array:
-	return _room_boxes_w122(k) if rooms_on else _room_boxes_old(k)
+	if not rooms_on:
+		return _room_boxes_old(k)
+	var out := _room_boxes_w122(k)
+	if TowerDress.enabled:
+		_back_rooms(out, k)
+	return out
+
+
+## w150-rooms: every floor has its back rooms behind the stairs and lift: a tiled toilet, and where there is width a kitchen; each behind a door that opens. The lobby and
+## the show floors also get columns, and the front corners are cut with an angled wall.
+func _back_rooms(out: Array, k: int) -> void:
+	var tw := _cur
+	var kind: StringName = tw["kind"]
+	var iu := inner_u(tw)
+	var iv := inner_v(tw)
+	var y := _levels[k]
+	var ceil_y := _levels[k + 1] - SLAB
+	var u_free := SHAFT_L + LIFT_BAY.size.x + SW_T + 0.6
+	var free := iu - u_free
+	var d := 2.7
+	var paint := Color(0.66, 0.64, 0.58)
+	if free >= 3.3:
+		var wc := iu - 3.0
+		var kit := free >= 6.6
+		var left := iu - 6.4 if kit else wc
+		var i := out.size() - 1
+		while i >= 0:                                   # what stood there makes way
+			var b: Array = out[i]
+			if b[9] != &"wall" and float(b[3]) > left - 0.2 and float(b[1]) < d + 0.2:
+				out.remove_at(i)
+			i -= 1
+		var rooms := [[wc, iu]]
+		if kit:
+			rooms.append([left, wc])
+		for r: Array in rooms:
+			var a: float = r[0]
+			var b2: float = r[1]
+			var gap := (a + b2) * 0.5
+			_bx(out, a - 0.08, 0.0, y, a + 0.08, d, ceil_y, true, paint, &"wall")
+			_bx(out, a + 0.08, d - 0.08, y, gap - 0.6, d + 0.08, ceil_y, true, paint, &"wall")
+			_bx(out, gap + 0.6, d - 0.08, y, b2, d + 0.08, ceil_y, true, paint, &"wall")
+			_bx(out, gap - 0.6, d - 0.08, y + DOOR_H - 0.6, gap + 0.6, d + 0.08, ceil_y, true, paint, &"wall")
+			_bx(out, gap - 0.6, d - 0.08, y, gap + 0.6, d + 0.08, y + DOOR_H - 0.6, false, paint, &"door")
+		# the toilet: tiles, a bowl, a basin with a mirror
+		_bx(out, iu - 0.04, 0.02, y, iu - 0.01, d - 0.1, y + 1.9, false, Color(0.75, 0.86, 0.9), &"tilewall")
+		_bx(out, wc + 0.09, 0.01, y, iu, 0.04, y + 1.9, false, Color(0.75, 0.86, 0.9), &"tilewall")
+		_bx(out, iu - 0.85, 0.08, y, iu - 0.35, 0.75, y + 0.85, true, Color(0.9, 0.9, 0.92), &"toilet")
+		_bx(out, wc + 0.25, 0.06, y, wc + 0.85, 0.5, y + 0.9, true, Color(0.9, 0.9, 0.92), &"sink")
+		if kit:
+			_bx(out, left + 0.12, 0.08, y, left + 0.74, 1.9, y + 0.9, true, Color(0.85, 0.84, 0.8), &"kitchen")
+			_bx(out, wc - 0.85, 0.08, y, wc - 0.12, 0.75, y + 1.9, true, Color(0.9, 0.9, 0.92), &"fridge")
+	if (k == 0 and kind != &"house" and kind != &"shopflat" and kind != &"warehouse") or kind == &"warehouse":
+		var du := door_u(tw)
+		for cu: float in [du - 2.6, du + 2.6]:
+			if cu > 1.5 and cu < iu - 1.5:
+				var cvv := iv - 2.4
+				if not _overlaps(out, cu - 0.35, cvv - 0.35, cu + 0.35, cvv + 0.35, y):
+					_bx(out, cu - 0.28, cvv - 0.28, y, cu + 0.28, cvv + 0.28, ceil_y, true, Color(0.82, 0.78, 0.7), &"column")
+
+
+static func _overlaps(out: Array, u0: float, v0: float, u1: float, v1: float, y: float) -> bool:
+	for b: Array in out:
+		if b[6] and float(b[0]) < u1 and float(b[3]) > u0 and float(b[1]) < v1 and float(b[4]) > v0 and float(b[2]) < y + 1.0:
+			return true
+	return false
+
+
+static var _shadow_mat: ShaderMaterial
+
+
+static func _shadow_material() -> ShaderMaterial:
+	if _shadow_mat == null:
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_mul, depth_draw_never, cull_disabled, fog_disabled;\nvoid fragment() { ALBEDO = COLOR.rgb; }\n"
+		_shadow_mat = ShaderMaterial.new()
+		_shadow_mat.shader = sh
+	return _shadow_mat
+
+
+func _set_lamps() -> void:
+	if _mat == null or _cur.is_empty():
+		return
+	var tw := _cur
+	_mat.set_shader_parameter(&"lamp_o", at(tw, 3.0, SHAFT_W + 2.0, 0.0))
+	_mat.set_shader_parameter(&"lamp_t", tw["t"])
+	_mat.set_shader_parameter(&"lamp_n", tw["n"])
+	var kind: StringName = tw["kind"]
+	_mat.set_shader_parameter(&"floor_layer", 1.0 if kind == &"office" or kind == &"hotel" else (5.0 if kind == &"warehouse" else 0.0))
+	_mat.set_shader_parameter(&"lamp_col", Color(0.9, 0.95, 1.0) if kind == &"office" or kind == &"warehouse" else Color(1.0, 0.86, 0.66))
+	var dead := PackedVector3Array()
+	dead.resize(8)
+	dead.fill(Vector3(0.0, 0.0, -1000.0))
+	for i in mini(8, _dead.size()):
+		dead[i] = _dead[_dead.size() - 1 - i]
+	_mat.set_shader_parameter(&"dead", dead)
+
+
+## Doors that open on the hero's floor (one node each; freed and made again when he changes floor).
+func _build_doors() -> void:
+	for d in _doors:
+		if is_instance_valid(d):
+			d.queue_free()
+	_doors.clear()
+	if not TowerDress.enabled or not rooms_on or _floor < 0 or _floor >= _levels.size() - 1:
+		return
+	var tw := _cur
+	var t: Vector3 = tw["t"]
+	var boxes := _room_boxes(_floor)
+	var holes: Array = []                                    # [u0, v, width]
+	for b: Array in boxes:
+		if b[9] == &"door":
+			holes.append([float(b[0]), (float(b[1]) + float(b[4])) * 0.5, float(b[3]) - float(b[0])])
+		elif b[9] == &"wall" and absf(float(b[2]) - (_levels[_floor] + DOOR_H - 0.6)) < 0.02:
+			holes.append([float(b[0]), (float(b[1]) + float(b[4])) * 0.5, float(b[3]) - float(b[0])])
+	var done := {}
+	for h: Array in holes:
+		var key := Vector2i(roundi(float(h[0]) * 10.0), roundi(float(h[1]) * 10.0))
+		if done.has(key):
+			continue
+		done[key] = true
+		var door := RoomDoor.make(float(h[2]), DOOR_H - 0.62)
+		door.position = at(tw, h[0], h[1], _levels[_floor] + 0.01)
+		door.rotation.y = atan2(-t.z, t.x)
+		add_child(door)
+		_doors.append(door)
+
+
+func is_broken(floor_y: float, idx: int) -> bool:
+	return not _cur.is_empty() and (broken.get((_cur["lot"] as CityLayout.Lot).index, {}) as Dictionary).has("%d:%d" % [roundi(floor_y * 10.0), idx])
+
+
+## w150-rooms: a shot or a blast inside: the lamp near it goes out, the screens, bottles and plants near it break.
+func damage_at(p: Vector3, r := 0.6) -> bool:
+	if _cur.is_empty() or not TowerDress.enabled or not inside(p) or _floor < 0 or _floor >= _levels.size() - 1:
+		return false
+	var tw := _cur
+	var k := clampi(floor_of(p.y - 0.3), 0, _levels.size() - 2)
+	var y := _levels[k]
+	var cy := _levels[k + 1] - SLAB
+	var q := uv_of(tw, p)
+	var hit := false
+	if p.y > cy - 0.5 - r * 0.5:
+		var c := Vector2(roundf((q.x - 3.0) / 5.0), roundf((q.y - SHAFT_W - 2.0) / 5.0))
+		var lp := Vector2(3.0 + c.x * 5.0, SHAFT_W + 2.0 + c.y * 5.0)
+		var v := Vector3(c.x, c.y, cy)
+		if lp.distance_to(q) < r + 0.4 and lp.x < inner_u(tw) - 1.0 and lp.x > 2.0 and lp.y < inner_v(tw) - 1.0 and not _dead.has(v):
+			_dead.append(v)
+			hit = true
+	var idx := 0
+	var store: Dictionary = broken.get((tw["lot"] as CityLayout.Lot).index, {})
+	for b: Array in _room_boxes(k):
+		idx += 1
+		if not [&"screen", &"tv", &"plant", &"table", &"nightstand"].has(b[9]):
+			continue
+		var key := "%d:%d" % [roundi(y * 10.0), idx]
+		if store.has(key):
+			continue
+		var near := Vector3(clampf(q.x, b[0], b[3]), clampf(p.y, b[2], float(b[5]) + 0.35), clampf(q.y, b[1], b[4]))
+		if near.distance_to(Vector3(q.x, p.y, q.y)) < r * 0.6:
+			store[key] = true
+			hit = true
+	if hit:
+		broken[(tw["lot"] as CityLayout.Lot).index] = store
+		_build_mesh()
+		Sfx.play(&"impact_glass", -6.0)
+		if FX != null:
+			FX.burst(p, Color(0.8, 0.9, 1.0), 14, 3.0, 0.5, 9.0, 0.5)
+	return hit
 
 
 func _room_boxes_old(k: int) -> Array:
@@ -1551,7 +1731,7 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
 	for i in 6:
 		_nm.append(nn)
 		_c.append(col)
-		_uv.append(Vector2(_cls, 0.0))
+		_uv.append(Vector2(_cls, _cy))
 
 
 ## A face of the frame-aligned box, seen from outside (the six faces when `faces` is 63; bits: 1 -u, 2 +u, 4 -v, 8 +v, 16 bottom, 32 top).
@@ -1681,6 +1861,8 @@ func _build_mesh() -> void:
 	_nm.clear()
 	_c.clear()
 	_uv.clear()
+	_sh_v.clear()
+	_sh_c.clear()
 	_cls = 0.0
 	var tw := _cur
 	var lot: CityLayout.Lot = tw["lot"]
@@ -1710,6 +1892,7 @@ func _build_mesh() -> void:
 		var y0 := _levels[k]
 		var y1 := (_levels[k + 1] - SLAB) if k + 1 < _levels.size() - 1 else top
 		var shown := near.has(k)
+		_cy = _levels[k + 1] - SLAB if k + 1 < _levels.size() - 1 else top
 		# outer walls with the facade's windows (every floor: they enclose the stairwell too)
 		var hz: Array = _windows(fu, IN, k, style)
 		var hn: Array = _windows(fu, IN, k, style)
@@ -1740,6 +1923,8 @@ func _build_mesh() -> void:
 		# floor and ceiling (minus the stair hole); the street floor is a lobby floor
 		var y_top := _levels[k + 1] - SLAB if k + 1 < _levels.size() - 1 else top
 		_cls = 1.0
+		if TowerDress.enabled and k == 0 and kind != &"house" and kind != &"warehouse":
+			_cls = TowerDress.MARBLE
 		for r in (_minus_hole(0.0, 0.0, iu, iv) if k > 0 else [Rect2(0.0, 0.0, iu, iv)]):
 			_mbox(r.position.x, r.position.y, y0 - 0.02, r.end.x, r.end.y, y0 + (0.015 if k == 0 else 0.0), floor_c if k > 0 else (Color(0.4, 0.38, 0.35) if rooms_on else Color(0.5, 0.48, 0.45)), 32)
 		_cls = 3.0
@@ -1754,7 +1939,10 @@ func _build_mesh() -> void:
 					_mbox(gu - 0.6, gv - 0.3, y_top - 0.03, gu + 0.6, gv + 0.3, y_top - 0.01, Color(1.0, 0.95, 0.85, GLOW_A), 16)
 					gv += 5.0
 				gu += 5.0
-			for b: Array in _room_boxes(k):
+			if TowerDress.enabled:
+				TowerDress.furniture(self, _room_boxes(k), y0, k == _floor)
+				TowerDress.shell(self, y0, y_top, iu, iv, du, k == 0, kind, k == _floor)
+			for b: Array in (_room_boxes(k) if not TowerDress.enabled else []):
 				var col: Color = b[7]
 				col.a = GLOW_A if b[8] else 0.0
 				_cls = 2.0 if b.size() > 9 and b[9] == &"wall" else 0.0
@@ -1789,6 +1977,7 @@ func _build_mesh() -> void:
 	_cls = 0.0
 	# the roof: stair house (inside and outside) with its door; the street door outside: a dark doorway with a lit lintel
 	var H := top_of(tw)
+	_cy = H + HOUSE_H
 	_wall(false, 0.0, 0.0, SHAFT_L, H, H + HOUSE_H, [], true, shaft_c)
 	_wall(false, -WALL_T, -WALL_T, SHAFT_L + SW_T, H, H + HOUSE_H, [], false, Color(0.4, 0.4, 0.42))
 	_wall(true, 0.0, 0.0, SHAFT_W, H, H + HOUSE_H, [], true, shaft_c)
@@ -1814,7 +2003,24 @@ func _build_mesh() -> void:
 	var am := ArrayMesh.new()
 	if _v.size() > 0:
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if _sh_v.size() > 0:
+		var sa := []
+		sa.resize(Mesh.ARRAY_MAX)
+		sa[Mesh.ARRAY_VERTEX] = _sh_v
+		sa[Mesh.ARRAY_COLOR] = _sh_c
+		var sm := ArrayMesh.new()
+		sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sa)
+		var si := _mesh.get_node_or_null(^"TowerShadows") as MeshInstance3D
+		if si == null:
+			si = MeshInstance3D.new()
+			si.name = "TowerShadows"
+			si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			si.material_override = _shadow_material()
+			_mesh.add_child(si)
+		si.mesh = sm
 	_mesh.mesh = am
+	_set_lamps()
+	_build_doors()
 	var old_g := _mesh.get_node_or_null(^"TowerGlass")
 	if old_g != null:
 		old_g.free()
