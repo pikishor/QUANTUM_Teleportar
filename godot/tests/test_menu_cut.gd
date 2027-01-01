@@ -69,6 +69,7 @@ func _backs() -> int:
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test is about the wave 149 set of buttons (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	host = h
 	Sfx.muted = true
 	TestMode.reset_toggles()

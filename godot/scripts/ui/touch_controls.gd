@@ -102,17 +102,18 @@ const SIMPLE_AT := {
 	&"blast": {"dx": 470.0, "dy": 408.0, "r": 52.0},
 	&"fly": {"dx": 520.0, "dy": 105.0, "r": 50.0, "fs": 24, "side": &"", "chip": false},
 	&"quantum": {"dx": 506.0, "dy": 256.0, "r": 58.0, "fs": 24, "side": &"", "chip": false, "label": "POWERS"},
-	&"aim_btn": {"dx": 172.0, "dy": 452.0, "r": 42.0, "fs": 18, "side": &"left", "chip": true},
+	&"aim_btn": {"dx": 176.0, "dy": 466.0, "r": 53.0, "fs": 24, "side": &"left"},
 	&"down_fly": {"dx": 520.0, "r": 50.0},
 	&"detonate": {"dx": 642.0, "dy": 110.0},
 }
 const SIMPLE_ONLY: Array[StringName] = [&"tp", &"slam"]
 static var W150 := OS.get_environment("W150H_OLD") != "1"
 static var _spots := {}
+static var all_forced := false              ## tests of the wave 149 set (BUTTONS: ALL), whatever the settings file says
 
 
 static func simple() -> bool:
-	return W150 and not UiSettings.s_all_buttons
+	return W150 and not UiSettings.s_all_buttons and not all_forced
 
 
 ## Row `b` as the layout in use places it (the same dictionary when nothing differs).

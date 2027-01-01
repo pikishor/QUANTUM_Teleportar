@@ -65,7 +65,7 @@ func _table_overlaps(mode: StringName) -> Array[String]:
 			var hx := _half(x)
 			var hy := _half(y)
 			var over := false
-			if x.get("chip", false) or y.get("chip", false):
+			if TouchControls.spot(x).get("chip", false) or TouchControls.spot(y).get("chip", false):
 				over = absf(d.x) < hx.x + hy.x - 1.0 and absf(d.y) < hx.y + hy.y - 1.0
 			else:
 				over = d.length() < hx.y + hy.y - 1.0
