@@ -332,8 +332,8 @@ static func _inside(c: Ctx, spec: Dictionary, z0: float, z1: float, doors: Array
 	var first := b.verts.size()
 	var l := z1 - z0
 	var mid := (z0 + z1) * 0.5
-	var lin := Kit.c(Kit.PAINT, Color(0.72, 0.70, 0.64) if not slim else Color(0.76, 0.78, 0.80))
-	var low := Kit.c(Kit.PAINT, Color(0.42, 0.28, 0.17) if not slim else Color(0.30, 0.34, 0.40))
+	var lin := Kit.c(Kit.COACH, Color(0.60, 0.57, 0.50) if not slim else Color(0.60, 0.63, 0.66))
+	var low := Kit.c(Kit.COACH, Color(0.42, 0.28, 0.17) if not slim else Color(0.30, 0.34, 0.40))
 	# floor with a runner and yellow door areas
 	b.quad(Vector3(-1.40, F, z0 + 0.1), Vector3(1.40, F, z0 + 0.1), Vector3(1.40, F, z1 - 0.1), Vector3(-1.40, F, z1 - 0.1), Vector3.UP, Kit.c(Kit.RUBBER, Color(0.24, 0.25, 0.27)))
 	b.quad(Vector3(-0.34, F + 0.006, z0 + 0.3), Vector3(0.34, F + 0.006, z0 + 0.3), Vector3(0.34, F + 0.006, z1 - 0.3), Vector3(-0.34, F + 0.006, z1 - 0.3), Vector3.UP, Kit.c(Kit.CLOTH, Color(0.16, 0.18, 0.22) if slim else Color(0.34, 0.10, 0.08)))

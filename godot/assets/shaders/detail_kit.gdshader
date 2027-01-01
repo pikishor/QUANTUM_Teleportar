@@ -88,9 +88,9 @@ void fragment() {
 	} else if (code == 10 || code == 16) {
 		float chip = smoothstep(0.72, 0.80, vnoise(uv * 9.0) * 0.6 + vnoise(uv * 31.0) * 0.4);
 		if (metal_k > 0.5) {
-			col *= mix(vec3(1.0), 2.0 * texture(metal_a, uv * 0.8).rgb, code == 16 ? 0.25 : 0.7);
+			col *= mix(vec3(1.0), 2.0 * texture(metal_a, uv * 0.8).rgb, code == 16 ? 0.12 : 0.4);
 		}
-		col = mix(col * (0.88 + 0.22 * ng), vec3(0.16, 0.12, 0.10), code == 16 ? 0.0 : chip * 0.5);
+		col = mix(col * (0.88 + 0.22 * ng), vec3(0.16, 0.12, 0.10), code == 16 ? 0.0 : chip * 0.25);
 		rough = code == 16 ? 0.24 + 0.18 * ng : 0.48 + 0.2 * ng;
 		metal = code == 16 ? 0.10 : 0.35;
 		if (code == 16) {                       // coach paint mirrors the sky

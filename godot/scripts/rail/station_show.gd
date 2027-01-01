@@ -91,7 +91,7 @@ func _build() -> void:
 	_benches.clear()
 	var under: bool = bool(st["underground"])
 	var elevated := bool(r["elev"]) and TerrainHeight.city_distance(global_position.x, global_position.z) <= 0.0
-	var half := float(st["len"]) * 0.5
+	var half := float(st["len"]) * 0.5 + 4.0                     # RailKit's slabs run on to the next 8 m step of the track
 	var n := int(round(half * 2.0 / 6.0))
 	var dz := half * 2.0 / float(n)
 	var steel := Kit.c(Kit.PAINT, Color(0.08, 0.26, 0.24) if not elevated else Color(0.82, 0.84, 0.86))
@@ -195,7 +195,7 @@ func _shed(b: MB, inner: float, dz: float, steel: Color, q: int, k: int) -> void
 		for e in [[xe, y, xa, ya, Kit.c(Arch.METAL, Color(0.24, 0.27, 0.30))], [xa, ya, xm, ridge, Kit.c(Kit.GLASS, Color(0.6, 0.75, 0.8))]]:
 			b.quad(Vector3(e[0], e[1], -l * 0.5), Vector3(e[0], e[1], l * 0.5), Vector3(e[2], e[3], l * 0.5), Vector3(e[2], e[3], -l * 0.5), n, e[4])
 			b.uv = Vector2(0.30, 0.0)
-			b.quad(Vector3(e[0], float(e[1]) - 0.06, -l * 0.5), Vector3(e[0], float(e[1]) - 0.06, l * 0.5), Vector3(e[2], float(e[3]) - 0.06, l * 0.5), Vector3(e[2], float(e[3]) - 0.06, -l * 0.5), -n, Kit.c(Kit.PAINT, Color(0.70, 0.68, 0.62)) if e[0] == xe else e[4])
+			b.quad(Vector3(e[0], float(e[1]) - 0.06, -l * 0.5), Vector3(e[0], float(e[1]) - 0.06, l * 0.5), Vector3(e[2], float(e[3]) - 0.06, l * 0.5), Vector3(e[2], float(e[3]) - 0.06, -l * 0.5), -n, Kit.c(Kit.PAINT, Color(0.70, 0.68, 0.62)) if e[0] == xe else Kit.c(Kit.PAINT, Color(0.66, 0.78, 0.82)))
 			b.uv = Vector2.ZERO
 		if q > 0:
 			for j in 4:                                                       # glazing bars
@@ -388,6 +388,7 @@ func _hall(b: MB, q: int) -> void:
 	var hx := 4.5
 	var hz := 11.0
 	var h := 5.6
+	b.box(Vector3(cx, -4.0, 0), Vector3(hx * 2.0 + 0.5, 8.1, hz * 2.0 + 0.5), Kit.c(Arch.RUSTIC, Color(0.56, 0.52, 0.45)), false)          # the foundation: the plot falls away on some stations and the hall hung in the air
 	for f in 4:
 		var s2 := b.verts.size()
 		var fw := 22.0 if f < 2 else 9.0
