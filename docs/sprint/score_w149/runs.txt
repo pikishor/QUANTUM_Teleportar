@@ -1,0 +1,68 @@
+# scorer's own local runs at 49b78f09 (tools/test.sh, one empty user:// each; seconds include waiting for the lock)
+test_w149_snake_types rc=0 34s scripterr=0 fail=0
+test_w149_snake_pick rc=0 27s scripterr=0 fail=0
+test_w149_demo_caps rc=0 41s scripterr=0 fail=0
+test_w149_demo_launch_a rc=0 23s scripterr=0 fail=0
+test_w149_demo_launch_b rc=0 21s scripterr=0 fail=0
+test_w149_demo_launch_c rc=0 20s scripterr=0 fail=0
+test_w149_demo_launch_d rc=0 42s scripterr=0 fail=0
+test_w149_demo_launch_e rc=0 317s scripterr=0 fail=0
+test_w149_demo_launch_f rc=0 40s scripterr=0 fail=0
+test_w149_rooms rc=0 442s scripterr=0 fail=0
+test_w149_free_roam rc=0 31s scripterr=0 fail=0
+test_w149_first_light rc=0 20s scripterr=0 fail=0
+test_w149_auto_graphics rc=0 9s scripterr=0 fail=0
+test_w149_look rc=0 29s scripterr=0 fail=0
+test_w149_roofs rc=0 15s scripterr=0 fail=0
+test_w149_view_window rc=0 32s scripterr=0 fail=0
+test_w149_combat rc=0 44s scripterr=0 fail=0
+test_w149_demolition rc=0 32s scripterr=0 fail=0
+test_w149_chapter3 rc=0 59s scripterr=0 fail=0
+test_w149_dogfight rc=3 141s scripterr=1 fail=2
+test_w149_jobs rc=0 39s scripterr=0 fail=0
+test_w149_road_marks rc=0 29s scripterr=0 fail=0
+test_w149_handling rc=1 35s scripterr=0 fail=1
+test_w149_vehicles rc=0 35s scripterr=0 fail=0
+test_w149_tank_wall rc=0 23s scripterr=0 fail=0
+test_w149_bike_wall rc=0 23s scripterr=0 fail=0
+test_w149_recycled_ride rc=0 24s scripterr=0 fail=0
+test_w149_pause_pose rc=0 24s scripterr=0 fail=0
+test_w149_notice_lane rc=0 19s scripterr=0 fail=0
+test_w149_new_game_payout rc=0 11s scripterr=0 fail=0
+test_w149_card_world rc=0 12s scripterr=0 fail=0
+test_w149_day_shade rc=0 23s scripterr=0 fail=0
+test_w149_far_bake rc=0 13s scripterr=0 fail=0
+test_w149_wildlife_cap rc=0 20s scripterr=0 fail=0
+test_w149_zip_kick_freed rc=0 10s scripterr=0 fail=0
+test_touch_audit rc=0 75s scripterr=0 fail=0
+test_touch_audit_screens rc=0 66s scripterr=0 fail=0
+test_touch_audit_menus rc=0 77s scripterr=0 fail=0
+test_w148_multitouch rc=0 24s scripterr=0 fail=0
+test_w148_pulse rc=0 42s scripterr=0 fail=0
+test_w148_locks rc=0 32s scripterr=0 fail=0
+test_w148_warp rc=0 21s scripterr=0 fail=0
+test_w146_vehicle_hud rc=0 77s scripterr=0 fail=0
+test_w140_drive rc=0 65s scripterr=0 fail=0
+test_superhero_hero rc=0 32s scripterr=0 fail=0
+test_swing_w117 rc=0 46s scripterr=0 fail=0
+test_vehicle_roster rc=0 62s scripterr=0 fail=0
+test_w145_audio_mix rc=0 39s scripterr=0 fail=0
+test_w147_jobs_foot rc=0 72s scripterr=0 fail=0
+test_w147_jobs_verbs rc=0 84s scripterr=0 fail=0
+test_w147_jobs_drive rc=0 51s scripterr=0 fail=0
+test_w147_jobs_air rc=0 55s scripterr=0 fail=0
+test_w146_more_jobs rc=0 120s scripterr=0 fail=0
+test_w147_chapter2 rc=0 39s scripterr=0 fail=0
+test_w144_hero_anim rc=0 30s scripterr=0 fail=0
+test_smoke rc=0 20s scripterr=0 fail=0
+# reruns of the two failures
+test_w149_dogfight rc=0 68s scripterr=0 fail=0
+test_w149_handling rc=0 37s scripterr=0 fail=0
+test_w149_handling rc=0 32s scripterr=0 fail=0
+test_w149_dogfight rc=0 119s scripterr=0 fail=0
+FAIL: D4 [old fails] 1 of 2 bandits shot down by finger in 200 game s, 3 bursts of shards
+FAIL: H1 [old fails] the tank rolls over the cars: 1 of 2 flat, 1 blown up, it ran 34 m in 4.8 s, never under 8.0 m/s, hull 1943 of 2000
+# perf gate (PERF_CHECK=1 PERF_AIR=0 tools/perf_report.sh 0 1 2), exit 0
+PERF RESULT tier=0 label=LOW draws=82 prims=136830 total_draws=98 total_prims=137850 nodes=3219 tex_mb=133 lights=3 hud_draws=16 death_draws=106 death_prims=130944 enemies=4 roster=3 verdict=OK 
+PERF RESULT tier=1 label=MED draws=97 prims=203731 total_draws=123 total_prims=229227 nodes=3374 tex_mb=164 lights=9 hud_draws=13 death_draws=137 death_prims=227327 enemies=4 roster=3 verdict=OK 
+PERF RESULT tier=2 label=HIGH draws=112 prims=289988 total_draws=142 total_prims=333154 nodes=3503 tex_mb=229 lights=7 hud_draws=17 death_draws=154 death_prims=335200 enemies=4 roster=3 verdict=OK 

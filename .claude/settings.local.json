@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(git worktree remove:*)",
-      "Bash(git worktree prune:*)"
-    ]
-  }
-}
