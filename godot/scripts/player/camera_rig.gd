@@ -1268,7 +1268,8 @@ func _update_view(dt: float) -> void:
 		cam_pos = _chase_vehicle_clear(cam_pos)
 		if TANK_LOW and veh_view == 0 and is_instance_valid(_follow) and _follow.get(&"cls") == &"tank":      # w150: behind a level gun sight the tank hung half under the picture: the lens comes down (the arm is
 			var full := clampf((arm_free / arm_len - 0.6) / 0.3, 0.0, 1.0)                                  # still swung over the hull, so nothing new can block it), the whole hull is in view
-			_tank_drop = full * height * 0.36 if dt <= 0.0 else PlayerUtil.damp(_tank_drop, full * height * 0.36, 4.0, dt)
+			full *= lerpf(0.36, 0.6, clampf(-pitch / 0.22, 0.0, 1.0))                                          # the chase view looks down: the lens hangs higher there, and must stay under the lanterns over the street
+			_tank_drop = full * height if dt <= 0.0 else PlayerUtil.damp(_tank_drop, full * height, 4.0, dt)
 			cam_pos.y = maxf(cam_pos.y - _tank_drop * _mode_mix, base.y + 1.6)
 
 	if not _props_excluded:

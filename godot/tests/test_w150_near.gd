@@ -142,6 +142,13 @@ func run(h: Node) -> void:
 	var ln := float(tank.spec["len"])
 	var rear := rig.camera.unproject_position(tank.global_position + tank.global_transform.basis.z * ln * 0.3 + Vector3(0.0, 0.3, 0.0))
 	TestLib.check(rear.y < vp.y * 0.97, "N4 a level gun sight and the hull is in the picture (its foot at %.0f %% of the height; lens %s, tank %s, screen %s)" % [rear.y / vp.y * 100.0, str(rig.camera.global_position.round()), str(tank.global_position.round()), str(vp)])
+	rig.pitch = CameraRig.VEH_PITCH
+	for i in 90:
+		await host.get_tree().process_frame
+		rig.pitch = CameraRig.VEH_PITCH
+	rig._update_view(0.0)
+	rear = rig.camera.unproject_position(tank.global_position + tank.global_transform.basis.z * ln * 0.45 + Vector3(0.0, 0.3, 0.0))
+	TestLib.check(rear.y < vp.y * 1.02, "N4 in the chase view the back of the hull is in it too (%.0f %%)" % (rear.y / vp.y * 100.0))
 	vm.exit_vehicle()
 	# N5
 	var mgr := Game.enemies as EnemyManager
