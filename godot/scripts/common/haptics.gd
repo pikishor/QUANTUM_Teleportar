@@ -231,6 +231,8 @@ static func landing(height: float) -> void:
 static func hum(event: StringName, k: float) -> void:
 	if k <= 0.02 or not UiSettings.s_vibration or UiSettings.s_reduce_motion or not HUM.has(event):
 		return
+	if ControllerInput.device >= 0 and event in [&"car_engine", &"bike_engine", &"boat_engine"]:
+		return                                               # the controller has its own engine rumble (ControllerInput)
 	var n := node()
 	var t := now()
 	if t - int(n._hum_seen.get(event, -100000)) > 400:

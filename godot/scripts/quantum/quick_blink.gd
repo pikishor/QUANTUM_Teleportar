@@ -81,6 +81,8 @@ func tick(p: Player, dt: float, wish: Vector3) -> void:
 				if q.hold_aim(false):
 					count += 1
 					_after(p, from, v, fly)
+				else:
+					_want = BUFFER                                   # nothing was aimed yet, or the energy is gone: a tap's blink instead of nothing
 		else:
 			_want = BUFFER
 	_down = down

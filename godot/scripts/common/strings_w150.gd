@@ -2,6 +2,7 @@ extends RefCounted
 ## Spanish and Hindi: wave 150 hero (HERO POWERS, the POWERS wheel, the first lesson, vibration). English text (the key) -> translation. Merged by Tr.table().
 
 const ES := {
+	"TAP TELEPORT: YOU ARE THERE": "TOCA TELEPORTE: YA ESTÁS ALLÍ", "POWERS: ENTANGLE": "PODERES: ENTRELAZAR", "POWERS: SUPERPOSITION": "PODERES: SUPERPOSICIÓN", "POWERS: COLLAPSE": "PODERES: COLAPSO",
 	"TELEPORT": "TELEPORTE", "POWERS": "PODERES", "SLAM": "GOLPE", "HERO POWERS": "PODERES DEL HÉROE", "Every move, try it now": "Cada movimiento, pruébalo ya", "TRY IT": "PROBAR",
 	"FIRST LESSON": "PRIMERA LECCIÓN", "Four moves, one minute": "Cuatro movimientos, un minuto", "Your game is saved first. Tap again.": "Primero se guarda tu partida. Toca otra vez.",
 	"AGAIN": "OTRA VEZ", "NEXT": "SIGUIENTE", "SKIP": "SALTAR", "DONE": "HECHO", "YOU KNOW THE MOVES  MORE IN HERO POWERS": "YA SABES MOVERTE  MÁS EN PODERES DEL HÉROE",
@@ -59,6 +60,7 @@ const ES := {
 }
 
 const HI := {
+	"TAP TELEPORT: YOU ARE THERE": "टेलीपोर्ट टैप करें: आप वहाँ हैं", "POWERS: ENTANGLE": "शक्तियाँ: एंटैंगल", "POWERS: SUPERPOSITION": "शक्तियाँ: सुपरपोज़िशन", "POWERS: COLLAPSE": "शक्तियाँ: कोलैप्स",
 	"TELEPORT": "टेलीपोर्ट", "POWERS": "शक्तियाँ", "SLAM": "स्लैम", "HERO POWERS": "हीरो की शक्तियाँ", "Every move, try it now": "हर चाल, अभी आज़माएँ", "TRY IT": "आज़माएँ",
 	"FIRST LESSON": "पहला पाठ", "Four moves, one minute": "चार चालें, एक मिनट", "Your game is saved first. Tap again.": "पहले आपका खेल सहेजा जाएगा। फिर से टैप करें।",
 	"AGAIN": "फिर से", "NEXT": "अगला", "SKIP": "छोड़ें", "DONE": "हो गया", "YOU KNOW THE MOVES  MORE IN HERO POWERS": "चालें आ गईं  और हीरो की शक्तियाँ में",

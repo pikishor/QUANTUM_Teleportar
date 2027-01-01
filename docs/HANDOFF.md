@@ -2202,3 +2202,15 @@ Five branches merged on d13d3060: w149-look, -autogfx, -speed, -play, -freedom. 
   when it passes) and `test_w140_drive` #4 is a finger ride that depends on the frame (about 1 run in 8 fails, passes the retry); the stealth sight-zone check of `test_w149_jobs` (M1)
   failed once when rendered (passes headless); store tablet / Apple shots are old, privacy blanks are the owner's; commits of the branches carry other model names in their trailers
   (history not rewritten).
+
+## Wave 150, w150-hero: moves, vibration, music, camera (log docs/sprint/progress/w150-hero.md)
+- TELEPORT (`scripts/quantum/quick_blink.gd`, `Player.quick_blink`, action `teleport_now`): tap = there at once (stick direction, else the look; into a wall = up it or onto its roof), hold = the old aim. Ticked first in `Player._foot_tick`,
+  moves the body with `Player.blink_to` (flight and speed go on). The marker teleport (`Quantum.blink`) is the MARKER disc of the wheel. SLAM from any state in the air: `HeroVerbs.slam_poll` (action `slam_now`).
+  `SnakeTraversal.chain_moves`: FLY, ZIP, SWING take over from a running rope / zip / climb; a press during the swing cooldown waits.
+- Touch layout: `TouchControls.SIMPLE_AT` moves rows of `BUTTONS` (read geometry through `spot(b)`, never `b["dx"]`), `button_visible` has the SIMPLE rules. BUTTONS: ALL (`UiSettings.all_buttons`) is the wave 149 set; tests of that set
+  put `UiSettings.s_all_buttons = true`. `clear_of_buttons(rect, node)`: every marker plate asks it.
+- POWERS wheel: `RadialWheel` kind `&"power"` (two rings, the slide times GAIN picks, `slow()`), content `PowerCatalog` (`scripts/ui/power_catalog.gd`: one row per move; HERO POWERS, the wheel and TRY IT read it).
+  `PowersScreen` (title and pause), `PowerTry` (`scripts/demo/power_try.gd`: TRY IT in the DEMO sandbox, the first lesson; `UiSettings.moves_lesson_done`).
+- `Haptics` (`scripts/common/haptics.gd`): vibration by event name, patterns and priorities; `HapticSense` (child of the Player) reads engines, gears, skids, rails, snakes; `Sfx.FELT` maps sounds. Never call `Input.vibrate_handheld` elsewhere.
+- `FullScore` (`scripts/audio/full_score.gd`, `Sfx.score`): 19 full-length CC0 tracks, `main.gd` switches it on for a real run; tests and tools stay with the stems. Sound folder limit 100 MB (owner's plan).
+- Switches for fail-first runs: `W150H_OLD=1` (layout, chained moves), `W150C_OLD=1` (parasol, passer-by, chairs and people, tank view, pouncer).
