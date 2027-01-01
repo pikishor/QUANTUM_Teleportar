@@ -245,7 +245,8 @@ static func remember_radio_off(v: bool) -> void:
 			radio_writes += 1
 
 
-const MIN_MS := 18                  ## the shortest pulse sent: a phone's vibration motor does not move for less (a 5 ms hit tick was never felt)
+const MIN_MS := 22                  ## the shortest pulse sent: a phone's vibration motor does not move for less (a 5 ms hit tick was never felt; w150: nor does 18 ms at 15 % strength)
+const MIN_AMP := 0.4                ## w150: the strength of the shortest buzz at NORMAL (it was 0.15)
 
 
 ## What a buzz of `ms` does with the settings applied: {ms, amp 0..1, weak, strong}; empty when vibration is off. The intensity level scales the length and the strength;
@@ -254,7 +255,7 @@ static func haptic_plan(ms: int) -> Dictionary:
 	if not s_vibration or ms <= 0:
 		return {}
 	var k := HAPTIC_SCALE[clampi(s_haptic, 0, 2)]
-	var amp := clampf(float(ms) / 120.0 * k, 0.15, 1.0)
+	var amp := clampf((MIN_AMP + float(ms) / 160.0) * k, 0.2, 1.0)
 	var dur := clampf(float(ms) * k, float(MIN_MS), 400.0)
 	if s_reduce_motion:
 		amp = minf(amp, 0.4)
@@ -269,10 +270,7 @@ static func buzz(ms := 30) -> void:
 		return
 	buzzed += 1
 	last_plan = plan
-	if ControllerInput.device >= 0:
-		Input.start_joy_vibration(ControllerInput.device, float(plan["weak"]), float(plan["strong"]), float(plan["ms"]) / 1000.0)
-	elif DisplayServer.is_touchscreen_available():
-		Input.vibrate_handheld(int(plan["ms"]), float(plan["amp"]))
+	Haptics.raw(int(plan["ms"]), float(plan["amp"]))          # w150: named events (Haptics.play) have patterns; a bare length is one pulse with the same rules
 
 
 func save() -> bool:

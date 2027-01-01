@@ -521,7 +521,7 @@ func _tick_feel(delta: float) -> void:
 			if _beat <= 0.0:
 				_beat = per
 				heartbeats += 1
-				UiSettings.buzz(25)
+				Haptics.play(&"low_health")                     # w150: two beats, like a heart
 		else:
 			_beat = 0.0
 

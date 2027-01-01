@@ -685,7 +685,7 @@ func _press_button(b: Dictionary, id: int, pos: Vector2) -> void:
 		_more_idle = 0.0                                       # w146: a finger on a vehicle extra keeps an open tray up
 	if b.get("action", &"") != &"fire":                        # w137-audio A14: a glass button has no travel: a very short tick says the press landed (FIRE kicks with every shot already)
 		press_ticks += 1
-		UiSettings.buzz(PRESS_TICK_MS)
+		Haptics.play(&"ui")
 	if b.get("fn", &"") == &"wheel_ability":                   # ABILITY: press opens the wheel, drag and release picks, a quick tap leaves it open
 		_open_wheel(&"ability", id, pos)
 		return

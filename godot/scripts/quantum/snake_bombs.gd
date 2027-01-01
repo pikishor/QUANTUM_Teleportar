@@ -152,7 +152,7 @@ func throw(id: StringName, force := false) -> bool:
 	thrown += 1
 	_ball_for(it, id)
 	Sfx.play(&"snw_bomb_throw", -3.0)
-	UiSettings.buzz(20)
+	Haptics.play(&"ability", 0.9)
 	p.camera_rig.kick(0.02)
 	FX.burst(from, SnakeRows.color_of(id), 6, 4.0, 0.3, 1.0, 1.0)
 	return true

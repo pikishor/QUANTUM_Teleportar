@@ -178,6 +178,7 @@ func _ready() -> void:
 	body.set_quality(Game.quality)
 	camera_rig.follow_target = self
 	snake.bind(self)
+	add_child(HapticSense.new())                                       # w150: vibration from what he does, drives and rides
 	SnakeWar.attach(self)                         # QUANTUM SNAKE COMBAT: verbs, bombs, shield (scripts/quantum/snake_war.gd)
 	reset()
 	decals.clear()

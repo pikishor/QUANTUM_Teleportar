@@ -277,6 +277,7 @@ var _breath_in := true
 var _driven = null                ## the player's car (untyped: it may be freed under us)
 var _horn_cd := 0.0
 var _was_air := 0.0
+var _air_top := 0.0                    ## w150: the highest point of this jump or fall (m)
 
 # --- delayed one-shots (whizz after a distant shot, ricochets): no allocation, fixed slots
 const PENDING := 12
@@ -459,7 +460,15 @@ func answer(sfx_name: StringName, volume_db := 0.0, pitch := 1.0) -> void:
 	play(sfx_name, volume_db, pitch)
 
 
+## w150: sounds of the hero's own hands, doors and rewards that are felt too (whether or not the sound is on).
+const FELT := {&"door_open": &"door", &"door_close": &"door", &"garage_door": &"door", &"car_door": &"door", &"ui_deny": &"denied", &"snw_deny": &"denied", &"ui_confirm": &"ui_confirm",
+	&"ui_purchase": &"ui_confirm", &"ui_upgrade": &"level_up", &"ui_contract_complete": &"reward", &"mission_complete": &"level_up", &"ui_contract_accept": &"ui_confirm",
+	&"melee_blade": &"melee", &"melee_whip": &"melee", &"pickup_health": &"ui_confirm", &"pickup_ammo": &"ui", &"dry_fire": &"dry", &"overheat": &"denied"}
+
+
 func play(sfx_name: StringName, volume_db := 0.0, pitch := 1.0) -> void:
+	if FELT.has(sfx_name):
+		Haptics.play(FELT[sfx_name])
 	if muted:
 		return
 	var s := _pick(sfx_name)
@@ -664,7 +673,7 @@ func crash_at(pos: Vector3, sev: float, kind: StringName = &"car", driven := fal
 			if sev > 0.55:
 				play_at(&"impact_glass", pos, -5.0)               # the windows go
 	if driven:
-		UiSettings.buzz(int(lerpf(25.0, 120.0, sev)))
+		Haptics.play(&"heavy_crash" if sev > 0.4 else &"crash", clampf(0.55 + sev * 0.6, 0.55, 1.2))      # w150
 
 
 func _slot(players: Array, fams: Array[String], prios: PackedInt32Array, times: PackedFloat64Array, prio: int, fam: String, cap: int, limit := -1) -> int:
@@ -2134,9 +2143,10 @@ func _step_hero(delta: float) -> void:
 		if _was_air > 0.9:
 			play(&"hero_effort", -6.0)
 		if _was_air > 0.55 and p.get(&"vehicle") == null:
-			UiSettings.buzz(int(lerpf(20.0, 70.0, clampf((_was_air - 0.55) / 1.2, 0.0, 1.0))))     # a hard landing is felt in the hand
+			Haptics.landing(maxf(_air_top - (p as Node3D).global_position.y, 1.6 + (_was_air - 0.55) * 7.0))     # a landing is felt by its height (w150)
 	elif air > 0.0 and _was_air <= 0.0 and Vector3(p.get(&"velocity")).y > 3.0:
 		play(&"hero_effort", -8.0)
+	_air_top = (p as Node3D).global_position.y if air <= 0.0 else maxf(_air_top, (p as Node3D).global_position.y)
 	_was_air = air
 	# low health: a heartbeat that speeds up and a laboured breath, the music and ambience muffle
 	var mh = p.get(&"max_hp")

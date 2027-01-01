@@ -148,7 +148,8 @@ const FAMILY_SETS := {
 }
 ## Explosion sizes: blast radius in metres up to which the size applies.
 const BLAST_SIZES: Array = [[4.0, &"bm_small"], [9.0, &"bm_medium"], [18.0, &"bm_large"], [1.0e9, &"bm_huge"]]
-const HAPTIC_MS := {&"shot_light": 6, &"shot_heavy": 22, &"shot_huge": 40, &"reload": 12, &"equip": 10, &"reveal": 45, &"hit": 5, &"kill": 14, &"blast_small": 30, &"blast_medium": 55, &"blast_large": 80, &"blast_huge": 120}
+## w150: motor time in ms of the named vibration patterns (Haptics.EVENTS has the patterns themselves): a shot was 6 ms and a hit 5, which no hand ever felt.
+const HAPTIC_MS := {&"shot_light": 24, &"shot_heavy": 34, &"shot_huge": 110, &"reload": 54, &"equip": 24, &"reveal": 120, &"hit": 24, &"kill": 78, &"blast_small": 55, &"blast_medium": 140, &"blast_large": 270, &"blast_huge": 470}
 const TAIL_BUS := &"Tail"
 
 static var _rows := {}                       ## set id -> {cls, body, mech, tail, reload, equip, db}
@@ -255,7 +256,21 @@ static func fire(id: StringName, def: Dictionary, suppressed := false, overcharg
 	Sfx.play(body, vol, pitch)
 	if StringName(sd["tail"]) != &"" and (slow or _count % 3 == 1) and not overcharged:
 		_tail(StringName(sd["tail"]), vol, suppressed)
-	haptic(&"shot_huge" if String(sd["cls"]) == "blast" or interval >= 0.9 else (&"shot_heavy" if interval >= 0.3 else (&"shot_light" if slow or _count % 3 == 0 else &"")))
+	if interval >= 0.085 or _count % 2 == 0:                                          # w150: every round of a gun is felt, every second one of a very fast gun (a pulse needs a pause to be a pulse)
+		Haptics.play(shot_event(id, interval))
+
+
+## w150: the vibration of a weapon's shot: its class, or the heavy / huge kick for a slow gun of a light class.
+static func shot_event(id: StringName, interval: float) -> StringName:
+	var ev := StringName("shot_" + String(WeaponDefs.class_of(id)))
+	if not Haptics.has(ev):
+		return &"melee" if WeaponDefs.class_of(id) == &"melee" else &"shot_light"
+	if Haptics.priority(ev) <= 1:
+		if interval >= 0.9:
+			return &"shot_huge"
+		if interval >= 0.45:
+			return &"shot_heavy"
+	return ev
 
 
 ## A thrown, placed, called-in or launched weapon leaving the hand or the tube (grenade pin and toss, mine, strike beacon, rocket, missile, pod salvo): the voice of its set like any shot (wave 114
@@ -392,10 +407,10 @@ static func explosion(pos: Vector3, radius: float, vol := -3.0, pitch := 1.0) ->
 		var pd := (Game.player as Node3D).global_position.distance_to(pos)
 		if pd < radius * 1.5 + 4.0 and Game.is_playing():
 			GameFeel.fire(&"explosion")                              # the hero is IN the blast: the camera kicks and the phone thumps (the game-feel profile)
-			if int(HAPTIC_MS[size]) > int(GameFeel.PROFILES[&"explosion"]["buzz"]):
-				haptic(size)                                         # a large blast is never felt LESS from inside it than from across the street
-		elif pd < radius * 3.0 + 12.0:
-			haptic(size)
+			if int(HAPTIC_MS[size]) > 160:
+				Haptics.blast_at(pd, radius)                         # a large blast is never felt LESS from inside it than from across the street
+		else:
+			Haptics.blast_at(pd, radius)                             # w150: weaker with distance, nothing beyond four radii and 20 m
 
 
 ## w143: the layers an amped blast stacks on top of its size file: [sound, dB offset, pitch, delay s]. A bigger radius adds more: a sub thump, a tail, then falling debris and a collapse.
@@ -571,7 +586,7 @@ static func hit_marker(weapon_id: StringName, kill: bool, crit: bool, victim_kin
 		Sfx.play(kn, -4.0, float(h[0]) * 0.9 + 0.15 if kn == &"hit_kill" else 1.0)
 		haptic(&"kill")
 	else:
-		haptic(&"hit")
+		haptic(&"hit_crit" if crit else &"hit")
 	if StringName(h[2]) != &"":
 		Sfx.play(StringName(h[2]), -9.0, float(h[0]) + 0.3)
 
@@ -579,7 +594,7 @@ static func hit_marker(weapon_id: StringName, kill: bool, crit: bool, victim_kin
 ## Vehicle arms (tank guns, aircraft rockets and bombs, car guns): kind -> [body, dB, pitch, mechanism or "", tail or "", haptic kind]. Their own recordings, not the
 ## rifle's `shot` or a quiet `shot_flux`.
 const VEHICLE_ARMS := {
-	&"cannon": [&"shot_v4_mortar", 0.0, 0.8, &"tank_gear", &"wt_huge", &"shot_huge"],
+	&"cannon": [&"shot_v4_mortar", 0.0, 0.8, &"tank_gear", &"wt_huge", &"tank_gun"],
 	&"autocannon": [&"shot_chaingun", -4.0, 0.9, &"", &"wt_medium", &"shot_heavy"],
 	&"mg": [&"shot_v3_rotary", -6.0, 1.0, &"", &"", &"shot_light"],
 	&"rocket": [&"shot_v4_rocket", -2.0, 1.0, &"", &"wt_medium", &"shot_heavy"],
@@ -624,6 +639,4 @@ static func vehicle_fire(kind: StringName, pos: Vector3, own := false, pitch := 
 
 ## A haptic pulse by kind (UiSettings.buzz honours the vibration setting and the device).
 static func haptic(kind: StringName) -> void:
-	if kind == &"" or not HAPTIC_MS.has(kind):
-		return
-	UiSettings.buzz(int(HAPTIC_MS[kind]))
+	Haptics.play(kind)                                       # w150: patterns; an unknown name does nothing

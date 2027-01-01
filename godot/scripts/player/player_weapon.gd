@@ -1813,6 +1813,8 @@ func _melee_hit(e: Node, c: Vector3, k: float, finisher: bool) -> void:
 	if kill:
 		mech.on_kill(e)
 	_hit_sound(kill, finisher)
+	if not kill:
+		Haptics.play(&"melee_hit")                                     # w150: a blow that lands is felt like one
 	p.last_hit_time = PlayerUtil.now()
 	p.last_hit_kill = kill
 	p.last_hit_crit = finisher

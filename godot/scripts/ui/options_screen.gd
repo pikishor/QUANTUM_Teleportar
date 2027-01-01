@@ -53,7 +53,7 @@ const HINTS := {
 	&"opt_subs": "Words for every voice line", &"opt_cb": "Colour-blind marker colours", &"opt_flash": "Softer blasts and flashes", &"opt_motion": "Less camera shake and sway",
 	&"opt_post": "Glow, bloom and colour grade", &"opt_cine": "Story scenes between missions", &"opt_civ": "Bystanders can be hurt", &"opt_dmg": "Numbers when you hit",
 	&"opt_extras": "Show every hidden screen", &"opt_mute": "All game sound", &"opt_fps": "Lower saves battery", &"opt_fpsbox": "A frame counter on screen",
-	&"opt_res": "How sharp the picture is", &"opt_haptic": "Strength of the rumble", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
+	&"opt_res": "How sharp the picture is", &"opt_haptic": "Off, light, normal, strong", &"opt_haptic_test": "A shot, a kill, a teleport, a slam, a blast", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
 	&"opt_controls": "Remap keys and controller buttons", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
 }
 ## w137: the hints of rows whose meaning depends on the device or the screen.
@@ -151,7 +151,9 @@ static func label(st: UiSettings, id: StringName) -> String:
 	if id == &"opt_diff":
 		return Tr.t("DIFFICULTY") + "  " + Tr.t(Difficulty.mode_name(st.difficulty))
 	if id == &"opt_haptic":
-		return Tr.t("HAPTICS") + "  " + Tr.t(UiSettings.HAPTIC_NAMES[clampi(st.haptic_level, 0, 2)])
+		return Tr.t("HAPTICS") + "  " + Tr.t(Haptics.CHOICES[1 + clampi(st.haptic_level, 0, 2) if st.vibration else 0])       # w150: OFF, LIGHT, NORMAL, STRONG
+	if id == &"opt_haptic_test":
+		return Tr.t("TEST VIBRATION")
 	if id == &"opt_controls":
 		return Tr.t("CONTROLS")
 	if id == &"opt_reset":
@@ -299,9 +301,13 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		Difficulty.set_mode(st.difficulty)
 		return true
 	if id == &"opt_haptic":
-		st.haptic_level = (st.haptic_level + 1) % 3
-		UiSettings.s_haptic = st.haptic_level
-		UiSettings.buzz(60)                                  # a preview at the new strength
+		Haptics.set_choice(st, (1 + clampi(st.haptic_level, 0, 2) if st.vibration else 0) + 1)       # w150: OFF, LIGHT, NORMAL, STRONG, OFF ...
+		Haptics.play(&"kill")                                # a preview at the new strength
+		return true
+	if id == &"opt_haptic_test":                              # w150: a shot, a kill, a teleport, a slam and a blast, one after the other
+		if not st.vibration:
+			Haptics.set_choice(st, 2)
+		Haptics.demo()
 		return true
 	if id == &"opt_controls":                                # page 2: the remap screen (scripts/ui/controls_screen.gd)
 		UiSettings.s_opt_page = 2
@@ -355,7 +361,7 @@ static func col_rect(col: int, row: int, cx: float, s: float) -> Rect2:
 const TABS := [
 	[&"CONTROLS", &"controls", [&"opt_look_x", &"opt_look_y", &"opt_ads", &"opt_aim", &"opt_auto", &"opt_left", &"opt_vib", &"opt_controls"]],
 	[&"GRAPHICS", &"display", [&"opt_tier", &"opt_res", &"opt_fps", &"opt_post", &"opt_hud", &"opt_btn", &"opt_fpsbox", &"opt_bench"]],
-	[&"SOUND", &"sound", [&"opt_vol_music", &"opt_vol_sfx", &"opt_mute", &"opt_haptic", &"opt_chatter"]],
+	[&"SOUND", &"sound", [&"opt_vol_music", &"opt_vol_sfx", &"opt_mute", &"opt_haptic", &"opt_haptic_test", &"opt_chatter"]],
 	[&"ACCESS", &"gameplay", [&"opt_lang", &"opt_text", &"opt_subs", &"opt_subsize", &"opt_subbg", &"opt_cb", &"opt_flash", &"opt_motion"]],
 	[&"GAME", &"data", [&"opt_diff", &"opt_hints", &"opt_cine", &"opt_civ", &"opt_dmg", &"opt_extras", &"opt_reset", &"opt_reset_demo"]],       # w137: CUTSCENES is a game choice, STORY CHATTER a sound one
 ]
