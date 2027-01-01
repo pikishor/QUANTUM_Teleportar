@@ -16,6 +16,7 @@ func _ticks(n: int) -> void:
 
 func run(h: Node) -> void:
 	host = h
+	h.get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	h.get_tree().root.size = Vector2i(844, 390)
 	Game.autostart = true
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -140,7 +141,7 @@ func run(h: Node) -> void:
 	var vp := rig.camera.get_viewport().get_visible_rect().size
 	var ln := float(tank.spec["len"])
 	var rear := rig.camera.unproject_position(tank.global_position + tank.global_transform.basis.z * ln * 0.3 + Vector3(0.0, 0.3, 0.0))
-	TestLib.check(rear.y < vp.y * 0.97, "N4 a level gun sight and the hull is in the picture (its foot at %.0f %% of the height)" % (rear.y / vp.y * 100.0))
+	TestLib.check(rear.y < vp.y * 0.97, "N4 a level gun sight and the hull is in the picture (its foot at %.0f %% of the height; lens %s, tank %s, screen %s)" % [rear.y / vp.y * 100.0, str(rig.camera.global_position.round()), str(tank.global_position.round()), str(vp)])
 	vm.exit_vehicle()
 	# N5
 	var mgr := Game.enemies as EnemyManager

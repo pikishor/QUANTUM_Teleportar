@@ -158,7 +158,9 @@ func run(h: Node) -> void:
 	await _tap(&"fly")
 	await _ticks(10)
 	TestLib.check(p.snake.mode == SnakeTraversal.Mode.FLY, "M3 FLY takes off (%s)" % p.snake.mode_name())
-	await _ticks(40)
+	await _ticks(20)
+	p.global_position.y += 45.0                                  # over the street signs and the cables
+	await _ticks(10)
 	from = p.global_position
 	await _tap(&"teleport_now")
 	TestLib.check(p.global_position.distance_to(from) > 12.0 and p.snake.mode == SnakeTraversal.Mode.FLY, "M3 a blink in flight: %.0f m on and still flying (from %s to %s, %s, %d blinks, shown %s, held %s, energy %.0f)" % [p.global_position.distance_to(from), str(from.round()), str(p.global_position.round()), p.snake.mode_name(), p.quick_blink.count, str(_at(&"teleport_now")), p.quick_blink.held, p.energy])
