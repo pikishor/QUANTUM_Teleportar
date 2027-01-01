@@ -12,7 +12,7 @@ extends RefCounted
 
 const DIR := "res://assets/audio/"
 const TMP := "user://test_audio_real_samples.cfg"
-const BUDGET_MB := 27.0                     ## 24 MB before wave 113: the 19 weapon sound sets of the roster (tools/audio/make_weapons_v3.py: 4 takes each, 0.7 MB); 25 MB in wave 113; 27 MB in wave 114: the weapon sound layers (tools/audio/make_weapons_v4.py, 148 OGG, 1.3 MB)
+const BUDGET_MB := 100.0                     ## w150: 100 MB (owner's plan, docs/design/wave150_owner_orders.md): 19 full-length music tracks in assets/audio/score (44 MB) instead of 30 s loops, counted here; 24 MB before wave 113: the 19 weapon sound sets of the roster (tools/audio/make_weapons_v3.py: 4 takes each, 0.7 MB); 25 MB in wave 113; 27 MB in wave 114: the weapon sound layers (tools/audio/make_weapons_v4.py, 148 OGG, 1.3 MB)
 ## Sound names whose takes must be several different recordings.
 const TAKES := {&"shot": 4, &"shot_twin": 3, &"shot_rev": 3, &"shot_scatter": 3, &"shot_mini": 4, &"shot_burst": 4, &"shot_flux": 3, &"shot_arc": 2, &"shot_rail": 2, &"shot_gravity": 2,
 		&"shot_supp": 2, &"shot_oc": 2, &"shot_far": 2, &"enemy_shot": 3, &"enemy_shot_far": 2, &"step_asphalt": 6, &"step_metal": 6, &"step_stairs": 4, &"step_tile": 4, &"step_carpet": 4, &"step_roof": 4,
@@ -262,6 +262,9 @@ func _test_families() -> void:
 	for n in DirAccess.get_files_at(DIR):
 		if n.ends_with(".wav") or n.ends_with(".ogg"):
 			total += FileAccess.open(DIR + n, FileAccess.READ).get_length()
+	for n in DirAccess.get_files_at(DIR + "score"):                 # w150: the full-length tracks count too
+		if n.ends_with(".ogg"):
+			total += FileAccess.open(DIR + "score/" + n, FileAccess.READ).get_length()
 	var mb := float(total) / 1048576.0
 	print("  audio folder: %.2f MB (budget %.0f MB)" % [mb, BUDGET_MB])
 	TestLib.check(mb <= BUDGET_MB, "the audio folder is %.1f MB, inside the %.0f MB budget" % [mb, BUDGET_MB])

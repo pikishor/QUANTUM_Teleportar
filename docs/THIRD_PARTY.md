@@ -53,6 +53,10 @@ All CC0 1.0 (Poly Haven, https://polyhaven.com; licence text and per-asset autho
 | sky probe night | cobblestone_street_night (Cobblestone Street Night) | Greg Zaal, Jenelle van Heerden |
 | sky probe overcast | potsdamer_platz (Potsdamer Platz) | Greg Zaal |
 
+## Music (wave 150)
+
+Nineteen full-length tracks by vitalezzz, tricksntraps, congusbongus, Pro Sensory, Ruskerdax and cynicmusic from OpenGameArt.org, all CC0 1.0. The table (file, page, author) is in docs/AUDIO_SOURCES.md.
+
 ## Audio (round 4: real recordings, all CC0)
 
 The weapon shots, impacts, explosions, footsteps, vehicle sounds, UI cues and ambience beds are built from CC0 recordings fetched from OpenGameArt.org (pages checked for the licence CC0). The full table

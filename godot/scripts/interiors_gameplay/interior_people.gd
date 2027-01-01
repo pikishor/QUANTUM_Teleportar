@@ -181,8 +181,44 @@ func tick(delta: float) -> void:
 		n += 1
 		i += 1
 	drawn = n
+	_solid_end(n)
 	multimesh.buffer = _buf
 	multimesh.visible_instance_count = n
+
+
+## w150 (score_w149 bug 5: "people pass through the hero"): everybody in the room has a body that stops the hero and only him (the layer of the stunt ramps: no bullet, no camera arm, no guard meets it).
+## One StaticBody3D, one upright cylinder a person; who sits is stopped by his chair already. W150C_OLD=1: he walks through them.
+static var solid_people := OS.get_environment("W150C_OLD") != "1"
+const BODY_R := 0.27
+var _body: StaticBody3D
+var _shape: CylinderShape3D
+var solids := 0
+
+
+func _solid_at(n: int, at: Vector3, flags: float) -> void:
+	if not solid_people:
+		return
+	if _body == null:
+		_body = StaticBody3D.new()
+		_body.name = "PeopleBody"
+		_body.collision_layer = FreedomData.RAMP_LAYER
+		_body.collision_mask = 0
+		_body.top_level = true
+		add_child(_body)
+		_shape = CylinderShape3D.new()
+		_shape.radius = BODY_R
+		_shape.height = 1.7
+	while PhysicsServer3D.body_get_shape_count(_body.get_rid()) <= n:
+		PhysicsServer3D.body_add_shape(_body.get_rid(), _shape.get_rid(), Transform3D(Basis(), Vector3(0.0, -500.0, 0.0)))
+	var seated := flags >= 3.5
+	PhysicsServer3D.body_set_shape_transform(_body.get_rid(), n, Transform3D(Basis(), at + Vector3(0.0, 0.85 if not seated else -500.0, 0.0)))
+
+
+func _solid_end(n: int) -> void:
+	solids = n if _body != null else 0
+	if _body != null:
+		for k in range(n, PhysicsServer3D.body_get_shape_count(_body.get_rid())):
+			PhysicsServer3D.body_set_shape_transform(_body.get_rid(), k, Transform3D(Basis(), Vector3(0.0, -500.0, 0.0)))
 
 
 ## A head against the lens fills the screen: nobody is drawn within LENS_R of the camera.
@@ -191,6 +227,7 @@ func _at_lens(at: Vector3) -> bool:
 
 
 func _write(n: int, at: Vector3, yaw: float, size: float, clip: int, was: int, blend: float, ph: float, seed_v: float, amp: float, flags: float) -> void:
+	_solid_at(n, at, flags)
 	if _at_lens(at):
 		size = 0.0
 	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at - global_position)

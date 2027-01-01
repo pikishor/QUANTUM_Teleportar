@@ -144,6 +144,13 @@ func step(delta: float, gain_db: float, muted: bool) -> void:
 		return
 	_poll_load()
 	_run_t += delta
+	if pinned != &"":                                            # a track picked in the demo menu: it plays and starts again, whatever happens
+		if track != pinned and _load == &"":
+			_request(pinned, cue if cue != &"" else &"day")
+		elif track == pinned and not _a.playing and _load == &"":
+			_a.play()
+		_mix(delta, gain_db)
+		return
 	var want := cue_for(facts())
 	if Game.state == &"paused" or Game.state == &"dead":
 		want = cue if cue != &"" else want                       # a pause and a death change nothing
@@ -167,7 +174,11 @@ func step(delta: float, gain_db: float, muted: bool) -> void:
 			go(cue if HOT.has(cue) or cue == &"title" else cue_for(facts()), true)
 	elif not _a.playing and _load == &"" and cue != &"":
 		go(cue, true)
-	# the crossfade: equal power, in real time
+	_mix(delta, gain_db)
+
+
+## The crossfade: equal power, in real time.
+func _mix(delta: float, gain_db: float) -> void:
 	if _fade < 1.0:
 		_fade = minf(1.0, _fade + delta / maxf(_fade_len, 0.05))
 		if _fade >= 1.0:
@@ -228,12 +239,29 @@ func go(c: StringName, fresh := false) -> bool:
 	var t := _pick(c, fresh)
 	if t == &"":
 		return false
+	return _request(t, c)
+
+
+func _request(t: StringName, c: StringName) -> bool:
 	_next_cue = c
 	_load = t
-	if ResourceLoader.load_threaded_request(path_of(t)) != OK:
+	if not has_track(t) or ResourceLoader.load_threaded_request(path_of(t)) != OK:
 		_load = &""
 		return false
 	return true
+
+
+var pinned: StringName = &""        ## the demo menu's SONGS: this track only (&"" = the score picks)
+
+
+## Every track, once.
+static func tracks() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for c: StringName in CUES:
+		for t: StringName in CUES[c]:
+			if not out.has(t):
+				out.append(t)
+	return out
 
 
 func _poll_load() -> void:
@@ -292,3 +320,4 @@ func stop() -> void:
 	cue = &""
 	track = &""
 	_load = &""
+	pinned = &""

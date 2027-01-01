@@ -44,7 +44,8 @@ const PAGES := [
 		"Recordings from OpenGameArt.org contributors and Kenney (kenney.nl). CC0 1.0. Thank you.",
 		"",
 		"MUSIC",
-		"Written for the game. Instruments: FluidR3 GM SoundFont by Frank Wen, MIT licence.",
+		"Tracks by vitalezzz, tricksntraps, congusbongus, Pro Sensory, Ruskerdax and cynicmusic (OpenGameArt.org). CC0 1.0. Thank you.",
+		"Stings and loops written for the game. Instruments: FluidR3 GM SoundFont by Frank Wen, MIT licence.",
 	]],
 	["PRIVACY POLICY", [                                                 # w138: the whole policy, every section and the key sentences of docs/PRIVACY_POLICY.md, shortened to fit the phone (tests/test_w138_store.gd holds the two together)
 		"WHAT WE COLLECT",
