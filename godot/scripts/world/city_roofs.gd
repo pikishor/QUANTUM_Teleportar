@@ -311,6 +311,11 @@ func build(props, layout: CityLayout, buildings: Array) -> void:
 		var rx1: float = lot.cx + tp[1] * lot.w - 1.4
 		var rz0: float = lot.cz + tp[2] * lot.d + 1.4
 		var rz1: float = lot.cz + tp[3] * lot.d - 1.4
+		var rcut := BM.cut(b.cls, (BM.CLASSES[b.cls] as Array).size() - 1) * 0.5        # w150: a top with cut or rounded corners: the clutter stays in the rectangle that fits into it
+		rx0 += rcut.x * lot.w
+		rx1 -= rcut.x * lot.w
+		rz0 += rcut.y * lot.d
+		rz1 -= rcut.y * lot.d
 		var roof_y := lot.h
 		if rx1 - rx0 < 3.0 or rz1 - rz0 < 3.0:
 			continue

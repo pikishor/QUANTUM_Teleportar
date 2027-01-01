@@ -424,6 +424,8 @@ static func _station(mb: MB, r: Dictionary, st: Dictionary, F: Array, i0: int, i
 		boxes.append({"pos": mid + Vector3(0.0, RailNet.PLATFORM_Y - 0.6, 0.0) + (f0["rt"] as Vector3) * (inner + plat_w * 0.5), "size": Vector3(plat_w, 1.2, seg), "yaw": yaw})
 		boxes.append({"pos": mid + Vector3(0.0, RailNet.PLATFORM_Y - 0.6, 0.0) - (f0["rt"] as Vector3) * (inner + plat_w * 0.5), "size": Vector3(plat_w, 1.2, seg), "yaw": yaw})
 		# canopy: posts every 12 m, a roof over each platform (not underground)
+		if StationShow.on:                                   # w150: roofs, benches, lamps and the hall are modelled by station_show.gd
+			continue
 		if not under:
 			var roof_y := RailNet.PLATFORM_Y + 4.5
 			for sx in [-1.0, 1.0]:
@@ -448,6 +450,9 @@ static func _station(mb: MB, r: Dictionary, st: Dictionary, F: Array, i0: int, i
 		if elevated:
 			_ramps(mb, r, st, F, org, boxes, i0, i1)
 		else:
+			if StationShow.on:
+				boxes.append({"pos": base + org + Vector3(0.0, 2.8, 0.0), "size": Vector3(9.0, 5.6, 22.0), "yaw": yaw2})
+				return
 			mb.box_yaw(base + Vector3(0.0, 2.8, 0.0), Vector3(9.0, 5.6, 22.0), yaw2, _c(Color(0.82, 0.8, 0.74), 2.0), false)
 			mb.box_yaw(base + Vector3(0.0, 5.75, 0.0), Vector3(10.8, 0.4, 24.0), yaw2, CONCRETE_DARK, true)
 			for k in 5:

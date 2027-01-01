@@ -7,7 +7,7 @@
 //                             UV2 = (y0, y1) vertical extent of the part (unit)
 //   roofs / ledges (up faces): UV  = (xmin, zmin), UV2 = (xmax, zmax) of the face rectangle (unit); a ledge (the roof of a
 //                              lower part around a setback) stores xmin - 100.
-// Instance data: INSTANCE_CUSTOM = (seed 0..1, neon index 0..3, facade style 0..4, flag bits)
+// Instance data: INSTANCE_CUSTOM = (seed 0..1, neon index 0..3, building style 0..11 (w150: arch_styles.gd), flag bits)
 //                COLOR           = (wall tint rgb, probability that a window is lit)
 // flag bits: 1 vertical corner light strips, 2 horizontal accent bands, 4 roof edge neon, 8 big LED screen, 16 rooftop beacon.
 // The facade is laid out in metres (about 3.4 m bays, 3.6 m floors, a taller shop floor and a parapet), so windows always
@@ -40,6 +40,7 @@ uniform float srf_lo : hint_range(0.0, 1.0) = 0.0;       // LOW tier scanned fac
 uniform sampler2D srf_roof_a : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;      // roof gravel and tar, 2 m tile
 uniform sampler2D srf_roof_n : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 #endif
+#include "res://assets/shaders/arch.gdshaderinc"
 uniform float far_fade_start = 240.0;                   // windows melt into an average colour beyond this distance
 uniform float far_fade_end = 800.0;
 uniform float far_bands = 0.0;                          // w136-world (WorldLookW136): beyond far_fade_start the windows stay as box-filtered floor bands and columns (no shimmer: the average of a pixel's footprint), not one flat tone
@@ -69,7 +70,53 @@ varying flat float v_ledge;
 varying flat vec3 v_cam;
 varying vec3 v_loc;
 varying vec2 v_wxz;
+varying flat vec3 v_tan;              // w150: along the wall (u grows that way); walls may stand at a slant
+varying float v_u;                    // metres from the wall's left end
+varying flat float v_rk;              // w150: 1 = this building wears its real relief (the glass lies behind the wall for real)
+#ifdef RELIEF
+// The boxes of the real relief (facade_relief.gd): piers, floor bands, lintels in front of the glass. They carry no data of their own but the building they belong to, so they paint
+// exactly what the flat wall would show at their place. Instance: transform = the box, COLOR = the wall frame (start, width, y0, height in metres),
+// INSTANCE_CUSTOM = (building index, face 0..3 + 10 x code, distance of the wall plane from the building's axis, 0). code 1 = the full facade (a door bay, the sign band, a screen), 0 = wall.
+uniform sampler2D relief_data : filter_nearest, repeat_disable;      // 4 texels per building: (cx, cz, w, d) (h, seed, neon, style) (tint, lit) (flags, 0, 0, 0); 64 buildings per row
+varying flat vec2 v_code;             // code, side face
+varying float v_dn;                   // metres in front of the wall plane (negative: inside the recess)
+#endif
 
+#ifdef RELIEF
+void vertex() {
+	int bi = int(INSTANCE_CUSTOM.x + 0.5);
+	ivec2 tc = ivec2((bi % 64) * 4, bi / 64);
+	vec4 d0 = texelFetch(relief_data, tc, 0);
+	vec4 d1 = texelFetch(relief_data, tc + ivec2(1, 0), 0);
+	vec4 d2 = texelFetch(relief_data, tc + ivec2(2, 0), 0);
+	vec4 d3 = texelFetch(relief_data, tc + ivec2(3, 0), 0);
+	float fc = mod(INSTANCE_CUSTOM.y, 10.0);
+	vec3 wn = fc < 0.5 ? vec3(1.0, 0.0, 0.0) : (fc < 1.5 ? vec3(-1.0, 0.0, 0.0) : (fc < 2.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -1.0)));
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 cen = vec3(d0.x, 0.0, d0.y);
+	float rk = relief_k(cen + vec3(0.0, d1.x * 0.5, 0.0), vec3(d0.z, d1.x, d0.w) * 0.5);
+	float dn = dot(wp - cen, wn) - INSTANCE_CUSTOM.z;
+	wp += wn * (dn * rk + 0.012 - dn);                   // the relief grows out of the flat wall
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
+	if (rk <= 0.004) {
+		VERTEX = vec3(0.0);
+	}
+	v_rk = rk;
+	v_dn = dn;
+	v_code = vec2(floor(INSTANCE_CUSTOM.y / 10.0), 1.0 - step(0.5, NORMAL.z));
+	v_scale = vec3(d0.z, d1.x, d0.w);
+	v_loc = wp - cen;
+	v_cam = CAMERA_POSITION_WORLD - cen;
+	v_wxz = wp.xz;
+	v_nrm = wn;
+	v_data = vec4(d1.y, d1.z, d1.w, d3.x);
+	v_tint = d2;
+	v_ledge = 0.0;
+	v_wall = COLOR;
+	v_tan = vec3(wn.z, 0.0, -wn.x);
+	v_u = dot(v_loc, v_tan) - COLOR.r;
+}
+#else
 void vertex() {
 	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	v_scale = sc;
@@ -79,14 +126,30 @@ void vertex() {
 	v_nrm = NORMAL;
 	v_data = INSTANCE_CUSTOM;
 	v_tint = COLOR;
+	v_rk = 0.0;
 	if (abs(NORMAL.y) > 0.5) {
 		float ledge = UV.x < -50.0 ? 1.0 : 0.0;
 		v_ledge = ledge;
 		v_wall = vec4((UV.x + 100.0 * ledge) * sc.x, UV.y * sc.z, UV2.x * sc.x, UV2.y * sc.z);
 	} else {
 		v_ledge = 0.0;
-		float axis_scale = abs(NORMAL.x) > 0.5 ? sc.z : sc.x;
-		v_wall = vec4(UV.x * axis_scale, (UV.y - UV.x) * axis_scale, UV2.x * sc.y, (UV2.y - UV2.x) * sc.y);
+		vec2 wa = CUSTOM0.xy * sc.xz;
+		vec2 we = CUSTOM0.zw * sc.xz;
+		vec2 wd = we - wa;
+		float wl = max(length(wd), 0.01);
+		v_tan = vec3(wd.x, 0.0, wd.y) / wl;
+		v_nrm = vec3(-v_tan.z, 0.0, v_tan.x);
+		v_wall = vec4(dot(wa, v_tan.xz), wl, UV2.x * sc.y, (UV2.y - UV2.x) * sc.y);
+		v_u = UV.x * wl;
+#if !defined(MIRROR) && !defined(FAR) && !defined(SHOP_CUT)
+		// w150: near the player the glass lies behind the wall for real (the boxes of facade_relief.gd stand where the wall was)
+		v_rk = relief_k(vec3(MODEL_MATRIX[3].x, sc.y * 0.5, MODEL_MATRIX[3].z), sc * 0.5);
+		if (v_rk > 0.0) {
+			float inset = arch_mat2[int(clamp(INSTANCE_CUSTOM.z, 0.0, 11.0) + 0.5)].x * v_rk;
+			VERTEX -= v_nrm * inset / sc;
+			v_loc = VERTEX * sc;
+		}
+#endif
 	}
 #ifdef FAR
 	VERTEX *= 1.0 - smoothstep(lod_range.x, lod_range.y, distance(MODEL_MATRIX[3].xz, CAMERA_POSITION_WORLD.xz));
@@ -97,6 +160,7 @@ void vertex() {
 	}
 #endif
 }
+#endif
 
 float line_aa_b(float d, float w, float a) {
 	return (1.0 - smoothstep(w - a, w + a, abs(d))) * min(1.0, w / max(a, 1e-4));
@@ -166,7 +230,22 @@ void fragment() {
 #endif
 	vec3 nrm = v_nrm;
 	float bseed = v_data.x * 91.7;
-	float style = v_data.z;
+	int ai = int(clamp(v_data.z, 0.0, 11.0) + 0.5);               // w150: the building style
+	vec4 a_win = arch_win[ai];
+	vec4 a_geo = arch_geo[ai];
+	vec4 a_mat = arch_mat[ai];
+	vec4 a_mat2 = arch_mat2[ai];
+	vec4 a_span = arch_span[ai];
+	vec4 a_trim = arch_trim[ai];
+#ifdef RELIEF
+	float plain = v_code.x > 0.5 && v_code.x < 1.5 ? v_code.y : 1.0;                  // a pier, a band, the side of a box: wall, never glass
+	float side_f = v_code.y;
+	float dn = v_dn;
+#else
+	const float plain = 0.0;
+	const float side_f = 0.0;
+	const float dn = 0.0;
+#endif
 	float flags = v_data.w;
 	vec3 neon = NEON[int(clamp(v_data.y, 0.0, 3.0) + 0.5)];
 	vec3 tint = v_tint.rgb;
@@ -206,7 +285,7 @@ void fragment() {
 		vec2 dd = min(p - vec2(v_wall.x, v_wall.y), vec2(v_wall.z, v_wall.w) - p);
 		float ed = min(dd.x, dd.y);
 		float lip = 1.0 - smoothstep(0.22, 0.30, ed);
-		vec3 conc = tint * 0.16 * (0.8 + 0.4 * tone);
+		vec3 conc = mix(tint, a_trim.rgb, 0.4) * 0.20 * (0.8 + 0.4 * tone);
 		albedo = mix(tar, conc, max(lip, v_ledge));
 		albedo *= 1.0 - 0.55 * pud;
 		rough = mix(0.88, 0.04, pud);
@@ -260,8 +339,8 @@ void fragment() {
 	} else {
 		// ---- wall ------------------------------------------------------------------------------------------------------
 		bool xf = abs(nrm.x) > 0.5;
-		float along = xf ? (nrm.x > 0.0 ? -v_loc.z : v_loc.z) : (nrm.z > 0.0 ? v_loc.x : -v_loc.x);
-		float fid = xf ? (nrm.x > 0.0 ? 0.0 : 1.0) : (nrm.z > 0.0 ? 2.0 : 3.0);
+		float along = v_wall.x + v_u;
+		float fid = abs(nrm.x) > 0.999 ? (nrm.x > 0.0 ? 0.0 : 1.0) : (abs(nrm.z) > 0.999 ? (nrm.z > 0.0 ? 2.0 : 3.0) : 4.0 + floor(dot(nrm.xz, vec2(3.0, 1.0)) * 4.0));
 		float u = along - v_wall.x;
 		float fw = v_wall.y;
 		float y = v_loc.y - v_wall.z;
@@ -277,8 +356,8 @@ void fragment() {
 		float yv = (y - gh) / fh;
 		float fi = floor(yv);
 		float ff = yv - fi;
-		float col_w = style > 3.5 ? 2.4 : (style > 2.5 ? 1.5 : (style > 1.5 ? 1.7 : (style > 0.5 ? 2.1 : 2.6)));
-		float ncol = max(2.0, floor(fw / col_w + 0.5));
+		float col_w = a_geo.x;
+		float ncol = max(fw < 3.4 ? 1.0 : 2.0, floor(fw / col_w + 0.5));          // w150: the facet of a rounded corner is one window wide
 		float cw = fw / ncol;
 		float cu = u / cw;
 		float ci = floor(cu);
@@ -295,51 +374,44 @@ void fragment() {
 #endif
 
 		// ---- window rectangle per style -------------------------------------------------------------------------------
-		vec2 w0 = vec2(0.18, 0.22);
-		vec2 w1 = vec2(0.82, 0.80);
-		float pil_w = 0.24;
-		float pil_k = 1.0;
-		float ledge_k = 6.0;
-		float fr = 0.055;
-		if (style > 3.5) {            // old brick walk-up: small deep windows
-			w0 = vec2(0.28, 0.24);
-			w1 = vec2(0.72, 0.78);
-			pil_w = 0.16;
-			ledge_k = 1.0;
-			fr = 0.07;
-		} else if (style > 2.5) {     // tall fins
-			w0 = vec2(0.30, 0.08);
-			w1 = vec2(0.70, 0.93);
-			pil_w = 0.42;
-			ledge_k = 8.0;
-		} else if (style > 1.5) {     // curtain wall
-			w0 = vec2(0.05, 0.10);
-			w1 = vec2(0.95, 0.90);
-			pil_w = 0.10;
-			pil_k = 3.0;
-			ledge_k = 5.0;
-		} else if (style > 0.5) {     // ribbon
-			w0 = vec2(0.03, 0.26);
-			w1 = vec2(0.97, 0.76);
-			pil_w = 0.14;
-			pil_k = 2.0;
-			ledge_k = 4.0;
-		}
+		vec2 w0 = a_win.xy;
+		vec2 w1 = a_win.zw;
+		float pil_w = a_geo.w;
+		float pil_k = a_geo.z;
+		float ledge_k = a_geo.y;
+		float fr = 0.07 / max(cw, 0.5);
 		float win_open = band(cf, w0.x, w1.x, au) * band(ff, w0.y, w1.y, av);
+		if (a_mat2.w > 0.5) {                                   // round-headed windows
+			float hw = (w1.x - w0.x) * 0.5;
+			float rise = min(hw * cw * 0.85, (w1.y - w0.y) * fh * 0.42) / fh;
+			vec2 q = vec2((cf - (w0.x + w1.x) * 0.5) / hw, max(ff - (w1.y - rise), 0.0) / rise);
+			float ql = length(q);
+			win_open *= 1.0 - smoothstep(1.0 - au * 2.5, 1.0 + au * 2.5, ql);
+		}
+#ifdef RELIEF
+		if (v_code.x > 1.5) {                                   // the wall over a round window head: cut to the arch
+			float hw2 = (w1.x - w0.x) * 0.5;
+			float rise2 = min(hw2 * cw * 0.85, (w1.y - w0.y) * fh * 0.42) / fh;
+			if (v_code.y > 0.5 || length(vec2((cf - (w0.x + w1.x) * 0.5) / hw2, max(ff - (w1.y - rise2), 0.0) / rise2)) < 1.0) {
+				discard;
+			}
+		}
+#endif
+		win_open *= 1.0 - plain;
 		float win = win_open;
 		vec3 rd = vec3(0.0, 0.0, 1.0);
 		vec2 gc = vec2(cf, ff);                          // coordinates of the glass plane, recessed behind the wall
 		if (detail > 0.5 || dist < near_rooms) {      // wave 122: LOW / LOW+ get the room behind the glass too, near the street
 			vec3 vd = normalize(v_loc - v_cam);
-			vec3 axv = xf ? vec3(0.0, 0.0, nrm.x > 0.0 ? -1.0 : 1.0) : vec3(nrm.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+			vec3 axv = v_tan;
 			rd = vec3(dot(vd, axv), vd.y, dot(vd, -nrm));
 			// fake parallax: the glass sits 0.3 m behind the wall face, so the reveal (the wall thickness) shows on one side and the mullions slide
-			vec2 ps = rd.xy / max(rd.z, 0.22) * 0.30 * (1.0 - smoothstep(70.0, 120.0, dist));
+			vec2 ps = rd.xy / max(rd.z, 0.22) * a_mat2.x * (1.0 - v_rk) * (1.0 - smoothstep(70.0, 120.0, dist));      // w150: with the real relief near the player nothing is faked
 			gc = vec2(cf + ps.x / cw, ff + ps.y / fh);
-			win = win_open * band(gc.x, w0.x, w1.x, au) * band(gc.y, w0.y, w1.y, av);
+			win = win_open * band(gc.x, w0.x - 0.002, w1.x + 0.002, au) * band(gc.y, w0.y, w1.y, av);
 		}
 		float reveal = win_open - win;
-		float outer = band(cf, w0.x - fr, w1.x + fr, au) * band(ff, w0.y - fr * 1.5, w1.y + fr * 1.5, av);
+		float outer = band(cf, w0.x - fr, w1.x + fr, au) * band(ff, w0.y - fr * 1.5, w1.y + fr * 1.5, av) * (1.0 - plain);
 		float frame = clamp(outer - win, 0.0, 1.0);
 
 		// ---- which windows are lit ------------------------------------------------------------------------------------
@@ -417,119 +489,107 @@ void fragment() {
 			inter *= lintel;
 		}
 
-		// ---- walls: pilasters, ledges, weathering ---------------------------------------------------------------------
+		// ---- walls (w150): a scanned texture per style and storey, piers, floor lines, spandrels, weathering ------------------
 		float bi = floor(cu + 0.5);
 		float bd = abs(cu - bi) * cw;
 		float is_corner = (bi < 0.5 || bi > ncol - 0.5) ? 1.0 : 0.0;
 		float pw = pil_w * (1.0 + is_corner);
-		float pil = (mod(bi, pil_k) < 0.5 || is_corner > 0.5) ? 1.0 - smoothstep(pw - am, pw + am, bd) : 0.0;
+		float pil = ((mod(bi, pil_k) < 0.5 || is_corner > 0.5) ? 1.0 - smoothstep(pw - am, pw + am, bd) : 0.0);
 		float fdist = min(ff, 1.0 - ff) * fh;
-		float big_ledge = (mod(fi, ledge_k) < 0.5) ? 1.0 : 0.0;
-		float led = 1.0 - smoothstep(0.06 + 0.1 * big_ledge - am, 0.11 + 0.16 * big_ledge + am, fdist);
+		float fl_n = ff > 0.5 ? fi + 1.0 : fi;
+		float big_ledge = (mod(fl_n, ledge_k) < 0.5) ? 1.0 : 0.0;
+		float led = big_ledge * (1.0 - smoothstep(0.17 - am, 0.17 + am, fdist));
 		float panel = hash12(vec2(ci, fi) + fseed * 0.1);
-		vec3 wall = tint * (0.26 + 0.10 * panel);
-		wall *= 1.0 + 0.5 * pil + 0.45 * led;
+		bool on_base = grounded && y < gh;
+		float layer = on_base ? a_mat.y : a_mat.x;
+		vec3 wcol = on_base && a_mat.y != a_mat.x ? mix(tint, a_trim.rgb, 0.55) : tint;
+		vec3 wall = wcol * 0.34;
+		float wrough = a_mat.w;
+		float wmetal = a_mat.z * (on_base && a_mat.y != a_mat.x ? 0.0 : 1.0);
 		float streak = vnoise(vec2(u * 1.3 + bseed, gy * 0.06));
-		if (detail > 0.5 && dist < 140.0) {
-			// concrete grain, cast panel joints, big soft stains, window sills
-			float grain = vnoise(vec2(u, gy) * vec2(9.0, 5.0) + fseed) * 0.5 + vnoise(vec2(u, gy) * vec2(31.0, 17.0)) * 0.3 + hash12(floor(vec2(u, gy) * 48.0)) * 0.2;
-			wall *= 0.78 + 0.44 * grain;
-			float pj = max(1.0 - band(abs(fract(u / 1.4 + 0.5) - 0.5) * 1.4, 0.012, 0.7, 0.01), 1.0 - band(fract(gy / 1.75), 0.02, 1.0, 0.01));
-			wall *= 1.0 - 0.28 * clamp(pj, 0.0, 1.0) * (1.0 - win);
-			float stain = smoothstep(0.55, 0.85, vnoise(vec2(u * 0.35 + fseed * 3.0, gy * 0.09))) * smoothstep(40.0, 0.0, gy);
-			wall *= 1.0 - 0.35 * stain;
-			float sill = band(ff, w0.y - 0.07, w0.y - 0.005, av) * band(cf, w0.x - 0.06, w1.x + 0.06, au);
-			wall = mix(wall, wall * 1.7 + 0.01, sill * 0.7);
-			hf += 0.05 * sill - 0.02 * pj;
-			// metal panel tone (1.2 m cast panels, each a shade apart)
-			float ptone = hash12(floor(vec2(u / 1.2, gy / 1.75)) + fseed * 0.3);
-			wall *= 0.9 + 0.2 * ptone;
-			// rivet rows along every floor line (fade out when a pixel spans a rivet pitch), strongest on the big ledges
-			if (dist < 45.0) {
-				vec2 rq = vec2(fract(u / 0.2) - 0.5, (fdist - 0.085) / 0.2);
-				float rvt = (1.0 - smoothstep(0.015, 0.045, am)) * (1.0 - smoothstep(25.0, 45.0, dist));
-				float rivet = (1.0 - smoothstep(0.075, 0.115, length(rq))) * rvt * (0.45 + 0.55 * big_ledge) * (1.0 - win);
-				wall = mix(wall, wall * 1.55 + 0.012, rivet * (0.7 + 0.3 * (1.0 - ptone)));
-				hf += 0.035 * rivet;
+		// the spandrel between two windows one over the other: dark bronze, black glass
+		float t_sp = ff - w1.y;
+		t_sp += t_sp < 0.0 ? 1.0 : 0.0;
+		float in_sp = band(cf, w0.x, w1.x, au) * (1.0 - win_open) * (1.0 - pil) * (on_base ? 0.0 : 1.0) * (1.0 - side_f);
+		float spand = in_sp * a_span.a * (1.0 - led);
+		{
+			float tm = arch_tile[int(layer + 0.5)];
+			vec2 tuv = (vec2(u + dn, gy + dn * step(0.5, side_f) * 0.31) + vec2(bseed * 3.1, 0.0)) / tm;
+			if (arch_tex > 0.5) {
+				vec4 ta = texture(arch_a, vec3(tuv, layer));
+				vec3 tone = 2.0 * ta.rgb;
+				// a second, larger reading breaks the repeat up (every tile of 1.4 to 3 m would show on a 60 m wall)
+				float mac = vnoise(vec2(u, gy) * 0.23 + fseed) * 0.6 + vnoise(vec2(u, gy) * 0.071 + fseed * 1.7) * 0.4;
+				tone *= 0.78 + 0.44 * mac;
+				wall *= mix(tone, vec3(1.0), spand);
+				wrough = clamp(mix(wrough, ta.a, 0.6), 0.05, 1.0);
 			}
-			// grime: weathering per building. Streaks hang from the ledges, and drip from window sills and air-conditioners
-			{
-				float colm = smoothstep(0.50, 0.85, vnoise(vec2(u * 3.1 + fseed * 1.3, 4.4)));
-				float below = ff * fh;                                           // metres under the floor line (the ledge)
-				float slen = fh * (0.45 + 0.9 * hash12(vec2(floor(u * 3.1 + fseed * 1.3), fi) + 6.0));
-				float lstreak = colm * (1.0 - smoothstep(0.0, slen, below)) * (0.4 + 0.6 * big_ledge) * (1.0 - win);
-				float sillv = step(ff, w0.y) * smoothstep(w0.y - 0.42, w0.y, ff);                  // below the window
-				float cor = band(cf, w0.x - 0.02, w0.x + 0.09, au) + band(cf, w1.x - 0.09, w1.x + 0.02, au);
-				float acd = step(0.90, ra) * band(cf, 0.3, 0.7, au);                               // under an air-conditioner: a wide drip
-				float drip = (cor * 0.55 + acd) * sillv * colm * (1.0 - win_open);
-				float nbv = 0.35 + 0.9 * wv;
-				wall *= 1.0 - clamp(0.42 * lstreak * nbv + 0.5 * drip * nbv, 0.0, 0.7) * (1.0 - smoothstep(60.0, 140.0, dist));
-				// neglected buildings fade to a chalky grey
-				wall = mix(wall, vec3(dot(wall, vec3(0.33))) * 1.08, 0.38 * smoothstep(0.55, 1.0, wv));
+#ifdef SRF
+			if (arch_nrm > 0.5 && dist < 110.0) {
+				vec3 ad = v_tan;
+				vec4 tn = texture(arch_n, vec3(tuv, layer));
+				float wk = (1.0 - smoothstep(60.0, 110.0, dist)) * (1.0 - win) * (1.0 - spand);
+				vec2 sl = srf_slope(tn);
+				srf_n += (ad * sl.x * (1.0 - side_f) + vec3(0.0, 1.0, 0.0) * sl.y) * 1.25 * wk;
+				wall *= mix(1.0, tn.b, 0.75 * wk);
 			}
+#endif
 		}
-		wall *= mix(0.62, 1.1, streak);
-		// splash-back: the foot of every wall is soaked and darker, with a ragged top edge (reuses the streak noise)
+		wall = mix(wall, a_span.rgb * (0.55 + 0.35 * panel), spand);
+		wrough = mix(wrough, 0.32, spand);
+		wmetal = mix(wmetal, 0.55, spand);
+		// trim: floor lines and piers in the cut stone / steel of the style
+		float tr_k = max(led, pil * step(0.05, a_mat2.y)) * (1.0 - spand);
+		wall = mix(wall, wall * (a_trim.rgb / max(dot(a_trim.rgb, vec3(0.333)), 0.05)) * 1.25 + a_trim.rgb * 0.03, tr_k * 0.8);
+		// the painted sill and lintel (the real ones stand there near the player)
+		float sill = a_trim.a * band(ff, w0.y - 0.055, w0.y, av) * band(cf, w0.x - 0.05, w1.x + 0.05, au) * (1.0 - side_f);
+		float lint = a_trim.a * (1.0 - a_mat2.w) * band(ff, w1.y, w1.y + 0.065, av) * band(cf, w0.x - 0.05, w1.x + 0.05, au) * (1.0 - side_f);
+		wall = mix(wall, a_trim.rgb * 0.30 * (0.8 + 0.4 * streak), max(sill, lint * 0.8) * (on_base ? 0.0 : 1.0));
+		hf += 0.05 * sill;
+		if (detail > 0.5 && dist < 140.0) {
+			float stain = smoothstep(0.55, 0.85, vnoise(vec2(u * 0.35 + fseed * 3.0, gy * 0.09))) * smoothstep(40.0, 0.0, gy);
+			wall *= 1.0 - 0.28 * stain * (0.4 + wv);
+			// grime: streaks hang from the floor lines and drip from the window sills and air-conditioners
+			float colm = smoothstep(0.50, 0.85, vnoise(vec2(u * 3.1 + fseed * 1.3, 4.4)));
+			float below = ff * fh;
+			float slen = fh * (0.45 + 0.9 * hash12(vec2(floor(u * 3.1 + fseed * 1.3), fi) + 6.0));
+			float lstreak = colm * (1.0 - smoothstep(0.0, slen, below)) * (0.3 + 0.7 * big_ledge) * (1.0 - win);
+			float sillv = step(ff, w0.y) * smoothstep(w0.y - 0.42, w0.y, ff);
+			float cor = band(cf, w0.x - 0.02, w0.x + 0.09, au) + band(cf, w1.x - 0.09, w1.x + 0.02, au);
+			float acd = step(0.90, ra) * band(cf, 0.3, 0.7, au);
+			float drip = (cor * 0.55 + acd) * sillv * colm * (1.0 - win_open);
+			float nbv = 0.35 + 0.9 * wv;
+			wall *= 1.0 - clamp(0.42 * lstreak * nbv + 0.5 * drip * nbv, 0.0, 0.7) * (1.0 - smoothstep(60.0, 140.0, dist)) * (1.0 - side_f);
+			wall = mix(wall, vec3(dot(wall, vec3(0.33))) * 1.08, 0.30 * smoothstep(0.55, 1.0, wv));
+		}
+		wall *= mix(0.72, 1.1, streak);
 		float wbase = detail > 0.5 ? wet * (1.0 - smoothstep(0.0, 0.9 + 1.7 * streak, gy)) : 0.0;
 		wall *= 1.0 - 0.38 * wbase;
-		wall *= 1.0 - 0.6 * reveal;                          // shadowed reveal inside the recess
-		// brick: mortar lines
-		if (style > 3.5) {
-			float row = gy / 0.22;
-			float stag = mod(floor(row), 2.0) * 0.5;
-			float mort = (1.0 - band(fract(row), 0.06, 1.0, 0.04)) + (1.0 - band(fract((u + 0.0) / 0.46 + stag), 0.04, 1.0, 0.03));
-			float bv = hash12(vec2(floor((u) / 0.46 + stag), floor(row)) + fseed);
-#ifdef SRF
-			float mk = 1.0 - 0.85 * wk_all;                   // the texture carries the real mortar joints near the camera
-#else
-			float mk = 1.0;
+		wall *= 1.0 - 0.6 * reveal;
+		// the depth of a recess: darker towards the glass (the sky no longer reaches it), on the sides of the boxes and on the wall left behind them
+		wall *= mix(1.0, mix(0.42, 1.0, clamp(1.0 + dn / max(a_mat2.x, 0.05), 0.0, 1.0)), side_f);
+#ifndef RELIEF
+		wall *= 1.0 - 0.45 * v_rk;
 #endif
-			wall *= (0.75 + 0.5 * bv) * (1.0 - 0.45 * clamp(mort, 0.0, 1.0) * mk);
-			hf -= 0.03 * clamp(mort, 0.0, 1.0) * mk;
-		}
 		// dirt gathers at the base, soot under ledges, wet runnels
-		wall *= mix(mix(0.45, 0.82, day), 1.0, smoothstep(0.0, 12.0, gy));
-		// materials v2: macro drift over a facade, sun-bleached upper floors against sooty lower ones, chipped light edges on pilasters and ledges
-		// with dark soot in the concave corner under them (the analytic stand-in for baked edge AO), and a dirt tide line from the triplanar grime
+		wall *= mix(mix(0.55, 0.86, day), 1.0, smoothstep(0.0, 9.0, gy));
 		if (detail > 0.5) {
 			vec2 mc = mv2_macro(vec2(v_wxz.x + v_wxz.y, gy * 0.55) + bseed, dist);
 			wall = mv2_tint(wall, mc);
 			wall = mix(wall, wall * vec3(1.10, 1.07, 1.0) + 0.006, clamp(smoothstep(18.0, 70.0, gy) * 0.5 * mv2_amount, 0.0, 0.5));
 			float edge_w = clamp(max(pil, led) * (1.0 - smoothstep(60.0, 140.0, dist)), 0.0, 1.0);
 			float chip = smoothstep(0.55, 0.8, vnoise(vec2(u, gy) * 6.0 + fseed));
-			wall = mix(wall, wall * 1.45 + 0.008, edge_w * chip * 0.7 * mv2_amount * (1.0 - win));
+			wall = mix(wall, wall * 1.35 + 0.008, edge_w * chip * 0.5 * mv2_amount * (1.0 - win));
 			float gd = mv2_tri(vec3(v_wxz.x, gy, v_wxz.y), nrm, gy, bseed, dist);
-			wall *= 1.0 - 0.42 * gd * (1.0 - win);
+			wall *= 1.0 - 0.34 * gd * (1.0 - win);
 		}
 		float under = (1.0 - smoothstep(0.0, 1.1, ff * fh)) * (1.0 - win) * step(0.5, big_ledge);
-		wall *= 1.0 - 0.35 * under;
+		wall *= 1.0 - 0.28 * under * (1.0 - side_f);
 		float runnel = vnoise(vec2(u * 2.4 + fseed, gy * 0.045)) * smoothstep(0.55, 0.85, vnoise(vec2(u * 0.9 + fseed * 2.0, 1.7)));
 		runnel *= (1.0 - win);
 		wall *= 1.0 - 0.28 * runnel * wet;
 		wall *= mix(1.0, 0.68, wet);
 		float wallmask = 1.0 - win;
-#ifdef SRF
-		if (wk_all > 0.002) {
-			vec3 ad = xf ? vec3(0.0, 0.0, nrm.x > 0.0 ? -1.0 : 1.0) : vec3(nrm.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
-			vec2 dx = vec2(dot(gdx3, ad), gdx3.y);
-			vec2 dy = vec2(dot(gdy3, ad), gdy3.y);
-			vec4 ta;
-			vec4 tn;
-			if (style > 3.5) {                                // the brick tile matches the shader's own 0.46 x 0.22 m layout (half-brick offset on odd rows)
-				vec2 bs = vec2(3.68, 1.76);
-				ta = srf_tap(srf_brick_a, vec2(u, gy) / bs, dx / bs, dy / bs);
-				tn = srf_lo > 0.5 ? vec4(0.5, 0.5, 1.0, 0.5) : srf_tap(srf_brick_n, vec2(u, gy) / bs, dx / bs, dy / bs);
-			} else {
-				vec2 cu2 = vec2(u, gy) / 2.0 + vec2(bseed * 0.173, 0.0);
-				ta = srf_tap(srf_wall_a, cu2, dx / 2.0, dy / 2.0);
-				tn = srf_lo > 0.5 ? vec4(0.5, 0.5, 1.0, 0.5) : srf_tap(srf_wall_n, cu2, dx / 2.0, dy / 2.0);
-			}
-			float wk = wk_all * wallmask;
-			wall *= mix(vec3(1.0), 2.0 * ta.rgb, wk) * mix(1.0, tn.b, 0.6 * wk);
-			vec2 sl = srf_slope(tn);
-			srf_n += (ad * sl.x + vec3(0.0, 1.0, 0.0) * sl.y) * 0.9 * wk;
-		}
-#endif
 #ifndef MIRROR
 		{
 			vec3 pool = texture(light_map, (v_wxz - light_rect.xy) / light_rect.zw).rgb;
@@ -539,28 +599,14 @@ void fragment() {
 
 		vec3 glass = vec3(0.010, 0.014, 0.030);
 		albedo = mix(wall, glass, win);
-		albedo = mix(albedo, tint * 0.16, frame * 0.6);
+		albedo = mix(albedo, a_trim.rgb * 0.22, frame * (1.0 - 0.6 * v_rk) * 0.85);
 		albedo = mix(albedo, vec3(0.10, 0.11, 0.12), ac_unit);
-		rough = mix(mix(0.84, 0.35, wet * (0.3 + 0.7 * runnel)), 0.07, win);
+		rough = mix(mix(wrough, 0.30, wet * (0.3 + 0.7 * runnel)), 0.07, win);
 		rough = mix(rough, 0.22, wbase * (1.0 - win));
-		metal = win * 0.6;
-		float height_field = -0.10 * win_open + 0.07 * pil + 0.06 * led - 0.04 * frame + 0.08 * ac_unit;
+		metal = mix(wmetal, 0.6, win);
+		float height_field = (-0.10 * win_open + 0.07 * pil + 0.06 * led - 0.04 * frame) * (1.0 - v_rk) + 0.08 * ac_unit;
 		if (detail > 0.5) {
-			// panel and pilaster relief: rounded pilaster profile, inset spandrel panels between the window rows, a bevelled ledge
-			float t_sp = ff - w1.y;
-			t_sp += t_sp < 0.0 ? 1.0 : 0.0;
-			float sp_len = 1.0 - (w1.y - w0.y);
-			float spandrel = band(t_sp, 0.07, sp_len - 0.07, av) * band(cf, 0.07, 0.93, au) * (1.0 - win_open);
-			height_field += 0.11 * pil * (1.0 - smoothstep(0.0, pw, bd)) - 0.07 * spandrel + 0.07 * led * smoothstep(0.0, 0.25, fdist);
-			// ribbed metal cladding on about two buildings in five (not the brick walk-ups): vertical ribs of 0.25 m across the spandrel panels, a bumped normal
-			// and a darker groove; the ribs melt away when a pixel spans more than one (distance and grazing angles), so there is no shimmer
-			float clad = step(0.6, hash12(vec2(bseed, 7.7))) * step(style, 3.5);
-			float rib = 0.5 + 0.5 * cos(u * 25.132741);
-			float rk = clad * spandrel * (1.0 - smoothstep(0.03, 0.10, am)) * (1.0 - smoothstep(30.0, 70.0, dist));
-			height_field += 0.035 * rib * rk;
-			albedo *= 1.0 - 0.18 * (1.0 - rib) * rk;
-			rough = mix(rough, 0.45, rk * 0.6);
-			metal = max(metal, rk * 0.35);
+			height_field += (0.08 * pil * (1.0 - smoothstep(0.0, pw, bd)) + 0.05 * led) * (1.0 - v_rk);
 		}
 		hf = height_field + hf;
 
@@ -596,7 +642,7 @@ void fragment() {
 
 #ifndef FAR
 		// ---- ground floor: dark shop glass with a street reflection, mullions, riser, recessed door, a few small lit features -------
-		if (grounded && y < gh) {
+		if (grounded && y < gh && plain < 0.5) {
 			float nb = max(2.0, floor(fw / 4.8 + 0.5));
 			float bw = fw / nb;
 			float bu = u / bw;
@@ -621,10 +667,10 @@ void fragment() {
 			float post = (1.0 - band(xm, 0.16, bw - 0.16, amu)) * band(y, 0.0, 3.5, abv);
 			float cpost = (bw > 3.6 && is_door < 0.5) ? band(abs(xm - bw * 0.5), 0.0, 0.04, amu) * band(y, riser_h, 3.3, abv) : 0.0;
 			float frame_m = max(post, cpost);
-			vec3 base_a = tint * 0.22 * (0.6 + 0.8 * panel) * mix(0.55, 1.0, smoothstep(0.0, 2.5, y));
+			vec3 base_a = wall * mix(0.7, 1.0, smoothstep(0.0, 2.5, y));                          // w150: the stone of the ground floor
 			albedo = base_a;
-			rough = mix(0.7, 0.4, wet);
-			metal = 0.0;
+			rough = mix(wrough, 0.4, wet);
+			metal = wmetal;
 			emit = vec3(0.0);
 			hf = 0.0;
 			// riser: dark stone / tile with grime
@@ -679,7 +725,7 @@ void fragment() {
 #ifndef MIRROR
 			if (shop_look > 0.5 && dist < 62.0) {             // w149: near the camera the shop is a room with depth: shelves, a counter with its keeper, a window display, ceiling lights
 				vec3 vds = normalize(v_loc - v_cam);
-				vec3 axs = xf ? vec3(0.0, 0.0, nrm.x > 0.0 ? -1.0 : 1.0) : vec3(nrm.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+				vec3 axs = v_tan;
 				vec3 rds = vec3(dot(vds, axs), vds.y, dot(vds, -nrm));
 				float shk = floor(hash12(bid + 57.0) * 3.99);
 				vec3 room = shop_room(vec2(xm, y), rds, bw, shk, hash12(bid + 5.0) * 37.0 + 1.0, max(amu, abv), TIME);
@@ -779,15 +825,15 @@ void fragment() {
 
 #endif
 		// ---- top band: cornice / parapet ------------------------------------------------------------------------------
-		if (y > ph - PARAPET_H) {
+		if (y > ph - PARAPET_H && side_f < 0.5) {
 			float k = smoothstep(ph - PARAPET_H, ph - PARAPET_H + 0.15, y);
-			albedo = mix(albedo, tint * 0.20 * (0.8 + 0.4 * streak), k);
-			rough = mix(rough, 0.8, k);
-			metal = mix(metal, 0.0, k);
+			albedo = mix(albedo, wall * 1.05, k);
+			rough = mix(rough, wrough, k);
+			metal = mix(metal, wmetal, k);
 			emit *= 1.0 - k;
 			hf = mix(hf, 0.0, k);
 			float coping = band(y, ph - 0.28, ph, am);
-			albedo = mix(albedo, tint * 0.18, coping);
+			albedo = mix(albedo, a_trim.rgb * 0.26, coping);
 			if (detail > 0.5 && dist < 80.0) {      // dentil course under the coping: small blocks with dark gaps
 				float dk_ = band(y, ph - 0.62, ph - 0.32, am) * (1.0 - smoothstep(0.08, 0.2, am));
 				float dstep = step(0.5, fract(u / 0.46));
@@ -798,7 +844,7 @@ void fragment() {
 
 #ifndef FAR
 		// ---- accents: corner light strips, horizontal bands, bounce light from the street and the roof belt --------------
-		if (y > gh && y < ph - PARAPET_H) {
+		if (y > gh && y < ph - PARAPET_H && side_f < 0.5) {
 			if (mod(flags, 2.0) > 0.5) {
 				float cs = 1.0 - smoothstep(0.10 - am, 0.20 + am, min(u, fw - u));
 				float pulse = 0.65 + 0.35 * sin(gy * 0.25 - TIME * 1.6 + bseed);
@@ -813,7 +859,7 @@ void fragment() {
 		}
 
 		// ---- big LED screen ---------------------------------------------------------------------------------------------
-		if (mod(floor(flags / 8.0), 2.0) > 0.5 && fid > 1.5 && fid < 2.5 && fw > 14.0) {
+		if (mod(floor(flags / 8.0), 2.0) > 0.5 && fid > 1.5 && fid < 2.5 && fw > 14.0 && plain < 0.5) {
 			float sy0 = max(gh + 3.0, ph * 0.34);
 			float sy1 = sy0 + min(ph * 0.26, 14.0);
 			vec2 suv = vec2((u - fw * 0.14) / (fw * 0.72), (y - sy0) / (sy1 - sy0));
@@ -832,7 +878,7 @@ void fragment() {
 			float warea = (w1.x - w0.x) * (w1.y - w0.y);
 			vec3 avg_e = mix(vec3(1.0, 0.70, 0.42), vec3(0.8, 0.9, 1.0), pal * 0.3) * lit_p * warea * 1.1;
 			avg_e = mix(avg_e, avg_e * 0.10 + vec3(0.20, 0.27, 0.36) * warea * 0.55, day);
-			if (y > gh && y < ph - PARAPET_H) {
+			if (y > gh && y < ph - PARAPET_H && plain < 0.5) {
 				albedo = mix(albedo, mix(wall, glass, warea * 0.7), alias);
 				emit = mix(emit, avg_e + emit * 0.0, alias);
 				rough = mix(rough, 0.45, alias);
@@ -840,7 +886,7 @@ void fragment() {
 		}
 
 		// ---- distance: windows melt into an average tone so far towers do not shimmer -----------------------------------
-		if (far_k > 0.0) {
+		if (far_k > 0.0 && plain < 0.5) {
 			float avg = lit_p * 0.42;
 			vec3 avg_col = mix(vec3(0.9, 0.62, 0.42), vec3(0.5, 0.7, 1.0), pal * 0.25) * avg * 0.9;
 			float cover = 0.45;
@@ -879,6 +925,9 @@ void fragment() {
 		}
 		hs_k = hs_light(hs_occ, hs_ndl) * (1.0 - hs_canyon_k * hs_canyon(hs_wp, hs_wn));
 	}
+#ifdef RELIEF
+	NORMAL = NORMAL;
+#endif
 	ALBEDO = min(albedo * mix(1.0, 2.1, day), vec3(0.62)) * hs_k;                 // w149: the facades wear their day paint in the sun (the night albedo is 0.05 to 0.15)
 	emit *= mix(vec3(1.0), mix(vec3(1.0), hs_tint, hs_occ * 0.35), day);
 	ROUGHNESS = rough;

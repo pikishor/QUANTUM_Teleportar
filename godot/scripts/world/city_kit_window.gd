@@ -36,6 +36,8 @@ var far_props := 0                       ## props at the simplified level
 var triangles := 0
 var rebuilds := 0
 
+var old_facades := true                  ## w150: false = the random facade pieces (cornice, pilaster, window frame, balcony, shutter, colonnade, parapet, fire escape, ledge) are left out: arch_detail.gd models them on the window grid
+const OLD_FACADE_KINDS := [0, 1, 2, 12 + 2, 12 + 3, 12 + 4, 12 + 5, 12 + 7, 12 + 10]       ## city_kit_world.gd kinds
 var hidden := {}                         ## w128-open: Vector2i(x * 20, z * 20) of kit pieces a tank knocked down (city_colliders.gd knock): left out of the window
 var _sel_near := PackedInt32Array()
 var _sel_far := PackedInt32Array()
@@ -167,6 +169,8 @@ func _fill(cam: Vector2, everything: bool) -> void:
 				var x := arr[o + 1]
 				var z := arr[o + 2]
 				if not hidden.is_empty() and hidden.has(Vector2i(roundi(x * 20.0), roundi(z * 20.0))):
+					continue
+				if not old_facades and kind >= Kit.KC_FIRST and kind != Kit.PLAZA and OLD_FACADE_KINDS.has(kind - Kit.KC_FIRST):
 					continue
 				var d := _district(x, z)
 				if kind >= Kit.DRESS_FIRST and scale < DRESS_MIN_SCALE and kind != Kit.PLAZA:

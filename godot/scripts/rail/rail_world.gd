@@ -29,6 +29,7 @@ var trains: Array[Train] = []
 var schedules := {}                                 ## route id -> RailSchedule
 var gates: Array[Dictionary] = []                   ## level crossings: {c, root, arm_a, arm_b, lamps, gate (1 open .. 0 down), body, bell}
 var signals: Array[Dictionary] = []                 ## {route, sg, lamps [red, green], state}
+var stations: Array[StationShow] = []               ## w150: the modelled stations (station_show.gd)
 var tris := 0
 var colliders := 0
 var jobs: RailJobs
@@ -78,6 +79,11 @@ func _ready() -> void:
 			_make_signal(r, sg)
 		for st: Dictionary in r["stations"]:
 			_make_label(r, st)
+			if StationShow.on:
+				var sn := StationShow.new()
+				sn.setup(r, st)
+				add_child(sn)
+				stations.append(sn)
 	_tunnel_light = OmniLight3D.new()
 	_tunnel_light.name = "TunnelLight"
 	_tunnel_light.omni_range = 30.0
@@ -382,6 +388,7 @@ func _make_label(r: Dictionary, st: Dictionary) -> void:
 	lab.visibility_range_end = 280.0
 	var under: bool = bool(st["underground"])
 	lab.position = (pa[0] as Vector3) + rt * (RailNet.HALF_SEP * float(pa[2]) + 5.8) + Vector3(0.0, RailNet.PLATFORM_Y + (3.6 if not under else 4.4), 0.0)
+	lab.visibility_range_begin = 95.0 if StationShow.on else 0.0          # w150: near by the name stands on the boards of the station
 	add_child(lab)
 	PopFade.distance_fade(lab, 280.0, 50.0)      # w133-popin: dissolves over the last metres of its range (a one-frame cut before)
 
@@ -401,6 +408,8 @@ func _process(delta: float) -> void:
 		for _k in 3:                                                   # up to three chunk jobs per tick: after a teleport the track around the hero is back within a couple of seconds
 			if not _stream_chunks():
 				break
+	for sn in stations:
+		sn.tick(_hero, delta)
 	_flash += delta
 	_tick_gates(delta)
 	_tick_signals(delta)

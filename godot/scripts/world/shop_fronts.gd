@@ -437,9 +437,10 @@ func _build_facade() -> void:
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(lot.w, lot.h, lot.d)), Vector3(lot.cx, 0.0, lot.cz)))
 	mm.set_instance_color(0, b.tint)
-	mm.set_instance_custom_data(0, Color(b.seed, float(lot.neon), float(b.style), float(b.flags)))
+	mm.set_instance_custom_data(0, Color(b.seed, float(lot.neon), float(b.arch), float(b.flags)))
 	var m := (bm as ShaderMaterial).duplicate() as ShaderMaterial
 	m.shader = SHADER_FAR_CUT if (bm as ShaderMaterial).shader == Buildings.LEAN_SHADER else SHADER_CUT
+	m.set_shader_parameter(&"relief_eye", Vector4.ZERO)          # w150: this building has no boxes of its own in front of the glass
 	var s := _cur
 	var a := at(s, float(s["s0"]) + 0.02, -0.4, -1.0)
 	var c := at(s, float(s["s1"]) - 0.02, 0.4, H)

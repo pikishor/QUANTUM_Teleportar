@@ -4,6 +4,8 @@ extends RefCounted
 
 const MB := preload("res://scripts/world/mesh_builder.gd")
 const BM := preload("res://scripts/world/building_meshes.gd")
+const Arch := preload("res://scripts/world/arch_styles.gd")
+const Districts := preload("res://scripts/world/city_districts.gd")
 const Buildings := preload("res://scripts/world/city_buildings.gd")
 const FAR_SHADER := preload("res://assets/shaders/building_far.gdshader")
 const FAR_MIRROR_SHADER := preload("res://assets/shaders/building_far_mirror.gdshader")
@@ -58,6 +60,7 @@ func build() -> void:
 					var tint: Color = Buildings.TINTS[rng.randi() % Buildings.TINTS.size()]
 					var lit_p := lerpf(0.25, 0.6, rng.randf())
 					var style := 4 if h < 20.0 and rng.randf() < 0.5 else (2 if h > 50.0 and rng.randf() < 0.6 else rng.randi() % 3)
+					style = Arch.pick(Districts.zone_at(cx, cz), h, fposmod(r * 7.31, 1.0))      # w150: the styles of the nearest district
 					var flags := 4 if rng.randf() < 0.3 and h >= 44.0 else 0
 					var custom := Color(rng.randf(), float(rng.randi() % 4), float(style), float(flags))
 					if absf(cx) - w * 0.5 < KEEP_OUT and absf(cz) - d * 0.5 < KEEP_OUT:
@@ -82,6 +85,9 @@ func build() -> void:
 static func make_material(mirror := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = FAR_MIRROR_SHADER if mirror else FAR_SHADER
+	Arch.apply(m, 0)
+	m.set_shader_parameter(&"arch_tex", 0.0)
+	m.set_shader_parameter(&"arch_a", null)
 	m.set_shader_parameter(&"far_fade_start", 140.0)
 	m.set_shader_parameter(&"far_fade_end", 520.0)
 	WorldLookW136.buildings(m)                          # w136-world: windows as floor bands from the air
