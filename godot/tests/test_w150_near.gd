@@ -114,7 +114,10 @@ func run(h: Node) -> void:
 	var tank := vm.spawn_parked(&"tank", Vector3(-30.0, 0.0, -40.0), 0.0)
 	vm.enter(tank)
 	TestLib.check(tank != null and p.vehicle == tank, "N4 he boards a tank")
-	await _ticks(60)
+	for i in 600:                                                  # the boarding ease of the camera runs in rendered frames
+		await host.get_tree().process_frame
+		if rig._mode_mix > 0.995:
+			break
 	rig.yaw = tank.heading
 	rig.pitch = 0.0
 	rig._sight_for = tank

@@ -6,7 +6,8 @@ extends RefCounted
 
 const ICONS: Array[StringName] = [&"teleport", &"far", &"marker", &"run", &"jump", &"djump", &"superjump", &"glide", &"burst", &"swing", &"zip", &"wallrun", &"climb", &"fly", &"slam", &"slide", &"vault",
 	&"dodge", &"grab", &"punch", &"blast", &"web", &"pull", &"net", &"sshield", &"powers", &"bombs", &"superpose", &"entangle", &"collapse", &"shield", &"slip", &"arc", &"pulse", &"phase", &"ult", &"crouch",
-	&"takedown", &"wheel", &"throw", &"gadget", &"aim"]
+	&"takedown", &"wheel", &"throw", &"gadget", &"aim", &"sv_grab", &"sv_disarm", &"sv_yank", &"sv_lash", &"sv_decoy", &"sv_trap", &"sv_guard", &"sb_coil", &"sb_swarm", &"sb_flare", &"sb_freeze",
+	&"sb_seeker", &"sb_chain", &"sb_cluster", &"sb_constrict", &"sb_burrow", &"sb_gravity", &"sb_storm", &"sb_mega"]
 const ATLAS := "res://assets/ui/power_icons.png"
 const CELL := 128.0
 const COLS := 8

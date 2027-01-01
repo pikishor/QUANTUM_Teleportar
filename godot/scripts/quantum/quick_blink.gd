@@ -32,6 +32,7 @@ var held := false                   ## the button is down and past TAP: aiming
 var cd := 0.0
 var _down := false
 var _down_ms := 0
+var _down_t := 0.0                  ## game seconds the button is down
 var _want := 0.0
 var _cap := CapsuleShape3D.new()
 var _sq := PhysicsShapeQueryParameters3D.new()
@@ -62,11 +63,13 @@ func tick(p: Player, dt: float, wish: Vector3) -> void:
 	cd = maxf(0.0, cd - dt)
 	_want = maxf(0.0, _want - dt)
 	var down := Input.is_action_pressed(ACTION)
+	_down_t += dt
 	var q := p.quantum as Quantum
 	if down and not _down:
 		_down_ms = Time.get_ticks_msec()
+		_down_t = 0.0
 		held = false
-	elif down and not held and Time.get_ticks_msec() - _down_ms >= int(TAP * 1000.0):
+	elif down and not held and _down_t >= TAP * 0.8 and Time.get_ticks_msec() - _down_ms >= int(TAP * 1000.0):       # both clocks: a quick tap inside one slow frame stays a tap
 		if q != null and q.can_aim():
 			held = true
 			q.hold_aim(true)

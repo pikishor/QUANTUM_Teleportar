@@ -58,7 +58,7 @@ static func open(move: StringName, as_lesson := false) -> bool:
 	if hud == null:
 		return false
 	if not DemoMode.active:
-		if Game.state == &"paused":
+		if Game.state != &"menu":
 			if Game.progress != null and Game.progress.has_method(&"save_file"):
 				Game.progress.call(&"save_file")
 			Game.state = &"menu"

@@ -1553,9 +1553,9 @@ func _draw_power(c: Control, font: Font, s: float) -> void:
 		var r := wheel.item_r(i) * (1.16 if i == wheel.sel else 1.0)
 		var dim := 1.0 if bool(it["ready"]) or bool(it["active"]) else 0.5
 		var words := Tr.t(str(it["label"])).split(" ")
-		var fs := 15
+		var fs := 17
 		for w: String in words:
-			fs = mini(fs, int(UiUtil.fit_size(font, w, r * 1.72, int(15.0 * s)) / s))
+			fs = mini(fs, int(UiUtil.fit_size(font, w, r * 1.8, int(17.0 * s)) / s))
 		var y := ic.y + r * (0.66 if words.size() == 1 else 0.52)
 		for k in mini(words.size(), 2):
 			c.draw_string(font, Vector2(ic.x - r, y + float(k) * float(fs) * 0.95 * s), words[k], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(float(fs) * s), Color(1, 1, 1, 0.98 * dim))
@@ -1568,10 +1568,10 @@ func _draw_power(c: Control, font: Font, s: float) -> void:
 		line = Tr.t(str(it["how"]))
 		hc = it.get("color", UiUtil.CYAN)
 		PowerCatalog.draw_icon(c, it["icon"], wheel.centre - Vector2(0.0, 52.0 * s), 30.0 * s, hc)
-	var wmax := 190.0 * s
-	var hs := UiUtil.fit_size(font, head, wmax, int(26.0 * s))
+	var wmax := 206.0 * s
+	var hs := UiUtil.fit_size(font, head, wmax, int(30.0 * s))
 	c.draw_string(font, wheel.centre + Vector2(-wmax * 0.5, 4.0 * s), head, HORIZONTAL_ALIGNMENT_CENTER, wmax, hs, hc)
-	c.draw_multiline_string(font, wheel.centre + Vector2(-wmax * 0.5, 26.0 * s), line, HORIZONTAL_ALIGNMENT_CENTER, wmax, int(14.0 * s), 4, Color(1, 1, 1, 0.92))
+	c.draw_multiline_string(font, wheel.centre + Vector2(-wmax * 0.5, 28.0 * s), line, HORIZONTAL_ALIGNMENT_CENTER, wmax, int(18.0 * s), 4, Color(1, 1, 1, 0.92))
 
 
 ## The radial wheel: a faint disc behind, one button sprite per item (name or weapon silhouette), the picked wedge bright.

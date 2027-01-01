@@ -161,7 +161,7 @@ func run(h: Node) -> void:
 	await _ticks(40)
 	from = p.global_position
 	await _tap(&"teleport_now")
-	TestLib.check(p.global_position.distance_to(from) > 12.0 and p.snake.mode == SnakeTraversal.Mode.FLY, "M3 a blink in flight: %.0f m on and still flying" % p.global_position.distance_to(from))
+	TestLib.check(p.global_position.distance_to(from) > 12.0 and p.snake.mode == SnakeTraversal.Mode.FLY, "M3 a blink in flight: %.0f m on and still flying (from %s to %s, %s, %d blinks, shown %s, held %s, energy %.0f)" % [p.global_position.distance_to(from), str(from.round()), str(p.global_position.round()), p.snake.mode_name(), p.quick_blink.count, str(_at(&"teleport_now")), p.quick_blink.held, p.energy])
 	var s0 := p.verbs.slams
 	await _tap(&"slam_now")
 	TestLib.check(p.verbs.slams == s0 + 1 and p.snake.mode == SnakeTraversal.Mode.NONE, "M3 SLAM out of the flight (wave 149: CROUCH only went down)")

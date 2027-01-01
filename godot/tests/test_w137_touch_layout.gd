@@ -45,7 +45,7 @@ func _report(ctx: String, what: String, drawn := true) -> void:
 ## What is drawn of button `b`: half its width and half its height, canvas px.
 func _half(b: Dictionary) -> Vector2:
 	var r: float = tc.call(&"draw_radius", b) if tc.has_method(&"draw_radius") else float(b["r"]) * tc._scale() * UiSettings.s_button_size
-	return Vector2(r * (1.12 if b.get("chip", false) else 1.0), r)
+	return Vector2(r * (1.12 if TouchControls.spot(b).get("chip", false) else 1.0), r)
 
 
 ## Pairs of the table that can be on screen together in `mode` and whose drawn shapes are over each other.

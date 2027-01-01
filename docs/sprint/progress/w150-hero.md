@@ -11,5 +11,11 @@
 - Priority: a strong event cuts a weak one off, never the other way round. OFF silences all. New events: add one row to `EVENTS`.
 - `Sfx.play` of door_open / door_close / garage_door / car_door / ui_deny / ui_confirm / reward sounds is felt by itself (`Sfx.FELT`). The train ride rumbles by itself when `RailWorld.riding(hero)`.
 
-## Done
+## Done (code in, see tests)
+1. TELEPORT button (tap / hold), SLAM and FLY in the air, ZIP / BLAST / RELOAD only when usable, one POWERS wheel (two rings, slow time), chained and buffered moves, BUTTONS: ALL = wave 149 set. `test_w150_moves`, `test_w150_touch_audit`.
+2. HERO POWERS screen (title, pause), TRY IT, first lesson, Spanish and Hindi. `test_w150_powers`.
+3. Haptics module, OFF / LIGHT / NORMAL / STRONG, TEST. `test_w150_haptics`.
+4. Full-length score, 19 CC0 tracks, limit 100 MB. `test_w150_score`.
+5. Parasol, passer-by, tank view, markers, chairs and people, pouncer. `test_w150_near`.
 ## Next
+Rerun of the older UI, audio and player tests; frames at 844x390; perf gate.

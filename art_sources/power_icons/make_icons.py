@@ -87,7 +87,32 @@ def i_wheel(p): p.ring((0,0),.3,8); [p.dot((.74*math.cos(a),.74*math.sin(a)),.17
 def i_throw(p): p.dot((.5,-.45),.24); p.man((-.45,-.45),(-.42,-.22),(-.4,.25),[(.1,-.55),(-.75,.15)],[(-.75,.9),(-.1,.9)],10); p.ring((-.1,.15),.95,5,-85,-10,150)
 def i_gadget(p): p.ring((0,0),.48,13); [p.line([(.5*math.cos(a),.5*math.sin(a)),(.86*math.cos(a),.86*math.sin(a))],15) for a in [j*math.pi/4 for j in range(8)]]; p.dot((0,0),.13)
 def i_aim(p): p.ring((0,0),.62,8); [p.line([(a*.45,b*.45),(a*.95,b*.95)],8) for a,b in ((1,0),(-1,0),(0,1),(0,-1))]; p.dot((0,0),.1)
-ICONS = "teleport far marker run jump djump superjump glide burst swing zip wallrun climb fly slam slide vault dodge grab punch blast web pull net sshield powers bombs superpose entangle collapse shield slip arc pulse phase ult crouch takedown wheel throw gadget aim".split()
+def _bomb(p, r=.5, c=(0,.18)):
+    p.dot(c, r); p.line([(c[0]+r*.62,c[1]-r*.66),(c[0]+r*.9,c[1]-r*.98)],13); p.ring((c[0]+r*1.1,c[1]-r*1.25),.12,6)
+def _cut(p, f):
+    q = P(); f(q); p.im.paste(0, mask=q.im)
+def i_sv_grab(p): p.dot((.3,-.55),.16); p.line([(.3,-.3),(.3,.1)],14); p.line([(.05,-.15),(.55,-.15)],9); p.snake([(-.9,.9),(-.5,.5),(-.1,.55),(.0,.15),(.55,.28),(.62,-.02),(.1,.02)],9)
+def i_sv_disarm(p): p.line([(.1,-.5),(.85,-.5)],15); p.line([(.25,-.45),(.2,-.1)],13); p.snake([(-.9,.85),(-.6,.3),(-.2,.45),(.05,-.02)],10); p.arrow((.75,.1),(.35,.55),7,.2)
+def i_sv_yank(p): p.poly([(-.05,-.65),(.75,-.65),(.95,-.2),(.95,.1),(-.25,.1),(-.25,-.2)]); p.dot((.05,.15),.17); p.dot((.7,.15),.17); p.snake([(-.95,.9),(-.6,.55),(-.4,.7),(-.1,.45)],9); p.arrow((.7,.8),(.1,.85),7,.2)
+def i_sv_lash(p): p.snake([(-.85,.85),(-.5,.1),(.0,.25),(.25,-.35),(.75,-.45)],12); [p.line([(.75+.2*math.cos(k),-.45+.2*math.sin(k)),(.75+.42*math.cos(k),-.45+.42*math.sin(k))],7) for k in (-2.2,-1.4,-.6,.2)]; p.ring((-.3,.3),.9,5,-60,0,140)
+def i_sv_decoy(p): p.man((.0,-.6),(0,-.38),(0,.1),[(-.35,.05),(.35,.05)],[(-.25,.8),(.25,.8)],9,150); p.ring((0,.35),.55,9,150,390); p.snake([(-.5,.1),(-.1,.35),(.45,.05)],9)
+def i_sv_trap(p): p.ring((0,.35),.75,9); p.ring((0,.35),.42,8); [p.poly([(.75*math.cos(a)-.09,.35+.75*math.sin(a)),(.75*math.cos(a)+.09,.35+.75*math.sin(a)),(.5*math.cos(a),.35+.5*math.sin(a))]) for a in [j*math.pi/4 for j in range(8)]]; p.dot((0,.35),.12); p.arrow((0,-.95),(0,-.55),9,.22)
+def i_sv_guard(p): p.snake([(-.85,.9),(-.6,.3),(-.85,-.1),(-.55,-.5)],10); p.snake([(0,.9),(.25,.3),(-.15,-.2),(.05,-.7)],11); p.snake([(.85,.9),(.6,.3),(.85,-.1),(.55,-.5)],10)
+def i_sb_coil(p): _bomb(p); _cut(p, lambda q: q.line([(.42*(.15+k/40)*math.cos(k*.42),.18+.42*(.15+k/40)*math.sin(k*.42)) for k in range(33)],7))
+def i_sb_swarm(p): [p.snake([(-.9+.1*k,-.6+.4*k),(-.45+.1*k,-.75+.4*k),(-.05+.1*k,-.5+.4*k),(.45+.1*k,-.65+.4*k)],8) for k in range(4)]
+def i_sb_flare(p): p.dot((0,0),.3); [p.line([(.42*math.cos(a),.42*math.sin(a)),((.92 if j%2==0 else .68)*math.cos(a),(.92 if j%2==0 else .68)*math.sin(a))],9) for j,a in [(j,j*math.pi/6) for j in range(12)]]
+def i_sb_freeze(p):
+    for a in [j*math.pi/3 for j in range(6)]:
+        u=(math.cos(a),math.sin(a)); v=(-u[1],u[0]); p.line([(0,0),(.92*u[0],.92*u[1])],9); p.line([(.55*u[0]+.2*v[0]+.18*u[0],.55*u[1]+.2*v[1]+.18*u[1]),(.5*u[0],.5*u[1]),(.55*u[0]-.2*v[0]+.18*u[0],.55*u[1]-.2*v[1]+.18*u[1])],8)
+def i_sb_seeker(p): p.snake([(-.95,.75),(-.6,.45),(-.25,.7),(.08,.28)],11); p.ring((.42,-.3),.38,8); [p.line([(.42+a*.25,-.3+b*.25),(.42+a*.62,-.3+b*.62)],8) for a,b in ((1,0),(-1,0),(0,1),(0,-1))]
+def i_sb_chain(p): pts=[(-.75,.55),(-.25,-.35),(.25,.45),(.75,-.5)]; p.line(pts,8); [p.dot(q,.2) for q in pts]
+def i_sb_cluster(p): [p.dot((.62*math.cos(a),.62*math.sin(a)),.25) for a in [-math.pi/2+j*2*math.pi/5 for j in range(5)]]; p.dot((0,0),.16)
+def i_sb_constrict(p): p.ring((0,.1),.7,9,0,360); p.poly([(-.45,.35),(-.3,-.05),(.3,-.05),(.45,.35)]); p.line([(-.6,.38),(.6,.38)],10); p.dot((0,-.12),.13); p.arrow((0,-.98),(0,-.6),8,.2)
+def i_sb_burrow(p): p.line([(-.95,.05),(-.3,.05)],9); p.line([(.35,.05),(.95,.05)],9); p.snake([(-.85,.7),(-.35,.85),(.1,.5),(.05,-.1),(.05,-.55)],12); p.line([(-.3,.0),(-.5,-.3)],6); p.line([(.38,.0),(.6,-.3)],6)
+def i_sb_gravity(p): [p.line([((.15+.8*k/30)*math.cos(k*.3+o),(.15+.8*k/30)*math.sin(k*.3+o)) for k in range(31)],9) for o in (0,2.09,4.19)]; p.dot((0,0),.16)
+def i_sb_storm(p): p.poly([(.1,-.98),(-.5,.15),(-.05,.15),(-.25,.98),(.55,-.2),(.08,-.2),(.45,-.98)])
+def i_sb_mega(p): p.snake([(-.85,.9),(.3,.95),(.75,.55),(-.1,.3),(-.6,-.15),(-.05,-.6),(.5,-.35)],20); _cut(p, lambda q: q.dot((.55,-.4),.05)); p.line([(.66,-.3),(.95,-.15)],6)
+ICONS = "teleport far marker run jump djump superjump glide burst swing zip wallrun climb fly slam slide vault dodge grab punch blast web pull net sshield powers bombs superpose entangle collapse shield slip arc pulse phase ult crouch takedown wheel throw gadget aim sv_grab sv_disarm sv_yank sv_lash sv_decoy sv_trap sv_guard sb_coil sb_swarm sb_flare sb_freeze sb_seeker sb_chain sb_cluster sb_constrict sb_burrow sb_gravity sb_storm sb_mega".split()
 rows = (len(ICONS) + COL - 1)//COL
 out = Image.new('RGBA', (C*COL, C*rows), (255,255,255,0))
 for k, n in enumerate(ICONS):
