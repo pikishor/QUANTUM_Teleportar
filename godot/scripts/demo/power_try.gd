@@ -198,11 +198,11 @@ func _find(p: Player) -> Dictionary:
 			continue
 		var ht := (top["position"] as Vector3).y
 		if ht >= 7.0 and ht <= 12.0 and not out.has("low"):
-			out["low"] = wall + n * 5.0
+			out["low"] = wall + n * 3.0
 			out["low_n"] = n
 		if ht > 14.0 and ht < 60.0 and (best == 0.0 or absf(ht - 26.0) < absf(best - 26.0)):
 			best = ht
-			out["wall"] = wall + n * 4.0
+			out["wall"] = wall + n * 3.0
 			out["n"] = n
 			out["roof"] = (top["position"] as Vector3) + n * 0.5
 	_spot = out
@@ -418,8 +418,8 @@ func _draw() -> void:
 		head = "%d/%d  %s" % [step + 1, LESSON.size(), head]
 	if done:
 		head += "   " + Tr.t("DONE")
-	_c.draw_string(font, Vector2(x, _plate.position.y + 34.0 * s), head, HORIZONTAL_ALIGNMENT_LEFT, w, UiUtil.fit_size(font, head, w, int(25.0 * s)), col.lerp(Color.WHITE, 0.4))
-	_c.draw_multiline_string(font, Vector2(x, _plate.position.y + 62.0 * s), Tr.t(str(r["how"])), HORIZONTAL_ALIGNMENT_LEFT, w, int(19.0 * s), 3, Color(1, 1, 1, 0.97))
+	_c.draw_string(font, Vector2(x, _plate.position.y + 34.0 * s), head, HORIZONTAL_ALIGNMENT_LEFT, w, UiUtil.fit_size(font, head, w, int(27.0 * s)), col.lerp(Color.WHITE, 0.4))
+	_c.draw_multiline_string(font, Vector2(x, _plate.position.y + 62.0 * s), Tr.t(str(r["how"])), HORIZONTAL_ALIGNMENT_LEFT, w, int(21.0 * s), 3, Color(1, 1, 1, 0.97))
 	var words := [[_next_r, "SKIP" if lesson and not done else "NEXT"], [_x_r, "X"]]
 	if _again_r.has_area():
 		words.append([_again_r, "AGAIN"])

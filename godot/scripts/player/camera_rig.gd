@@ -557,6 +557,7 @@ func _killer_yaw() -> float:
 
 ## The driving camera numbers for the followed car at forward speed `v`: sized by the car (a bus gets more room than a sports car), pulled back and widened by speed and by
 ## acceleration, a hood view and a far view. Bikes and unknown vehicles use the old fixed numbers scaled the same way.
+var _tank_drop := 0.0
 static var TANK_LOW := OS.get_environment("W150C_OLD") != "1"
 
 
@@ -598,9 +599,6 @@ func _vehicle_params(v: float) -> Dictionary:
 	if spec is Dictionary and (spec as Dictionary).has("cam_d") and veh_view == 0:         # the roster craft (helicopter, plane, boat, tank) carry their own chase numbers
 		dist = float((spec as Dictionary)["cam_d"]) + 1.5 * smoothstep(0.0, 1.0, k)
 		height = float((spec as Dictionary)["cam_h"])
-		if TANK_LOW and (spec as Dictionary).get("cls", &"") == &"tank":      # w150: with the level gun sight a tank hung half under the picture: lower and a little further back, the whole hull is in it
-			height = maxf(height * 0.66, hg + 0.55)
-			dist = dist * 1.1 + 0.6
 	return {"dist": dist, "height": height, "fov": fov, "fwd": fwd}
 
 
@@ -1265,6 +1263,10 @@ func _update_view(dt: float) -> void:
 	cam_pos = _chase_sightline(cam_pos, drv, dt, _short_arm_tilt(drv, height), _pivot_pos + (aim_basis * Vector3(sin(a), 0.0, cos(a))) * arm.spring_length)       # w138: no building between the chase lens and the vehicle
 	if drv and veh_view != 2:
 		cam_pos = _chase_vehicle_clear(cam_pos)
+		if TANK_LOW and veh_view == 0 and is_instance_valid(_follow) and _follow.get(&"cls") == &"tank":      # w150: behind a level gun sight the tank hung half under the picture: the lens comes down (the arm is
+			var full := clampf((arm_free / arm_len - 0.6) / 0.3, 0.0, 1.0)                                  # still swung over the hull, so nothing new can block it), the whole hull is in view
+			_tank_drop = full * height * 0.36 if dt <= 0.0 else PlayerUtil.damp(_tank_drop, full * height * 0.36, 4.0, dt)
+			cam_pos.y = maxf(cam_pos.y - _tank_drop * _mode_mix, base.y + 1.6)
 
 	if not _props_excluded:
 		_exclude_props()

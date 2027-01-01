@@ -2736,6 +2736,10 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 		var on: bool = b["on"]
 		var hot: bool = _hover == b["id"]
 		var tint := UiUtil.MAGENTA if (big and b["id"] != &"next" and b["id"] != &"resume") else UiUtil.CYAN
+		if b.get("own", false) and String(b["id"]).begins_with("pw_"):       # w150: HERO POWERS paints its own cards (the title's dark backing plate would lie over them)
+			if focus_ring and b["id"] == pad.focus:
+				c.draw_rect(r.grow(3.0 * s), Color(UiUtil.AMBER, 0.95), false, 2.0 * s)
+			continue
 		if b.has("tab"):                                       # a tab of a tab strip (menu_kit.gd)
 			MenuKit.tab(self, c, r, Tr.t(str(b["label"])), b["tab"], on, hot, s, font)
 			if focus_ring and b["id"] == pad.focus:
