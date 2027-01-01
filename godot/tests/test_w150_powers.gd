@@ -53,7 +53,6 @@ func run(h: Node) -> void:
 	root = h.get_tree().root
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.size = Vector2i(844, 390)
-	UiUtil.inset_override = Vector2.ZERO
 	# every row is complete, in three languages
 	var bad: Array = []
 	for r: Dictionary in PowerCatalog.ROWS:

@@ -120,12 +120,12 @@ func run(h: Node) -> void:
 func _counts(tag: String) -> void:
 	_state(&"menu")
 	var ids := _ids()
-	TestLib.check(ids.size() == 4 and ids.has(&"options") and ids.has(&"menu_gear") and ids.has(&"freeroam") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title has 4 buttons: PLAY / CONTINUE, FREE ROAM (w149), OPTIONS, EXTRAS (%s)" % [tag, str(ids)])
+	TestLib.check(ids.size() == 5 and ids.has(&"powers") and ids.has(&"options") and ids.has(&"menu_gear") and ids.has(&"freeroam") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title has 5 buttons: PLAY / CONTINUE, FREE ROAM (w149), OPTIONS, EXTRAS, HERO POWERS (w150, owner) (%s)" % [tag, str(ids)])
 	TestLib.check(String(_btn(&"menu_gear")["label"]) == "EXTRAS", "%s: the old MORE button is called EXTRAS" % tag)
 	_sane(tag + " title")
 	_state(&"paused")
 	ids = _ids()
-	var want: Dictionary = {&"resume": "RESUME", &"pause_map": "MAP", &"loadout": "LOADOUT", &"hero_open": "UPGRADES", &"options": "OPTIONS", &"menu_gear": "EXTRAS"}
+	var want: Dictionary = {&"resume": "RESUME", &"pause_map": "MAP", &"loadout": "LOADOUT", &"hero_open": "UPGRADES", &"options": "OPTIONS", &"powers": "HERO POWERS", &"menu_gear": "EXTRAS"}
 	if MissionBoardScreen.board() != null:
 		want[&"board_open"] = "MISSIONS"
 	TestLib.check(ids.size() == want.size(), "%s: the pause menu has %d buttons (%s)" % [tag, want.size(), str(ids)])

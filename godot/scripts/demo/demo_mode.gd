@@ -331,8 +331,8 @@ static func _catalog_w149(out: Array[Dictionary]) -> void:
 	var sg: Array[Dictionary] = [{"id": "off", "label": "LET THE SCORE PICK", "cls": "THE SCORE"}]
 	for t: StringName in Sfx.TRACKS:
 		sg.append({"id": "track:%s" % t, "label": String(t).to_upper(), "cls": "THE SCORE"})
-	for st: StringName in FullScore.tracks():                 # w150: the full-length score
-		sg.append({"id": "score:%s" % st, "label": String(st).trim_prefix("score_").replace("_", " ").to_upper(), "cls": "MUSIC"})
+	for sct: StringName in FullScore.tracks():                 # w150: the full-length score
+		sg.append({"id": "score:%s" % sct, "label": String(sct).trim_prefix("score_").replace("_", " ").to_upper(), "cls": "MUSIC"})
 	for i in CarRadio.STATIONS.size():
 		for k in RadioShows.songs(i).size():
 			sg.append({"id": "radio:%d:%d" % [i, k], "label": String((RadioShows.songs(i)[k] as Array)[0]), "cls": "CAR RADIO  %s" % String(CarRadio.STATIONS[i]["name"])})

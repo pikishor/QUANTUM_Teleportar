@@ -4,6 +4,7 @@ extends RefCounted
 ##   N5 a pouncer does not bite a helicopter 36 m above it
 ## Run: tools/test.sh tests/test_w150_near.gd
 const TIMEOUT_SECONDS := 120
+const AmbientCrowd := preload("res://scripts/ambient/ambient_crowd.gd")
 
 var host: Node
 
@@ -82,14 +83,14 @@ func run(h: Node) -> void:
 		TestLib.check(who >= 0, "somebody walks by")
 		if who >= 0:
 			var near := INF
-			var made := crowd.made_room
-			var q := crowd.person_position(who)
+			var made: int = crowd.made_room
+			var q: Vector3 = crowd.person_position(who)
 			for i in 40:                                          # he stands in the walker's way
 				q = crowd.person_position(who)
 				crowd.step(0.05, q + Vector3(0.3, 0.0, 0.3))
 				near = minf(near, Vector2(crowd.person_position(who).x - q.x, crowd.person_position(who).z - q.z).length()) if i > 8 else near
 			q = crowd.person_position(who)
-			var hero := q + Vector3(0.2, 0.0, 0.2)
+			var hero: Vector3 = q + Vector3(0.2, 0.0, 0.2)
 			for i in 20:
 				crowd.step(0.05, hero)
 			var gap := Vector2(crowd.person_position(who).x - hero.x, crowd.person_position(who).z - hero.z).length()
@@ -111,7 +112,8 @@ func run(h: Node) -> void:
 	await _ticks(5)
 	var vm := Game.vehicles as VehicleManager
 	var tank := vm.spawn_parked(&"tank", Vector3(-30.0, 0.0, -40.0), 0.0)
-	TestLib.check(tank != null and vm.enter(tank), "N4 he boards a tank")
+	vm.enter(tank)
+	TestLib.check(tank != null and p.vehicle == tank, "N4 he boards a tank")
 	await _ticks(60)
 	rig.yaw = tank.heading
 	rig.pitch = 0.0

@@ -12,7 +12,7 @@ extends Node
 const DIR := "res://assets/audio/score/"
 const CUES := {
 	&"title": [&"score_title"],
-	&"day": [&"score_day_0", &"score_day_1"],
+	&"day": [&"score_day_0", &"score_day_1", &"score_towers"],
 	&"night": [&"score_night_0", &"score_night_1", &"score_night_2"],
 	&"market": [&"score_market", &"score_day_0"],
 	&"foundry": [&"score_foundry", &"score_day_1"],
@@ -28,7 +28,7 @@ const CUES := {
 const HOT: Array[StringName] = [&"combat", &"chase", &"boss"]
 ## dB on top of the even loudness of the files: the calm cues lie under the city, a fight stands in front
 const LEVEL := {&"title": 0.0, &"day": -4.0, &"night": -4.5, &"market": -4.5, &"foundry": -4.5, &"slums": -4.5, &"towers": -4.5, &"drive": -2.5, &"fly": -2.5, &"sneak": -5.0, &"combat": -1.0, &"chase": -1.0, &"boss": 0.0}
-const BASE_DB := -7.0
+const BASE_DB := -5.0
 const FADE := 3.5
 const FADE_HOT := 1.2
 const FADE_END := 5.0               ## the next track comes in this long before the running one ends (the files fade out over 5 s)

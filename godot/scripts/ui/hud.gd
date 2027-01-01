@@ -1553,7 +1553,7 @@ func _tick_lesson(real: float) -> void:
 	if settings == null or settings.moves_lesson_done or PowerTry.up() or not touch_ui_on() or not TouchControls.simple() or (Game.autostart and not PowerTry.force_lesson):
 		return
 	var p := Game.player as Player if is_instance_valid(Game.player) else null
-	var calm := Game.state == &"play" and p != null and not p.is_dead() and p.vehicle == null and p.is_on_floor() and not p.control_hold and not InteriorGameplay.active and not DemoMode.active \
+	var calm: bool = Game.state == &"play" and p != null and not p.is_dead() and p.vehicle == null and p.is_on_floor() and not p.control_hold and not InteriorGameplay.active and not DemoMode.active \
 			and not banner_busy() and not p.camera_rig.is_cinematic() and not bool((touch as TouchControls).get(&"_fight"))
 	_lesson_t = _lesson_t + real if calm else 0.0
 	if _lesson_t >= 3.0:
