@@ -2178,7 +2178,7 @@ func msg_rect(vp: Vector2, s: float, text: String, size: int, font: Font) -> Rec
 		return low
 	for x: float in [face.end.x + 6.0 * s, face.position.x - 6.0 * s - w]:
 		var side := Rect2(x, r.position.y, w, r.size.y)
-		if lane.encloses(side) and not side.intersects(face):
+		if lane.encloses(side) and not side.intersects(face) and TouchControls.clear_of_buttons(side, self) == side:       # w150: nor over WEAPON, MORE and pause
 			return side
 	return r
 

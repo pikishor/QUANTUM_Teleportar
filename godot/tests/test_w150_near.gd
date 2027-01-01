@@ -115,10 +115,10 @@ func run(h: Node) -> void:
 	var tank: Vehicle = null
 	while vm.list.size() >= vm.cap():
 		vm._release(vm.list[0])
-	for z: float in [-40.0, -60.0, 30.0, 50.0]:
-		tank = vm.spawn_parked(&"tank", Vector3(-30.0, 0.0, z), 0.0)
+	for x: float in [-45.0, -25.0, 30.0, 50.0]:                     # on the road along z = 0, nose to +x, 40 m of street behind it
+		tank = vm.spawn_parked(&"tank", Vector3(x, 0.0, 5.0), -PI * 0.5)
 		if tank != null:
-			p.teleport_to(tank.global_position + Vector3(4.0, 0.1, 0.0))
+			p.teleport_to(tank.global_position + Vector3(0.0, 0.1, 4.0))
 			break
 	if tank == null:
 		return

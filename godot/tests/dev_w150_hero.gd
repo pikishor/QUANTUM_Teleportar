@@ -143,7 +143,7 @@ func run(h: Node) -> void:
 		await a.frames(8)
 		while vm.list.size() >= vm.cap():
 			vm._release(vm.list[0])
-		var tank := vm.spawn_parked(&"tank", Vector3(-35.0, 0.0, -40.0), 0.0)
+		var tank := vm.spawn_parked(&"tank", Vector3(-45.0, 0.0, 5.0), -PI * 0.5)
 		vm.enter(tank)
 		await a.frames(15)
 		await shot("40_tank_stand")
