@@ -39,7 +39,6 @@ var _eye := Vector3(1e9, 0, 0)
 var _dir := Vector2.ZERO
 var _sig := 0
 var _rings := false                                 ## round window heads are cut out (MED and up: the stone ring of window_units.gd covers the edge)
-var _skip := {}                                     ## lots without relief (the open walk-in shop is drawn by its own shader)
 
 
 static func box_mesh() -> ArrayMesh:
@@ -126,19 +125,14 @@ func update(eye: Vector3, dir: Vector2, half: float, mats: Array) -> void:
 		m.set_shader_parameter(&"relief_eye", Vector4(eye.x, eye.y, eye.z, r))
 	if r <= 0.0:
 		return
-	if eye.distance_to(_eye) < STEP and (half < 0.0 or absf(dir.angle_to(_dir)) < TURN) and not _dirty():
+	var cut := ShopFronts.cut_box if ShopFronts.open_lot >= 0 else AABB()
+	material.set_shader_parameter(&"cut_min", cut.position)
+	material.set_shader_parameter(&"cut_max", cut.end)
+	if eye.distance_to(_eye) < STEP and (half < 0.0 or absf(dir.angle_to(_dir)) < TURN):
 		return
 	_eye = eye
 	_dir = dir
 	_rebuild(eye, dir, half)
-
-
-func _dirty() -> bool:
-	return _skip_now() != _skip
-
-
-func _skip_now() -> Dictionary:
-	return {ShopFronts.open_lot: true}
 
 
 static func lot_distance(lot: CityLayout.Lot, eye: Vector3) -> float:
@@ -146,7 +140,6 @@ static func lot_distance(lot: CityLayout.Lot, eye: Vector3) -> float:
 
 
 func _rebuild(eye: Vector3, dir: Vector2, half: float) -> void:
-	_skip = _skip_now()
 	near_lots.clear()
 	var reach := radius + STEP
 	var c0 := Vector2i(int(floor((eye.x - reach + CityLayout.HALF) / CityLayout.PITCH)), int(floor((eye.z - reach + CityLayout.HALF) / CityLayout.PITCH)))
@@ -158,7 +151,7 @@ func _rebuild(eye: Vector3, dir: Vector2, half: float) -> void:
 			for i: int in _cells.get(Vector2i(cx, cz), PackedInt32Array()):
 				var lot: CityLayout.Lot = _city.building_data[i].lot
 				var d := lot_distance(lot, eye)
-				if d > reach or _skip.has(i):
+				if d > reach:
 					continue
 				near_lots.append(i)
 				if half > 0.0 and d > 4.0 and not _in_view(lot, eye, dir, half + TURN + 0.05):
@@ -211,6 +204,8 @@ func face_boxes(i: int, f: int) -> PackedFloat32Array:
 	var at: Vector3 = _city.doors[i]["wall"] if i < _city.doors.size() else Vector3.ZERO      # a walk-in building moves its door to another wall after the start (TowerFloors)
 	if _faces.has(key) and _door_at[key] == at:
 		return _faces[key]
+	if _faces.size() > 700:                                 # a walk across the whole city: start again rather than keep 24 MB
+		_faces.clear()
 	_door_at[key] = at
 	var out := PackedFloat32Array()
 	var b = _city.building_data[i]

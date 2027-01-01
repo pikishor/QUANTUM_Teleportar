@@ -10,12 +10,13 @@ const Arch := preload("res://scripts/world/arch_styles.gd")
 const Kit := preload("res://scripts/world/detail_kit.gd")
 const BM := preload("res://scripts/world/building_meshes.gd")
 const MB := preload("res://scripts/world/mesh_builder.gd")
+const Districts := preload("res://scripts/world/city_districts.gd")
 const Relief := preload("res://scripts/world/facade_relief.gd")
 
 const RADIUS: Array[float] = [26.0, 40.0, 66.0]
 const RADIUS_ULTRA := 150.0
 const KEEP := 24                       ## built buildings kept in memory beyond the shown ones
-const MAX_SHOWN: Array[int] = [2, 4, 8]
+const MAX_SHOWN: Array[int] = [2, 3, 6]
 const MAX_ULTRA := 46
 
 static var on := OS.get_environment("W150A_OLD") != "1"
@@ -79,7 +80,7 @@ func update(eye: Vector3, sync := false) -> void:
 	var near: Array = []
 	for i: int in relief.near_lots:
 		var d := Relief.lot_distance(city.building_data[i].lot, eye)
-		if d < radius and i != ShopFronts.open_lot:
+		if d < radius:
 			near.append([d, i])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var cap := max_shown()
@@ -91,6 +92,8 @@ func update(eye: Vector3, sync := false) -> void:
 			break
 		var i: int = near[k][1]
 		used[i] = true
+		if _nodes.has(i):                                   # shadows of the pieces: every building on ULTRA, the nearest two on HIGH
+			(_nodes[i]["node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (Ultra.on() or (Game.quality >= 2 and k < 2)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not _nodes.has(i):
 			if not _jobs.has(i) and (_jobs.size() < 2 or sync):
 				var res := {}
@@ -109,6 +112,9 @@ func update(eye: Vector3, sync := false) -> void:
 		var f := 1.0 - smoothstep(radius * 0.82, radius * 0.98, float(near[k][0]))
 		(e["mat"] as ShaderMaterial).set_shader_parameter(&"fade_out", f)
 		(e["node"] as MeshInstance3D).visible = f > 0.01
+		var cut := ShopFronts.cut_box if ShopFronts.open_lot == i else AABB()
+		(e["mat"] as ShaderMaterial).set_shader_parameter(&"cut_min", cut.position)
+		(e["mat"] as ShaderMaterial).set_shader_parameter(&"cut_max", cut.end)
 		e["t"] = Time.get_ticks_msec()
 		shown += 1
 		triangles += int(e["tris"])
@@ -148,8 +154,12 @@ func _place(i: int, res: Dictionary) -> void:
 	mi.mesh = mesh
 	var m := Kit.material()
 	mi.material_override = m
+	m.set_shader_parameter(&"light_map", city._ground.light_texture)
+	m.set_shader_parameter(&"night_dim", 0.42)
+	var wt: Color = Districts.palette(Districts.look_at(city.building_data[i].lot.cx, city.building_data[i].lot.cz))["wall"]
+	m.set_shader_parameter(&"warm", Vector3(wt.r, wt.g, wt.b))
 	mi.position = Vector3(city.building_data[i].lot.cx, 0.0, city.building_data[i].lot.cz)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Game.quality >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(mi)
 	_nodes[i] = {"node": mi, "mat": m, "tris": (res["arrays"][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, "t": Time.get_ticks_msec()}
@@ -533,7 +543,7 @@ static func _balconies(w: W, how: int, look: int) -> void:
 	if not w.street or w.nfl < 2:
 		return
 	var b := w.b
-	var limit := 7 if w.q < 2 else (10 if w.q == 2 else 40)
+	var limit: int = [4, 7, 9, 40][clampi(w.q, 0, 3)]
 	var d := 1.05
 	for k in range(1 if how != 2 else 0, mini(w.nfl, limit)):
 		var y := w.floor_y(k) + w.win.y * w.fh - 0.10
@@ -575,23 +585,23 @@ static func _balcony(w: W, u0: float, u1: float, y: float, d: float, look: int) 
 		var n := int(ln / 0.27)
 		for k in n + 1:
 			var u := u0 + 0.06 + (ln - 0.12) * float(k) / float(n)
-			b.cylinder(Vector3(u, y + 0.08, d - 0.1), 0.075, 0.88, 5, w.trim, 0.045, false)
+			b.cylinder(Vector3(u, y + 0.08, d - 0.1), 0.075, 0.88, 5 if w.q > 1 else 4, w.trim, 0.045, false)
 		for s in [u0 + 0.06, u1 - 0.06]:
 			b.box(Vector3(s, y + 0.55, d * 0.5), Vector3(0.12, 1.0, d - 0.1), w.trim, true, Vector2.ZERO, MB.F_NZ)
 	elif look == 1:
 		b.box(Vector3(mid, y + 1.02, d - 0.04), Vector3(ln, 0.05, 0.05), w.iron, true)
 		b.box(Vector3(mid, y + 0.18, d - 0.04), Vector3(ln, 0.04, 0.04), w.iron, true)
-		var n2 := int(ln / (0.22 if w.q >= 2 else 0.4))
+		var n2 := int(ln / [1.2, 0.5, 0.26, 0.2][clampi(w.q, 0, 3)])
 		for k in n2 + 1:
 			b.box(Vector3(u0 + ln * float(k) / float(n2), y + 0.55, d - 0.04), Vector3(0.025, 0.95, 0.025), w.iron, false, Vector2.ZERO, MB.F_TOP)
 		for s in [u0, u1]:
 			b.box(Vector3(s, y + 1.02, d * 0.5), Vector3(0.05, 0.05, d), w.iron, true)
 			b.box(Vector3(s, y + 0.55, d * 0.5), Vector3(0.025, 0.9, 0.025), w.iron, false)
-		if w.rng.randf() < 0.65:                                     # flower boxes
+		if w.rng.randf() < 0.65 and w.q > 0:                                     # flower boxes
 			var x := lerpf(u0 + 0.5, u1 - 0.5, w.rng.randf())
 			b.box(Vector3(x, y + 0.72, d + 0.06), Vector3(0.8, 0.2, 0.22), Kit.c(Kit.PAINT, Color(0.45, 0.22, 0.12)), true)
-			b.sphere(Vector3(x, y + 0.90, d + 0.06), Vector3(0.44, 0.20, 0.17), 7, 4, Kit.c(Kit.PLANT, Color(0.10, 0.30, 0.08)))
-			b.sphere(Vector3(x - 0.15, y + 0.98, d + 0.12), Vector3(0.16, 0.10, 0.10), 5, 3, Kit.c(Kit.PLANT, [Color(0.75, 0.12, 0.20), Color(0.85, 0.55, 0.10), Color(0.70, 0.25, 0.60)][w.rng.randi() % 3]))
+			b.sphere(Vector3(x, y + 0.90, d + 0.06), Vector3(0.44, 0.20, 0.17), 6, 3, Kit.c(Kit.PLANT, Color(0.10, 0.30, 0.08)))
+			b.sphere(Vector3(x - 0.15, y + 0.98, d + 0.12), Vector3(0.16, 0.10, 0.10), 4, 2, Kit.c(Kit.PLANT, [Color(0.75, 0.12, 0.20), Color(0.85, 0.55, 0.10), Color(0.70, 0.25, 0.60)][w.rng.randi() % 3]))
 	else:
 		b.box(Vector3(mid, y + 0.58, d - 0.03), Vector3(ln, 0.95, 0.04), Kit.c(Arch.METAL, [Color(0.30, 0.42, 0.40), Color(0.52, 0.34, 0.20), Color(0.40, 0.42, 0.44)][w.rng.randi() % 3]), true)
 		for s in [u0, u1]:

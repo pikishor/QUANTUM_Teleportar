@@ -64,7 +64,7 @@ func build_outer(layout: CityLayout) -> void:
 				bd = dd
 				best = pl
 		if best != Vector2.INF:
-			outer.append({"district": 4 + k, "id": OUTER_IDS[k], "pos": Vector3(best.x, 0.0, best.y), "height": OUTER_HEIGHTS[k], "near": outer_geo(k, true), "far": outer_geo(k, false), "seed": 0.2 + 0.19 * float(k)})
+			outer.append({"district": 4 + k, "id": OUTER_IDS[k], "pos": Vector3(best.x, 0.0, best.y), "height": OUTER_HEIGHTS[k], "near": outer_geo(k, true), "far": outer_geo(k, false), "seed": 0.2 + 0.19 * float(k), "range": 620.0})
 
 
 static func triangle_count(geo: Dictionary) -> int:
@@ -219,12 +219,16 @@ static func _orchard_tower(b: MB, p: Kit.Pal, near: bool) -> void:
 		b.cylinder(off + Vector3(0, y - 1.6, 0), r * 0.35, 1.6, 14 if near else 7, conc, r, false)
 		b.cylinder(off + Vector3(0, y, 0), r, 0.9, 14 if near else 7, conc, r * 1.03)
 		b.uv2 = Vector2(0.0, 0.3)
+		if not near:
+			b.uv2 = Vector2(0.0, 0.9)
+			b.sphere(off + Vector3(0, y + 2.6, 0), Vector3(r * 0.8, 2.6, r * 0.8), 6, 3, green)
+			continue
 		b.cylinder(off + Vector3(0, y + 0.25, 0), r * 1.035, 0.22, 14 if near else 7, p.glow(0.6), -1.0, false)
 		b.uv2 = Vector2(0.0, 0.9)
-		for k in (7 if near else 3):
+		for k in (7 if near else 1):
 			var a := TAU * float(k) / (7.0 if near else 3.0) + float(i)
 			var q := off + Vector3(cos(a), 0, sin(a)) * r * (0.62 if near else 0.45)
-			var s := (1.9 if near else 3.4) * (0.8 + 0.4 * fposmod(float(k * 7 + i * 3) * 0.37, 1.0))
+			var s := (1.9 if near else 4.6) * (0.8 + 0.4 * fposmod(float(k * 7 + i * 3) * 0.37, 1.0))
 			b.sphere(q + Vector3(0, y + 0.9 + s * 0.8, 0), Vector3(s, s * 1.05, s), 7 if near else 5, 5 if near else 3, green if (k + i) % 3 else Color(0.09, 0.14, 0.02, 0.0))
 	b.uv2 = Vector2(0.0, 0.3)
 	b.box(Vector3(0, 84.0, 0), Vector3(0.6, 1.2, 0.6), Color(1, 1, 1, Kit.EM_BEACON), false)
@@ -235,7 +239,7 @@ static func _halo_gate(b: MB, p: Kit.Pal, near: bool) -> void:
 	var seg := 30 if near else 14
 	var r := 18.0
 	var cy := 65.0
-	for lane in 3:
+	for lane in (3 if near else 2):
 		var w: float = [3.2, 2.2, 0.5][lane]
 		var rr: float = [r, r - 1.5, r - 2.7][lane]
 		var th: float = [1.4, 1.0, 0.35][lane]

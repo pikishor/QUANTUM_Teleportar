@@ -307,7 +307,10 @@ func _relief_tick(cam: Camera3D) -> void:
 	if relief.node == null or relief.radius <= 0.0:
 		return
 	var v := view_of(cam)
-	relief.update(cam.global_position, v[0], v[1], [_building_mat])
+	var mats: Array = [_building_mat]
+	if ShopFronts.instance != null and is_instance_valid(ShopFronts.instance._facade):          # the building of the open walk-in shop is drawn by its own material
+		mats.append(ShopFronts.instance._facade.material_override)
+	relief.update(cam.global_position, v[0], v[1], mats)
 
 
 ## w1242-fps: high over the outskirts the sun's shadow range (MED 55 m, HIGH 130 m from the camera) ends in the air: no ground, tree or roof is inside it, yet its pass

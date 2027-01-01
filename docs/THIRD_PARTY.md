@@ -43,6 +43,16 @@ All CC0 1.0 (Poly Haven, https://polyhaven.com; licence text and per-asset autho
 | wall (city) | dirty_concrete (Dirty Concrete) | Rob Tuytel |
 | metal (city) | metal_plate_02 (Metal Plate 02) | Rob Tuytel |
 | corr (city) | corrugated_iron (Corrugated Iron) | Jenelle van Heerden, Dimitrios Savva |
+| arch brick (building walls, stations, wave 150) | red_brick (Red Brick) | Rob Tuytel |
+| arch darkbrick (building walls, stations, wave 150) | brick_wall_10 (Brick Wall 10) | Dimitrios Savva |
+| arch ashlar (building walls, stations, wave 150) | sandstone_blocks_08 (Sandstone Blocks 08) | Rob Tuytel |
+| arch stonetile (building walls, stations, wave 150) | stone_tile_wall (Stone Tile Wall) | Charlotte Baglioni |
+| arch concrete (building walls, stations, wave 150) | concrete_layers_02 (Concrete Layers 02) | Rob Tuytel |
+| arch plaster (building walls, stations, wave 150) | painted_plaster_wall (Painted Plaster Wall) | Amal Kumar |
+| arch metal (building walls, stations, wave 150) | box_profile_metal_sheet (Box Profile Metal Sheet) | Amal Kumar |
+| arch granite (building walls, stations, wave 150) | granite_tile_03 (Granite Tile 03) | Charlotte Baglioni |
+| arch wornplaster (building walls, stations, wave 150) | worn_plaster_wall (Worn Plaster Wall) | Dimitrios Savva |
+| arch rustic (building walls, stations, wave 150) | medieval_blocks_03 (Medieval Blocks 03) | Rob Tuytel |
 | i plaster (interior) | white_plaster_02 (White Plaster 02) | Rob Tuytel |
 | i brick (interior) | brick_wall_02 (Brick Wall 02) | Dimitrios Savva |
 | i tile (interior) | floor_tiles_02 (Floor Tiles 02) | Rob Tuytel |

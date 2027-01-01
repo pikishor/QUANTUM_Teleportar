@@ -39,6 +39,7 @@ const RAMP_EXT := 0.6
 const HOUSE_H := 2.7
 const KINDS := {&"office": "OFFICE TOWER", &"apartment": "APARTMENTS", &"hotel": "HOTEL TOWER", &"house": "HOUSE", &"warehouse": "WAREHOUSE", &"shopflat": "SHOP AND FLATS"}
 const BM := preload("res://scripts/world/building_meshes.gd")
+const ArchStyles := preload("res://scripts/world/arch_styles.gd")      # w150-city
 const SETBACK: Array[StringName] = [&"offset", &"stepped", &"tiered", &"landmark", &"podium"]    ## w134: walked into through their full-footprint base (part 0); its top is a roof terrace
 const WAREHOUSE_TYPES: Array[StringName] = [&"warehouse", &"cargo_bay"]                               ## w134: a lot whose door was one of these rooms is a WAREHOUSE (halls of racks and crates)
 const SHOP_TYPES: Array[StringName] = [&"bodega", &"bar", &"club", &"clinic", &"weapons", &"tech", &"med_bay"]   ## w134: a low walk-in lot with one of these doors: a SHOP with flats above
@@ -1625,6 +1626,11 @@ func _windows(fw: float, s_off: float, k: int, style: int) -> Array:
 	var col_w := 2.4 if style == 4 else (1.5 if style == 3 else (1.7 if style == 2 else (2.1 if style == 1 else 2.6)))
 	var w0: Vector2 = [Vector2(0.18, 0.22), Vector2(0.03, 0.26), Vector2(0.05, 0.10), Vector2(0.30, 0.08), Vector2(0.28, 0.24)][clampi(style, 0, 4)]
 	var w1: Vector2 = [Vector2(0.82, 0.80), Vector2(0.97, 0.76), Vector2(0.95, 0.90), Vector2(0.70, 0.93), Vector2(0.72, 0.78)][clampi(style, 0, 4)]
+	if _cur.has("b") and _cur["b"] != null:                                    # w150-city: the twelve building styles (arch_styles.gd): the holes sit behind the facade's new windows
+		var st: Dictionary = ArchStyles.TABLE[_cur["b"].arch]
+		col_w = float(st["col"])
+		w0 = Vector2((st["win"] as Vector4).x, (st["win"] as Vector4).y)
+		w1 = Vector2((st["win"] as Vector4).z, (st["win"] as Vector4).w)
 	var ncol := maxf(2.0, floorf(fw / col_w + 0.5))
 	var cw := fw / ncol
 	var ya: float

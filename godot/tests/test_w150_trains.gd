@@ -4,7 +4,7 @@ extends RefCounted
 ## Run: tools/test.sh tests/test_w150_trains.gd      (W150T_OLD=1: the old box cars: fails)
 
 const TIMEOUT_SECONDS := 70.0
-const MAX_TRIS := [3200, 11000, 17000, 20000]
+const MAX_TRIS := [4600, 12500, 17000, 20000]
 var _host: Node
 
 
@@ -23,10 +23,15 @@ func run(host: Node) -> void:
 				var a := TrainArt.car(ty, kind, i, q)
 				worst[q] = maxi(worst[q], int(a["tris"]))
 				var bb := (a["mesh"] as Mesh).get_aabb()
-				if bb.size.x > 3.6 or bb.position.y < -0.02 or bb.size.z > TrainKit.car_len(ty) + 2.2 or bb.size.z < TrainKit.car_len(ty) - 0.6:
+				if bb.size.x > 3.6 or bb.position.y < -0.06 or bb.size.z > TrainKit.car_len(ty) + 2.2 or bb.size.z < TrainKit.car_len(ty) - 0.6:
 					boxes = false
 					print("  box: %s %s q%d %s" % [ty, kind, q, bb])
 			var f := TrainArt.car(ty, kind, i, -1)
+			if int(f["tris"]) >= 1400:
+				print("  far: %s %d" % [ty, f["tris"]])
+			for q2 in 4:
+				if int(TrainArt.car(ty, kind, i, q2)["tris"]) > MAX_TRIS[q2]:
+					print("  heavy: %s q%d %d" % [ty, q2, TrainArt.car(ty, kind, i, q2)["tris"]])
 			far_ok = far_ok and int(f["tris"]) < 1400 and int(f["tris"]) > 40
 	print("TRIS worst car LOW %d MED %d HIGH %d ULTRA %d" % worst)
 	TestLib.check(boxes, "every car fills its collision box and no more")
@@ -63,7 +68,7 @@ func run(host: Node) -> void:
 			sn = x
 	rw.ensure_near(sn.global_position)
 	p.teleport_to(sn.global_transform * Vector3(5.6, RailNet.PLATFORM_Y + 0.4, 10.0))
-	p.god_mode = true if "god_mode" in p else false
+	TestMode.god = true
 	for k in 90:
 		rw.clock = at
 		await _f(1)

@@ -108,11 +108,20 @@ func rebuild(cam: Vector2) -> void:
 				s = s * 1000003 + c * 2
 	for it in landmarks:
 		var lp: Vector3 = it["pos"]
+		if _out_of_range(it, cam):
+			s = s * 1000003 + 5
+			continue
 		s = s * 1000003 + (7 if Vector2(lp.x, lp.z).distance_to(cam) <= LM_NEAR else 3)
 	if s == sig:
 		return
 	sig = s
 	_fill(cam, false)
+
+
+## w150: the landmarks of the four outer zones are drawn within their own range (the four of the core always are, as before).
+func _out_of_range(it: Dictionary, cam: Vector2) -> bool:
+	var lp: Vector3 = it["pos"]
+	return it.has("range") and Vector2(lp.x, lp.z).distance_to(cam) > float(it["range"]) * scale
 
 
 ## w128-open: leave the kit piece standing at `o` out of the window (hide) or put it back, and refill the window.
@@ -200,6 +209,8 @@ func _fill(cam: Vector2, everything: bool) -> void:
 	landmark_tris = 0
 	for it in landmarks:
 		var lp2: Vector3 = it["pos"]
+		if not everything and _out_of_range(it, cam):
+			continue
 		var lg: Dictionary = it["near"] if everything or Vector2(lp2.x, lp2.z).distance_to(cam) <= LM_NEAR else it["far"]
 		var xf2 := Transform3D(Basis.IDENTITY, lp2)
 		v.append_array(xf2 * (lg["v"] as PackedVector3Array))

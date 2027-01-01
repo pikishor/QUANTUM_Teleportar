@@ -39,7 +39,8 @@ static func material() -> ShaderMaterial:
 static func glass_material() -> StandardMaterial3D:
 	if _glass_mat == null:
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.10, 0.16, 0.19, 0.34)
+		m.albedo_color = Color(0.07, 0.11, 0.14, 1.0)
+		m.vertex_color_use_as_albedo = true                 # the alpha of a pane: side windows clear, windscreens dark
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.metallic = 0.3
 		m.roughness = 0.05
@@ -121,6 +122,7 @@ static func _add_surface(m: ArrayMesh, g: MB, mat: Material) -> void:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = g.verts
 	arr[Mesh.ARRAY_NORMAL] = g.norms
+	arr[Mesh.ARRAY_COLOR] = g.cols
 	arr[Mesh.ARRAY_INDEX] = g.idx
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	m.surface_set_material(m.get_surface_count() - 1, mat)
@@ -230,7 +232,7 @@ static func _coach(c: Ctx, spec: Dictionary, z0: float, z1: float, slim: bool) -
 				if c.q > 0 and not slim:
 					b.box(Vector3(sx * 1.46, 2.66, zc), Vector3(0.05, 0.035, wl), rb, true)
 			if c.q > 0:
-				c.g.quad(Vector3(sx * 1.455, 1.97, w.x), Vector3(sx * 1.455, 1.97, w.y), Vector3(sx * 1.445, 2.92, w.y), Vector3(sx * 1.445, 2.92, w.x), Vector3(sx, 0, 0), Color.WHITE)
+				c.g.quad(Vector3(sx * 1.455, 1.97, w.x), Vector3(sx * 1.455, 1.97, w.y), Vector3(sx * 1.445, 2.92, w.y), Vector3(sx * 1.445, 2.92, w.x), Vector3(sx, 0, 0), Color(1, 1, 1, 0.30))
 			else:
 				b.quad(Vector3(sx * 1.455, 1.97, w.x), Vector3(sx * 1.455, 1.97, w.y), Vector3(sx * 1.445, 2.92, w.y), Vector3(sx * 1.445, 2.92, w.x), Vector3(sx, 0, 0), Kit.c(Kit.ROOM, Color(0.5, 0.6, 0.7)))
 		for d: float in doors:
@@ -303,7 +305,7 @@ static func _roof_gear(c: Ctx, z0: float, z1: float, slim: bool) -> void:
 		# an air-conditioning pod: sloped ends, grilles, two fans
 		b.box(Vector3(0, R + 0.10, z), Vector3(1.9, 0.20, 2.9), gm, false)
 		b.box(Vector3(0, R + 0.24, z), Vector3(1.6, 0.10, 2.5), gm, false)
-		if c.q > 0:
+		if c.q > 1:
 			for k in 2:
 				var zz := z + (-0.65 if k == 0 else 0.65)
 				b.cylinder(Vector3(0, R + 0.28, zz), 0.42, 0.05, 12, Kit.c(Kit.STEEL, STEEL * 0.8), -1.0, false)
@@ -315,7 +317,7 @@ static func _roof_gear(c: Ctx, z0: float, z1: float, slim: bool) -> void:
 			for sx in [-1.0, 1.0]:
 				for k2 in 5:
 					b.box(Vector3(sx * 0.96, R + 0.10, z - 1.1 + 0.55 * float(k2)), Vector3(0.02, 0.13, 0.42), Kit.c(Kit.RUBBER, BLACK), true)
-	if c.q > 0:
+	if c.q > 1:
 		var ribs := int(l / 1.5)
 		for k in ribs:                                          # pressed ribs across the roof
 			var zr := z0 + 0.7 + (l - 1.4) * float(k) / float(ribs - 1)
@@ -327,6 +329,7 @@ static func _roof_gear(c: Ctx, z0: float, z1: float, slim: bool) -> void:
 
 static func _inside(c: Ctx, spec: Dictionary, z0: float, z1: float, doors: Array, wins: Array[Vector2], slim: bool) -> void:
 	var b := c.b
+	var first := b.verts.size()
 	var l := z1 - z0
 	var mid := (z0 + z1) * 0.5
 	var lin := Kit.c(Kit.PAINT, Color(0.72, 0.70, 0.64) if not slim else Color(0.76, 0.78, 0.80))
@@ -346,7 +349,7 @@ static func _inside(c: Ctx, spec: Dictionary, z0: float, z1: float, doors: Array
 		b.quad(Vector3(p.x, p.y, z0 + 0.1), Vector3(q.x, q.y, z0 + 0.1), Vector3(q.x, q.y, z1 - 0.1), Vector3(p.x, p.y, z1 - 0.1), n, lin)
 	b.uv = Vector2(0.55, 0.0)                                 # the lamps burn by day too
 	for sx in [-1.0, 1.0]:
-		b.box(Vector3(sx * 0.62, 3.60, mid), Vector3(0.20, 0.05, l - 1.6), Kit.c(Kit.LAMP, Color(1.0, 0.93, 0.80)), true)
+		b.box(Vector3(sx * 0.62, 3.60, mid), Vector3(0.11, 0.05, l - 1.6), Kit.c(Kit.LAMP, Color(0.90, 0.80, 0.66)), true)
 	b.uv = Vector2.ZERO
 	b.box(Vector3(0, 3.61, mid), Vector3(0.34, 0.06, l - 1.0), Kit.c(Kit.PAINT, Color(0.50, 0.50, 0.48)), true)
 	# side lining: a panel under the windows, posts between them, a rail; it stops at the doors
@@ -399,7 +402,7 @@ static func _inside(c: Ctx, spec: Dictionary, z0: float, z1: float, doors: Array
 		rows.append(sp)
 	for i in rows.size():
 		var sp: Vector3 = rows[i]
-		if sp.z < z0 or sp.z > z1:
+		if sp.z < z0 or sp.z > z1 or (c.q < 1 and (i / 2) % 2 == 1):
 			continue
 		var back := 1.0 if (i / 2) % 2 == 0 else -1.0
 		_seat(c, Vector3(sp.x, F, sp.z), back)
@@ -410,14 +413,14 @@ static func _inside(c: Ctx, spec: Dictionary, z0: float, z1: float, doors: Array
 	var stl := Kit.c(Kit.STEEL, Color(0.66, 0.67, 0.66))
 	for d: float in doors:
 		for sx in [-1.0, 1.0]:
-			for dz in [-1.0, 1.0]:
-				b.cylinder(Vector3(sx * 0.80, F, d + dz * 1.0), 0.022, 2.42, 6, Kit.c(Kit.PAINT, Color(0.85, 0.66, 0.08)), -1.0, false)
+			for dz in ([-1.0, 1.0] if c.q > 0 else [1.0]):
+				b.cylinder(Vector3(sx * 0.80, F, d + dz * 1.0), 0.022, 2.42, 6 if c.q > 0 else 4, Kit.c(Kit.PAINT, Color(0.85, 0.66, 0.08)), -1.0, false)
 				if c.q > 0:
 					b.box(Vector3(sx * 1.10, F + 0.55, d + dz * 1.0), Vector3(0.56, 1.05, 0.025), Kit.c(Kit.PAINT, Color(0.34, 0.37, 0.40)), true)
-					c.g.quad(Vector3(sx * 0.82, F + 1.08, d + dz), Vector3(sx * 1.38, F + 1.08, d + dz), Vector3(sx * 1.38, F + 1.8, d + dz), Vector3(sx * 0.82, F + 1.8, d + dz), Vector3(0, 0, dz), Color.WHITE)
+					c.g.quad(Vector3(sx * 0.82, F + 1.08, d + dz), Vector3(sx * 1.38, F + 1.08, d + dz), Vector3(sx * 1.38, F + 1.8, d + dz), Vector3(sx * 0.82, F + 1.8, d + dz), Vector3(0, 0, dz), Color(1, 1, 1, 0.22))
 			b.cylinder(Vector3(sx * 0.0, F, d + sx * 0.45), 0.022, 2.46, 6, stl, -1.0, false)
 	for sx in [-1.0, 1.0]:
-		if c.q > 0:
+		if c.q > 1:
 			b.box(Vector3(sx * 0.42, 3.28, mid), Vector3(0.03, 0.03, l - 2.0), stl, true)
 			var zs := z0 + 1.3
 			while zs < z1 - 1.2:
@@ -439,6 +442,13 @@ static func _inside(c: Ctx, spec: Dictionary, z0: float, z1: float, doors: Array
 		b.uv = Vector2.ZERO
 		b.cylinder(Vector3(-0.95, F + 0.45, ze + nz * 0.12), 0.07, 0.42, 8, Kit.c(Kit.PAINT, Color(0.70, 0.05, 0.04)), 0.05)
 		b.box(Vector3(-1.1, F + 1.6, ze + nz * 0.04), Vector3(0.34, 0.5, 0.02), Kit.c(Kit.PAINT, Color(0.85, 0.82, 0.70)), true)
+	_room_light(b, first, 0.34)
+
+
+## What stands inside a lit car or cab carries the light of its lamps (UV.x, detail_kit.gdshader): the sky does not reach in there.
+static func _room_light(b: MB, first: int, k: float) -> void:
+	for i in range(first, b.uvs.size()):
+		b.uvs[i].x = maxf(b.uvs[i].x, k)
 
 
 static func _seat(c: Ctx, at: Vector3, back: float) -> void:
@@ -498,7 +508,7 @@ static func _maglev_nose(c: Ctx) -> void:
 	_loft_paint(b, rows, func(i: int, j: int) -> Color:
 		var k := j if j < n - 1 else 2 * n - 3 - j           # the strip's index in the half section
 		var t2 := (float(i) + 0.5) / float(steps)
-		if t2 > 0.16 and t2 < 0.66 and k >= 4:
+		if t2 > 0.14 and t2 < 0.52 and k >= 4:
 			return PANE if c.q > 0 else Kit.c(Kit.GLASS, Color(0.3, 0.4, 0.5))
 		if k <= 1:
 			return c.skirt
@@ -526,14 +536,17 @@ static func _loft_paint(b: MB, rows: Array, pick: Callable, g: MB = null) -> voi
 	var n: int = (rows[0] as PackedVector3Array).size()
 	var centre := Vector3.ZERO
 	for i in rows.size() - 1:
-		centre = Vector3(0, 1.6, (rows[i][0] as Vector3).z)
+		var ya := 0.0                                              # the middle of this section: what is outward is judged from there
+		for v: Vector3 in rows[i]:
+			ya += v.y
+		centre = Vector3(0, ya / float(n), (rows[i][0] as Vector3).z)
 		for j in n - 1:
 			var p: Array = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]]
 			var mid: Vector3 = (p[0] + p[1] + p[2] + p[3]) * 0.25
 			var col: Color = pick.call(i, j)
 			if col.r < -0.5:                                        # a pane: see-through (the cab is behind it)
 				if g != null:
-					g.quad(p[0], p[1], p[2], p[3], (mid - centre).normalized(), Color.WHITE)
+					g.quad(p[0], p[1], p[2], p[3], (mid - centre).normalized(), Color(1, 1, 1, 0.74))
 				continue
 			var ids := PackedInt32Array()
 			for m: Array in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
@@ -598,7 +611,7 @@ static func _loco(c: Ctx, electric: bool) -> void:
 			for k in 5:                                                # ventilation grilles along the machine room
 				var zc := -l * 0.5 + 5.6 + 2.2 * float(k)
 				b.box(Vector3(sx * 1.49, 2.45, zc), Vector3(0.05, 0.70, 1.6), Kit.c(Kit.RUBBER, BLACK * 1.3), true)
-				if c.q > 0:
+				if c.q > 1:
 					for s in 6:
 						b.box(Vector3(sx * 1.52, 2.17 + 0.11 * float(s), zc), Vector3(0.03, 0.045, 1.56), Kit.c(Kit.STEEL, STEEL * 0.8), true)
 			b.box(Vector3(sx * 1.50, 2.25, z0 + 3.7), Vector3(0.04, 2.0, 0.75), c.second, true)            # the crew door, rails
@@ -738,7 +751,7 @@ static func _hood_diesel(c: Ctx) -> void:
 		for k in nd:
 			var z := h0 + 0.5 + 0.92 * float(k)
 			b.box(Vector3(sx * (hw + 0.015), 2.45, z), Vector3(0.03, 1.15, 0.84), c.body, true)
-			if c.q > 0:
+			if c.q > 1:
 				b.box(Vector3(sx * (hw + 0.045), 2.45, z + 0.32), Vector3(0.03, 0.16, 0.04), Kit.c(Kit.STEEL, STEEL), true)
 				for s in (5 if k % 3 != 1 else 0):
 					b.box(Vector3(sx * (hw + 0.035), 2.55 + 0.085 * float(s), z), Vector3(0.02, 0.035, 0.62), Kit.c(Kit.RUBBER, BLACK), true)
@@ -778,6 +791,7 @@ static func _cab_room(c: Ctx, a: Vector3, e: Vector3, seat: Vector3) -> void:
 	if c.q < 1:
 		return
 	var b := c.b
+	var first := b.verts.size()
 	var w := Kit.c(Kit.PAINT, Color(0.46, 0.50, 0.48))
 	b.quad(Vector3(a.x, a.y, a.z), Vector3(e.x, a.y, a.z), Vector3(e.x, a.y, e.z), Vector3(a.x, a.y, e.z), Vector3.UP, Kit.c(Kit.RUBBER, Color(0.16, 0.17, 0.18)))
 	b.quad(Vector3(a.x, e.y, a.z + 1.2), Vector3(e.x, e.y, a.z + 1.2), Vector3(e.x, e.y, e.z), Vector3(a.x, e.y, e.z), Vector3.DOWN, w)
@@ -790,6 +804,7 @@ static func _cab_room(c: Ctx, a: Vector3, e: Vector3, seat: Vector3) -> void:
 	b.box(Vector3(0, e.y - 0.05, e.z - 0.7), Vector3(0.8, 0.05, 0.2), Kit.c(Kit.LAMP, Color(1.0, 0.9, 0.72)), true)
 	b.uv = Vector2.ZERO
 	_desk(c, seat)
+	_room_light(b, first, 0.22)
 
 
 ## The driver's desk, chair and the driver, behind the cab glass of a hood diesel (and of the electric, TrainCab uses the same).
@@ -830,7 +845,7 @@ static func _hover(c: Ctx) -> void:
 		b.uv = Vector2(0.3, 0.0)
 		b.box(Vector3(sx * 1.24, 0.16, 0.0), Vector3(0.22, 0.05, l - 7.6), Kit.c(Kit.LAMP, Color(0.20, 0.75, 1.0)), true)
 		b.uv = Vector2.ZERO
-		if c.q > 0:
+		if c.q > 1:
 			var n := int((l - 8.0) / 1.6)
 			for k in n:
 				b.box(Vector3(sx * 1.46, 0.45, -l * 0.5 + 4.4 + 1.6 * float(k)), Vector3(0.05, 0.34, 1.1), Kit.c(Kit.STEEL, STEEL * 0.7), true)
@@ -859,10 +874,10 @@ static func _bogies(c: Ctx, type: StringName) -> void:
 				var s := b.verts.size()
 				b.cylinder(Vector3.ZERO, 0.19, 0.20, 10 if c.q > 0 else 7, st, 0.15, true)
 				b.xform_from(s, Transform3D(Basis(Vector3.FORWARD, PI * 0.5 * sx), Vector3(x + sx * 0.02, 0.46, z + w * 1.15)))
-				if c.q > 0:
+				if c.q > 1:
 					for d in [-0.22, 0.22]:
 						b.cylinder(Vector3(x, 0.56, z + w * 1.15 + d), 0.075, 0.20, 7, st, -1.0, false)
-			if c.q > 0:
+			if c.q > 1:
 				b.cylinder(Vector3(x, 0.70, z - 0.16), 0.12, 0.34, 9, st, -1.0, false)
 				b.cylinder(Vector3(x, 0.70, z + 0.16), 0.12, 0.34, 9, st, -1.0, false)
 				b.strut(Vector3(x + sx * 0.10, 0.55, z + 0.5), Vector3(x + sx * 0.10, 1.0, z - 0.45), 0.07, Kit.c(Kit.PAINT, Color(0.70, 0.50, 0.08)), false)
@@ -873,7 +888,7 @@ static func _bogies(c: Ctx, type: StringName) -> void:
 				b.cylinder(Vector3(0, 0.05, 0), 0.40, 0.02, seg, Kit.c(Kit.PAINT, Color(0.16, 0.13, 0.11)), 0.16, true)
 				b.cylinder(Vector3(0, -0.10, 0), 0.49, 0.03, seg, Kit.c(Kit.STEEL, STEEL), -1.0, true, true)
 				b.xform_from(s3, Transform3D(Basis(Vector3.FORWARD, PI * 0.5 * sx), Vector3(sx * 0.76, 0.46, z + w)))
-				if c.q > 0:
+				if c.q > 1:
 					b.box(Vector3(sx * 0.76, 0.50, z + w + (0.50 if w < 0.0 else -0.50)), Vector3(0.10, 0.28, 0.07), Kit.c(Kit.RUBBER, BLACK * 1.6), true)
 		for w in [-1.15, 1.15]:
 			b.box(Vector3(0, 0.46, z + w), Vector3(1.5, 0.13, 0.13), st, true)
@@ -891,7 +906,7 @@ static func _bogies(c: Ctx, type: StringName) -> void:
 				var bx: Array = lay[k]
 				for sx in [-1.0, 1.0]:
 					b.box(Vector3(sx * 0.95, 0.55, float(bx[0])), Vector3(0.9, 0.58, float(bx[1])), Kit.c(Kit.PAINT, Color(0.20, 0.21, 0.22) if k % 2 == 0 else Color(0.14, 0.15, 0.16)), true)
-					if c.q > 0:
+					if c.q > 1:
 						b.box(Vector3(sx * 1.41, 0.55, float(bx[0])), Vector3(0.03, 0.44, float(bx[1]) - 0.14), Kit.c(Kit.PAINT, Color(0.26, 0.27, 0.28)), true)
 			for sx in [-1.0, 1.0]:
 				var s4 := b.verts.size()

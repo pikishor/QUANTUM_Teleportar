@@ -33,6 +33,7 @@ const NEAR_ROOMS := 45.0         ## LOW / LOW+: metres within which a window sho
 
 static var enabled := OS.get_environment("W122_SHOPS_OLD") != "1"       ## W122_SHOPS_OLD=1 in the checks: no walk-in shops and no LOW room parallax (the wave 121 street)
 static var instance: ShopFronts
+static var cut_box := AABB()          ## w150: the opening of the open shop's front, world metres
 static var open_lot := -1
 static var prompt_text := ""
 static var bought_rides := 0
@@ -440,12 +441,12 @@ func _build_facade() -> void:
 	mm.set_instance_custom_data(0, Color(b.seed, float(lot.neon), float(b.arch), float(b.flags)))
 	var m := (bm as ShaderMaterial).duplicate() as ShaderMaterial
 	m.shader = SHADER_FAR_CUT if (bm as ShaderMaterial).shader == Buildings.LEAN_SHADER else SHADER_CUT
-	m.set_shader_parameter(&"relief_eye", Vector4.ZERO)          # w150: this building has no boxes of its own in front of the glass
 	var s := _cur
-	var a := at(s, float(s["s0"]) + 0.02, -0.4, -1.0)
-	var c := at(s, float(s["s1"]) - 0.02, 0.4, H)
+	var a := at(s, float(s["s0"]) + 0.02, -0.4, -1.0)          # w150: 1 m deep inside (was 0.4): near the player the facade's glass lies up to 0.8 m behind the wall
+	var c := at(s, float(s["s1"]) - 0.02, 1.0, H)
 	m.set_shader_parameter(&"cut_min", Vector3(minf(a.x, c.x), -1.0, minf(a.z, c.z)))
 	m.set_shader_parameter(&"cut_max", Vector3(maxf(a.x, c.x), H, maxf(a.z, c.z)))
+	cut_box = AABB(Vector3(minf(a.x, c.x), -1.0, minf(a.z, c.z)), Vector3(absf(a.x - c.x), H + 1.0, absf(a.z - c.z)))          # w150: the relief and the modelled pieces leave the same hole
 	_facade = MultiMeshInstance3D.new()
 	_facade.name = "ShopFacade"
 	_facade.multimesh = mm

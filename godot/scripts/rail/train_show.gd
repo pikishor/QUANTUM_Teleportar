@@ -65,7 +65,7 @@ func _dress() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = art["mesh"]
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (_tier >= 2 and far == 0) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (_tier >= 3 and far == 0) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if far == 0:
 				mi.visibility_range_end = at
 				_mesh.append(mi)
@@ -164,7 +164,7 @@ func _effects(delta: float, v: float, hero: Vector3) -> void:
 			_wind.stop()
 		return
 	var riding: Dictionary = RailWorld.instance.car_under(hero) if RailWorld.instance != null else {}
-	var mine := not riding.is_empty() and riding["train"] == train
+	var mine: bool = not riding.is_empty() and riding["train"] == train
 	_spark_t -= delta
 	if _spark_t <= 0.0 and v > 9.0:
 		_spark_t = randf_range(0.25, 1.3) / (1.0 + v * 0.03)
@@ -188,7 +188,7 @@ func _effects(delta: float, v: float, hero: Vector3) -> void:
 				Sfx.play(&"melee_whip", lerpf(-22.0, -12.0, clampf(v / 30.0, 0.0, 1.0)))
 	# wind: loud on the roof, a murmur in an open door
 	var lp: Vector3 = riding.get("local", Vector3.ZERO)
-	var outside := mine and lp.y > TrainKit.ROOF_Y - 0.8
+	var outside: bool = mine and lp.y > TrainKit.ROOF_Y - 0.8
 	if outside and v > 4.0:
 		if _wind == null:
 			var st := Sfx.variants_of(&"wind")
@@ -248,7 +248,7 @@ func _board(i: int) -> void:
 	var c: Dictionary = train.cars[i]
 	var spec: Dictionary = c["spec"]
 	_people = People.new()
-	_people.setup(clampi(_tier, 0, 2), Color(1.0, 0.92, 0.8))
+	_people.setup(1 if _tier >= 2 else 0, Color(1.0, 0.92, 0.8))
 	_people.layers = 1
 	_mesh[i].add_child(_people)
 	var rng := RandomNumberGenerator.new()
@@ -266,7 +266,7 @@ func _board(i: int) -> void:
 		return
 	var seats: Array = spec["seats"]
 	var n := 0
-	var want: int = [5, 9, 13, 15][clampi(_tier, 0, 3)]
+	var want: int = [5, 8, 9, 15][clampi(_tier, 0, 3)]
 	var k := rng.randi() % 3
 	while k < seats.size() and n < want:
 		var s: Vector3 = seats[k]

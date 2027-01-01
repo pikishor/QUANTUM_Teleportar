@@ -112,7 +112,10 @@ func build(parent: Node3D) -> void:
 func apply_quality(level: int, vp: Viewport) -> void:
 	level = clampi(level, 0, 2)
 	PostFx2.apply_shadow(sun, level)                     # shadow quality per tier (distance, blur, bias, opacity)
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Ultra.on() else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS      # w150: ULTRA: sharp near the hero, far down the street
+	sun.directional_shadow_split_1 = 0.07 if Ultra.on() else 0.22
+	sun.directional_shadow_split_2 = 0.20
+	sun.directional_shadow_split_3 = 0.48
 	sky.radiance_size = Sky.RADIANCE_SIZE_32 if level == 0 else (Sky.RADIANCE_SIZE_256 if Ultra.on() else Sky.RADIANCE_SIZE_64)
 	if vp != null:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]

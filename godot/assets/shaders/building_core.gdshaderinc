@@ -50,7 +50,7 @@ uniform vec2 lod_range = vec2(100000.0, 110000.0);      // distance LOD: a far t
 // wave 122 (w122-shops): the building of the open walk-in shop is drawn by ShopFronts (one instance, the SHOP_CUT variant with the shop front cut out); here it is collapsed
 uniform vec2 shop_hide = vec2(1e9, 1e9);                // lot centre (x, z) of that building
 uniform float near_rooms = 0.0;                         // wave 122 (w122-shops): metres within which LOW / LOW+ (detail 0) still draw the room parallax of a window (interior mapping)
-#ifdef SHOP_CUT
+#if defined(SHOP_CUT) || defined(RELIEF)
 uniform vec3 cut_min = vec3(0.0);                        // world box of the shop front opening (the glass and the door)
 uniform vec3 cut_max = vec3(0.0);
 #endif
@@ -141,7 +141,7 @@ void vertex() {
 		v_nrm = vec3(-v_tan.z, 0.0, v_tan.x);
 		v_wall = vec4(dot(wa, v_tan.xz), wl, UV2.x * sc.y, (UV2.y - UV2.x) * sc.y);
 		v_u = UV.x * wl;
-#if !defined(MIRROR) && !defined(FAR) && !defined(SHOP_CUT)
+#if !defined(MIRROR) && !defined(FAR)
 		// w150: near the player the glass lies behind the wall for real (the boxes of facade_relief.gd stand where the wall was)
 		v_rk = relief_k(vec3(MODEL_MATRIX[3].x, sc.y * 0.5, MODEL_MATRIX[3].z), sc * 0.5);
 		if (v_rk > 0.0) {
@@ -217,7 +217,7 @@ uniform float shop_look = 1.0;                          // w149: 1 = the shop fr
 #endif
 
 void fragment() {
-#ifdef SHOP_CUT
+#if defined(SHOP_CUT) || defined(RELIEF)
 	vec3 cut_p = vec3(v_wxz.x, v_loc.y, v_wxz.y);
 	if (all(greaterThan(cut_p, cut_min)) && all(lessThan(cut_p, cut_max))) {
 		discard;
@@ -279,7 +279,9 @@ void fragment() {
 		vec2 p = v_loc.xz;
 		float gr = hash12(floor(p * 7.0) + bseed);
 		float tone = vnoise(p * 0.3 + bseed);
-		vec3 tar = vec3(0.092, 0.096, 0.106) * (0.7 + 0.6 * tone) * (0.85 + 0.3 * gr);
+		float rv = hash11(bseed * 6.1 + 0.7);                            // w150: tar, gravel, red clay, green sheet, pale membrane: the roofs of a city are not one grey
+		vec3 rcol = rv < 0.34 ? vec3(0.070, 0.072, 0.080) : (rv < 0.56 ? vec3(0.125, 0.115, 0.100) : (rv < 0.72 ? vec3(0.135, 0.066, 0.045) : (rv < 0.84 ? vec3(0.055, 0.088, 0.070) : vec3(0.150, 0.150, 0.148))));
+		vec3 tar = rcol * (0.7 + 0.6 * tone) * (0.85 + 0.3 * gr);
 		float pn = vnoise(p * 0.21 + bseed * 3.1) * 0.65 + vnoise(p * 0.8 + 4.0) * 0.35;
 		float pud = smoothstep(0.64 - 0.24 * wet, 0.70 - 0.24 * wet, pn) * wet;
 		vec2 dd = min(p - vec2(v_wall.x, v_wall.y), vec2(v_wall.z, v_wall.w) - p);
@@ -636,6 +638,13 @@ void fragment() {
 				vec3 dr = day_reflection(reflect(vw, nw), hash12(cid * 0.43 + fseed), smoothstep(0.0, 60.0, gy), 1.0);
 				float dfr = 0.30 + 0.70 * pow(1.0 - nvv, 3.0);
 				emit = mix(emit, dr * dfr + emit * (0.35 + 0.65 * lit), day * win * (1.0 - ac_unit)) * mix(1.0, 0.75 + 0.25 * lintel, day * win);
+				// w150: the head and the jamb of the recess throw their shadow across the pane (from the sun's own direction: no shadow map needed, every tier)
+				float sn_ = dot(city_sun.xyz, nrm);
+				if (sn_ > 0.03 && city_sun.w > 0.01) {
+					vec2 sq = gc + vec2(dot(city_sun.xyz, v_tan), city_sun.y) / sn_ * a_mat2.x / vec2(cw, fh);
+					float sunin = band(sq.x, w0.x, w1.x, 0.015 + au) * band(sq.y, w0.y, w1.y, 0.015 + av);
+					emit *= mix(1.0, mix(0.48, 1.06, sunin), day * win * city_sun.w * (1.0 - smoothstep(90.0, 180.0, dist)));
+				}
 			}
 #endif
 		}
@@ -754,6 +763,9 @@ void fragment() {
 			metal = mix(metal, 0.85, fm);
 			// recessed door: dark leaf behind the frame, a handle and a low warm spill on the floor
 			float inset = is_door * band(bf, 0.20, 0.80, abu) * band(y, 0.0, 3.05, abv);
+#ifdef SRF
+			srf_n *= 1.0 - clamp(open_shop + inset + signb, 0.0, 1.0);           // w150: no brick relief on the shop glass and the sign
+#endif
 			float jamb = is_door * (band(bf, 0.20, 0.26, abu) + band(bf, 0.74, 0.80, abu)) * band(y, 0.0, 3.05, abv);
 			albedo = mix(albedo, glass_s, inset);
 			albedo = mix(albedo, vec3(0.012), jamb);
@@ -928,7 +940,7 @@ void fragment() {
 #ifdef RELIEF
 	NORMAL = NORMAL;
 #endif
-	ALBEDO = min(albedo * mix(1.0, 2.1, day), vec3(0.62)) * hs_k;                 // w149: the facades wear their day paint in the sun (the night albedo is 0.05 to 0.15)
+	ALBEDO = min(albedo * mix(1.0, 2.65, day), vec3(0.62)) * hs_k;                 // w149: the facades wear their day paint in the sun (the night albedo is 0.05 to 0.15)
 	emit *= mix(vec3(1.0), mix(vec3(1.0), hs_tint, hs_occ * 0.35), day);
 	ROUGHNESS = rough;
 	METALLIC = metal;
@@ -959,7 +971,7 @@ void fragment() {
 			vec2 sp = abs(nrm.x) > 0.5 ? wq.zy : wq.xy;
 			float fl = qs_flicker(hash12(floor(sp / 5.0) + bseed), TIME);
 			float sm = qs_seam(sp * 0.8 + bseed, 0.02) * (1.0 - clamp(dot(emit, vec3(1.0)), 0.0, 1.0)) * (1.0 - metal) * (1.0 - smoothstep(60.0, 150.0, dist));
-			EMISSION += neon * sm * (0.3 + 1.5 * fl) * qs_amount;
+			EMISSION += neon * sm * (0.06 + 0.9 * fl) * qs_amount * (1.0 - 0.9 * v_rk) * (1.0 - 0.8 * day);      // w150: the seam ran in pink scrawls over the new stone and brick: a rare flicker at night is what is left
 		}
 	}
 #ifdef SRF

@@ -7,7 +7,7 @@ extends RefCounted
 const Districts := preload("res://scripts/world/city_districts.gd")
 const ZONES := ["market", "foundry", "slums", "towers", "docks", "amber", "grow", "spires"]
 const AT := [Vector2(-160, -160), Vector2(160, -160), Vector2(-160, 160), Vector2(160, 160), Vector2(0, -480), Vector2(480, 0), Vector2(0, 480), Vector2(-480, 0)]
-const SETTLE := 34
+const SETTLE := 16
 
 var _views: Array[Dictionary] = []
 var _hours: Array[float] = []

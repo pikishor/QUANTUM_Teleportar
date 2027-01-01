@@ -135,8 +135,8 @@ func _slab(b: MB, inner: float, dz: float, q: int, elevated: bool, under: bool) 
 	b.box(Vector3(inner + 0.16, PY + 0.012, 0), Vector3(0.36, 0.05, l), Kit.c(Arch.GRANITE, Color(0.55, 0.54, 0.52)), false)         # the coping stone
 	b.box(Vector3(inner + 0.52, PY + 0.03, 0), Vector3(0.12, 0.012, l), Kit.c(Kit.PAINT, Color(0.88, 0.66, 0.05)), false)
 	b.box(Vector3(inner + 0.86, PY + 0.025, 0), Vector3(0.40, 0.02, l), Kit.c(Kit.PAINT, Color(0.80, 0.60, 0.08)), false)
-	if q > 0:                                                                # studs of the tactile band
-		var m := int(l / (0.16 if q > 1 else 0.3))
+	if q > 2:                                                                # studs of the tactile band
+		var m := int(l / 0.16)
 		for k in m:
 			for c in 3:
 				b.box(Vector3(inner + 0.74 + 0.12 * float(c), PY + 0.042, -l * 0.5 + l * (float(k) + 0.5) / float(m)), Vector3(0.05, 0.014, 0.05), Kit.c(Kit.PAINT, Color(0.92, 0.72, 0.12)), false, Vector2.ZERO, MB.F_NX | MB.F_PX)
@@ -194,7 +194,9 @@ func _shed(b: MB, inner: float, dz: float, steel: Color, q: int, k: int) -> void
 		var ya := lerpf(y, ridge, 0.62)
 		for e in [[xe, y, xa, ya, Kit.c(Arch.METAL, Color(0.24, 0.27, 0.30))], [xa, ya, xm, ridge, Kit.c(Kit.GLASS, Color(0.6, 0.75, 0.8))]]:
 			b.quad(Vector3(e[0], e[1], -l * 0.5), Vector3(e[0], e[1], l * 0.5), Vector3(e[2], e[3], l * 0.5), Vector3(e[2], e[3], -l * 0.5), n, e[4])
+			b.uv = Vector2(0.30, 0.0)
 			b.quad(Vector3(e[0], float(e[1]) - 0.06, -l * 0.5), Vector3(e[0], float(e[1]) - 0.06, l * 0.5), Vector3(e[2], float(e[3]) - 0.06, l * 0.5), Vector3(e[2], float(e[3]) - 0.06, -l * 0.5), -n, Kit.c(Kit.PAINT, Color(0.70, 0.68, 0.62)) if e[0] == xe else e[4])
+			b.uv = Vector2.ZERO
 		if q > 0:
 			for j in 4:                                                       # glazing bars
 				var z := -l * 0.5 + l * (float(j) + 0.5) / 4.0
@@ -229,7 +231,9 @@ func _wing(b: MB, inner: float, dz: float, steel: Color, q: int, k: int) -> void
 		var n := Vector3(-(c.y - a.y), c.x - a.x, 0).normalized()
 		var col := Kit.c(Kit.GLASS, Color(0.5, 0.7, 0.8)) if j == seg / 2 - 1 else Kit.c(Kit.COACH, Color(0.80, 0.82, 0.84))
 		b.quad(Vector3(a.x, a.y + 0.16, -l * 0.5), Vector3(a.x, a.y + 0.16, l * 0.5), Vector3(c.x, c.y + 0.16, l * 0.5), Vector3(c.x, c.y + 0.16, -l * 0.5), n, col)
+		b.uv = Vector2(0.32, 0.0)
 		b.quad(Vector3(a.x, a.y, -l * 0.5), Vector3(a.x, a.y, l * 0.5), Vector3(c.x, c.y, l * 0.5), Vector3(c.x, c.y, -l * 0.5), -n, Kit.c(Kit.PAINT, Color(0.70, 0.73, 0.76)) if j != seg / 2 - 1 else col)
+		b.uv = Vector2.ZERO
 		if k % 2 == 0:
 			b.strut(Vector3(a.x, a.y - 0.05, 0), Vector3(c.x, c.y - 0.05, 0), 0.16, steel, false)
 	for e in [pts[0], pts[seg]]:
@@ -508,7 +512,7 @@ func _clock(b: MB, half: float) -> void:
 ## Travellers: on the benches, in twos talking, along the edge looking at their phones.
 func _crowd() -> void:
 	_people = People.new()
-	_people.setup(clampi(Game.quality, 0, 2), Color(1.0, 0.95, 0.88))
+	_people.setup(1 if _tier == 3 else 0, Color(1.0, 0.95, 0.88))            # the lighter mesh of the street crowd: they stand 5 m and more from the lens
 	_people.layers = 1
 	_people.custom_aabb = AABB(Vector3(-20, -2, -110), Vector3(40, 10, 220))
 	add_child(_people)

@@ -7,9 +7,9 @@ const Arch := preload("res://scripts/world/arch_styles.gd")
 const BM := preload("res://scripts/world/building_meshes.gd")
 const MB := preload("res://scripts/world/mesh_builder.gd")
 const SHADER := preload("res://assets/shaders/window_units.gdshader")
-const RADIUS: Array[float] = [0.0, 20.0, 42.0]
+const RADIUS: Array[float] = [0.0, 17.0, 34.0]
 const RADIUS_ULTRA := 120.0
-const CAP: Array[int] = [0, 260, 620]
+const CAP: Array[int] = [0, 170, 440]
 const CAP_ULTRA := 5000
 const STRIDE := 20
 ## frame colour per style
@@ -174,6 +174,8 @@ func windows(i: int, f: int) -> PackedFloat32Array:
 	var key := i * 4 + f
 	if _lists.has(key):
 		return _lists[key]
+	if _lists.size() > 400:
+		_lists.clear()
 	var out := PackedFloat32Array()
 	var b = _city.building_data[i]
 	var st: int = b.arch

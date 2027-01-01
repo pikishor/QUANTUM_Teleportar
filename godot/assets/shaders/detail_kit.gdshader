@@ -14,10 +14,15 @@ global uniform float night;
 uniform sampler2D metal_a : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform float metal_k = 0.0;
 uniform float night_dim = 0.34;              // the city's surfaces wear night paint; `1.0` for things outside that scheme
-uniform float day_gain = 2.1;                // how much brighter the paint is by day
+uniform float day_gain = 2.5;                // how much brighter the paint is by day
+uniform sampler2D light_map : filter_linear, repeat_disable, hint_default_black;      // the lamps and neon of the street on the ground (city_ground.gd)
+uniform vec4 light_rect = vec4(-1104.0, -1104.0, 2208.0, 2208.0);
+uniform vec3 warm = vec3(1.0);               // the district's wall tint
 uniform vec3 lot_half = vec3(0.0);           // arch_detail.gd: half size of the building's box (0 = no distance fade)
 uniform vec3 lot_mid = vec3(0.0);
 uniform float fade_out = 1.0;                // 0 .. 1 share of the mesh that shows (dither)
+uniform vec3 cut_min = vec3(0.0);             // the open walk-in shop (shop_fronts.gd): its own front stands there
+uniform vec3 cut_max = vec3(0.0);
 uniform float tier = 1.0;                    // 0 LOW: no normal tap, no rooms
 
 varying vec3 v_p;
@@ -40,13 +45,16 @@ void fragment() {
 	if (fade_out < 0.995 && ign(FRAGCOORD.xy) > fade_out) {
 		discard;
 	}
+	if (all(greaterThan(v_w, cut_min)) && all(lessThan(v_w, cut_max))) {
+		discard;
+	}
 	int code = int(floor(COLOR.a * 24.0 - 3.0 + 0.5));
 	vec3 n = normalize(v_n);
 	vec3 an = abs(n);
 	float dist = length(VERTEX);
 	// the face's own plane coordinates: along the wall and up, or across the floor
 	vec2 uv = an.y > 0.7 ? v_p.xz : (an.x > an.z ? vec2(-v_p.z * sign(n.x), v_p.y) : vec2(v_p.x * sign(n.z), v_p.y));
-	vec3 col = COLOR.rgb;
+	vec3 col = COLOR.rgb * warm;
 	float rough = 0.7;
 	float metal = 0.0;
 	float spec = 0.5;
@@ -124,11 +132,18 @@ void fragment() {
 		col *= 0.55 + 0.9 * vnoise(uv * 7.0);
 		rough = 0.85;
 	}
+	if (UV.x > 0.001 && code != 12 && code != 18 && code != 11 && code != 17) {          // lit by its own room (the inside of a train, the underside of a station roof)
+		emit += col * UV.x;
+	}
 	if (UV.y > 0.001) {                                  // brake dust and road dirt at the foot of things
 		float d = clamp(UV.y * (0.6 + 0.8 * ng), 0.0, 1.0);
 		col = mix(col, vec3(0.11, 0.085, 0.065), d * 0.8);
 		rough = mix(rough, 0.95, d);
 		metal *= 1.0 - d;
+	}
+	{                                                    // street light climbs the lower storeys
+		vec3 pool = texture(light_map, (v_w.xz + nw.xz * 1.5 - light_rect.xy) / light_rect.zw).rgb;
+		emit += col * pool * 0.75 * exp(-max(v_w.y, 0.0) / 6.0) * (code == 11 || code == 12 ? 0.0 : 1.0);
 	}
 	float occ = 0.0;
 	vec3 hk = vec3(1.0);
