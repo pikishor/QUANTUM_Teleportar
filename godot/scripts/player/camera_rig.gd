@@ -756,10 +756,12 @@ func _vehicle_avoid(cam: Vector3, pivot: Vector3, dt: float) -> Vector3:
 	return pivot + dir * _veh_ratio + Vector3(0.0, VEHICLE_LIFT * (1.0 - _veh_ratio), 0.0)
 
 
-## w150 (score_w149 bug 1: "a cafe parasol covers a quarter to half of the screen"): a parasol has no body, so the lens stood inside or under it. The arm stops CANOPY_EDGE m before the cloth;
-## when the hero himself stands under it the lens comes close and under the rim. W150C_OLD=1: as it was.
+## w150 (score_w149 bug 1: "a cafe parasol covers a quarter to half of the screen"): a parasol has no body, so the lens stood inside or under it. The lens goes under the rim (CANOPY_UNDER m), where
+## the cloth is over the picture instead of in it, and the arm gives a quarter at most (a shorter one puts the hero's head in the picture instead). W150C_OLD=1: as it was.
 static var canopy_on := OS.get_environment("W150C_OLD") != "1"
 const CANOPY_EDGE := 0.35
+const CANOPY_UNDER := 0.62
+const CANOPY_ARM := 0.74
 var _canopy_k := 1.0
 var _canopy_y := 0.0
 var canopy_hits := 0                 ## frames a parasol shortened the arm (tests)
@@ -781,8 +783,8 @@ func _canopy_clear(cam: Vector3, pivot: Vector3, dt: float) -> Vector3:
 				continue
 			if a.distance_to(c) < r:                            # the hero is under it: a short arm, the lens under the rim
 				if b.distance_to(c) < r + 0.5:
-					want = minf(want, clampf(1.5 / maxf(len, 0.1), 0.3, 1.0))
-					down = maxf(down, cam.y - (cn.w - 0.45))
+					want = minf(want, CANOPY_ARM)
+					down = maxf(down, cam.y - (cn.w - CANOPY_UNDER))
 				continue
 			if b.distance_to(c) >= r or len < 0.2:
 				continue
@@ -791,7 +793,8 @@ func _canopy_clear(cam: Vector3, pivot: Vector3, dt: float) -> Vector3:
 			var h := f.dot(d)
 			var disc := h * h - (f.length_squared() - r * r)
 			if disc > 0.0:
-				want = minf(want, clampf((-h - sqrt(disc)) / len, minf(1.0, 0.9 / len), 1.0))
+				want = minf(want, clampf((-h - sqrt(disc)) / len, CANOPY_ARM, 1.0))
+				down = maxf(down, cam.y - (cn.w - CANOPY_UNDER))
 	if want < 1.0:
 		canopy_hits += 1
 	_canopy_k = want if (want < _canopy_k or dt <= 0.0) else PlayerUtil.damp(_canopy_k, want, 4.0, dt)

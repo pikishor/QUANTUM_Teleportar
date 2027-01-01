@@ -52,11 +52,11 @@ func run(h: Node) -> void:
 		var c := rig.camera.global_position
 		var d := Vector2(c.x - mid.x, c.z - mid.z).length()
 		looks += 1
-		if d < 1.32 and c.y > 2.22 - 0.3 and c.y < 2.9:
+		if d < 1.45 and c.y > 1.68 and c.y < 2.9:                   # in the cloth or right under it: it covers the picture
 			inside += 1
-		if c.y > 1.7:
-			worst = minf(worst, d)
-	TestLib.check(inside == 0 and worst > 1.32, "N1 %d looks round a parasol: the lens is never in the cloth (%d were, nearest %.2f m from the pole)" % [looks, inside, worst])
+		if d < 1.45:
+			worst = minf(worst, 2.22 - c.y)
+	TestLib.check(inside == 0 and worst > 0.5, "N1 %d looks round a parasol: the lens is never in the cloth or right under it (%d were; under it the lens stays %.2f m below the rim)" % [looks, inside, worst])
 	# N3 chairs stop him
 	var ch := Vector3(seats[0].x, 0.0, seats[0].y)
 	var from := ch + (ch - mid).normalized() * 1.6
