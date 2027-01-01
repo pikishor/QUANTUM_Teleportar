@@ -55,6 +55,7 @@ static func build(plan: InteriorPlan, quality: int) -> Dictionary:
 		var base: Vector3 = b["pos"]
 		var segs := 8 if quality > 0 else 6
 		gb.funnel(base, 0.05, float(b["radius"]), segs, 0.06, Color(bc.r, bc.g, bc.b, 0.45 if quality > 0 else 0.35))
+	InteriorArch.build(sb, plan)                            # w150-rooms: angled corners, beams, galleries
 	var keep: float = KEEP[quality]
 	var drawn := 0
 	for p: Dictionary in plan.props:

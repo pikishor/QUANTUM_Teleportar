@@ -41,6 +41,7 @@ var entry := Vector3.ZERO
 var entry_yaw := 0.0
 var exit_pos := Vector3.ZERO
 var bounds := Rect2()
+var chamfers: Array = []             ## w150-rooms: angled corners {pos: Vector2 (the corner), dx, dz (toward the room), h, room}
 var removed_props := 0               ## how many big props the walkability repair had to drop (0 in nearly all seeds)
 
 var _occ: Array = []                 ## Rect2 footprints of big props
@@ -75,6 +76,7 @@ func _run(p_type: StringName, p_seed: int) -> void:
 	_dress_walls()
 	_lighting()
 	_wall_colliders()
+	_chamfer_corners()
 	_repair_walkability()
 	_finish_entry()
 	_collect_covers()
@@ -103,6 +105,8 @@ func _layout() -> void:
 	parents.append(-1)
 	var kept := [0]
 	for k in range(1, rspecs.size()):
+		if (rspecs[k] as Dictionary)["role"] == "kitchen" and InteriorArch.enabled and rng.randf() < 0.35:     # w150-rooms: not every building has one
+			continue
 		var placed := false
 		for attempt in 28:
 			var shrink := 1.0 if attempt < 14 else 0.85
@@ -110,6 +114,12 @@ func _layout() -> void:
 			var pi := rng.randi() % rects.size()
 			var pr: Rect2 = rects[pi]
 			var side := rng.randi() % 3
+			var back_room: bool = (rspecs[k] as Dictionary)["role"] in ["toilet", "kitchen"]
+			if back_room and rects.size() > 1 and attempt < 20:              # w150-rooms: behind the rooms the visitor came for: the street room's walls are the counter's and the sign's
+				pi = 1 + rng.randi() % (rects.size() - 1)
+				pr = rects[pi]
+			elif back_room and pi == 0 and side == 0:
+				side = 1 + rng.randi() % 2
 			var cand := Rect2()
 			if side == 0:                                                   # behind the parent
 				var x0 := _snap(rng.randf_range(pr.position.x - (sz.x - 3.2), pr.end.x - 3.2))
@@ -1330,6 +1340,42 @@ func _box_of(axis: int, line: float, a0: float, a1: float, y0: float, y1: float)
 	if axis == 0:
 		return AABB(Vector3(a0, y0, line - T * 0.5), Vector3(a1 - a0, y1 - y0, T))
 	return AABB(Vector3(line - T * 0.5, y0, a0), Vector3(T, y1 - y0, a1 - a0))
+
+
+const CHAMFER := 0.75
+
+
+## w150-rooms: the free corners of the rooms are cut by an angled wall, so a room is not a plain box. A corner with a door or furniture in it stays square.
+func _chamfer_corners() -> void:
+	if not InteriorArch.enabled:
+		return
+	for i in rooms.size():
+		var r: Rect2 = rooms[i]["rect"]
+		var h: float = rooms[i]["h"]
+		for sx in [1.0, -1.0]:
+			for sz in [1.0, -1.0]:
+				var c := Vector2(r.position.x if sx > 0.0 else r.end.x, r.position.y if sz > 0.0 else r.end.y)
+				var area := Rect2(c, Vector2.ZERO).expand(c + Vector2(sx, sz) * CHAMFER)
+				var free := true
+				for z: Rect2 in _zones:
+					free = free and not z.intersects(area)
+				for z: Rect2 in _reserved:
+					free = free and not z.intersects(area)
+				for b: AABB in colliders:
+					if b.position.y < 2.0 and b.end.y > 0.2 and Rect2(b.position.x, b.position.z, b.size.x, b.size.z).intersects(area.grow(-0.05)):
+						free = false
+				for k: StringName in anchors:
+					for a: Dictionary in anchors[k]:
+						free = free and not area.grow(0.4).has_point(Vector2((a["pos"] as Vector3).x, (a["pos"] as Vector3).z))
+				for p: Dictionary in props:
+					var pos: Vector3 = p["pos"]
+					free = free and Vector2(pos.x, pos.z).distance_to(c) > CHAMFER + 0.35
+				if not free:
+					continue
+				chamfers.append({"pos": c, "dx": sx, "dz": sz, "h": h, "room": i})
+				var s := CHAMFER * 0.55
+				var q := Rect2(c, Vector2.ZERO).expand(c + Vector2(sx, sz) * s)
+				colliders.append(AABB(Vector3(q.position.x, 0.0, q.position.y), Vector3(s, h, s)))
 
 
 func _wall_colliders() -> void:

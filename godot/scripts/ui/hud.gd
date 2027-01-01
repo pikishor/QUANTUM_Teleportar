@@ -86,6 +86,7 @@ var _board_open := false            ## the Mission Board screen is open (scripts
 var _about_was := false
 var _about_open := false            ## w137: the ABOUT pages (credits, licences, privacy; scripts/ui/about_screen.gd), opened from EXTRAS
 var _chapters_open := false         ## the title / pause screen shows the chapter select (scripts/ui/chapter_select.gd)
+const ROOM_STATUS_SECS := 7.0        ## w150-rooms: how long the "what there is to do here" plate stays after a door closes
 var _camp_text := ""                ## the scripted campaign step's HUD line (CampaignRunner.hud_line), "" when none runs
 var new_armed := false               ## w137-missions #3: NEW GAME over a save was pressed once (the label asks to tap again; any other press disarms it)
 var _hold_id: StringName = &""       ## w137-missions #21: the upgrade card a finger is holding down (it buys after HOLD_BUY seconds)
@@ -3358,7 +3359,7 @@ func _chapters_ok() -> bool:
 func _contract_line() -> String:
 	if InteriorGameplay.hud_line != "":                     # an interior mission replaces the contract line while you are inside
 		return InteriorGameplay.hud_line
-	if InteriorGameplay.active and InteriorGameplay.status_line != "":
+	if InteriorGameplay.active and InteriorGameplay.status_line != "" and (InteriorGameplay.inside_t < ROOM_STATUS_SECS or not InteriorArch.enabled):     # w150-rooms: said on entry, then the room is left clear
 		return InteriorGameplay.status_line                 # the task status: the room has no job line, so the plate still says what there is to do (or that nothing is)
 	var k := _contracts()
 	return str(k.call(&"hud_line")) if k != null else ""
@@ -3419,7 +3420,7 @@ func campaign_owns_goal() -> bool:
 ## True while the fallback "QUANTUM CORES 0 / 6  NEAREST 197 M" line must stay off: inside a building or in a car
 ## (director review 4, #4: the same goal said three ways, on top of the radio box and a toast).
 func cores_line_hidden() -> bool:
-	if InteriorGameplay.active:
+	if InteriorGameplay.active or (is_instance_valid(Game.player) and TowerFloors.inside((Game.player as Node3D).global_position)):     # w150-rooms: indoors the room is seen
 		return true
 	return is_instance_valid(Game.player) and Game.player.get(&"vehicle") != null
 

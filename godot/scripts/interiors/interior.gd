@@ -75,6 +75,9 @@ func setup(p_plan: InteriorPlan, p_origin: Vector3, p_quality: int, mesh_set: Di
 	_make_body()
 	_make_lights()
 	_apply_tier()
+	_mat_window.set_shader_parameter(&"day", 1.0 - DayNight.night_amount(DayNight.hour_now()))
+	_mat_window.set_shader_parameter(&"rain_amount", 0.65 * DayNight.night_amount(DayNight.hour_now()))
+	_make_doors()
 	set_process(type == &"club")
 
 
@@ -197,6 +200,24 @@ func _make_lights() -> void:
 		l.light_cull_mask = LIGHT_LAYER
 		add_child(l)
 		_lights.append(l)
+
+
+## w150-rooms: every doorway between two rooms has a door that swings open as the hero comes up to it.
+func _make_doors() -> void:
+	if not InteriorArch.enabled:
+		return
+	for dd: Dictionary in plan.doors:
+		if int(dd["b"]) < 0:
+			continue
+		var w := float(dd["w"])
+		var c := float(dd["c"]) - w * 0.5
+		var door := RoomDoor.make(w, InteriorPlan.DOOR_H - 0.03, (plan.pal["trim"] as Color).lerp(Color(0.32, 0.2, 0.12), 0.65))
+		if int(dd["axis"]) == 0:
+			door.position = Vector3(c, 0.01, float(dd["line"]))
+		else:
+			door.position = Vector3(float(dd["line"]), 0.01, c)
+			door.rotation.y = -PI * 0.5
+		add_child(door)
 
 
 func _apply_tier() -> void:
