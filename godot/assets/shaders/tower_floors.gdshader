@@ -10,6 +10,7 @@ render_mode cull_back, unshaded, fog_disabled;
 #include "res://assets/shaders/rooms_tex.gdshaderinc"
 
 uniform float actors = 0.0;
+uniform float srgb = 0.0;                   // 1: the vertex colours are written as sRGB (the street shops)
 uniform vec3 lamp_o = vec3(0.0);            // world position of lamp cell (0, 0)
 uniform vec3 lamp_t = vec3(1.0, 0.0, 0.0);
 uniform vec3 lamp_n = vec3(0.0, 0.0, 1.0);
@@ -40,7 +41,7 @@ bool is_dead(vec2 c, float cy) {
 }
 
 void fragment() {
-	vec3 base = COLOR.rgb;
+	vec3 base = mix(COLOR.rgb, pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)), srgb);
 	vec3 n = normalize(wn);
 	float glow = COLOR.a * (1.0 - actors);
 	if (actors > 0.5) {

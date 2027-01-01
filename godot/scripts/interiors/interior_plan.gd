@@ -107,6 +107,8 @@ func _layout() -> void:
 	for k in range(1, rspecs.size()):
 		if (rspecs[k] as Dictionary)["role"] == "kitchen" and InteriorArch.enabled and rng.randf() < 0.35:     # w150-rooms: not every building has one
 			continue
+		if (rspecs[k] as Dictionary)["role"] == "toilet" and InteriorArch.enabled and type in [&"bodega", &"weapons", &"tech", &"checkpoint"] and rng.randf() < 0.4:     # a kiosk of a shop
+			continue
 		var placed := false
 		for attempt in 28:
 			var shrink := 1.0 if attempt < 14 else 0.85
