@@ -428,8 +428,9 @@ func set_quality(level: int) -> void:
 			_refresh_cones(_cones_at if _cones_at.x < 1.0e8 else Vector2(Game.SPAWN.x, Game.SPAWN.z))
 	if day_night != null:
 		day_night.set_tier(quality)
-	_stream.set_scale([0.65, 0.85, 1.0][quality])
-	_kit_window.scale = [0.65, 0.85, 1.0][quality]
+	var win_k: float = Ultra.pick([0.65, 0.85, 1.0][quality], Ultra.STREAM_SCALE)        # w150: ULTRA sees the props further
+	_stream.set_scale(win_k)
+	_kit_window.scale = win_k
 	var shadows := quality >= 1
 	for n in _shadow_casters:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

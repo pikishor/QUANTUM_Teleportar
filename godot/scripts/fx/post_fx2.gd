@@ -108,7 +108,7 @@ static func apply_env(e: Environment, night: float, tier: int) -> void:
 
 
 static func apply_shadow(sun: DirectionalLight3D, tier: int) -> void:
-	var s: Dictionary = SHADOW[clampi(tier, 0, 2)]
+	var s: Dictionary = Ultra.SHADOW if Ultra.on() and tier >= 2 else SHADOW[clampi(tier, 0, 2)]       # w150
 	sun.shadow_enabled = s["on"]
 	sun.directional_shadow_max_distance = s["dist"]
 	sun.shadow_blur = s["blur"]

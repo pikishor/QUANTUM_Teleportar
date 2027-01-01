@@ -113,7 +113,7 @@ func apply_quality(level: int, vp: Viewport) -> void:
 	level = clampi(level, 0, 2)
 	PostFx2.apply_shadow(sun, level)                     # shadow quality per tier (distance, blur, bias, opacity)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sky.radiance_size = Sky.RADIANCE_SIZE_32 if level == 0 else Sky.RADIANCE_SIZE_64
+	sky.radiance_size = Sky.RADIANCE_SIZE_32 if level == 0 else (Sky.RADIANCE_SIZE_256 if Ultra.on() else Sky.RADIANCE_SIZE_64)
 	if vp != null:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 		RenderRes.apply(vp, level)
@@ -124,7 +124,7 @@ func apply_quality(level: int, vp: Viewport) -> void:
 		env.set_glow_level(gi, glow_levels[gi])
 	if vp != null:
 		vp.positional_shadow_atlas_size = [512, 2048, 4096][level]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048][level], true)
+	RenderingServer.directional_shadow_atlas_set_size(Ultra.SHADOW_ATLAS if Ultra.on() else [1024, 2048, 2048][level], true)
 	# LOW: bloom starts higher and is capped lower, so a bright, rim-lit character (the hero's gear) can never bloom into one white blob on a bright phone panel
 	var compat_gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	var tame := level == 0 or compat_gl                  # the Compatibility renderer (a phone without Vulkan) shows the hero as a white blob at MED too: same limits there

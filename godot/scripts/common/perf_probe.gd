@@ -21,6 +21,9 @@ const BUDGETS := {
 ## (PerfTiers.cap_scale).
 ## LOW+ (Game.low_plus): the same view at fewer enemies, cars and particles and a lean facade shader; it may never cost more than LOW, and the gate holds it to this tighter budget.
 const LOW_PLUS_BUDGET := {"draws": 95, "prims": 140000, "death_draws": 105}
+## ULTRA (w150, Game.ultra with quality 2): its own budget; the three above are never raised for it.
+const ULTRA_BUDGET := {"draws": 300, "prims": 1200000, "death_draws": 320}
+const ULTRA_TEX_MB := 640.0
 const COMPAT_EXTRA := {"draws": 20, "death_draws": 15}
 const HUD_TOUCH_MAX_DRAWS := 15           ## what the touch layout may add to a frame (canvas draws, tools/perf_report.sh measures it)
 const TEX_MB_MAX := {0: 200.0, 1: 260.0, 2: 360.0}    ## staged scene incl. the tier-scaled surface sets (SurfaceTextures: LOW 0, MED about 21 MB estimated (+13 MB measured) at half size, HIGH about 56 MB); measured 153 / 201 / 302
@@ -52,11 +55,14 @@ static func line(label: String, s: Dictionary) -> String:
 
 
 ## Messages for every budget the snapshot breaks (empty array = fine). `death` = the worst frame of the 4-enemy simultaneous death, optional.
-static func violations(s: Dictionary, tier: int, death: Dictionary = {}, low_plus := false) -> PackedStringArray:
+static func violations(s: Dictionary, tier: int, death: Dictionary = {}, low_plus := false, ultra := false) -> PackedStringArray:
 	var out := PackedStringArray()
 	var b: Dictionary = BUDGETS[clampi(tier, 0, 2)].duplicate()
 	if low_plus and tier == 0:
 		b.merge(LOW_PLUS_BUDGET, true)
+	if ultra and tier >= 2:
+		b.merge(ULTRA_BUDGET, true)
+	var tex_max: float = ULTRA_TEX_MB if (ultra and tier >= 2) else float(TEX_MB_MAX[clampi(tier, 0, 2)])
 	if PerfTiers.compat():
 		b["draws"] = int(b["draws"]) + int(COMPAT_EXTRA["draws"])
 		b["death_draws"] = int(b["death_draws"]) + int(COMPAT_EXTRA["death_draws"])
@@ -64,8 +70,8 @@ static func violations(s: Dictionary, tier: int, death: Dictionary = {}, low_plu
 		out.append("total draws %d > %d" % [s["total_draws"], b["draws"]])
 	if int(s["total_prims"]) > int(b["prims"]):
 		out.append("total triangles %d > %d" % [s["total_prims"], b["prims"]])
-	if float(s["tex_mb"]) > float(TEX_MB_MAX[clampi(tier, 0, 2)]):
-		out.append("texture memory %.0f MB > %.0f" % [s["tex_mb"], TEX_MB_MAX[clampi(tier, 0, 2)]])
+	if float(s["tex_mb"]) > tex_max:
+		out.append("texture memory %.0f MB > %.0f" % [s["tex_mb"], tex_max])
 	if not death.is_empty() and int(death["total_draws"]) > int(b["death_draws"]):
 		out.append("death spike %d draws > %d" % [death["total_draws"], b["death_draws"]])
 	return out

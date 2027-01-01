@@ -72,7 +72,9 @@ var quality := 1
 ## LOW+ is the tier below LOW (quality stays 0 while it is on): render scale 0.55, no shadows / bloom / fog / MSAA / reflection / material v2 / quantum surface layers, fewer enemies,
 ## cars, crowd and particles, a slower HUD redraw. Change it only through set_low_plus() / set_tier_index(); any quality above 0 clears it.
 var low_plus := false
-const TIER_LABELS: Array[String] = ["LOW+", "LOW", "MED", "HIGH"]       ## the player-facing tiers by tier_index()
+## ULTRA is the tier above HIGH (quality stays 2 while it is on, scripts/common/ultra.gd): only the player switches it on. Change it only through set_tier_index() / set_quality() (which leaves it).
+var ultra := false
+const TIER_LABELS: Array[String] = ["LOW+", "LOW", "MED", "HIGH", "ULTRA"]       ## the player-facing tiers by tier_index()
 
 const ACTION_KEYS := {
 	&"move_forward": [KEY_W, KEY_UP], &"move_back": [KEY_S, KEY_DOWN],
@@ -104,6 +106,7 @@ func _ready() -> void:
 			force_touch = true
 		if a.begins_with("--quality="):
 			quality = clampi(a.get_slice("=", 1).to_int(), 0, 2)
+			ultra = a.get_slice("=", 1).to_int() >= 3                 # w150: --quality=3 is ULTRA
 		if a == "--low-plus":
 			quality = 0
 			low_plus = true
@@ -120,7 +123,8 @@ func player_in_vehicle() -> bool:
 
 ## The one switch for everything that scales with the graphics tier: the world (shadows, reflections, render scale, MSAA) and the
 ## atmosphere (rain density, post effects). Safe to call at any time, with or without those modules present.
-func set_quality(level: int) -> void:
+func set_quality(level: int, want_ultra := false) -> void:
+	ultra = want_ultra and level >= 2                # w150: every plain quality change leaves ULTRA
 	if clampi(level, 0, 2) != quality:
 		RenderRes.on_tier_changed()          # a governor resolution step belongs to the tier it lowered
 	quality = clampi(level, 0, 2)
@@ -134,8 +138,10 @@ func set_quality(level: int) -> void:
 	quality_changed.emit(quality)
 
 
-## 0 LOW+, 1 LOW, 2 MED, 3 HIGH: the tier the player sees (quality 0..2 plus the LOW+ flag).
+## 0 LOW+, 1 LOW, 2 MED, 3 HIGH, 4 ULTRA: the tier the player sees (quality 0..2 plus the LOW+ and ULTRA flags).
 func tier_index() -> int:
+	if ultra and quality == 2:
+		return 4
 	return 0 if (quality == 0 and low_plus) else quality + 1
 
 
@@ -144,13 +150,13 @@ func tier_label() -> String:
 
 
 func set_tier_index(i: int) -> void:
-	i = clampi(i, 0, 3)
+	i = clampi(i, 0, 4)
 	if i == 0:
 		set_low_plus(true)
 	else:
 		if i == 1 and low_plus:
 			set_low_plus(false)
-		set_quality(i - 1)
+		set_quality(mini(i - 1, 2), i == 4)
 
 
 ## LOW+ on / off. On forces quality 0. Everything that scales with the tier re-reads the flag through quality_changed.

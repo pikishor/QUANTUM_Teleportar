@@ -178,6 +178,7 @@ func _ready() -> void:
 	if not Game.autostart and not tool_quality and settings.quality >= 0:
 		Game.quality = settings.quality             # main.gd applies it to the world and the atmosphere after composing the modules
 		Game.low_plus = settings.low_plus and settings.quality == 0
+		Game.ultra = settings.ultra and settings.quality == 2
 	if not Game.autostart:
 		apply_settings(false)
 	_on_state(Game.state)
@@ -205,7 +206,7 @@ func apply_settings(with_quality := true) -> void:
 	Sfx.muted = settings.muted
 	Sfx.apply_volumes(settings.volumes)
 	if with_quality and settings.quality >= 0:
-		Game.set_tier_index(0 if (settings.quality == 0 and settings.low_plus) else settings.quality + 1)
+		Game.set_tier_index(0 if (settings.quality == 0 and settings.low_plus) else (4 if (settings.quality == 2 and settings.ultra) else settings.quality + 1))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1027,6 +1028,7 @@ func press_button(id: StringName) -> bool:
 			Sfx.play(&"ui_tap")
 			settings.quality = int(String(id).substr(1))
 			settings.low_plus = false
+			settings.ultra = false
 			UiSettings.s_quality = settings.quality
 			Game.set_tier_index(settings.quality + 1)
 			settings.save()
