@@ -13,6 +13,8 @@ uniform float dim = 1.0;                // reduce flash: lowers the glow of fres
 
 varying flat vec4 v_cu;
 varying flat vec4 v_c;
+varying vec3 v_cam;                     // w150-fire: the camera in the mark's own frame, metres (x right, y up, z out of the wall)
+varying flat vec2 v_size;               // w150-fire: width and height of the mark, metres
 
 float h11(float n) { return fract(sin(n * 127.1 + 3.7) * 43758.5453); }
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + 3.7) * 43758.5453); }
@@ -30,6 +32,8 @@ void vertex() {
 	VERTEX.z += (0.012 + 0.0009 * d) / sc;           // lift grows with the distance: no z-fighting with the street far away
 	v_cu = INSTANCE_CUSTOM;
 	v_c = COLOR;
+	v_size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+	v_cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz * vec3(v_size, sc);
 }
 
 // boundary radius of a splat in direction a
@@ -42,6 +46,43 @@ float splat_radius(float a, float s, float g) {
 		r += exp(-dl * dl * 40.0) * (0.1 + 0.2 * h11(s + fi * 3.1)) * (1.0 - 0.45 * g);
 	}
 	return r;
+}
+
+// w150-fire: THE ROOM BEHIND A HOLE (interior mapping: no geometry, the ray from the eye is followed into a box behind the wall, so the room shifts as the player walks: real depth).
+// ro = where the ray enters, rd = its direction (metres, z < 0 into the wall). lamp = the light of the room.
+vec3 room_behind(vec3 ro, vec3 rd, vec2 half_ext, float depth, vec3 lamp, float seed) {
+	rd.z = min(rd.z, -0.02);
+	float tx = ((rd.x > 0.0 ? half_ext.x : -half_ext.x) - ro.x) / (abs(rd.x) < 0.001 ? 0.001 : rd.x);
+	float ty = ((rd.y > 0.0 ? half_ext.y : -half_ext.y) - ro.y) / (abs(rd.y) < 0.001 ? 0.001 : rd.y);
+	float tz = (-depth - ro.z) / rd.z;
+	float t = min(min(tx, ty), tz);
+	vec3 q = ro + rd * t;
+	float back = clamp(-q.z / depth, 0.0, 1.0);
+	vec3 wall = mix(vec3(0.5, 0.42, 0.33), vec3(0.3, 0.38, 0.42), h11(seed * 4.0));
+	vec3 col;
+	if (t == tz) {                                   // the far wall: a door, a picture, a shelf, a sofa
+		vec2 u = q.xy / half_ext;
+		col = wall;
+		float door = step(abs(u.x - (h11(seed) > 0.5 ? 0.6 : -0.6)), 0.22) * step(u.y, 0.45);
+		col = mix(col, vec3(0.12, 0.08, 0.05), door);
+		vec2 pc = u - vec2(h11(seed) > 0.5 ? -0.35 : 0.35, 0.3);
+		col = mix(col, vec3(0.08, 0.06, 0.05), step(abs(pc.x), 0.24) * step(abs(pc.y), 0.2));
+		col = mix(col, 0.5 + 0.4 * cos(vec3(0.0, 2.1, 4.2) + seed * 6.0 + pc.x * 7.0), step(abs(pc.x), 0.19) * step(abs(pc.y), 0.15) * 0.6);
+		float sofa = step(abs(u.x - (h11(seed) > 0.5 ? -0.3 : 0.3)), 0.46) * step(u.y, -0.45 - 0.12 * step(0.34, abs(u.x - (h11(seed) > 0.5 ? -0.3 : 0.3))) * -1.0);
+		col = mix(col, vec3(0.16, 0.06, 0.05), sofa);
+	} else if (t == ty && rd.y < 0.0) {              // the floor: boards, with fallen pieces
+		col = vec3(0.24, 0.15, 0.09) * (0.75 + 0.25 * step(0.08, fract(q.x * 3.0))) * (0.8 + 0.3 * h11(floor(q.x * 3.0) + seed));
+		col = mix(col, vec3(0.32, 0.3, 0.28), step(0.72, vn(q.xz * 7.0 + seed * 9.0)) * (1.0 - back));
+	} else if (t == ty) {                            // the ceiling and its lamp
+		col = wall * 1.15;
+		col += vec3(1.0, 0.85, 0.55) * smoothstep(0.34, 0.05, length(vec2(q.x, q.z + depth * 0.5))) * step(0.45, lamp.r);
+	} else {
+		col = wall * 0.72;
+		col = mix(col, col * 0.45, step(abs(-q.z - depth * 0.55), 0.35) * step(q.y, half_ext.y * 0.25));   // a cupboard on the side wall
+	}
+	float lit = mix(0.22, 0.95, step(0.45, lamp.r));
+	float corner = smoothstep(0.0, 0.35, min(half_ext.x - abs(q.x), half_ext.y - abs(q.y)) + (t == tz ? 0.0 : 0.25));
+	return col * lit * (1.0 - 0.5 * back * back) * (0.6 + 0.4 * corner) * (t == tz ? 0.85 : 1.0);
 }
 
 void fragment() {
@@ -189,6 +230,13 @@ void fragment() {
 			float lat = abs(dot(p, vec2(-dir.y, dir.x)) + 0.03 * sin(q * 14.0 + fi));
 			web = max(web, (1.0 - smoothstep(0.008, 0.026, lat)) * step(0.03, q) * (1.0 - smoothstep(0.7, 1.0, q)));
 		}
+		vec3 ro = vec3(p.x * 0.5 * v_size.x, -p.y * 0.5 * v_size.y, 0.0);
+		vec3 rd = normalize(ro - v_cam);
+		room = room_behind(ro, rd, vec2(v_size.x * 0.62, v_size.y * 0.62), 2.6, C, seed);
+		// the reveal: the thickness of the wall round the opening
+		vec3 q = ro + rd * (0.22 / max(-rd.z, 0.05));
+		float reveal = step(0.93, max(abs(q.x) / (v_size.x * 0.5), abs(q.y) / (v_size.y * 0.5)));
+		room = mix(room, vec3(0.2, 0.18, 0.16) * (q.y < -v_size.y * 0.4 ? 1.7 : 1.0), reveal);
 		vec3 glass_col = vec3(0.6, 0.74, 0.84);
 		col = mix(glass_col, room, gone);
 		float rim = 1.0 - smoothstep(0.0, 0.075, abs(dist - Rh));                  // the teeth of glass still in the frame
@@ -227,24 +275,79 @@ void fragment() {
 			float along = dot(p, dir);
 			bar = max(bar, (1.0 - smoothstep(0.01, 0.026, abs(dot(p, vec2(-dir.y, dir.x))))) * step(0.1, along) * (1.0 - smoothstep(Rb * 0.9, Rb * 1.05, along)));
 		}
+		// w150-fire: through the hole: the broken thickness of the wall (brick courses), bent rebar across it, and the room beyond
+		{
+			vec3 ro = vec3(p.x * 0.5 * v_size.x, -p.y * 0.5 * v_size.y, 0.0);
+			vec3 rd = normalize(ro - v_cam);
+			float inz = max(-rd.z, 0.08);
+			float R_m = Rb * 0.5 * v_size.x;
+			vec3 far_p = ro + rd * (0.4 / inz);                          // where the ray leaves the wall
+			if (length(far_p.xy) < R_m * 1.08) {
+				inner = room_behind(ro + rd * (0.4 / inz), rd, vec2(max(v_size.x * 0.75, 1.4), max(v_size.y * 0.6, 1.25)), 3.0, vec3(h11(seed * 2.0), 0.6, 0.4), seed);
+			} else {
+				float lo = 0.0;
+				float hi = 0.4;
+				for (int i = 0; i < 5; i++) {                              // the depth at which the ray meets the ragged side of the hole
+					float mid = (lo + hi) * 0.5;
+					if (length((ro + rd * (mid / inz)).xy) > R_m) { hi = mid; } else { lo = mid; }
+				}
+				vec3 hitp = ro + rd * (hi / inz);
+				float course = fract(hitp.y * 9.0);
+				vec3 br = mix(vec3(0.44, 0.22, 0.14), vec3(0.26, 0.13, 0.09), h11(floor(hitp.y * 9.0) + floor((hitp.x - hitp.z) * 5.0) * 7.0 + seed));
+				br = mix(br, vec3(0.36, 0.34, 0.31), step(course, 0.14));
+				br = mix(vec3(0.5, 0.47, 0.43), br, smoothstep(0.02, 0.12, hi));       // plaster at the face, brick behind it
+				inner = br * (1.1 - hi * 1.7) * (hitp.y < 0.0 ? 1.25 : 0.75);
+			}
+			vec3 bp3 = ro + rd * (0.14 / inz);
+			float rb_x = abs(fract(bp3.x * 2.6 + 0.35 * sin(bp3.y * 2.0 + seed * 9.0)) - 0.5);
+			float rb_y = abs(fract(bp3.y * 2.2 + seed + 0.2 * sin(bp3.x * 3.0)) - 0.5);
+			float rebar = max(step(rb_x, 0.035) * step(vn(vec2(floor(bp3.x * 2.6) + seed * 7.0, bp3.y * 1.3)), 0.62), step(rb_y, 0.03) * step(vn(vec2(floor(bp3.y * 2.2) + seed * 3.0, bp3.x * 1.3)), 0.5));
+			rebar *= step(R_m * 0.38, length(bp3.xy)) * step(length(bp3.xy), R_m);     // the middle is blown out: the bars that are left stick in from the edge
+			inner = mix(inner, vec3(0.3, 0.13, 0.06), rebar);
+		}
 		col = inner;
 		col = mix(col, vec3(0.42, 0.39, 0.35) * (0.7 + 0.4 * lit), rimz * 0.8);
 		col = mix(col, vec3(0.3, 0.28, 0.26), scar * 0.7);
 		col = mix(col, vec3(0.025), soot * 0.5);
-		col = mix(col, vec3(0.3, 0.15, 0.07), bar * hole);
 		alpha = max(hole * 0.97, max(rimz * 0.88, max(scar * 0.5, soot * 0.4)));
 		alpha *= fade * pop;
 	} else if (kind < 9.5) {
 		// ---- ground crater: a dark pit, a ridge lit on the sunward side, rays of thrown earth ----
 		float Rc = 0.46 + 0.07 * sin(3.0 * a + seed * 6.28) + 0.05 * sin(8.0 * a + seed * 3.0);
+		{                                             // w150-fire: a bowl: the view ray is followed down into it, so the pit shifts and its far side shows
+			vec3 ro = vec3(p.x * 0.5 * v_size.x, -p.y * 0.5 * v_size.y, 0.0);
+			vec3 rd = normalize(ro - v_cam);
+			vec2 sl = rd.xy / max(-rd.z, 0.2);
+			float dd = 0.16 * v_size.x * smoothstep(Rc, 0.0, r);
+			vec2 pm = ro.xy + sl * dd * 0.8;
+			p = vec2(pm.x / (0.5 * v_size.x), -pm.y / (0.5 * v_size.y));
+			r = length(p);
+			a = atan(p.y, p.x);
+		}
 		float depth = smoothstep(Rc, 0.0, r);
 		float ridge = smoothstep(Rc + 0.12, Rc, r) - smoothstep(Rc, Rc - 0.2, r);
 		float rays = pow(abs(sin(a * 9.0 + seed * 20.0)), 14.0) * smoothstep(Rc, Rc + 0.2, r) * (1.0 - smoothstep(0.7, 1.0, r));
 		col = mix(vec3(0.07, 0.06, 0.055), vec3(0.012), depth);
 		col = mix(col, vec3(0.38, 0.35, 0.3), clamp(ridge, 0.0, 1.0) * (0.35 + 0.5 * (0.5 + 0.5 * dot(normalize(p + 0.0001), vec2(0.5, -0.8)))));
 		col = mix(col, vec3(0.22, 0.2, 0.17), rays * 0.7);
-		alpha = max(smoothstep(Rc + 0.03, Rc - 0.03, r) * 0.92, max(clamp(ridge, 0.0, 1.0) * 0.7, rays * 0.55));
+		float clods = step(0.62, vn(p * 13.0 + seed * 5.0)) * step(r, Rc * 1.15);
+		col = mix(col, col * 2.4 + vec3(0.02), clods * 0.7);
+		col *= 1.0 - 0.55 * smoothstep(0.05, 0.6, dot(normalize(p + 0.0001), vec2(-0.3, 0.95))) * step(r, Rc);   // the near wall of the pit in shadow
+		alpha = max(smoothstep(Rc + 0.03, Rc - 0.03, r) * 0.96, max(clamp(ridge, 0.0, 1.0) * 0.7, rays * 0.55));
 		alpha *= fade * pop;
+	} else if (kind > 10.5) {
+		// ---- w150-fire: a bullet hole that stays. COLOR.a = the surface (0 concrete, 1 metal, 2 glass, 3 wood, 4 asphalt) ----
+		float jg = (vn(vec2(a * 4.0 + seed * 20.0, seed * 7.0)) - 0.5) * 0.14;
+		float pit = smoothstep(0.24, 0.18, r + jg * 0.5);
+		float halo = smoothstep(0.85, 0.2, r + jg) * (1.0 - pit);
+		float rim = smoothstep(0.42, 0.26, r + jg) * (1.0 - pit);
+		vec3 chipc = glow < 0.5 ? vec3(0.46, 0.44, 0.4) : (glow < 1.5 ? vec3(0.66, 0.68, 0.72) : (glow < 2.5 ? vec3(0.85, 0.93, 1.0) : (glow < 3.5 ? vec3(0.6, 0.42, 0.22) : vec3(0.2, 0.19, 0.18))));
+		float rays = 0.0;
+		if (glow > 1.5 && glow < 2.5) { rays = step(0.93, abs(sin(a * 4.0 + seed * 10.0 + vn(vec2(r * 4.0, a)) ))) * step(r, 0.95); }
+		col = mix(vec3(0.03, 0.028, 0.028), chipc, rim);
+		col = mix(col, vec3(0.004), pit);
+		col = mix(col, chipc, rays);
+		alpha = max(max(pit, rim * 0.9), max(halo * 0.45, rays * 0.8));
 	} else {
 		// ---- spall scar: ragged patches of fresh concrete, the upper lip of each in its own shade, small dark pits off-centre (no round discs) ----
 		float c = 0.0;

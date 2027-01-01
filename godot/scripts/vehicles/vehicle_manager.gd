@@ -940,6 +940,8 @@ func on_destroyed(v: Vehicle) -> void:
 	if v.has_meta(&"spawn_id"):                              # a roster vehicle of a fixed point: that point is empty for a while
 		_spawn_ready[v.get_meta(&"spawn_id")] = _clock + VehicleSpawns.RESPAWN_AFTER
 	v.become_wreck()
+	if v.cls != &"boat":
+		DamageLedger.add_wreck(Vector3(where.x, v.global_position.y, where.z), h, v.kind, [v])          # w150-fire: the husk stays for good (DamageKeeper draws it once this one is cleared)
 	hear(where, &"crash")
 	if husk_burns_out and v.has_meta(&"burn"):               # w129-critic: the fire dies HUSK_SMOULDER s before the husk is cleared (it was cleared at 25 s in full flame: the fire burnt 28 s, 42 s on armour)
 		v.set_meta(&"burn", clampf(float(v.get_meta(&"burn")), 0.0, maxf(respawn_time - HUSK_SMOULDER, 0.0)))

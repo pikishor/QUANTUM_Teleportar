@@ -382,6 +382,8 @@ func _tick_wrecks(dt: float, now: float, cam: Camera3D) -> void:
 		var age := now - float(w["t0"])
 		var d := cam.global_position.distance_to(car.global_position)
 		var burning := age < WRECK_FIRE and i < cap
+		if burning:
+			FireFx.feed(car.get_instance_id(), car.global_position + Vector3(0.0, 0.55, 0.0), 1.1, minf(WRECK_FIRE - age, 2.0))          # w150-fire
 		w["burning"] = burning
 		w["fx_t"] = float(w["fx_t"]) - dt
 		if burning and float(w["spread_t"]) > 0.0:

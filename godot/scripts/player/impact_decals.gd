@@ -28,6 +28,8 @@ var _mm: MultiMesh
 var _node: MultiMeshInstance3D
 var _born := PackedFloat32Array()    ## spawn time (PlayerUtil.now) per instance, negative = unused
 var _next := 0
+var _serial := 0
+var _ser := PackedInt32Array()
 var _surf: Array[StringName] = []     ## surface of each slot
 var _filled := 0
 var _live := 0
@@ -48,6 +50,7 @@ func _ready() -> void:
 	_mm.instance_count = CAPACITY
 	_mm.visible_instance_count = 0
 	_born.resize(CAPACITY)
+	_ser.resize(CAPACITY)
 	_born.fill(-1.0)
 	_surf.resize(CAPACITY)
 	_surf.fill(&"concrete")
@@ -92,6 +95,11 @@ func add(pos: Vector3, normal: Vector3, size := 0.17, surface := &"concrete") ->
 	_mm.set_instance_color(i, sd["tint"])
 	_mm.set_instance_custom_data(i, Color(float(sd["look"]), randf(), 0.0, 0.0))
 	_born[i] = PlayerUtil.now()
+	# w150-fire: the hole stays for good (DamageLedger); this pooled one shows it while it is fresh
+	_serial += 1
+	_ser[i] = _serial
+	DamageLedger.add(DamageLedger.C_BULLET, 11, Transform3D(Basis(tangent, bitangent, n) * Basis.from_scale(Vector3.ONE * size * 1.35), pos + n * LIFT),
+		Color(0.0, 0.0, 0.0, float(sd["look"])), randf(), [self, i, _serial])
 	_node.visible = true
 	set_process(true)
 
@@ -102,6 +110,11 @@ func _count_of(surface: StringName) -> int:
 		if _born[j] >= 0.0 and _surf[j] == surface:
 			n += 1
 	return n
+
+
+## w150-fire: true while slot `i` still shows the hole it recorded (not recycled, not fading yet).
+func twin_live(i: int, serial: int) -> bool:
+	return _born[i] >= 0.0 and _ser[i] == serial and PlayerUtil.now() - _born[i] < LIFE - FADE
 
 
 ## Live holes on one surface.

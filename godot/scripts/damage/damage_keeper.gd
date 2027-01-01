@@ -1,0 +1,372 @@
+class_name DamageKeeper
+extends Node3D
+## w150-fire: draws and keeps what DamageLedger recorded. The nearest marks of the record (the same shader as the fresh ones: ONE MultiMesh), the rubble lying at the foot of the breaches and round
+## the craters (ONE MultiMesh of broken pieces, no collision, so it never blocks a door or an objective) and the burnt-out wrecks of the nearest places (each one merged mesh: one draw).
+## It saves the record a few seconds after a change, on pause and on quit, puts the broken props back after NEW GAME / CONTINUE / a respawn reset them, and repairs the city on request.
+
+const MARKS := [90, 180, 320]          ## kept marks drawn per tier (LOW, MED, HIGH and above)
+const RUBBLE := [60, 130, 240]
+const HUSKS := [2, 4, 6]
+const RANGE := 130.0
+const SMALL_RANGE := 55.0              ## bullet marks and chips are left out beyond this (the simplified far view)
+const REFRESH := 0.5
+const SAVE_AFTER := 4.0
+
+static var current: DamageKeeper = null
+static var _mesh_cache: Dictionary = {}
+static var _husk_mat: ShaderMaterial
+static var _rubble_mesh: ArrayMesh
+
+var drawn_marks := 0
+var drawn_rubble := 0
+var husks: Array[Node3D] = []
+var _husk_key: Array = []
+var _mm: MultiMesh
+var _node: MultiMeshInstance3D
+var _rmm: MultiMesh
+var _rnode: MultiMeshInstance3D
+var _t := 0.0
+var _seen := -1
+var _dirty_t := -1.0
+var _saved_rev := -1
+var _was_paused := false
+var _slots: Array[int] = []            ## TrafficField slots of the husks
+
+
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	flush()
+	_release_slots()
+	if current == self:
+		current = null
+
+
+func _ready() -> void:
+	name = &"DamageKeeper"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var mat := ShaderMaterial.new()
+	mat.shader = BlastMarks.SHADER
+	quad.material = mat
+	_mm = _multi(quad, MARKS[2])
+	_node = _inst(_mm, "Kept")
+	var rm := StandardMaterial3D.new()
+	rm.vertex_color_use_as_albedo = true
+	rm.roughness = 0.95
+	var mesh := rubble_mesh()
+	mesh.surface_set_material(0, rm)
+	_rmm = _multi(mesh, RUBBLE[2])
+	_rnode = _inst(_rmm, "Rubble")
+	DamageLedger.load_now()
+	_saved_rev = DamageLedger.revision
+	Game.new_game.connect(_restore_later)
+	Game.respawn.connect(_restore_later)
+	Game.next_sector.connect(_restore_later)
+
+
+func _multi(mesh: Mesh, count: int) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = count
+	mm.visible_instance_count = 0
+	return mm
+
+
+func _inst(mm: MultiMesh, nm: String) -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new()
+	n.name = nm
+	n.multimesh = mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-6000.0, -100.0, -6000.0), Vector3(12000.0, 800.0, 12000.0))
+	n.visible = false
+	add_child(n)
+	return n
+
+
+## A broken lump: a cube with its corners pushed about, flat shaded.
+static func rubble_mesh() -> ArrayMesh:
+	if _rubble_mesh != null:
+		return _rubble_mesh
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 150
+	var v: Array[Vector3] = []
+	for i in 8:
+		v.append(Vector3((i & 1) - 0.5, ((i >> 1) & 1) - 0.5, ((i >> 2) & 1) - 0.5) + Vector3(rng.randf_range(-0.22, 0.22), rng.randf_range(-0.22, 0.22), rng.randf_range(-0.22, 0.22)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+		var n := (v[f[2]] - v[f[0]]).cross(v[f[1]] - v[f[0]]).normalized()
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(n)
+			st.set_color(Color.WHITE)
+			st.add_vertex(v[f[k]])
+	_rubble_mesh = st.commit()
+	return _rubble_mesh
+
+
+func _process(delta: float) -> void:
+	var paused := Game.state == &"paused" or Game.state == &"menu"
+	if paused and not _was_paused:
+		flush()
+	_was_paused = paused
+	if DamageLedger.revision != _saved_rev:
+		_dirty_t = _dirty_t + delta if _dirty_t >= 0.0 else 0.0
+		if _dirty_t >= SAVE_AFTER:
+			flush()
+	_t -= delta
+	if _t <= 0.0:
+		_t = REFRESH
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			refresh(cam.global_position)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		flush()
+
+
+func flush() -> void:
+	_dirty_t = -1.0
+	if DamageLedger.revision != _saved_rev:
+		_saved_rev = DamageLedger.revision
+		DamageLedger.save_now()
+
+
+static func _twin_live(tw: Array) -> bool:
+	if tw.size() < 3 or not is_instance_valid(tw[0]):
+		return false
+	return bool((tw[0] as Object).call(&"twin_live", tw[1], tw[2]))
+
+
+## Redraws the kept damage round `p`.
+func refresh(p: Vector3) -> void:
+	var tier := clampi(Game.quality, 0, 2)
+	var list := DamageLedger.near(p, RANGE) if DamageLedger.total > 0 else []
+	var n := 0
+	var r := 0
+	var cap: int = MARKS[tier]
+	var rcap: int = RUBBLE[tier]
+	for m: Dictionary in list:
+		var cls := int(m["c"])
+		if (cls == DamageLedger.C_BULLET or cls == DamageLedger.C_CHIP) and float(m["d"]) > SMALL_RANGE * SMALL_RANGE:
+			continue
+		var x: Transform3D = m["x"]
+		if n < cap and not _twin_live(m["tw"]):
+			_mm.set_instance_transform(n, x)
+			_mm.set_instance_color(n, m["col"])
+			_mm.set_instance_custom_data(n, Color(-100.0, float(m["s"]), 1.0e6, float(m["k"])))
+			n += 1
+		if r < rcap and (cls == DamageLedger.C_BREACH or cls == DamageLedger.C_CRATER):
+			r = _rubble_at(x, cls, float(m["s"]), r, rcap, tier)
+	_mm.visible_instance_count = n
+	_node.visible = n > 0
+	_rmm.visible_instance_count = r
+	_rnode.visible = r > 0
+	drawn_marks = n
+	drawn_rubble = r
+	_place_husks(p, HUSKS[tier])
+
+
+func _rubble_at(x: Transform3D, cls: int, seed_v: float, r: int, rcap: int, tier: int) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(seed_v * 100000.0) + 7
+	var size := x.basis.x.length()
+	var nrm := x.basis.z.normalized()
+	var at := x.origin
+	var gy := Dmg.ground_y(at) if cls == DamageLedger.C_BREACH else at.y
+	var count: int = [6, 10, 16][tier]
+	for i in count:
+		if r >= rcap:
+			break
+		var pos: Vector3
+		var s: float
+		if cls == DamageLedger.C_BREACH:               # a heap against the foot of the wall, the big pieces at the wall
+			var side := nrm.cross(Vector3.UP).normalized()
+			var out := rng.randf() * rng.randf()
+			pos = at + nrm * (0.15 + out * size * 0.55) + side * rng.randf_range(-0.55, 0.55) * size
+			s = rng.randf_range(0.12, 0.42) * clampf(size / 3.0, 0.7, 1.4) * (1.0 - out * 0.6)
+			pos.y = gy + s * 0.28 + maxf(0.0, 0.28 - out) * rng.randf()
+		else:                                          # a broken ring round the crater's lip
+			var a := rng.randf() * TAU
+			pos = at + Vector3(cos(a), 0.0, sin(a)) * size * rng.randf_range(0.22, 0.46)
+			s = rng.randf_range(0.1, 0.34) * clampf(size / 5.0, 0.7, 1.4)
+			pos.y = gy + s * 0.22
+		var b := Basis.from_euler(Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))) * Basis.from_scale(Vector3(s, s * rng.randf_range(0.35, 0.8), s * rng.randf_range(0.6, 1.1)))
+		_rmm.set_instance_transform(r, Transform3D(b, pos))
+		var g := rng.randf_range(0.2, 0.46)
+		_rmm.set_instance_color(r, Color(g, g * 0.95, g * 0.9) if cls == DamageLedger.C_BREACH and i % 4 != 0 else (Color(0.42, 0.2, 0.14) if cls == DamageLedger.C_BREACH else Color(g * 0.5, g * 0.47, g * 0.43)))
+		r += 1
+	return r
+
+
+# --- wrecks ---------------------------------------------------------------------------------------------------------------------
+
+## One mesh of a kind's whole body (its far LOD parts left out), cached: a husk costs one draw call.
+static func husk_mesh(kind: StringName) -> Mesh:
+	if _mesh_cache.has(kind):
+		return _mesh_cache[kind]
+	if not VehicleSpecs.SPECS.has(kind):
+		return null
+	var vis := VehicleVisual.new()
+	var root := vis.build(kind, Color(0.1, 0.1, 0.1))
+	if root == null:
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lod1 := root.find_child("Body_LOD1", true, false) as MeshInstance3D
+	var parts: Array = [lod1] if lod1 != null else root.find_children("*", "MeshInstance3D", true, false)
+	var used := 0
+	for mi: MeshInstance3D in parts:
+		var nm := String(mi.name).to_lower()
+		if mi.mesh == null or not mi.visible or nm.contains("lod2") or nm.contains("shadow") or nm.contains("glow") or nm.contains("flame") or nm.contains("blur"):
+			continue
+		var x := Transform3D.IDENTITY
+		var q: Node = mi
+		while q != null and q != root:
+			if q is Node3D:
+				x = (q as Node3D).transform * x
+			q = q.get_parent()
+		for s in mi.mesh.get_surface_count():
+			st.append_from(mi.mesh, s, x)
+			used += 1
+	root.free()
+	if used == 0:
+		return null
+	var mesh := st.commit()
+	_mesh_cache[kind] = mesh
+	return mesh
+
+
+static func husk_material() -> ShaderMaterial:
+	if _husk_mat == null:
+		_husk_mat = ShaderMaterial.new()
+		_husk_mat.shader = load("res://assets/shaders/fx_husk.gdshader")
+	return _husk_mat
+
+
+func _release_slots() -> void:
+	for i in _slots:
+		TrafficField.release(TrafficField.WRECK, i)
+	_slots.clear()
+
+
+func _place_husks(p: Vector3, cap: int) -> void:
+	var want: Array = []
+	for w: Dictionary in DamageLedger.wrecks:
+		var tw: Array = w["tw"]
+		if tw.size() == 1 and is_instance_valid(tw[0]) and bool(tw[0].get(&"wreck")) and (tw[0] as Node3D).visible and (tw[0] as Node3D).global_position.distance_to(w["p"]) < 3.0:
+			continue                                 # the live husk is still there (burning)
+		var d := (w["p"] as Vector3).distance_to(p)
+		if d < RANGE:
+			want.append([d, w])
+	want.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	want.resize(mini(want.size(), cap))
+	var key: Array = []
+	for e: Array in want:
+		key.append((e[1] as Dictionary)["p"])
+	if key == _husk_key:
+		_publish()
+		return
+	_husk_key = key
+	for h in husks:
+		h.queue_free()
+	husks.clear()
+	_release_slots()
+	for e: Array in want:
+		var w: Dictionary = e[1]
+		var mesh := husk_mesh(w["k"])
+		if mesh == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = husk_material()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.global_position = (w["p"] as Vector3) - Vector3(0.0, 0.07, 0.0)          # sunk on its flat tyres
+		mi.rotation = Vector3(0.03, float(w["h"]), 0.07)
+		mi.set_meta(&"wreck", w)
+		husks.append(mi)
+		var box := mesh.get_aabb()
+		if not _blocks_something(w["p"]):
+			var body := StaticBody3D.new()
+			body.collision_layer = Game.L_WORLD
+			body.collision_mask = 0
+			body.set_meta(&"surface", &"metal")
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = box.size * Vector3(0.92, 0.85, 0.94)
+			cs.shape = bs
+			cs.position = box.get_center()
+			body.add_child(cs)
+			mi.add_child(body)
+		var slot := TrafficField.alloc(TrafficField.WRECK)
+		if slot >= 0:
+			_slots.append(slot)
+			mi.set_meta(&"hull", [slot, box.size.z * 0.5, box.size.x * 0.5])
+	_publish()
+
+
+## Traffic goes round the husks (the same hull registry as every other car).
+func _publish() -> void:
+	for h in husks:
+		if h.has_meta(&"hull"):
+			var a: Array = h.get_meta(&"hull")
+			TrafficField.put_yaw(TrafficField.WRECK, a[0], h.global_position.x, h.global_position.z, h.rotation.y, a[1], a[2], 0.0, TrafficField.F_STATIC)
+
+
+## A wreck that lies on a marked place (a job, an event) or on the hero keeps its picture and loses its collision: it never blocks an objective.
+func _blocks_something(at: Vector3) -> bool:
+	if is_instance_valid(Game.player) and Game.player.global_position.distance_to(at) < 5.0:
+		return true
+	var host := get_parent()
+	for n in host.get_children() if host != null else []:
+		if n.has_method(&"markers"):
+			for mk: Variant in n.call(&"markers"):
+				if mk is Dictionary and (mk as Dictionary).has("pos"):
+					var mp: Vector3 = (mk as Dictionary)["pos"]
+					if Vector2(mp.x - at.x, mp.z - at.z).length() < 6.0:
+						return true
+	return false
+
+
+# --- restore and repair ------------------------------------------------------------------------------------------------------------
+
+func _restore_later() -> void:
+	restore.call_deferred()
+
+
+## After every reset of the city: the record of this profile is read (CONTINUE, the demo's copy) and the broken things are broken again.
+func restore() -> void:
+	if DamageLedger.disk and DamageLedger.loaded_path != ProfileFiles.path(DamageLedger.SAVE):
+		DamageLedger.load_now()
+		_saved_rev = DamageLedger.revision
+	if Breakables.current != null:
+		Breakables.current.apply_ledger()
+	_husk_key = [null]
+	_t = 0.0
+
+
+## OPTIONS and the DEMO menu, REPAIR CITY: everything stands again.
+static func repair_city() -> void:
+	DamageLedger.wipe()
+	StructureDamage.reset()
+	if Breakables.current != null:
+		Breakables.current.reset()
+	if FX != null and FX.marks != null:
+		FX.marks.clear()
+	if is_instance_valid(Game.player) and Game.player.get(&"decals") != null:
+		(Game.player.get(&"decals") as ImpactDecals).clear()
+	FireFx.clear_all()
+	if current != null:
+		current._husk_key = [null]
+		current._saved_rev = DamageLedger.revision
+		var cam := current.get_viewport().get_camera_3d()
+		current.refresh(cam.global_position if cam != null else Vector3.ZERO)

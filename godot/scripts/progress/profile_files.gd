@@ -13,7 +13,8 @@ static var on := OS.get_environment("W137S_OLD") != "1"
 
 ## The module files (the save, its backups, map.cfg, interiors.cfg and activities.cfg are handled by Progress / DemoMode as before).
 const FILES: Array[String] = ["user://alien_world.cfg", "user://roam_world.cfg", "user://world_roam.cfg", "user://freedom.cfg", "user://outskirts.cfg",
-	"user://snake_traversal.cfg", "user://snake_war.cfg", SnakeSpecies.SAVE]
+	"user://snake_traversal.cfg", "user://snake_war.cfg", SnakeSpecies.SAVE,
+	"user://damage.cfg"]
 const SIDE := FILES
 
 
@@ -44,6 +45,7 @@ static func remove(files: Array[String]) -> void:
 
 ## Writes what the live modules hold to their current files (before the paths change).
 static func save_live() -> void:
+	DamageLedger.save_now()                          # w150-fire
 	var rw := RoamWorld.instance
 	if rw != null:
 		rw.save_now()
@@ -57,6 +59,8 @@ static func save_live() -> void:
 
 ## Every module forgets its memory and reads its (current) file again; a missing file means an empty state.
 static func reload_all() -> void:
+	DamageLedger.forget()                            # w150-fire: read again by DamageKeeper.restore
+	DamageLedger.load_now()
 	AlienSites.forget()
 	AlienLoot.forget()
 	OutskirtsSites.forget()
