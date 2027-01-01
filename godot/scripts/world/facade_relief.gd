@@ -13,7 +13,7 @@ const MB := preload("res://scripts/world/mesh_builder.gd")
 const SHADER := preload("res://assets/shaders/building_relief.gdshader")
 
 ## Radius (metres from the camera to the building) per tier: LOW+ off.
-const RADIUS: Array[float] = [34.0, 52.0, 78.0]
+const RADIUS: Array[float] = [44.0, 56.0, 78.0]
 const RADIUS_ULTRA := 170.0
 const CAP := 9000
 const STEP := 2.5

@@ -145,3 +145,6 @@ func build(props, layout: CityLayout, buildings: Array) -> void:
 				var u := rng.randf_range(0.3, 0.6) if rng.randf() < 0.5 else fw - rng.randf_range(0.3, 0.6)
 				items.append(_inst(rng, lot, face, u, 0.0, M_PIPE, Vector3(1.0, minf(lot.h - 1.4, MAX_Y), 1.0)))
 	props.add_family("FacadeKit", kit_mesh(), items, false, false, 0, RADIUS)
+	if BM.shaped:                                  # w150: the roof edges of the skyline (roof_crowns.gd)
+		var crowns: GDScript = preload("res://scripts/world/roof_crowns.gd")
+		props.add_family("RoofCrowns", crowns.call("mesh"), crowns.call("items", buildings), false, false, 1, float(crowns.get("RADIUS")))

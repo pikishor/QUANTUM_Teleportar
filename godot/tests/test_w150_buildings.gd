@@ -34,6 +34,7 @@ func run(host: Node) -> void:
 		top.sort_custom(func(a: int, e: int) -> bool: return per_zone[z][a] > per_zone[z][e])
 		mixes[str(top.slice(0, 2))] = true
 		rich = rich and top.size() >= 4
+		print("  zone %d: %s" % [z, per_zone[z]])
 	TestLib.check(all.size() >= 8, "the city has %d building styles" % all.size())
 	TestLib.check(rich and mixes.size() >= 7, "every zone mixes at least four styles and the leading pair differs (%d of 8 pairs)" % mixes.size())
 	# --- the table is sound

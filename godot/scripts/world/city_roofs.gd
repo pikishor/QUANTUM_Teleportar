@@ -311,11 +311,7 @@ func build(props, layout: CityLayout, buildings: Array) -> void:
 		var rx1: float = lot.cx + tp[1] * lot.w - 1.4
 		var rz0: float = lot.cz + tp[2] * lot.d + 1.4
 		var rz1: float = lot.cz + tp[3] * lot.d - 1.4
-		var rcut := BM.cut(b.cls, (BM.CLASSES[b.cls] as Array).size() - 1) * 0.5        # w150: a top with cut or rounded corners: the clutter stays in the rectangle that fits into it
-		rx0 += rcut.x * lot.w
-		rx1 -= rcut.x * lot.w
-		rz0 += rcut.y * lot.d
-		rz1 -= rcut.y * lot.d
+		_pull = [b.cls, lot] if BM.cut(b.cls, (BM.CLASSES[b.cls] as Array).size() - 1) != Vector2.ZERO else []        # w150: a top with cut or rounded corners: what would stand on thin air moves in
 		var roof_y := lot.h
 		if rx1 - rx0 < 3.0 or rz1 - rz0 < 3.0:
 			continue
@@ -432,5 +428,23 @@ static func _free_cell(rng: RandomNumberGenerator, taken: Dictionary, x0: float,
 		if avoid != Vector2.INF and spot.distance_to(avoid) < avoid_r:
 			continue
 		taken[key] = true
-		return spot
+		return _pulled(spot, size * 0.5)
 	return Vector2.INF
+
+
+static var _pull: Array = []                    ## [class, lot] while the roof being dressed has cut corners
+
+## The spot itself, or moved towards the roof's middle until the piece (`r` m round it) stands on the shaped roof. The places of all other roofs and the random stream stay as they were.
+static func _pulled(spot: Vector2, r: float) -> Vector2:
+	if _pull.is_empty():
+		return spot
+	var lot: CityLayout.Lot = _pull[1]
+	var pi := (BM.CLASSES[_pull[0]] as Array).size() - 1
+	var tp: Array = BM.CLASSES[_pull[0]][pi]
+	var mid := Vector2(lot.cx + (float(tp[0]) + float(tp[1])) * 0.5 * lot.w, lot.cz + (float(tp[2]) + float(tp[3])) * 0.5 * lot.d)
+	for k in 12:
+		var out := (spot - mid).normalized() * minf(r, 1.6)
+		if BM.in_plan(_pull[0], pi, (spot.x + out.x - lot.cx) / lot.w, (spot.y + out.y - lot.cz) / lot.d):
+			break
+		spot = spot.move_toward(mid, 0.5)
+	return spot

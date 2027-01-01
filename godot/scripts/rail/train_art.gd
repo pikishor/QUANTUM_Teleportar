@@ -546,7 +546,7 @@ static func _loft_paint(b: MB, rows: Array, pick: Callable, g: MB = null) -> voi
 			var col: Color = pick.call(i, j)
 			if col.r < -0.5:                                        # a pane: see-through (the cab is behind it)
 				if g != null:
-					g.quad(p[0], p[1], p[2], p[3], (mid - centre).normalized(), Color(1, 1, 1, 0.74))
+					g.quad(p[0], p[1], p[2], p[3], (mid - centre).normalized(), Color(1, 1, 1, 0.86))
 				continue
 			var ids := PackedInt32Array()
 			for m: Array in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
@@ -664,6 +664,12 @@ static func _nose_cap(b: MB, row: PackedVector3Array, c: Ctx, n: Vector3) -> voi
 
 static func _head_lamps(c: Ctx, z: float, y: float, x: float, front: bool) -> void:
 	var b := c.b
+	if c.q < 0:
+		for sx in [-1.0, 1.0]:
+			b.uv = Vector2(1.0, 0.0)
+			b.box(Vector3(sx * x, y, z), Vector3(0.24, 0.24, 0.08), Kit.c(Kit.LAMP, Color(1.0, 0.95, 0.80) if front else Color(1.0, 0.05, 0.04)), true)
+			b.uv = Vector2.ZERO
+		return
 	var n := -1.0 if z < 0.0 else 1.0
 	for sx in [-1.0, 1.0]:
 		var s := b.verts.size()
@@ -680,6 +686,8 @@ static func _head_lamps(c: Ctx, z: float, y: float, x: float, front: bool) -> vo
 
 
 static func _pantograph(c: Ctx, at: Vector3, up: bool) -> void:
+	if c.q < 0 and not up:
+		return
 	var b := c.b
 	var m := Kit.c(Kit.PAINT, Color(0.52, 0.08, 0.06))
 	var st := Kit.c(Kit.STEEL, STEEL)
@@ -747,7 +755,7 @@ static func _hood_diesel(c: Ctx) -> void:
 		b.quad(Vector3(sx * hw, 3.22, h0), Vector3(sx * hw, 3.22, h1), Vector3(sx * 0.72, 3.48, h1), Vector3(sx * 0.72, 3.48, h0), Vector3(sx * 0.6, 0.8, 0), c.body)
 		b.box(Vector3(sx * (hw + 0.005), 1.50, hm), Vector3(0.02, 0.34, hl), c.second, true)
 		b.box(Vector3(sx * (hw + 0.012), 1.76, hm), Vector3(0.02, 0.07, hl), c.line, true)
-		var nd := int(hl / 0.92)
+		var nd := int(hl / 0.92) if c.q >= 0 else 0
 		for k in nd:
 			var z := h0 + 0.5 + 0.92 * float(k)
 			b.box(Vector3(sx * (hw + 0.015), 2.45, z), Vector3(0.03, 1.15, 0.84), c.body, true)
@@ -760,7 +768,7 @@ static func _hood_diesel(c: Ctx) -> void:
 			Txt.put(b, str(c.num), Vector3(sx * 1.465, 2.18, zc), Vector3(0, 0, -sx), 0.30, Kit.c(Kit.PAINT, Color(0.94, 0.92, 0.84)))
 		# walkway and handrail
 		b.box(Vector3(sx * 1.28, 1.20, hm), Vector3(0.42, 0.05, hl), Kit.c(Kit.STEEL, STEEL * 0.6), true)
-		var np := int(hl / 1.5)
+		var np := int(hl / (1.5 if c.q >= 0 else 5.0))
 		for k in np + 1:
 			b.box(Vector3(sx * 1.45, 1.72, h0 + hl * float(k) / float(np)), Vector3(0.035, 1.0, 0.035), Kit.c(Kit.PAINT, Color(0.85, 0.66, 0.08)), true)
 		for y in [1.72, 2.22]:

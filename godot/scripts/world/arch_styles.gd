@@ -77,7 +77,7 @@ const MIX: Array = [
 	[[FACTORY, WAREHOUSE, FACTORY], [WAREHOUSE, WAREHOUSE, WALKUP, BRUTAL], [BRUTAL, EXO, WAREHOUSE, DECO]],                     # FOUNDRY ROW
 	[[TENEMENT, WALKUP, TENEMENT], [TENEMENT, WALKUP, TERRACE, BRUTAL], [BRUTAL, TENEMENT, MODERN]],                          # RAIN SLUMS
 	[[MODERN, PALACE, GLASS], [GLASS, FINS, DECO, MODERN], [GLASS, EXO, FINS, DECO, GLASS]],                                 # GLASS TOWERS
-	[[FACTORY, WAREHOUSE, FACTORY, FACTORY], [WAREHOUSE, FACTORY, BRUTAL], [EXO, WAREHOUSE]],                                  # DOCKYARDS
+	[[FACTORY, WAREHOUSE, FACTORY, WALKUP], [WAREHOUSE, FACTORY, BRUTAL], [EXO, WAREHOUSE]],                                  # DOCKYARDS
 	[[TERRACE, PALACE, TERRACE, MODERN], [PALACE, TERRACE, WALKUP, TERRACE], [DECO, TERRACE]],                                               # AMBER TERRACES
 	[[MODERN, TENEMENT, TERRACE], [BRUTAL, MODERN, TENEMENT], [BRUTAL, MODERN]],                                              # GROW FIELDS
 	[[MODERN, GLASS, DECO], [FINS, EXO, GLASS, DECO], [EXO, FINS, GLASS]],                                                  # OUTER SPIRES

@@ -889,7 +889,7 @@ static func _round_balconies(w: W) -> void:
 static func _caps(w: W) -> void:
 	# the top of a glass tower: a screen of blades over the roof, a lit edge; on the street a floor of stone fins
 	var b := w.b
-	if not w.top:
+	if not w.top or w.q > 0:                                # MED and up: roof_crowns.gd puts the screen up, near and far
 		return
 	var m := Kit.c(Kit.STEEL, Color(0.62, 0.65, 0.68))
 	var n := int(w.fw / (1.7 if w.st == Arch.FINS else 2.6))
@@ -1033,16 +1033,6 @@ static func _roof(mb: MB, b, st: int, q: int, rng: RandomNumberGenerator, sx: in
 				mb.quad(Vector3(a, y + 1.5, zb), Vector3(a, y + 1.5, ze), Vector3(e, y, ze), Vector3(e, y, zb), Vector3((1.5), e - a, 0).normalized(), Kit.c(Arch.METAL, Color(0.42, 0.44, 0.45)))
 				for zz in [zb, ze]:
 					mb.quad(Vector3(a, y, zz), Vector3(e, y, zz), Vector3(a, y + 1.5, zz), Vector3(a, y + 1.5, zz), Vector3(0, 0, -1 if zz == zb else 1), Kit.c(Arch.METAL, Color(0.36, 0.38, 0.40)))
-		Arch.WAREHOUSE, Arch.WALKUP:                       # a water tank on legs over the back corner
-			if int(b.index) % 2 == 0:
-				var at := Vector3(x0 + 2.4 if sx == 0 else x1 - 2.4, y, z0 + 2.4 if sz == 2 else z1 - 2.4)
-				var wood := Kit.c(Kit.PAINT, Color(0.36, 0.22, 0.13))
-				for s in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
-					mb.strut(at + s * 1.05, at + s * 0.85 + Vector3(0, 2.6, 0), 0.14, Kit.c(Kit.PAINT, Color(0.14, 0.14, 0.14)), false)
-				mb.cylinder(at + Vector3(0, 2.6, 0), 1.4, 2.7, 14, wood, 1.3, false, true)
-				for k in 4:
-					mb.cylinder(at + Vector3(0, 2.8 + 0.65 * float(k), 0), 1.43, 0.06, 14, Kit.c(Kit.PAINT, Color(0.12, 0.12, 0.12)), -1.0, false)
-				mb.cylinder(at + Vector3(0, 5.3, 0), 1.55, 1.0, 14, Kit.c(Kit.PAINT, Color(0.24, 0.24, 0.24)), 0.05, false)
 		Arch.EXO, Arch.GLASS:
 			if lot.h >= 60.0 and int(b.index) % 2 == 1:    # a lattice mast at the back corner
 				var at2 := Vector3(x0 + 1.2 if sx == 0 else x1 - 1.2, y, z0 + 1.2 if sz == 2 else z1 - 1.2)
