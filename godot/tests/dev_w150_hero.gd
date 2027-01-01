@@ -141,6 +141,8 @@ func run(h: Node) -> void:
 		var vm := Game.vehicles as VehicleManager
 		p.teleport_to(Vector3(-30.0, 0.1, -30.0))
 		await a.frames(8)
+		while vm.list.size() >= vm.cap():
+			vm._release(vm.list[0])
 		var tank := vm.spawn_parked(&"tank", Vector3(-35.0, 0.0, -40.0), 0.0)
 		vm.enter(tank)
 		await a.frames(15)

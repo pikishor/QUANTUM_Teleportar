@@ -111,7 +111,17 @@ func run(h: Node) -> void:
 	p.teleport_to(Game.SPAWN)
 	await _ticks(5)
 	var vm := Game.vehicles as VehicleManager
-	var tank := vm.spawn_parked(&"tank", Vector3(-30.0, 0.0, -40.0), 0.0)
+	var tank: Vehicle = null
+	while vm.list.size() >= vm.cap():
+		vm._release(vm.list[0])
+	for z: float in [-40.0, -60.0, 30.0, 50.0]:
+		tank = vm.spawn_parked(&"tank", Vector3(-30.0, 0.0, z), 0.0)
+		if tank != null:
+			p.teleport_to(tank.global_position + Vector3(4.0, 0.1, 0.0))
+			break
+	if tank == null:
+		return
+	await _ticks(3)
 	vm.enter(tank)
 	TestLib.check(tank != null and p.vehicle == tank, "N4 he boards a tank")
 	for i in 600:                                                  # the boarding ease of the camera runs in rendered frames

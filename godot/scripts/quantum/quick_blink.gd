@@ -121,9 +121,17 @@ func target(p: Player, wish: Vector3) -> Dictionary:
 	var foot := p.global_position
 	var mid := Vector3(0.0, Player.CAPSULE_HEIGHT * 0.5, 0.0)
 	var start := foot + Vector3(0.0, LIFT, 0.0)
+	for up0: float in [LIFT, 0.05, 1.0]:                         # a banner or a cable just over him: the sweep must not begin inside it
+		start = foot + Vector3(0.0, up0, 0.0)
+		if _fits(space, start + mid):
+			break
 	var way := _sweep(space, start + mid, dir * dist) * dist
 	var out := start + dir * maxf(way - 0.15, 0.0)
-	if way < WALL_NEAR and not room and not fly and dir.y > -0.3:
+	if way < WALL_NEAR and fly:
+		var rise := _sweep(space, start + mid, Vector3.UP * WALL_UP) * WALL_UP
+		if rise > way:
+			return {"pos": start + Vector3.UP * maxf(rise - 0.2, 0.0), "ground": false, "dir": dir, "up": true}
+	elif way < WALL_NEAR and not room and dir.y > -0.3:
 		var h := Vector3(dir.x, 0.0, dir.z).normalized()
 		var over := foot + h * (way + 1.3) + Vector3(0.0, ROOF_UP + 1.0, 0.0)
 		_rq.collision_mask = Game.L_WORLD
