@@ -271,6 +271,19 @@ func run(h: Node) -> void:
 			var c := tc._button_center(b)
 			clear = clear and Vector2(clampf(c.x, moved.position.x, moved.end.x), clampf(c.y, moved.position.y, moved.end.y)).distance_to(c) >= tc.draw_radius(b)
 	TestLib.check(moved != plate and clear, "M6 a TARGET plate over MORE moves to a free place (%s)" % str(moved))
+	# --- M7 the hints of the SIMPLE set name buttons that are on the screen, in three languages
+	await _street()
+	var odd: Array = []
+	for i in FirstUse.HINTS.size():
+		var hn := FirstUse.hint(i)
+		if not FirstUse.SIMPLE.has(hn["id"]):
+			continue
+		var there := false
+		for b: Dictionary in TouchControls.BUTTONS:
+			there = there or (b["action"] == hn["show"] and tc.button_visible(b) and tc.label_en(b) == hn["btn"])
+		if not there or not String(hn["touch"]).contains(hn["btn"]) or not Tr.has_tr("es", hn["touch"]) or not Tr.has_tr("hi", hn["touch"]):
+			odd.append(hn["id"])
+	TestLib.check(odd.is_empty(), "M7 the hints name TELEPORT and POWERS, and both are on the screen %s" % str(odd))
 	main.queue_free()
 	await _ticks(3)
 	Engine.time_scale = 1.0
