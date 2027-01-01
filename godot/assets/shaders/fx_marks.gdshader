@@ -306,7 +306,7 @@ void fragment() {
 			inner = mix(inner, vec3(0.3, 0.13, 0.06), rebar);
 		}
 		col = inner;
-		col = mix(col, vec3(0.42, 0.39, 0.35) * (0.7 + 0.4 * lit), rimz * 0.8);
+		col = mix(col, vec3(0.3, 0.27, 0.235) * (0.45 + 0.8 * lit) * (0.7 + 0.6 * nz), rimz * 0.85);
 		col = mix(col, vec3(0.3, 0.28, 0.26), scar * 0.7);
 		col = mix(col, vec3(0.025), soot * 0.5);
 		alpha = max(hole * 0.97, max(rimz * 0.88, max(scar * 0.5, soot * 0.4)));
@@ -349,29 +349,22 @@ void fragment() {
 		col = mix(col, chipc, rays);
 		alpha = max(max(pit, rim * 0.9), max(halo * 0.45, rays * 0.8));
 	} else {
-		// ---- spall scar: ragged patches of fresh concrete, the upper lip of each in its own shade, small dark pits off-centre (no round discs) ----
-		float c = 0.0;
-		float lipk = 0.0;
-		float pits = 0.0;
-		for (int i = 0; i < 4; i++) {
-			float fi = float(i);
-			vec2 ctr = (vec2(h11(seed * 7.0 + fi), h11(seed * 11.0 + fi * 2.3)) - 0.5) * 1.0;
-			float rr = 0.15 + 0.2 * h11(seed * 3.0 + fi * 1.7);
-			vec2 q = p - ctr;
-			float an = atan(q.y, q.x);
-			float jg = 0.7 * vn(vec2(an * 2.0 + fi * 7.0 + seed * 13.0, fi * 3.0 + seed * 5.0)) + 0.3 * vn(vec2(an * 6.0 + seed * 3.0 + fi, 1.3 + fi));
-			float d = length(q * vec2(1.0, 1.3)) / (rr * (0.5 + 0.95 * jg));
-			float inside = smoothstep(1.0, 0.86, d);
-			c = max(c, inside);
-			lipk = max(lipk, inside * smoothstep(0.1, -0.55, q.y / rr));
-			vec2 pq = q - vec2(0.2, 0.05) * rr;
-			pits = max(pits, inside * smoothstep(1.0, 0.55, length(pq * vec2(1.0, 1.5)) / (rr * 0.32 * (0.6 + 0.8 * jg))));
-		}
+		// ---- spall scar (w150-fire: it read as white flowers): ONE ragged, angular bite out of the render: grey broken concrete and brick, grit, cracks running out of it ----
+		vec2 q = p * 1.15;
+		float jag = vn(vec2(a * 3.0 + seed * 11.0, seed * 5.0)) * 0.6 + vn(vec2(a * 9.0 + seed * 3.0, 2.0)) * 0.3;
+		float d = length(q) + (vn(p * 7.0 + seed * 13.0) - 0.5) * 0.45;
+		float Rs = 0.25 + 0.5 * jag;
+		float c = smoothstep(Rs + 0.03, Rs - 0.03, d);
 		float grain = vn(p * 23.0 + seed * 17.0);
-		vec3 fresh = vec3(0.4, 0.38, 0.35) * (0.8 + 0.35 * grain);
-		col = mix(fresh, vec3(0.13, 0.12, 0.115), lipk * 0.75);
-		col = mix(col, vec3(0.025), pits * 0.8);
-		alpha = c * 0.85 * fade * pop;
+		float facet = h21(floor(p * 5.0 + vec2(vn(p * 3.0), vn(p * 3.0 + 4.0)) * 1.5) + seed * 9.0);
+		vec3 stone = vec3(0.2, 0.185, 0.17) * (0.55 + 0.75 * facet) * (0.85 + 0.3 * grain);
+		stone = mix(stone, vec3(0.25, 0.11, 0.075), step(0.7, vn(p * 2.3 + seed * 6.0)));
+		stone *= 1.0 - 0.6 * smoothstep(0.15, -0.5, p.y) * c;                 // the upper lip shades the bite
+		float crk = (1.0 - smoothstep(0.02, 0.05, abs(sin(a * 3.0 + seed * 9.0 + vn(vec2(r * 7.0, seed * 3.0)) * 2.2)) )) * smoothstep(1.0, Rs, r) * step(Rs, d);
+		float lip = smoothstep(Rs + 0.09, Rs, d) * (1.0 - c) * smoothstep(-0.2, 0.6, p.y);
+		col = mix(stone, vec3(0.42, 0.4, 0.36), lip);
+		col = mix(col, vec3(0.03), crk);
+		alpha = max(c * 0.93, max(lip * 0.6, crk * 0.75)) * fade * pop;
 	}
 	ALBEDO = col;
 	ALPHA = clamp(alpha, 0.0, 1.0);
