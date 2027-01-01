@@ -297,7 +297,7 @@ func _title_and_pause() -> void:
 	hud._ensure_layout()
 	var ids: Array = hud.buttons.map(func(b: Dictionary) -> StringName: return b["id"])
 	TestLib.check(ids.has(&"resume") and ids.has(&"menu_gear") and ids.has(&"options") and ids.has(&"hero_open") and not ids.has(&"arena_open") and not ids.has(&"photo_open"), "the pause menu shows RESUME, MAP, LOADOUT, UPGRADES, OPTIONS and EXTRAS (%s)" % str(ids))
-	TestLib.check(ids.size() <= 7, "the pause menu has at most 7 buttons: the six plus the Mission Board's MISSIONS card (%d)" % ids.size())
+	TestLib.check(ids.size() <= 8, "the pause menu has at most 8 buttons: the six, the Mission Board's MISSIONS card and HERO POWERS (w150, owner) (%d)" % ids.size())
 	TestLib.check(hud.press_button(&"menu_gear"), "the gear opens")
 	hud._ensure_layout()
 	ids = hud.buttons.map(func(b: Dictionary) -> StringName: return b["id"])
