@@ -29,6 +29,7 @@ var button_size := 1.0       ## touch button size multiplier, BTN_MIN..BTN_MAX
 var touch_always := false    ## wave 137, KEEP TOUCH BUTTONS: a controller (or a device that looks like one) never hides the touch buttons on a touchscreen
 var touch_aim := false       ## wave 137, AIM BUTTON: false = the AIM chip shows on the street with a scoped weapon in hand (SCOPED), true = with every weapon (ALWAYS)
 var touch_teleport := false  ## wave 137, TELEPORT BUTTON: the QUANTUM TELEPORT chip of its own on foot (off: the ABILITY wheel has it, a finger kept on its disc aims)
+var all_buttons := false     ## wave 150, BUTTONS: false = the SIMPLE touch layout (few buttons and the POWERS wheel), true = ALL of them on screen, as until wave 149
 var fps_cap := 60            ## one of FPS_CHOICES (0 = uncapped)
 var vibration := true
 var haptic_level := 1        ## haptic intensity 0 light, 1 normal, 2 strong (HAPTIC_NAMES)
@@ -47,6 +48,7 @@ var chatter := 1             ## story chatter: 0 off (urgent lines only), 1 low 
 var res_mode := -1          ## render resolution RenderRes 0 balanced .. 2 native, -1 = follow the graphics tier
 var difficulty := Difficulty.default_mode()         ## Difficulty.NAMES index (default EASY)
 var hero_mode := false       ## w131-casual: HERO MODE (CasualW131), chosen on the title or the pause menu
+var moves_lesson_done := false   ## wave 150: the FIRST LESSON (teleport, swing, fly, the wheel) was finished or skipped
 var first_launch_done := false   ## w137: the FIRST LAUNCH graphics notice was shown once (AutoQuality); never again
 var fps_box := false            ## w137: OPTIONS > GRAPHICS > FPS DISPLAY, saved (it used to reset with every launch)
 var touch_layout := {}          ## w137: the touch layout editor (TouchLayout): slot key -> [dx offset, dy offset, size multiplier] in base px
@@ -72,6 +74,7 @@ static var s_left_hand := false
 static var s_button_size := 1.0
 static var s_touch_aim := false      ## wave 137: AIM BUTTON ALWAYS (OPTIONS > CONTROLS > TOUCH)
 static var s_touch_teleport := false ## wave 137: TELEPORT BUTTON ON
+static var s_all_buttons := false    ## wave 150: BUTTONS: ALL
 static var s_touch_always := false   ## wave 137: KEEP TOUCH BUTTONS (OPTIONS > CONTROLS > TOUCH): a controller never hides the touch buttons on a touchscreen
 static var s_vibration := true
 static var s_radio_off := false            ## mirrors `radio_off` (CarRadio.auto_tune reads it)
@@ -147,6 +150,7 @@ func load_file() -> void:
 	button_size = clampf(_f(cf.get_value("ui", "button_size", 1.0)), BTN_MIN, BTN_MAX)
 	touch_always = _b(cf.get_value("controls", "touch_always", false))
 	touch_aim = _b(cf.get_value("controls", "touch_aim", false))
+	all_buttons = _b(cf.get_value("controls", "all_buttons", false))
 	touch_teleport = _b(cf.get_value("controls", "touch_teleport", false))
 	var cap := Progress._num(cf.get_value("graphics", "fps_cap", 60), 60)
 	fps_cap = cap if FPS_CHOICES.has(cap) else 60
@@ -160,6 +164,7 @@ func load_file() -> void:
 	var lg = cf.get_value("ui", "language", device_language())
 	language = lg if lg is String and Tr.LANGS.has(lg) else "en"
 	first_launch_done = _b(cf.get_value("ui", "first_launch_done", false))
+	moves_lesson_done = _b(cf.get_value("ui", "moves_lesson_done", false))
 	fps_box = _b(cf.get_value("ui", "fps_box", false))
 	touch_layout = TouchLayout.sanitize(cf.get_value("ui", "touch_layout", {}))
 	var ts := clampf(_f(cf.get_value("ui", "text_scale", 1.0)), 1.0, 1.5)
@@ -189,6 +194,7 @@ func publish(engine := true) -> void:
 	s_touch_always = touch_always
 	s_touch_aim = touch_aim
 	s_touch_teleport = touch_teleport
+	s_all_buttons = all_buttons
 	s_vibration = vibration
 	s_haptic = haptic_level
 	s_radio_off = radio_off
@@ -301,6 +307,7 @@ func save() -> bool:
 	cf.set_value("controls", "touch_always", touch_always)
 	cf.set_value("controls", "touch_aim", touch_aim)
 	cf.set_value("controls", "touch_teleport", touch_teleport)
+	cf.set_value("controls", "all_buttons", all_buttons)
 	cf.set_value("graphics", "fps_cap", fps_cap)
 	cf.set_value("graphics", "res_mode", res_mode)
 	cf.set_value("controls", "vibration", vibration)
@@ -319,6 +326,7 @@ func save() -> bool:
 	cf.set_value("ui", "sub_bg", sub_bg)
 	cf.set_value("ui", "chatter", chatter)
 	cf.set_value("ui", "first_launch_done", first_launch_done)
+	cf.set_value("ui", "moves_lesson_done", moves_lesson_done)
 	cf.set_value("ui", "fps_box", fps_box)
 	cf.set_value("ui", "touch_layout", touch_layout)
 	return cf.save(path) == OK

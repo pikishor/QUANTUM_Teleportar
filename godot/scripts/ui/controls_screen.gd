@@ -123,6 +123,7 @@ static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
 		hud._add(&"ctl_touch_keep", cell_rect(5, cx, s), "KEEP TOUCH BUTTONS  %s" % Tr.t("ON" if st.touch_always else "OFF"), st.touch_always)
 		hud._add(&"ctl_touch_aim", cell_rect(6, cx, s), "%s  %s" % [Tr.t("AIM BUTTON"), Tr.t("ALWAYS" if st.touch_aim else "SCOPED")], st.touch_aim)                  # the two buttons a default play frame leaves out
 		hud._add(&"ctl_touch_tp", cell_rect(7, cx, s), "%s  %s" % [Tr.t("TELEPORT BUTTON"), Tr.t("ON" if st.touch_teleport else "OFF")], st.touch_teleport)       # (16 controls: tests/test_hud_declutter.gd)
+		hud._add(&"ctl_touch_all", cell_rect(8, cx, s), "%s  %s" % [Tr.t("BUTTONS"), Tr.t("ALL" if st.all_buttons else "SIMPLE")], st.all_buttons)       # w150: the few buttons and the POWERS wheel, or every button on screen
 	else:
 		var acts := page_actions()
 		for j in acts.size():
@@ -194,6 +195,10 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		return true
 	if sid == "ctl_touch_tp":
 		st.touch_teleport = not st.touch_teleport
+		return true
+	if sid == "ctl_touch_all":
+		st.all_buttons = not st.all_buttons
+		UiSettings.s_all_buttons = st.all_buttons
 		return true
 	if sid == "ctl_page":
 		page = (page + 1) % pages()

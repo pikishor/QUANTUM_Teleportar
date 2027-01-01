@@ -326,6 +326,8 @@ func _ready() -> void:
 		_prio_3d.append(0)
 		_fam_3d.append("")
 		_name_3d.append(&"")
+	score.name = "FullScore"
+	add_child(score)
 	_music = AudioStreamPlayer.new()
 	_music.name = "Music"
 	_music.bus = _bus_or_master(MUSIC_BUS)
@@ -1122,7 +1124,21 @@ func score_audible() -> bool:
 
 
 func _score_trim_db() -> float:
-	return linear_to_db(maxf(1.0 - _radio_hold, 0.001))
+	return linear_to_db(maxf((1.0 - _radio_hold) * (1.0 - _hush), 0.0001))
+
+
+## w150: the full-length score (scripts/audio/full_score.gd). While it plays the five stems and the theme layer are silent under it (they keep running, in time, as the fallback).
+var score := FullScore.new()
+var _hush := 0.0                  ## 0..1: how far the full score holds the stems down
+
+
+func _step_score(delta: float) -> void:
+	score.step(delta, linear_to_db(maxf(1.0 - _radio_hold, 0.0001)), muted)
+	var goal := 1.0 if score.live() else 0.0
+	if goal != _hush:
+		_hush = move_toward(_hush, goal, delta / 1.5)
+		if _xfade >= 1.0 and _music != null:
+			_music.volume_db = _vol_music + _score_trim_db()
 
 
 func _step_radio_hold(delta: float) -> void:
@@ -2458,6 +2474,7 @@ func _process(delta: float) -> void:
 			unload_rare()
 	_step_ducks(delta)
 	_step_radio_hold(delta)
+	_step_score(delta)
 	_step_surge(delta)
 	if _stems != null:
 		_step_music(delta)

@@ -34,7 +34,9 @@ static func reset_ui() -> void:
 
 
 static func key_of(b: Dictionary) -> String:
-	return "%s%s%d_%d" % ["L" if b.get("side", &"") == &"left" else "R", "T" if b.get("top", false) else "B", int(b["dx"]), int(b["dy"])]
+	var moved := TouchControls.spot(b) != b
+	b = TouchControls.spot(b)
+	return ("S" if moved else "") + "%s%s%d_%d" % ["L" if b.get("side", &"") == &"left" else "R", "T" if b.get("top", false) else "B", int(b["dx"]), int(b["dy"])]
 
 
 ## [dx, dy, size] of the slot of `b` in `layout`.

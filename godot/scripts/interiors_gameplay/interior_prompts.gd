@@ -87,6 +87,7 @@ func _draw() -> void:
 			guard += 1
 		r.position.x = clampf(r.position.x, 12.0 * s, vp.x - w - 12.0 * s)
 		r.position.y = maxf(r.position.y, (UiUtil.stack_bottom + 8.0) * s)       # never over the HUD's priority line
+		r = TouchControls.clear_of_buttons(r, self)                              # w150: "TARGET" lay over MORE and pause
 		placed.append(r)
 		var col: Color = it["color"]
 		var fade := 1.0 if (active or is_obj) else clampf((_range_for(it) - flat) / 4.0, 0.35, 1.0)
@@ -140,6 +141,7 @@ func _edge_arrow(behind: bool, sp: Vector2, vp: Vector2, s: float, font: Font, f
 	var half := vp * 0.5 - Vector2(EDGE, EDGE) * s
 	var k := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
 	var at := mid + dir * k
+	at = TouchControls.clear_of_buttons(Rect2(at - Vector2(22.0, 22.0) * s, Vector2(44.0, 44.0) * s), self).get_center()      # w150: the arrow steps off the button it points past
 	var side := Vector2(-dir.y, dir.x)
 	var sz := 22.0 * s
 	draw_colored_polygon(PackedVector2Array([at + dir * sz, at - dir * sz * 0.6 + side * sz * 0.7, at - dir * sz * 0.6 - side * sz * 0.7]), Color(col, 0.95))
@@ -150,6 +152,7 @@ func _edge_arrow(behind: bool, sp: Vector2, vp: Vector2, s: float, font: Font, f
 	var r := Rect2(at - dir * (sz * 1.6) - Vector2(w * 0.5, h * 0.5), Vector2(w, h))
 	r.position.x = clampf(r.position.x, 230.0 * s, vp.x * 0.6 - w)          # clear of the minimap column and of the button clusters on the right
 	r.position.y = clampf(r.position.y, 190.0 * s, vp.y - h - 8.0 * s)
+	r = TouchControls.clear_of_buttons(r, self)
 	draw_rect(r, Color(0.0, 0.03, 0.05, 0.72))
 	draw_rect(r, Color(col, 0.8), false, 1.5 * s)
 	draw_string(font, r.position + Vector2(0.0, size * 1.12), text, HORIZONTAL_ALIGNMENT_CENTER, w, size, Color(1, 1, 1, 0.98))

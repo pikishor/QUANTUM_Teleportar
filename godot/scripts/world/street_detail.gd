@@ -113,10 +113,13 @@ var _door_grid := {}                    ## 8 m cells -> Array[int] door indices
 var _rng := RandomNumberGenerator.new()
 static var solid_on: bool = OS.get_environment("W1242C_OLD") != "1"   ## w1242-critic: trunks, news boxes and town clutter stop the hero (W1242C_OLD=1: walk-through props, raised-crown off)
 var _body := RID()                      ## one static body: the near window's solid props (no nodes)
+static var chairs_solid := OS.get_environment("W150C_OLD") != "1"
+var _chair := RID()
 var _shapes := {}                       ## kind*4+variant -> [shape RID, local Transform3D]
 var solids := 0
 ## w146: the chairs of the cafe terraces as [x, z, axis, face] (AmbientCrowd.pin_sitter: axis 0 faces +-z, axis 1 faces +-x): TerraceLife seats people on them.
 var terrace_seats: Array[Vector4] = []
+var canopies: Array[Vector4] = []        ## w150: the cafe parasols of the near window: x, z, radius, height of the rim
 
 
 ## The shared window glass (tower and lobby window holes): light blue, see-through, both faces.
@@ -762,6 +765,12 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 	row_tris = int(dr[0])
 	row_levels = [int(dr[1]), int(dr[2]), int(dr[3])]
 	_fill_solids(sel_near)
+	canopies.clear()                                             # w150: the parasols near the hero (CameraRig._canopy_clear)
+	for k in sel_near:
+		var ca: PackedFloat32Array = cells[k]
+		for o in range(0, ca.size(), 8):
+			if int(ca[o]) == TERRACE:
+				canopies.append(Vector4(ca[o + 1], ca[o + 3], 1.32, ca[o + 2] + 2.22))
 	mesh.clear_surfaces()
 	triangles = v.size() / 3
 	if v.is_empty():
@@ -828,6 +837,13 @@ func _fill_solids(sel_near: Array[int]) -> void:
 				continue
 			var xf := Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3])) * (e[1] as Transform3D)
 			PhysicsServer3D.body_add_shape(_body, e[0], xf)
+			if kind == TERRACE and chairs_solid:                         # w150: the two chairs too (he stood inside them)
+				if not _chair.is_valid():
+					_chair = PhysicsServer3D.box_shape_create()
+					PhysicsServer3D.shape_set_data(_chair, Vector3(0.2, 0.42, 0.2))
+					_shapes[-1] = [_chair, Transform3D.IDENTITY]                # freed with the others
+				for sg: float in [-1.0, 1.0]:
+					PhysicsServer3D.body_add_shape(_body, _chair, Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3])) * Transform3D(Basis(), Vector3(sg * SEAT_X, 0.42, 0.0)))
 			solids += 1
 	for it: Dictionary in district_rows.items:                                  # w148: the tables, drums and shop fronts of the district rows near the camera
 		if DistrictRows.row_level(it, _built_at) != 2:

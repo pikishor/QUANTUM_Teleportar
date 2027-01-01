@@ -84,6 +84,7 @@ var _heist_open := false            ## the pause shop shows the heist planning s
 var _side_open := false             ## the pause shop shows the side-mission board (scripts/ui/side_board.gd)
 var _board_open := false            ## the Mission Board screen is open (scripts/ui/mission_board_screen.gd; opened from the pause menu, the map, the result card's NEXT)
 var _about_was := false
+var _powers_open := false          ## w150: the HERO POWERS screen (scripts/ui/powers_screen.gd), from the title and the pause menu
 var _about_open := false            ## w137: the ABOUT pages (credits, licences, privacy; scripts/ui/about_screen.gd), opened from EXTRAS
 var _chapters_open := false         ## the title / pause screen shows the chapter select (scripts/ui/chapter_select.gd)
 var _camp_text := ""                ## the scripted campaign step's HUD line (CampaignRunner.hud_line), "" when none runs
@@ -231,6 +232,7 @@ func _on_state(s: StringName) -> void:
 	_look_open = false
 	_loadout_quick = false
 	_chapters_open = false
+	_powers_open = false
 	_about_open = false
 	_options_open = false
 	_gear_open = false
@@ -752,6 +754,11 @@ func press_button(id: StringName) -> bool:
 		_layout_key = ""
 		_screen.queue_redraw()
 		return true
+	if PowersScreen.is_id(sid):                                       # w150: HERO POWERS, its tabs, cards, TRY IT and LESSON
+		var pok := PowersScreen.press(self, sid)
+		_layout_key = ""
+		_screen.queue_redraw()
+		return pok
 	if sid.begins_with("about"):                                       # w137: EXTRAS > ABOUT and its PREV / NEXT / BACK
 		if Game.state != &"menu" and Game.state != &"paused":
 			return false
@@ -1488,6 +1495,7 @@ func _process(delta: float) -> void:
 	toast.left = message_left
 	if toast.tick(toast_dt):
 		_sync_toast()
+	_tick_lesson(real)
 	if Game.state == &"play" and is_instance_valid(Game.player):
 		feed.poll(get_tree(), (Game.player as Node3D).global_position, PlayerUtil.now(), delta)
 	_text_t -= delta
@@ -1519,7 +1527,7 @@ func _process(delta: float) -> void:
 	if touch != null and touch.perf_visible():
 		col_bottom = maxf(col_bottom, (touch._perf_box() as Rect2).end.y)
 	UiUtil.left_bottom = col_bottom / s
-	var sig := "%s|%s%s%s%s%s%s%s%d%s%s%s%s%s%s%s%d" % [Game.state, _options_open, _gear_open, _hero_hub, _shop_open, _skills_open, _craft_open, _loadout_open, _loadout_page, _look_open, _side_open, _heist_open, _safe_open, _ach_open, _arena_open, _chapters_open, UiSettings.s_opt_page * 8 + UiSettings.s_opt_tab]
+	var sig := "%s|%s%s%s%s%s%s%s%d%s%s%s%s%s%s%s%d" % [Game.state, _options_open, _gear_open, _hero_hub, _shop_open, _skills_open, _craft_open, _loadout_open, _loadout_page, _look_open, _side_open, _heist_open, _safe_open, _ach_open, _arena_open, _chapters_open, UiSettings.s_opt_page * 8 + UiSettings.s_opt_tab] + str(_powers_open)
 	if sig != _screen_sig:                                  # a screen opened or changed: it fades in over MENU_FADE (a cut between panels reads as clumsy)
 		_screen_sig = sig
 		_sub_t = 0.0
@@ -1535,6 +1543,22 @@ func _process(delta: float) -> void:
 			_hud.queue_redraw()
 		if _screen.visible:
 			_screen.queue_redraw()
+
+
+var _lesson_t := 0.0
+
+
+## w150: the first lesson of a new player (PowerTry): three calm seconds of play on the street, on a phone, once per player.
+func _tick_lesson(real: float) -> void:
+	if settings == null or settings.moves_lesson_done or PowerTry.up() or not touch_ui_on() or not TouchControls.simple() or (Game.autostart and not PowerTry.force_lesson):
+		return
+	var p := Game.player as Player if is_instance_valid(Game.player) else null
+	var calm := Game.state == &"play" and p != null and not p.is_dead() and p.vehicle == null and p.is_on_floor() and not p.control_hold and not InteriorGameplay.active and not DemoMode.active \
+			and not banner_busy() and not p.camera_rig.is_cinematic() and not bool((touch as TouchControls).get(&"_fight"))
+	_lesson_t = _lesson_t + real if calm else 0.0
+	if _lesson_t >= 3.0:
+		_lesson_t = 0.0
+		PowerTry.first_lesson(self)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -2358,8 +2382,9 @@ func _ensure_layout() -> void:
 	if _loadout_open or _shop_open:
 		key += "|A" + Arsenal.state_key(&"loadout" if _loadout_open else &"catalogue")
 	key += "|G%s%s" % [_gear_open, _hero_hub]
+	key += "|W%s%s" % [_powers_open, PowersScreen.key()]
 	key += "|%s%d%d%d%d%d%s" % [_options_open, int(settings.hud_scale * 100.0), UiSettings.s_opt_page, UiSettings.s_opt_tab, ControlsScreen.tab, ControlsScreen.page, ControlsScreen.listening]
-	key += "|T%s%s%s" % [ControlsScreen.editing, settings.touch_always, settings.touch_aim] + "%s|L%s%s%d%s" % [settings.touch_teleport, TouchLayout.mode, TouchLayout.sel, str(settings.touch_layout).hash(), UiSettings.s_left_hand]
+	key += "|T%s%s%s" % [ControlsScreen.editing, settings.touch_always, settings.touch_aim] + str(settings.all_buttons) + "%s|L%s%s%d%s" % [settings.touch_teleport, TouchLayout.mode, TouchLayout.sel, str(settings.touch_layout).hash(), UiSettings.s_left_hand]
 	if photo != null and photo.active:
 		key += "|p%s%s%s%d%d%s%d%d%d%d" % [photo.hide_ui, photo.hide_hero, photo.pan_mode, photo.filter_i, photo.pose_i, photo.hour_text(), roundi(photo.fov), roundi(photo.dof * 100.0), roundi(photo.dist * 10.0), int(photo.status_left > 0.0)]
 	if key == _layout_key:
@@ -2379,6 +2404,8 @@ func _ensure_layout() -> void:
 				ChapterSelect.layout(self, cx, s)
 			elif _about_open:
 				AboutScreen.layout(self, cx, s)
+			elif _powers_open:
+				PowersScreen.layout(self, cx, s)
 			elif _gear_open:
 				_layout_more(vp, cx, s)
 			else:                                                      # PLAY / CONTINUE, OPTIONS, MORE: nothing else on the title
@@ -2386,6 +2413,7 @@ func _ensure_layout() -> void:
 				_add_card(&"freeroam", Rect2(cx + 4.0 * s, (310.0 + dy) * s, 200.0 * s, 76.0 * s), "FREE ROAM", &"map", "Do anything")
 				_add_card(&"options", Rect2(cx - 204.0 * s, (398.0 + dy) * s, 200.0 * s, 68.0 * s), "OPTIONS", &"options")
 				_add_card(&"menu_gear", Rect2(cx + 4.0 * s, (398.0 + dy) * s, 200.0 * s, 68.0 * s), "EXTRAS", &"more")
+				_add_card(&"powers", Rect2(cx - 204.0 * s, (478.0 + dy) * s, 408.0 * s, 68.0 * s), "HERO POWERS", &"hero", "Every move, try it now")       # w150
 		&"paused":
 			if photo_open():
 				PhotoScreen.layout(self, photo, vp, s)
@@ -2423,6 +2451,8 @@ func _ensure_layout() -> void:
 				SafehouseScreen.layout(self, cx, s)
 			elif _about_open:
 				AboutScreen.layout(self, cx, s)
+			elif _powers_open:
+				PowersScreen.layout(self, cx, s)
 			elif _gear_open:
 				_layout_more(vp, cx, s)
 			elif Game.progress != null:                                 # RESUME, MISSIONS, MAP, LOADOUT, UPGRADES, OPTIONS and EXTRAS: the whole pause menu (two columns: what is going on, and the buttons)
@@ -2438,7 +2468,8 @@ func _ensure_layout() -> void:
 				_add_card(&"loadout", Rect2(gx + gw + PAUSE_GAP * s, py * s, gw, 76.0 * s), "LOADOUT", &"loadout")
 				_add_card(&"hero_open", Rect2(gx, (py + 88.0) * s, gw, 76.0 * s), "UPGRADES", &"hero")
 				_add_card(&"options", Rect2(gx + gw + PAUSE_GAP * s, (py + 88.0) * s, gw, 76.0 * s), "OPTIONS", &"options")
-				_add_card(&"menu_gear", Rect2(gx, (py + 176.0) * s, (gw * 2.0 + PAUSE_GAP * s), 68.0 * s), "EXTRAS", &"more")
+				_add_card(&"powers", Rect2(gx, (py + 176.0) * s, gw, 68.0 * s), "HERO POWERS", &"hero")       # w150
+				_add_card(&"menu_gear", Rect2(gx + gw + PAUSE_GAP * s, (py + 176.0) * s, gw, 68.0 * s), "EXTRAS", &"more")
 			else:
 				_add(&"resume", Rect2(cx - 170.0 * s, 238.0 * s, 340.0 * s, 64.0 * s), "RESUME", false)
 				_add(&"menu", Rect2(cx - 154.0 * s, 314.0 * s, 308.0 * s, UiUtil.TOUCH_MIN * s), "ABORT TO MENU", false)
@@ -2536,7 +2567,7 @@ func _layout_more(vp: Vector2, cx: float, s: float) -> void:
 
 ## True on the plain title or pause screen (no sub screen open): the only place the gear shows.
 func _main_screen() -> bool:
-	if _options_open or _arena_open or _chapters_open or _about_open or photo_open():
+	if _options_open or _arena_open or _chapters_open or _about_open or _powers_open or photo_open():
 		return false
 	if Game.state == &"paused":
 		return not (_board_open or _craft_open or _skills_open or _heist_open or _side_open or _look_open or _loadout_open or _shop_open or _ach_open or _safe_open)
@@ -2606,7 +2637,7 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 		&"paused" when photo_open():
 			PhotoScreen.draw(self, photo, c, vp, s, font)      # no dim: the live world is the picture
 		&"paused":
-			UiKit.backdrop(c, vp, s, SUBSCREEN_DIM if (_board_open or _shop_open or _ach_open or _skills_open or _side_open or _heist_open or _safe_open or _craft_open or _arena_open or _loadout_open or _look_open or _chapters_open or _options_open or _gear_open) else 0.7)
+			UiKit.backdrop(c, vp, s, SUBSCREEN_DIM if (_board_open or _shop_open or _ach_open or _skills_open or _side_open or _heist_open or _safe_open or _craft_open or _arena_open or _loadout_open or _look_open or _chapters_open or _options_open or _gear_open or _powers_open) else 0.7)
 		&"dead":
 			c.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.05, 0.0, 0.02, DEAD_DIM * clampf(screen_age / 0.6, 0.0, 1.0)))      # a light dim fading in: the world stays visible
 		&"win":
@@ -2623,6 +2654,9 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 			ChapterSelect.draw(self, c, vp, s, font, cx)
 		&"menu" when _about_open:
 			AboutScreen.draw(self, c, vp, s, font, cx)
+		&"menu" when _powers_open:
+			UiKit.backdrop(c, vp, s, SUBSCREEN_DIM)
+			PowersScreen.draw(self, c, vp, s, font, cx)
 		&"menu" when _gear_open:
 			header(c, vp, s, font, "EXTRAS")
 		&"menu":
@@ -2677,6 +2711,8 @@ func _draw_screen_body(c: Control, vp: Vector2, s: float, font: Font, cx: float)
 				ShopScreen.draw(self, c, vp, s, font, cx)
 			elif _about_open:
 				AboutScreen.draw(self, c, vp, s, font, cx)
+			elif _powers_open:
+				PowersScreen.draw(self, c, vp, s, font, cx)
 			elif _gear_open:
 				header(c, vp, s, font, "ACTIVITIES" if CasualW131.acts_page else "EXTRAS")
 			else:
@@ -3666,6 +3702,8 @@ func _draw_waypoint(c: Control, vp: Vector2, s: float, font: Font, ins: Vector2,
 			edge_dir = -1.0 if bear < 0.0 else 1.0
 	var pulse := 0.8 + 0.2 * sin(_t * 5.0)
 	var hs := 13.0 * s
+	var mbox := Rect2(pt - Vector2(60.0 * s, hs * 1.6), Vector2(120.0 * s, hs * 4.6))           # w150: the mark and its distance, moved off any button
+	pt += TouchControls.clear_of_buttons(mbox, self).position - mbox.position
 	_sprite(c, &"diamond", Rect2(pt - Vector2(hs, hs), Vector2(hs, hs) * 2.0), Color(col, pulse))
 	_sprite(c, &"ring", Rect2(pt - Vector2(hs, hs) * 1.6, Vector2(hs, hs) * 3.2), Color(col, 0.6 * pulse))
 	if edge_dir != 0.0:

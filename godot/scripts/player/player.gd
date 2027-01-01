@@ -157,6 +157,7 @@ var combat_step := CombatStep.new()          ## the side-step while FIRE is held
 var swim := PlayerSwim.new()                 ## wading and swimming (player_swim.gd; water from WaterWorld / TerrainHeight)
 var traversal := Traversal.new()             ## vault / mantle / ledge grab / ladders (traversal.gd)
 var snake := SnakeTraversal.new()            ## QUANTUM SNAKES: swing, zip, climb, flight and the jump kit (scripts/quantum/snake_traversal.gd)
+var quick_blink := QuickBlink.new()          ## w150: the TELEPORT button: tap = there at once, hold = aim further
 var _aim_frame := -1
 var _aim_cache := {}
 
@@ -178,6 +179,7 @@ func _ready() -> void:
 	body.set_quality(Game.quality)
 	camera_rig.follow_target = self
 	snake.bind(self)
+	QuickBlink.ensure_action()
 	add_child(HapticSense.new())                                       # w150: vibration from what he does, drives and rides
 	SnakeWar.attach(self)                         # QUANTUM SNAKE COMBAT: verbs, bombs, shield (scripts/quantum/snake_war.gd)
 	reset()
@@ -296,6 +298,7 @@ func _on_next_sector() -> void:
 ## Fresh state at the spawn point: full hp / energy / ammo, 1.5 s of invulnerability, foot mode, camera behind the player.
 func reset() -> void:
 	swim.reset()
+	quick_blink.reset()
 	traversal.cancel()
 	verbs.cancel()
 	snake.reset()
@@ -445,6 +448,27 @@ func teleport_to(pos: Vector3) -> void:
 	camera_rig.pivot_y_offset = 0.0
 	camera_rig.snap()
 	camera_rig.punch_fov(9.0)
+	_refresh_world(pos)
+
+
+## w150, a tap on TELEPORT (QuickBlink): like teleport_to, but the move goes on: nothing is said, a flight keeps flying, the camera does not jump (CameraRig.blink_ease) and the
+## landing at the far end counts as being where he is (no fall, no landing roll).
+func blink_to(pos: Vector3, fly := false) -> void:
+	traversal.cancel()
+	verbs.cancel()
+	if not fly:
+		snake.cancel()
+	global_position = pos
+	if not fly:
+		velocity = Vector3.ZERO
+	_ground_known = false
+	_was_on_floor = false
+	_coyote = COYOTE_TIME                                    # a jump pressed at the far end is a jump
+	_fall_speed = 0.0
+	_step_offset = 0.0
+	air_time = maxf(air_time, 0.25)                           # the swing, the slam and the glide are there at once
+	_snap_interpolation()
+	camera_rig.pivot_y_offset = 0.0
 	_refresh_world(pos)
 
 
@@ -854,6 +878,8 @@ func _foot_tick(dt: float) -> void:
 	var wish := fwd * forward_in + right * iv.x
 	var assist_fire := get_node_or_null("AimAssist") as AimAssist
 	wish += combat_step.wish(self, dt, iv.length(), Input.is_action_pressed(&"fire") or (assist_fire != null and assist_fire.wants_auto_fire()), aiming, on_floor)     # a hero who shoots with the stick untouched side-steps (scripts/player/combat_step.gd)
+	quick_blink.tick(self, dt, wish)                               # w150: TELEPORT under the thumb comes before every other movement: it cancels whatever runs
+	verbs.slam_poll(self, dt)                                      # w150: SLAM from any state in the air (flight, rope, wall)
 	if snake.tick(self, dt, iv, wish, on_floor, jump_down):       # QUANTUM SNAKES (swing, zip, climb, flight) own the body while they run
 		_jump_buffer = 0.0
 		sprinting = false

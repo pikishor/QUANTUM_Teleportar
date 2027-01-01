@@ -361,6 +361,21 @@ func snap() -> void:
 	_update_view(0.0)
 
 
+var _blink_off := Vector3.ZERO
+
+
+## w150: after Player.blink_to: the view follows at once, minus a short pull from the old place (BLINK_LAG m at most, gone in a tenth of a second).
+func blink_ease(from: Vector3, to: Vector3) -> void:
+	snap()
+	punch_fov(11.0)
+	if not UiSettings.s_reduce_motion:
+		blur = maxf(blur, 0.7)
+		_blink_off = (from - to).limit_length(BLINK_LAG)
+
+
+const BLINK_LAG := 5.0
+
+
 ## Turn the look angles toward a world point without touching anything else: the camera ray, from where the camera sits now, passes through it.
 ## Scripted cameras and the visual bot call this every frame; the smoothing of FOV and zoom keeps running.
 func look_at_point(point: Vector3) -> void:
@@ -542,6 +557,9 @@ func _killer_yaw() -> float:
 
 ## The driving camera numbers for the followed car at forward speed `v`: sized by the car (a bus gets more room than a sports car), pulled back and widened by speed and by
 ## acceleration, a hood view and a far view. Bikes and unknown vehicles use the old fixed numbers scaled the same way.
+static var TANK_LOW := OS.get_environment("W150C_OLD") != "1"
+
+
 func _vehicle_params(v: float) -> Dictionary:
 	var spec: Variant = _follow.get(&"spec") if is_instance_valid(_follow) else null
 	var ln := 4.6
@@ -580,6 +598,9 @@ func _vehicle_params(v: float) -> Dictionary:
 	if spec is Dictionary and (spec as Dictionary).has("cam_d") and veh_view == 0:         # the roster craft (helicopter, plane, boat, tank) carry their own chase numbers
 		dist = float((spec as Dictionary)["cam_d"]) + 1.5 * smoothstep(0.0, 1.0, k)
 		height = float((spec as Dictionary)["cam_h"])
+		if TANK_LOW and (spec as Dictionary).get("cls", &"") == &"tank":      # w150: with the level gun sight a tank hung half under the picture: lower and a little further back, the whole hull is in it
+			height = maxf(height * 0.66, hg + 0.55)
+			dist = dist * 1.1 + 0.6
 	return {"dist": dist, "height": height, "fov": fov, "fwd": fwd}
 
 
@@ -735,6 +756,52 @@ func _vehicle_avoid(cam: Vector3, pivot: Vector3, dt: float) -> Vector3:
 		_veh_ratio = 1.0
 		return cam
 	return pivot + dir * _veh_ratio + Vector3(0.0, VEHICLE_LIFT * (1.0 - _veh_ratio), 0.0)
+
+
+## w150 (score_w149 bug 1: "a cafe parasol covers a quarter to half of the screen"): a parasol has no body, so the lens stood inside or under it. The arm stops CANOPY_EDGE m before the cloth;
+## when the hero himself stands under it the lens comes close and under the rim. W150C_OLD=1: as it was.
+static var canopy_on := OS.get_environment("W150C_OLD") != "1"
+const CANOPY_EDGE := 0.35
+var _canopy_k := 1.0
+var _canopy_y := 0.0
+var canopy_hits := 0                 ## frames a parasol shortened the arm (tests)
+
+
+func _canopy_clear(cam: Vector3, pivot: Vector3, dt: float) -> Vector3:
+	var want := 1.0
+	var down := 0.0
+	var sd := StreetDetail.instance
+	if canopy_on and sd != null and is_instance_valid(sd):
+		var a := Vector2(pivot.x, pivot.z)
+		var b := Vector2(cam.x, cam.z)
+		var ab := b - a
+		var len := ab.length()
+		for cn: Vector4 in sd.canopies:                     # x, z, radius, height of the rim
+			var c := Vector2(cn.x, cn.y)
+			var r := cn.z + CANOPY_EDGE
+			if c.distance_squared_to(b) > 36.0 or cam.y < cn.w - 1.1 or cam.y > cn.w + 1.2:
+				continue
+			if a.distance_to(c) < r:                            # the hero is under it: a short arm, the lens under the rim
+				if b.distance_to(c) < r + 0.5:
+					want = minf(want, clampf(1.5 / maxf(len, 0.1), 0.3, 1.0))
+					down = maxf(down, cam.y - (cn.w - 0.45))
+				continue
+			if b.distance_to(c) >= r or len < 0.2:
+				continue
+			var d := ab / len                                     # the lens is in the cloth: back along the arm to where it goes in
+			var f := a - c
+			var h := f.dot(d)
+			var disc := h * h - (f.length_squared() - r * r)
+			if disc > 0.0:
+				want = minf(want, clampf((-h - sqrt(disc)) / len, minf(1.0, 0.9 / len), 1.0))
+	if want < 1.0:
+		canopy_hits += 1
+	_canopy_k = want if (want < _canopy_k or dt <= 0.0) else PlayerUtil.damp(_canopy_k, want, 4.0, dt)
+	_canopy_y = down if (down > _canopy_y or dt <= 0.0) else PlayerUtil.damp(_canopy_y, down, 4.0, dt)
+	if _canopy_k > 0.995 and _canopy_y < 0.005:
+		_canopy_k = 1.0
+		return cam
+	return pivot + (cam - pivot) * _canopy_k - Vector3(0.0, _canopy_y, 0.0)
 
 
 ## The pooled prop colliders (lamp poles, dumpsters, kiosks, roof clutter) are world bodies for walking, shooting and blinking but never shorten the camera arm.
@@ -1214,6 +1281,7 @@ func _update_view(dt: float) -> void:
 	if not drv and not _indoor() and playing:
 		cam_pos += _prop_avoid(cam_pos, _pivot_pos, dt)
 		cam_pos = _vehicle_avoid(cam_pos, _pivot_pos, dt)
+		cam_pos = _canopy_clear(cam_pos, _pivot_pos, dt)
 	elif _prop_push != Vector3.ZERO:
 		_prop_push = Vector3.ZERO
 		_veh_ratio = 1.0
@@ -1255,6 +1323,9 @@ func _update_view(dt: float) -> void:
 		if not cam_pos.is_finite():
 			cam_pos = Vector3(0.0, 3.0, 5.0)
 	_update_fade((cam_pos - (base + Vector3(0.0, EYE_HEIGHT, 0.0))).length() if not drv else arm.spring_length * _ratio, drv)     # the real lens-to-head distance: a lens that slid to the shoulder or rose over the head sees the whole hero
+	if _blink_off != Vector3.ZERO:                       # w150: a quick blink pulls the lens after him in a tenth of a second instead of cutting
+		cam_pos += _blink_off
+		_blink_off = _blink_off * exp(-24.0 * dt / maxf(Engine.time_scale, 0.05)) if _blink_off.length() > 0.05 else Vector3.ZERO
 	camera.global_transform = Transform3D(cam_basis, cam_pos)
 	if _cine_ttl > 0.0:
 		_cine_ttl = maxf(_cine_ttl - dt / maxf(Engine.time_scale, 0.05), 0.0) if dt > 0.0 else _cine_ttl
