@@ -46,6 +46,11 @@ func run(h: Node) -> void:
 	ok = ok and (await b._step(TowerFloors.at(tw, TowerFloors.LAND * 0.5 + 3.0, TowerFloors.SHAFT_W + 2.5, lv[2]), 5.0))["reached"]
 	var gp := L.p.global_position
 	TestLib.check(ok and absf(gp.y - lv[2]) < 0.5, "by the stick through the door, up to floor 2 and out onto the floor (hero %s)" % gp)
+	# w150-rooms: the floor has rooms with walls now (it was one open hall), so he looks along the hall, where 5 m ahead is still on the same side of a wall
+	var hall := Lib.yaw_to(TowerFloors.at(tw, 0.0, 0.0), TowerFloors.at(tw, 6.0, 0.0))
+	for i in 12:
+		L.fg.look(-wrapf(hall - L.p.camera_rig.yaw, -PI, PI) * 160.0, 0.0, 4)
+		await L.f(3)
 	WeaponDefs.hero_mode = true
 	var below := lv[1] - lv[2]
 	var above := lv[3] - lv[2]

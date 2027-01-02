@@ -1457,7 +1457,7 @@ func _solid_person(c: InteriorCivilian) -> void:
 		cs.position = Vector3(0.0, 0.87, 0.0)
 		b.add_child(cs)
 		c.add_child(b)
-	b.collision_layer = Game.L_WORLD
+	b.collision_layer = FreedomData.RAMP_LAYER if FreedomData.solid_ramps else Game.L_WORLD          # the layer only the hero walks against: a bystander does not swallow the bullets meant for the gunman behind him
 
 
 func _process(delta: float) -> void:
