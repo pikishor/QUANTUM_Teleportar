@@ -174,7 +174,7 @@ func _active_tutorial() -> bool:
 func tick(delta: float) -> void:
 	var p := Game.player
 	var prog := Game.progress as Progress
-	if not enabled or prog == null or not is_instance_valid(p) or (Game.autostart and not force) or _active_tutorial():
+	if not enabled or prog == null or not is_instance_valid(p) or (Game.autostart and not force) or _active_tutorial() or PowerTry.up():       # w150: one teacher at a time
 		return
 	_play += delta
 	if cur >= 0:

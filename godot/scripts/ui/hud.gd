@@ -3722,7 +3722,7 @@ func _draw_waypoint(c: Control, vp: Vector2, s: float, font: Font, ins: Vector2,
 func _draw_first_use(c: Control, vp: Vector2, s: float, font: Font) -> void:
 	var st: Object = Game.story
 	var fu: Object = st.get(&"first_use") if st != null else null
-	if fu == null or fu.get(&"cur") < 0:
+	if fu == null or fu.get(&"cur") < 0 or PowerTry.up():
 		return
 	var t: Object = tutorial()
 	if t != null and t.get(&"active") == true:
