@@ -131,16 +131,16 @@ static func _ceiling(sb: RefCounted, gb: RefCounted, plan: InteriorPlan, room: i
 	var r: Rect2 = plan.rooms[room]["rect"]
 	var h: float = plan.rooms[room]["h"]
 	var type := plan.type
-	var trim: Color = plan.pal["trim"]
+	var trim := InteriorArch.joinery(plan)
 	var key: Color = plan.pal["key"]
 	var neon: Array = plan.pal["neon"]
 	var c := r.get_center()
-	var beam_col := Color(0.2, 0.13, 0.08) if WOOD.has(type) else Color(trim.r * 0.35, trim.g * 0.35, trim.b * 0.35)
+	var beam_col := Color(0.2, 0.13, 0.08) if WOOD.has(type) else trim * (0.8 if InteriorArch.is_public(type) else 0.35)
 	var step := 2.2 if quality > 0 else 2.8
 	var n := int(r.size.y / step)
 	for k in n:
 		var z := r.position.y + (float(k) + 0.5) * r.size.y / float(n)
-		_bx(sb, Vector3(c.x, h - 0.09, z), Vector3(r.size.x, 0.18, 0.16), beam_col)
+		_bx(sb, Vector3(c.x, h - 0.09, z), Vector3(r.size.x, 0.18, 0.16), beam_col, C_METAL if InteriorArch.is_public(type) else C_SOFT)
 		if quality > 0 and INDUSTRIAL.has(type):
 			for x in range(int(r.size.x / 1.6)):
 				_bx(sb, Vector3(r.position.x + 0.8 + float(x) * 1.6, h - 0.21, z), Vector3(0.05, 0.08, 0.2), Color(0.3, 0.3, 0.32), C_METAL)
@@ -184,11 +184,11 @@ static func _ceiling(sb: RefCounted, gb: RefCounted, plan: InteriorPlan, room: i
 static func _walls(sb: RefCounted, gb: RefCounted, wb: RefCounted, plan: InteriorPlan, room: int, quality: int, rng: RandomNumberGenerator) -> void:
 	var h: float = plan.rooms[room]["h"]
 	var type := plan.type
-	var trim: Color = plan.pal["trim"]
+	var trim := InteriorArch.joinery(plan)
 	var key: Color = plan.pal["key"]
 	var neon: Array = plan.pal["neon"]
 	var wall: Color = plan.rooms[room]["wall"]
-	var pil := Color(wall.r * 0.55, wall.g * 0.55, wall.b * 0.55)
+	var pil := trim * 0.9 if InteriorArch.is_public(type) else Color(wall.r * 0.55, wall.g * 0.55, wall.b * 0.55)
 	var moulding := Color(trim.r * 0.75, trim.g * 0.75, trim.b * 0.75)
 	var sconces := 0
 	var windows := 0
@@ -206,9 +206,9 @@ static func _walls(sb: RefCounted, gb: RefCounted, wb: RefCounted, plan: Interio
 			var bw := len / float(bays)
 			for k in bays + 1:                                             # pilasters between the bays
 				var a := clampf(a0 + float(k) * bw, a0 + 0.1, a1 - 0.1)
-				_wbox(sb, g, a, h * 0.5, 0.04, 0.16, h, 0.08, pil)
-				_wbox(sb, g, a, h - 0.14, 0.05, 0.24, 0.1, 0.1, moulding)
-				_wbox(sb, g, a, 0.12, 0.05, 0.24, 0.24, 0.1, moulding)
+				_wbox(sb, g, a, h * 0.5, 0.04, 0.16, h, 0.08, pil, C_METAL if InteriorArch.enabled else C_SOFT)
+				_wbox(sb, g, a, h - 0.14, 0.05, 0.24, 0.1, 0.1, moulding, C_METAL if InteriorArch.enabled else C_SOFT)
+				_wbox(sb, g, a, 0.12, 0.05, 0.24, 0.24, 0.1, moulding, C_METAL if InteriorArch.enabled else C_SOFT)
 			for k in bays:
 				var a := a0 + (float(k) + 0.5) * bw
 				var w := bw - (0.24 if type == &"penthouse" else 0.5)

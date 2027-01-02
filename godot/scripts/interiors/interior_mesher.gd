@@ -158,7 +158,7 @@ static func _segment(sb: RefCounted, wb: RefCounted, plan: InteriorPlan, s: Dict
 	var h := float(s["h"])
 	var col_pos := _room_wall(plan, int(s["pos_room"]))
 	var col_neg := _room_wall(plan, int(s["neg_room"]))
-	var trim: Color = plan.pal["trim"]
+	var trim := InteriorArch.joinery(plan)
 	for pc: Array in plan.seg_pieces(s, true):
 		_wall_piece(sb, axis, line, float(pc[0]), float(pc[1]), float(pc[2]), float(pc[3]), col_pos, col_neg, trim, h)
 	# door frames: jambs, head and an accent strip on the head

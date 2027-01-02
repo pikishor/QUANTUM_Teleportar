@@ -93,7 +93,10 @@ func _make_materials() -> void:
 	var amb_lum := amb_v.dot(Vector3(0.2126, 0.7152, 0.0722))
 	if amb_lum < AMBIENT_FLOOR:
 		amb_v *= AMBIENT_FLOOR / maxf(amb_lum, 0.005)               # a room never goes pitch black: walls and floor read even where no pool reaches (director review 4, #2)
+	if InteriorArch.is_public(type):
+		amb_v *= 1.75                                              # a bank, an office, a station: lit for its visitors, not a cellar (owner: "just a box")
 	_mat_surface.set_shader_parameter(&"ambient_col", amb_v)
+	_mat_surface.set_shader_parameter(&"kept", 1.0 if InteriorArch.is_public(type) else 0.0)
 	var compat := 1.0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0.0
 	_mat_surface.set_shader_parameter(&"compat", compat)
 	_mat_surface.set_shader_parameter(&"floor_y", origin.y)

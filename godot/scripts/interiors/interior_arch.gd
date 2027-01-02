@@ -9,11 +9,29 @@ const GALLERY_Y := 2.85
 const GALLERY_MIN_H := 4.1
 
 
+## The colour of mouldings, frames, pilasters and beams: painted stone in the room's own wall colour where the public goes, grey steel in works, sheds and night rooms.
+## (The palette's `trim` is a brass or a neon tint: at full strength on every edge it drew orange lines round each wall.)
+static func joinery(plan: InteriorPlan) -> Color:
+	var t: Color = plan.pal["trim"]
+	if not enabled or InteriorDress.WOOD.has(plan.type):
+		return t
+	if not is_public(plan.type):
+		var g := t.get_luminance()
+		return t.lerp(Color(g, g * 1.02, g * 1.06), 0.7)
+	var w: Color = plan.rooms[0]["wall"]
+	var l := w.get_luminance()
+	return w.lerp(Color(l, l * 0.98, l * 0.94), 0.35).lerp(Color(0.72, 0.7, 0.65), 0.42)
+
+
+static func is_public(type: StringName) -> bool:
+	return enabled and not (InteriorDress.INDUSTRIAL.has(type) or InteriorDress.WOOD.has(type) or type in [&"club", &"arcade"])
+
+
 static func build(sb: RefCounted, plan: InteriorPlan) -> void:
 	if not enabled:
 		return
-	var trim: Color = plan.pal["trim"]
-	var wood := Color(trim.r * 0.75, trim.g * 0.6, trim.b * 0.5, 0.0)
+	var trim := joinery(plan)
+	var wood := Color(0.17, 0.105, 0.065, 0.0)
 	var light := Color(trim.r * 0.9, trim.g * 0.9, trim.b * 0.9, 0.0)
 	for ch: Dictionary in plan.chamfers:
 		var c: Vector2 = ch["pos"]
