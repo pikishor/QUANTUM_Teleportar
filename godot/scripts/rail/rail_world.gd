@@ -440,14 +440,30 @@ func _stream_chunks() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if Game.is_playing():
-		clock += delta
 	_hero = _hero_pos()
+	if Game.is_playing():
+		clock += delta * _dwell_rate()
 	for t in trains:
 		t.step(delta, clock, _hero)
 	_hold_seated()
 	if Game.is_playing() and Input.is_action_just_pressed(&"interact") and UseRouter.owns(&"rail"):
 		use_do()
+
+
+const DWELL_LAST := 8.0              ## w150: s a train still stands once the hero is aboard
+var _aboard: Train = null
+
+
+## w150: who steps into a standing train is not left waiting for its timetable (up to 50 s with nothing said): he is told when it leaves and the stop passes five times as fast, down to DWELL_LAST.
+func _dwell_rate() -> float:
+	var cu := car_under(_hero) if _hero.is_finite() else {}
+	var t: Train = cu.get("train")
+	var left := float(t.state["dwell_left"]) if t != null and int(t.state["stop"]) >= 0 and not t.derailed else 0.0
+	if t != _aboard:
+		_aboard = t
+		if left > 2.0:
+			Game.say(Tr.t("TRAIN LEAVES IN") + "  %d S" % ceili(left if left <= DWELL_LAST else DWELL_LAST + (left - DWELL_LAST) / 5.0), 3.0)
+	return 5.0 if left > DWELL_LAST + 0.5 else 1.0
 
 
 ## w137 #15 (docs/sprint/audit_w137/vehicles.md): road traffic drove through closed level crossings (no gate in road_traffic, near_traffic or path_driver). While the lamps flash, each

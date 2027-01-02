@@ -12,6 +12,7 @@ const WHEEL_ROW := {"id": &"wheel", "name": "POWERS WHEEL", "icon": &"wheel", "h
 const BUTTON := {&"blink": &"teleport_now", &"blink_far": &"teleport_now", &"blink_roof": &"teleport_now", &"air_blink": &"teleport_now", &"swing": &"snake", &"climb": &"snake", &"fly": &"fly", &"slam": &"slam_now",
 	&"zip": &"snake_zip", &"jump": &"jump", &"super_jump": &"jump", &"double_jump": &"jump", &"burst": &"jump", &"glide": &"jump", &"vault": &"jump", &"wall_run": &"jump", &"crouch": &"crouch", &"slide": &"crouch",
 	&"fire": &"fire", &"blast": &"snake_blast", &"melee": &"more", &"throw": &"more", &"gadget": &"more", &"takedown": &"takedown", &"warp_grab": &"grab", &"pulse": &"pulse", &"sprint": &"", &"roll": &""}
+const FOLD_AFTER := 14.0             ## s: in the first run the plate shrinks to one line when the player does something else (a tap opens it again)
 const STEP_LIMIT := 75.0            ## s the first lesson waits for one move before it goes on by itself
 
 static var instance: PowerTry
@@ -32,6 +33,8 @@ var _x_r := Rect2()
 var _plate := Rect2()
 var _c: Control
 var _wait := 0.0
+var _start := {}                    ## the counts when the lesson began: a move he has used since is not taught again
+var folded := false
 
 
 static func of(hud: Node) -> PowerTry:
@@ -83,7 +86,23 @@ static func first_lesson(hud: Hud) -> bool:
 	me.lesson = true
 	me.step = 0
 	me.begin(LESSON[0])
+	me._start = me._mark()
+	me._base = me._start                # (his first tap may come in the moment the plate appears: it counts)
+	me._wait = 0.0
+	if hud.touch is TouchControls:
+		(hud.touch as TouchControls).last_power = &""
 	return true
+
+
+## In the first run: has he already done `move` by himself since the lesson began?
+func _known(move: StringName) -> bool:
+	if not in_run or _start.is_empty():
+		return false
+	if move == &"wheel":
+		return false
+	var m := _mark()
+	var k := String(move)
+	return m.has(k) and int(m[k]) > int(_start[k])
 
 
 static func _hero() -> Player:
@@ -113,6 +132,7 @@ func begin(move: StringName) -> void:
 	id = move
 	done = false
 	t = 0.0
+	folded = false
 	_done_t = 0.0
 	var p := _hero()
 	if p == null:
@@ -138,7 +158,7 @@ func again() -> void:
 func next() -> void:
 	if lesson:
 		step += 1
-		while step < LESSON.size() and LESSON[step] == &"fly" and not SnakePower.flight_unlocked():
+		while step < LESSON.size() and (_known(LESSON[step]) or (LESSON[step] == &"fly" and not SnakePower.flight_unlocked())):
 			step += 1
 		if step >= LESSON.size():
 			_lesson_over(false)
@@ -372,12 +392,20 @@ func _physics_process(delta: float) -> void:
 			next()
 	elif lesson and in_run and not done and t > STEP_LIMIT:
 		next()
+	elif lesson and in_run and not done and t > FOLD_AFTER and t - delta <= FOLD_AFTER:
+		folded = true
 
 
 func _process(_d: float) -> void:
-	visible = id != &"" and Game.state == &"play" and not MapScreen.up
+	visible = id != &"" and Game.state == &"play" and not MapScreen.up and not (in_run and _busy_elsewhere())
 	if visible:
 		_c.queue_redraw()
+
+
+## The first run's plate waits while he is in a building, in a vehicle or in a room: it is about the street.
+func _busy_elsewhere() -> bool:
+	var p := _hero()
+	return p != null and (InteriorGameplay.active or (RailWorld.instance != null and RailWorld.instance.riding(p.global_position)) or is_instance_valid(p.vehicle) or (TowerFloors.instance != null and TowerFloors.inside(p.global_position)))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -396,6 +424,13 @@ func _layout() -> float:
 	var x := (left + right) * 0.5 - w * 0.5
 	_plate = Rect2(x, vp.y - UiUtil.insets_v(vp).y - 132.0 * s, w, 122.0 * s)
 	var bh := 84.0 * s
+	if folded and not done:
+		var fw := minf(w - bh - 6.0 * s, 360.0 * s)
+		_plate = Rect2((left + right) * 0.5 - (fw + bh + 6.0 * s) * 0.5, _plate.end.y - bh * 0.9, fw, bh * 0.9)
+		_x_r = Rect2(_plate.end.x + 6.0 * s, _plate.position.y, bh, bh * 0.9)
+		_next_r = Rect2()
+		_again_r = Rect2()
+		return s
 	_x_r = Rect2(_plate.end.x - bh, _plate.position.y - bh * 0.9 - 4.0 * s, bh, bh * 0.9)
 	_next_r = Rect2(_x_r.position.x - 128.0 * s, _x_r.position.y, 122.0 * s, _x_r.size.y)
 	_again_r = Rect2(_next_r.position.x - 128.0 * s, _x_r.position.y, 122.0 * s, _x_r.size.y) if not lesson else Rect2()
@@ -420,9 +455,10 @@ func _draw() -> void:
 		head = "%d/%d  %s" % [step + 1, LESSON.size(), head]
 	if done:
 		head += "   " + Tr.t("DONE")
-	_c.draw_string(font, Vector2(x, _plate.position.y + 34.0 * s), head, HORIZONTAL_ALIGNMENT_LEFT, w, UiUtil.fit_size(font, head, w, int(27.0 * s)), col.lerp(Color.WHITE, 0.4))
-	_c.draw_multiline_string(font, Vector2(x, _plate.position.y + 62.0 * s), Tr.t(str(r["how"])), HORIZONTAL_ALIGNMENT_LEFT, w, int(21.0 * s), 3, Color(1, 1, 1, 0.97))
-	var words := [[_next_r, "SKIP" if lesson and not done else "NEXT"], [_x_r, "X"]]
+	_c.draw_string(font, Vector2(x, _plate.position.y + (34.0 if not folded or done else 48.0) * s), head, HORIZONTAL_ALIGNMENT_LEFT, w, UiUtil.fit_size(font, head, w, int(27.0 * s)), col.lerp(Color.WHITE, 0.4))
+	if not folded or done:
+		_c.draw_multiline_string(font, Vector2(x, _plate.position.y + 62.0 * s), Tr.t(str(r["how"])), HORIZONTAL_ALIGNMENT_LEFT, w, int(21.0 * s), 3, Color(1, 1, 1, 0.97))
+	var words := [[_next_r, "SKIP" if lesson and not done else "NEXT"], [_x_r, "X"]] if _next_r.has_area() else [[_x_r, "X"]]
 	if _again_r.has_area():
 		words.append([_again_r, "AGAIN"])
 	for e: Array in words:
@@ -443,6 +479,9 @@ func _input(event: InputEvent) -> void:
 			_lesson_over(true)
 		else:
 			end()
+	elif folded and not done and _plate.has_point(pos):
+		folded = false
+		t = 0.0
 	elif _next_r.has_point(pos):
 		Sfx.play(&"ui_tap")
 		if lesson and not done:
