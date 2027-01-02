@@ -268,6 +268,11 @@ static func busy() -> bool:
 	return is_instance_valid(instance) and (not instance._queue.is_empty() or now() < instance._ends)
 
 
+## The TEST button's row is playing.
+static func testing() -> bool:
+	return busy() and instance._event == &"demo"
+
+
 ## The TEST button: a shot, a kill, a teleport, a slam and a big blast, half a second apart.
 static func demo() -> void:
 	if not UiSettings.s_vibration:

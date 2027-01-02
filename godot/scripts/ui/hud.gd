@@ -2384,7 +2384,7 @@ func _ensure_layout() -> void:
 	key += "|G%s%s" % [_gear_open, _hero_hub]
 	key += "|W%s%s" % [_powers_open, PowersScreen.key()]
 	key += "|%s%d%d%d%d%d%s" % [_options_open, int(settings.hud_scale * 100.0), UiSettings.s_opt_page, UiSettings.s_opt_tab, ControlsScreen.tab, ControlsScreen.page, ControlsScreen.listening]
-	key += "|V%s" % (Haptics.busy() if _options_open else false)
+	key += "|V%s" % (Haptics.testing() if _options_open else false)
 	key += "|T%s%s%s" % [ControlsScreen.editing, settings.touch_always, settings.touch_aim] + str(settings.all_buttons) + "%s|L%s%s%d%s" % [settings.touch_teleport, TouchLayout.mode, TouchLayout.sel, str(settings.touch_layout).hash(), UiSettings.s_left_hand]
 	if photo != null and photo.active:
 		key += "|p%s%s%s%d%d%s%d%d%d%d" % [photo.hide_ui, photo.hide_hero, photo.pan_mode, photo.filter_i, photo.pose_i, photo.hour_text(), roundi(photo.fov), roundi(photo.dof * 100.0), roundi(photo.dist * 10.0), int(photo.status_left > 0.0)]

@@ -153,7 +153,7 @@ static func label(st: UiSettings, id: StringName) -> String:
 	if id == &"opt_haptic":
 		return Tr.t("HAPTICS") + "  " + Tr.t(Haptics.CHOICES[1 + clampi(st.haptic_level, 0, 2) if st.vibration else 0])       # w150: OFF, LIGHT, NORMAL, STRONG
 	if id == &"opt_haptic_test":
-		return Tr.t("TEST VIBRATION") + "  " + Tr.t("PLAYING" if Haptics.busy() else "TEST")
+		return Tr.t("TEST VIBRATION") + "  " + Tr.t("PLAYING" if Haptics.testing() else "TEST")
 	if id == &"opt_controls":
 		return Tr.t("CONTROLS")
 	if id == &"opt_reset":
