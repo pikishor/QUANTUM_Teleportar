@@ -7,6 +7,7 @@ const BM := preload("res://scripts/world/building_meshes.gd")
 const Arch := preload("res://scripts/world/arch_styles.gd")
 const Districts := preload("res://scripts/world/city_districts.gd")
 const Buildings := preload("res://scripts/world/city_buildings.gd")
+const Veg := preload("res://scripts/terrain/veg_scatter.gd")
 const FAR_SHADER := preload("res://assets/shaders/building_far.gdshader")
 const FAR_MIRROR_SHADER := preload("res://assets/shaders/building_far_mirror.gdshader")
 
@@ -32,6 +33,7 @@ var rects: Array[Rect2] = []
 
 
 func build() -> void:
+	RailNet.ensure()                                                # the towers ask where the lines run
 	rects.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31337
@@ -67,6 +69,9 @@ func build() -> void:
 						continue
 					if Airport.world_rect(30.0).intersects(Rect2(cx - w * 0.5, cz - d * 0.5, w, d)):       # EASTFIELD AIRPORT lies on the plain south of the city: no tower on its pad (wave 106)
 						continue
+					var at := _off_railway(Vector2(cx, cz), w, d)          # w150 check: a tower without a collider stood on SOUTH HALT's platform
+					cx = at.x
+					cz = at.y
 					rects.append(Rect2(cx - w * 0.5, cz - d * 0.5, w, d))
 					(lists[cls] as Array).append([Transform3D(Basis.from_scale(Vector3(w, h, d)), Vector3(cx, 0.0, cz)),
 							Color(tint.r, tint.g, tint.b, lit_p), custom])
@@ -80,6 +85,30 @@ func build() -> void:
 		mm.buffer = buf
 		multimeshes[c] = mm
 		count += list.size()
+
+
+## The tower is moved, never dropped, until no part of its footprint stands on a line or a station (W150T_OLD=1: where wave 149 had it).
+static func _off_railway(at: Vector2, w: float, d: float) -> Vector2:
+	if not _on_rails(at, w, d):
+		return at
+	for step in range(1, 13):
+		for dir: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			var to := at + dir * (step * 4.0)
+			if absf(to.x) - w * 0.5 < KEEP_OUT and absf(to.y) - d * 0.5 < KEEP_OUT:
+				continue
+			if Airport.world_rect(30.0).intersects(Rect2(to.x - w * 0.5, to.y - d * 0.5, w, d)):
+				continue
+			if not _on_rails(to, w, d):
+				return to
+	return at
+
+
+static func _on_rails(at: Vector2, w: float, d: float) -> bool:
+	for i in 5:
+		for j in 5:
+			if Veg.on_railway(at.x + (i * 0.25 - 0.5) * w, at.y + (j * 0.25 - 0.5) * d, true):
+				return true
+	return false
 
 
 static func make_material(mirror := false) -> ShaderMaterial:
