@@ -30,7 +30,7 @@ const PLAN := {
 	&"landmark": {1: ["cut", 0.26], 2: ["cut", 0.50]},
 }
 static var shaped := OS.get_environment("W150S_OLD") != "1"
-const ROUND_SEG := 4
+const ROUND_SEG := 3
 
 
 ## How much of each corner a part gives up, in unit space (x share, z share); zero for a plain box.

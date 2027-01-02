@@ -9,7 +9,7 @@ const MB := preload("res://scripts/world/mesh_builder.gd")
 const SHADER := preload("res://assets/shaders/window_units.gdshader")
 const RADIUS: Array[float] = [0.0, 17.0, 34.0]
 const RADIUS_ULTRA := 85.0
-const CAP: Array[int] = [0, 150, 360]
+const CAP: Array[int] = [0, 110, 260]
 const CAP_ULTRA := 5000
 const STRIDE := 20
 ## frame colour per style

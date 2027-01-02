@@ -1,6 +1,6 @@
 extends RefCounted
 ## w150: what stands on the roof edge of a tower and is seen down the street and across the city, so the skyline is not a row of flat lids: stepped pylons (ART DECO), slim halos (GLASS
-## CURTAIN, STEEL FINS), a steel frame (EXOSKELETON), lift towers (BRUTALIST), water tanks (WAREHOUSE, BRICK WALK-UP). One family, one draw call, MED and up; the mesh holds the five and the
+## CURTAIN, STEEL FINS), a steel frame (EXOSKELETON), lift towers (BRUTALIST), water tanks (WAREHOUSE, BRICK WALK-UP). One family, one draw call, HIGH and ULTRA; the mesh holds the five and the
 ## instance keeps one (prop_core.gdshaderinc, the same way as city_facade.gd). Everything keeps to the outer metre of the roof, the middle stays free for landings and pads.
 
 const MB := preload("res://scripts/world/mesh_builder.gd")

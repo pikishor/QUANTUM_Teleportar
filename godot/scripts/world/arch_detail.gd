@@ -93,8 +93,8 @@ func update(eye: Vector3, sync := false) -> void:
 			break
 		var i: int = near[k][1]
 		used[i] = true
-		if _nodes.has(i):                                   # shadows of the pieces: every building on ULTRA, the nearest two on HIGH
-			(_nodes[i]["node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Game.quality >= 2 and k < (10 if Ultra.on() else 2) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if _nodes.has(i):                                   # shadows of the pieces: every building on ULTRA, the nearest on HIGH
+			(_nodes[i]["node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Game.quality >= 2 and k < (10 if Ultra.on() else 1) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not _nodes.has(i):
 			if not _jobs.has(i) and (_jobs.size() < 2 or sync):
 				var res := {}
@@ -890,7 +890,7 @@ static func _round_balconies(w: W) -> void:
 static func _caps(w: W) -> void:
 	# the top of a glass tower: a screen of blades over the roof, a lit edge; on the street a floor of stone fins
 	var b := w.b
-	if not w.top or w.q > 0:                                # MED and up: roof_crowns.gd puts the screen up, near and far
+	if not w.top or w.q > 1:                                # MED and up: roof_crowns.gd puts the screen up, near and far
 		return
 	var m := Kit.c(Kit.STEEL, Color(0.62, 0.65, 0.68))
 	var n := int(w.fw / (1.7 if w.st == Arch.FINS else 2.6))

@@ -147,4 +147,4 @@ func build(props, layout: CityLayout, buildings: Array) -> void:
 	props.add_family("FacadeKit", kit_mesh(), items, false, false, 0, RADIUS)
 	if BM.shaped:                                  # w150: the roof edges of the skyline (roof_crowns.gd)
 		var crowns: GDScript = preload("res://scripts/world/roof_crowns.gd")
-		props.add_family("RoofCrowns", crowns.call("mesh"), crowns.call("items", buildings), false, false, 1, float(crowns.get("RADIUS")))
+		props.add_family("RoofCrowns", crowns.call("mesh"), crowns.call("items", buildings), false, false, 2, float(crowns.get("RADIUS")))
