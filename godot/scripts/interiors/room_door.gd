@@ -5,7 +5,7 @@ extends Node3D
 
 const NEAR := 1.9
 const SPEED := 4.5           ## radians per second
-const OPEN := 1.7
+const OPEN := 2.5           ## (back against the wall: a leaf standing in the room hid the hero from the camera)
 
 static var _mat: StandardMaterial3D
 static var _meshes := {}
@@ -78,6 +78,13 @@ func _physics_process(delta: float) -> void:
 	if want != 0.0 and _t == 0.0:
 		Sfx.play(&"door_open", -14.0)
 	_t = want
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and p != null:                             # never between the lens and the hero
+		var a := to_local(cam.global_position)
+		var b := to_local(p.global_position)
+		var mid := Vector2(cos(swing), -sin(swing)) * width * 0.5
+		var q := Geometry2D.get_closest_point_to_segment(mid, Vector2(a.x, a.z), Vector2(b.x, b.z))
+		get_child(0).visible = absf(b.y - 1.0) > 2.5 or q.distance_to(mid) > width * 0.5 + 0.1
 	if swing != want:
 		swing = move_toward(swing, want, SPEED * delta)
 		get_child(0).rotation.y = swing

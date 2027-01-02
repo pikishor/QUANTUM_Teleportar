@@ -131,6 +131,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_poll_job(true)
 	close()
 	if instance == self:
 		instance = null
@@ -641,6 +642,8 @@ func _physics_process(delta: float) -> void:
 				_floor = k
 				_build_mesh()
 				_build_rooms()
+			elif TowerDress.enabled and (inside(pp) != _indoors or clampi(Game.quality, 0, 2) != _tier) and _job.is_empty():
+				_build_mesh()
 			if rooms_on:
 				_people(inside(pp))
 			_track_foes()
@@ -686,6 +689,8 @@ static func _rect_dist(r: Rect2, p: Vector3) -> float:
 func open(tw: Dictionary) -> void:
 	close()
 	_cur = tw
+	_box_cache.clear()
+	_seat_cache.clear()
 	var lot: CityLayout.Lot = tw["lot"]
 	open_lot = lot.index
 	open_top = top_of(tw) if tw.has("h") else INF
@@ -958,10 +963,26 @@ func _build_rooms() -> void:
 	_solid.clear()
 	for k in _room_floors():
 		for b: Array in _room_boxes(k):
-			if b[6]:
+			if b[6] and b[9] == &"steps":
+				_wedge(b)
+			elif b[6]:
 				_box(_room_body, b[0], b[1], b[2], b[3], b[4], b[5])
 				if w134 and float(b[5]) - float(b[2]) > 0.7:
 					_solid.append([Rect2(b[0], b[1], b[3] - b[0], b[4] - b[1]).grow(0.05), b[2], b[5]])
+
+
+## The feet go up the steps of a raised floor on a slope: full height at u0, nothing at u1.
+func _wedge(b: Array) -> void:
+	var pts := PackedVector3Array()
+	for v in [b[1], b[4]]:
+		pts.append(at(_cur, b[0], v, b[2]))
+		pts.append(at(_cur, b[0], v, b[5]))
+		pts.append(at(_cur, b[3], v, b[2]))
+	var cs := CollisionShape3D.new()
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = pts
+	cs.shape = sh
+	_room_body.add_child(cs)
 
 
 func _room_floors() -> Array[int]:
@@ -976,10 +997,37 @@ func _room_floors() -> Array[int]:
 func _room_boxes(k: int) -> Array:
 	if not rooms_on:
 		return _room_boxes_old(k)
+	var key := "%d:%d:%s:%s:%s:%s" % [(_cur["lot"] as CityLayout.Lot).index, k, w134, crit_on, TowerDress.enabled, plan_on]
+	if _box_cache.has(key):
+		return _box_cache[key]
+	_seats = []
 	var out := _room_boxes_w122(k)
 	if TowerDress.enabled:
 		_back_rooms(out, k)
+	_box_cache[key] = out
+	_seat_cache[k] = _seats
 	return out
+
+
+static var plan_on := OS.get_environment("W150P_OLD") != "1"      ## w150-rooms checker: corridors and rooms in what was one open hall (TowerRooms)
+var _box_cache := {}
+var _seat_cache := {}               ## floor -> TowerRooms.seats
+var _seats: Array = []
+var _crowd: InteriorPeople          ## the street's skinned people in the open building: its three people and those who use the rooms
+
+
+## Is this floor laid out by TowerRooms?
+func _planned(k: int) -> bool:
+	return plan_on and TowerDress.enabled and w134 and rooms_on and not _cur.is_empty() and TowerRooms.MID.has(_cur["kind"]) and k < _levels.size() - 1 and not (k == 0 and _cur["kind"] == &"shopflat")
+
+
+func _plan(out: Array, k: int) -> TowerRooms:
+	var r := TowerRooms.new()
+	r.out = out
+	r.y = _levels[k] + (0.016 if k == 0 else 0.0)             # (the street floor's tiles lie 15 mm proud)
+	r.cy = _levels[k + 1] - SLAB
+	r.rng.seed = (_cur["lot"] as CityLayout.Lot).index * 7919 + k * 104729 + 5
+	return r
 
 
 ## w150-rooms: every floor has its back rooms behind the stairs and lift: a tiled toilet, and where there is width a kitchen; each behind a door that opens. The lobby and
@@ -1062,7 +1110,9 @@ func _set_lamps() -> void:
 	_mat.set_shader_parameter(&"lamp_n", tw["n"])
 	var kind: StringName = tw["kind"]
 	_mat.set_shader_parameter(&"floor_layer", 1.0 if kind == &"office" or kind == &"hotel" else (5.0 if kind == &"warehouse" else 0.0))
-	_mat.set_shader_parameter(&"lamp_col", Color(0.9, 0.95, 1.0) if kind == &"office" or kind == &"warehouse" else Color(1.0, 0.86, 0.66))
+	_mat.set_shader_parameter(&"lamp_col", Color(0.92, 0.96, 1.0) if kind == &"office" or kind == &"warehouse" else Color(1.0, 0.92, 0.8))
+	var n_lv := _levels.size()
+	_mat.set_shader_parameter(&"storey", Vector4(_levels[1] - SLAB, _levels[2] - _levels[1] - SLAB if n_lv > 2 else 3.2, top_of(tw) - PARAPET_H, _levels[n_lv - 2]))
 	var dead := PackedVector3Array()
 	dead.resize(8)
 	dead.fill(Vector3(0.0, 0.0, -1000.0))
@@ -1094,7 +1144,7 @@ func _build_doors() -> void:
 		if done.has(key):
 			continue
 		done[key] = true
-		var door := RoomDoor.make(float(h[2]), DOOR_H - 0.62)
+		var door := RoomDoor.make(float(h[2]), DOOR_H - 0.62, {&"hotel": Color(0.1, 0.05, 0.03), &"office": Color(0.16, 0.2, 0.23), &"warehouse": Color(0.14, 0.2, 0.22)}.get(tw["kind"], Color(0.36, 0.34, 0.3)))
 		door.position = at(tw, h[0], h[1], _levels[_floor] + 0.01)
 		door.rotation.y = atan2(-t.z, t.x)
 		add_child(door)
@@ -1235,6 +1285,8 @@ func _people(in_now: bool) -> void:
 		var tv := SHAFT_W + 1.6 + (iv - SHAFT_W - 9.0) * 0.5
 		if critic134:
 			tv = clampf(tv, SHAFT_W + SW_T + 1.0, maxf(iv - 1.5, SHAFT_W + SW_T + 1.0))     # w134-critic: a narrow building (iv < 11.6) put this group INSIDE the stairwell / lift block
+		if _planned(top):
+			tv = SHAFT_W + 1.55
 		for f in ([] if w134 and foe_floor == top else [0.55, 0.85]):
 			var slot := "t%d" % int(f * 100.0)
 			if memory_on and _memo()["gone"].has(slot):
@@ -1273,6 +1325,8 @@ func _spawn_foes() -> void:
 	var iv := inner_v(tw)
 	var u_free := SHAFT_L + LIFT_BAY.size.x + SW_T + 1.2
 	var v := clampf(SHAFT_W + 1.6 + (iv - SHAFT_W - 9.0) * 0.5, SHAFT_W + 1.3, iv - 2.0)
+	if _planned(foe_floor):
+		v = SHAFT_W + 1.55                 # the stair hall: the rooms beyond it have walls now
 	var n := 3 if iu > 22.0 else 2
 	for i in n:
 		var u := lerpf(u_free, iu - 1.2, (i + 0.5) / n)
@@ -1298,6 +1352,9 @@ func _loot(k: int) -> void:
 	var y := _levels[clampi(k, 0, _levels.size() - 1)]
 	var u := lerpf(SHAFT_L + LIFT_BAY.size.x + 2.0, iu - 1.5, _h01(lot.index + k, 137))
 	var v := iv - minf(7.0, iv - SHAFT_W - 5.0) - 0.8 if k < _levels.size() - 1 else iv * 0.6     # the corridor in front of the room doors (kept clear on every kind)
+	if _planned(k) and k > 0:                                # in a doorway's lane, not inside a sofa
+		var nroom := clampi(int(iu / 6.5), 2, 5)
+		u = (clampi(int(u / iu * nroom), 0, nroom - 1) + 0.5) * iu / nroom
 	(Game.missions as Missions).drop(&"health" if _h01(lot.index + k, 138) < 0.6 else &"energy", at(tw, u, v, y + 0.4))
 	loot_drops += 1
 
@@ -1310,6 +1367,9 @@ func _place_actors() -> void:
 	if _floor >= _levels.size() - 1:
 		for c in _actors:
 			c.deactivate()
+			_no_body(c)
+		if _crowd != null:
+			_crowd.visible = false
 		return
 	if _actor_mat == null:
 		_actor_mat = ShaderMaterial.new()
@@ -1319,7 +1379,7 @@ func _place_actors() -> void:
 	var u0 := SHAFT_L + LIFT_BAY.size.x + 2.0
 	for i in ACTOR_MAX:
 		var u := lerpf(u0, iu - 1.5, (i + 0.5) / ACTOR_MAX)
-		spots.append(at(tw, u, (SHAFT_W + 2.1 if w134 else SHAFT_W + 1.4) + float(i % 2) * 1.0, y))      # w134: off the walk line along the stairwell wall
+		spots.append(at(tw, u, (SHAFT_W + 2.1 if w134 else SHAFT_W + 1.4) + (0.15 if _planned(_floor) else float(i % 2) * 1.0), y))      # w134: off the walk line along the stairwell wall
 	while _actors.size() < ACTOR_MAX:
 		var c := InteriorCivilian.new()
 		c.name = "TowerPerson%d" % _actors.size()
@@ -1341,6 +1401,69 @@ func _place_actors() -> void:
 		c.light_with(null)
 		for m in c.find_children("Body", "MeshInstance3D", false, false):
 			(m as MeshInstance3D).material_override = _actor_mat
+	_place_crowd(y)
+
+
+## w150-rooms checker: the building's people are the street's skinned people (one draw call), and more of them sit, drink, work and watch where the plan has seats.
+func _place_crowd(y: float) -> void:
+	if not TowerDress.enabled or not InteriorPeople.available():
+		return
+	var warm: Color = Color(0.9, 0.95, 1.0) if _cur["kind"] == &"office" or _cur["kind"] == &"warehouse" else Color(1.0, 0.86, 0.68)
+	if _crowd == null or _crowd_tier != Game.quality:
+		if _crowd != null:
+			_crowd.queue_free()
+		_crowd = InteriorPeople.new()
+		_crowd.name = "TowerCrowd"
+		add_child(_crowd)
+		_crowd.setup(Game.quality, warm * 2.2)
+		_crowd_tier = Game.quality
+	_crowd.visible = true
+	_crowd.global_position = at(_cur, inner_u(_cur) * 0.5, inner_v(_cur) * 0.5, y)
+	_crowd.actors.clear()
+	_crowd.patrons.clear()
+	for c in _actors:
+		if c.active:
+			_crowd.add_actor(c)
+			_solid_person(c)
+	_room_boxes(_floor)
+	var ss: Array = _seat_cache.get(_floor, [])
+	var cap: int = InteriorPeople.PATRONS_BY_TIER[clampi(Game.quality, 0, 2)]
+	var order: Array = []
+	var held := foe_floor == _floor                          # armed men hold this floor: nobody sits about
+	for start in 3:
+		for i in range(start, ss.size(), 3):
+			order.append(ss[i])
+	for i in mini(0 if held else cap, order.size()):
+		var s: Array = order[i]
+		var d := (_cur["t"] as Vector3) * (s[3] as Vector2).x + (_cur["n"] as Vector3) * (s[3] as Vector2).y
+		_crowd.add_patron(at(_cur, s[0], s[1], y + float(s[2])), atan2(-d.x, -d.z), s[4], (_cur["lot"] as CityLayout.Lot).index * 31 + i)
+
+
+var _crowd_tier := -1
+
+
+## The hero does not walk through the people who stand in the building.
+func _solid_person(c: InteriorCivilian) -> void:
+	var b := c.get_node_or_null(^"Solid") as StaticBody3D
+	if b == null:
+		b = StaticBody3D.new()
+		b.name = "Solid"
+		b.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.26
+		cap.height = 1.7
+		cs.shape = cap
+		cs.position = Vector3(0.0, 0.87, 0.0)
+		b.add_child(cs)
+		c.add_child(b)
+	b.collision_layer = Game.L_WORLD
+
+
+func _process(delta: float) -> void:
+	_poll_job()
+	if _crowd != null and _crowd.visible:
+		_crowd.tick(delta)
 
 
 ## w137-world: the record of the open building (made on demand).
@@ -1409,10 +1532,19 @@ func _shop_tick() -> void:
 			ig.vendor_screen.title_override = title
 
 
+func _no_body(c: InteriorCivilian) -> void:
+	var b := c.get_node_or_null(^"Solid") as StaticBody3D
+	if b != null:
+		b.collision_layer = 0
+
+
 func _people_off(handoff := false) -> void:
 	for c in _actors:
 		if is_instance_valid(c):
 			c.deactivate()
+			_no_body(c)
+	if _crowd != null:
+		_crowd.visible = false
 	_keeper = null
 	shop_prompt = ""
 	var mgr := Game.enemies as EnemyManager
@@ -1516,13 +1648,24 @@ func _room_boxes_w122(k: int) -> Array:
 	var ceil_y := _levels[k + 1] - SLAB
 	var out: Array = []
 	var wall_c := Color(0.62, 0.6, 0.56) if kind == &"office" else (Color(0.66, 0.55, 0.45) if kind == &"apartment" or kind == &"house" or kind == &"shopflat" else Color(0.42, 0.4, 0.5))
+	if plan_on and TowerDress.enabled:
+		wall_c = {&"hotel": Color(0.46, 0.41, 0.33), &"office": Color(0.5, 0.52, 0.53), &"warehouse": Color(0.42, 0.42, 0.41)}.get(kind, Color(0.55, 0.5, 0.42))
 	var du := door_u(tw)
+	var lot_i := (tw["lot"] as CityLayout.Lot).index
 	var u_free := SHAFT_L + LIFT_BAY.size.x + SW_T + 0.6          # beyond the stairwell and the lift bay
 	if w134 and kind == &"warehouse":
 		_hall(out, k, y, iu, iv, du, u_free)
+		if plan_on and TowerDress.enabled and rooms_on:
+			var hr := _plan(out, k)
+			hr.hall(k, iu, iv, du)
+			_seats = hr.seats
 		return out
 	if w134 and k == 0 and kind == &"shopflat":
 		_shop(out, y, iu, iv, du, u_free)
+		if plan_on and TowerDress.enabled and rooms_on:
+			var sr := _plan(out, k)
+			sr.shop(iu, iv, du)
+			_seats = sr.seats
 		return out
 	if k == 0 and kind != &"house":
 		# LOBBY: reception desk with a chair and a screen beside the door, plants by the door and the walls, benches, mail boxes on the stair wall
@@ -1537,7 +1680,18 @@ func _room_boxes_w122(k: int) -> Array:
 		_bx(out, u_free, 0.05, y, u_free + 2.4, 0.45, y + 1.6, true, METAL, &"mail")
 		_bx(out, u_free + 0.1, 0.44, y + 0.2, u_free + 2.3, 0.47, y + 1.5, false, Color(0.55, 0.5, 0.35), &"mail")
 		_plant(out, iu - 1.2, 1.2, y)
+		if _planned(k):
+			var i0 := out.size() - 1
+			while i0 >= 0:                              # the bench stood across the way in, the plant where the raised lounge is
+				if out[i0][9] == &"bench" or (out[i0][9] == &"plant" and float(out[i0][0]) < 2.2):
+					out.remove_at(i0)
+				i0 -= 1
+			var lr := _plan(out, k)
+			lr.lobby(kind, iu, iv, du, wall_c)
+			_seats = lr.seats
 		return out
+	var plan: TowerRooms = _plan(out, k) if _planned(k) else null
+	var gaps: Array = []
 	# rooms along the street side: a corridor wall with a door gap per room, separators
 	var band := minf(7.0, iv - SHAFT_W - 5.0)
 	var cv := iv - band
@@ -1564,8 +1718,13 @@ func _room_boxes_w122(k: int) -> Array:
 		var a := u0 + 0.12 + (0.08 if i > 0 else 0.0)         # inner corners of the room
 		var b := u1 - 0.12 - (0.08 if i < nroom - 1 else 0.0)
 		var what := &"hall" if hall else _room_kind(kind, k, j)
+		gaps.append(gap)
 		if not hall:
 			j += 1
+			if plan != null:
+				var fr: Array = TowerRooms.FRONT[kind]
+				plan._room(fr[(j - 1 + (k * 3 + lot_i) * (2 if kind == &"hotel" else 0)) % fr.size()] if kind == &"hotel" else fr[(j - 1 + (0 if k < 2 else k + lot_i)) % fr.size()], kind, u0 + (0.09 if i > 0 else 0.01), cv + 0.09, u1 - (0.09 if i < nroom - 1 else 0.01), iv - 0.02, gap)
+				continue
 		match what:
 			&"hall":
 				var far := a if du - a > b - du else b - 0.5                  # a shoe / coat shelf on the far side of the door path
@@ -1613,6 +1772,10 @@ func _room_boxes_w122(k: int) -> Array:
 			_:
 				_shelf(out, a + 0.2, b - 0.2, iv - 0.75, iv - 0.25, y)                  # storage
 				_shelf(out, a + 0.2, b - 0.2, cv + 0.25, cv + 0.75, y)
+	if plan != null:
+		plan.middle(kind, k, iu, cv, du, gaps, wall_c)
+		_seats = plan.seats
+		return out
 	# the open floor between the stairwell and the rooms
 	var v0 := SHAFT_W + 2.4
 	var v1 := cv - 1.6
@@ -1852,9 +2015,58 @@ func _pane(fixed_u: bool, at_c: float, r: Rect2, y0: float, y1: float, framed :=
 	_cls = cls
 
 
+static var threaded := DisplayServer.get_name() != "headless"       ## w150-rooms checker: the floor's mesh is made on a worker thread (half a second of work on a floor change was a stutter on the stairs)
+var _job := {}                       ## {b: TowerFloors (only a bag of arrays, never in the tree), id: task, lot}
+var _again := false
+var _indoors := false                ## the hero is inside: only his own floor is furnished in the mesh (the others cannot be seen); from the street the floor above shows too
+var _tier := 1                       ## LOW: plain boxes for small things, MED: bevels on what is big enough to show them
+var jobs_done := 0
+
+
 func _build_mesh() -> void:
 	if _mesh == null:
 		return
+	_indoors = Game.player != null and is_instance_valid(Game.player) and inside((Game.player as Node3D).global_position)
+	_tier = clampi(Game.quality, 0, 2)
+	if not threaded:
+		_compose()
+		_apply(self)
+		return
+	if not _job.is_empty():
+		_again = true                  # one at a time: made again with the newest floor and damage when this one is done
+		return
+	_again = false
+	for k in _room_floors():
+		_room_boxes(k)                 # (made here once: the colliders use them too)
+	var b := TowerFloors.new()
+	b._cur = _cur
+	b._levels = _levels.duplicate()
+	b._floor = _floor
+	b._indoors = _indoors
+	b._tier = _tier
+	b._ladders = _ladders.duplicate()
+	b._box_cache = _box_cache.duplicate()
+	b.broken = broken.duplicate(true)
+	_job = {"b": b, "id": WorkerThreadPool.add_task(b._compose, true, "tower floor"), "lot": (_cur["lot"] as CityLayout.Lot).index}
+
+
+func _poll_job(wait := false) -> void:
+	if _job.is_empty() or not (wait or WorkerThreadPool.is_task_completed(_job["id"])):
+		return
+	WorkerThreadPool.wait_for_task_completion(_job["id"])
+	var b: TowerFloors = _job["b"]
+	var same: bool = _mesh != null and not _cur.is_empty() and (_cur["lot"] as CityLayout.Lot).index == int(_job["lot"])
+	_job = {}
+	if same and not wait:
+		_apply(b)
+		jobs_done += 1
+	b.free()
+	if not wait and _mesh != null and (_again or not same):
+		_build_mesh()
+
+
+## Everything the open tower shows, as arrays (no nodes touched: this runs on a worker thread).
+func _compose() -> void:
 	_gl.clear()
 	glass_panes = 0
 	_v.clear()
@@ -1876,6 +2088,8 @@ func _build_mesh() -> void:
 	var wall_c := Color(0.72, 0.7, 0.66) if kind == &"office" else (Color(0.74, 0.62, 0.5) if kind == &"apartment" else Color(0.48, 0.46, 0.58))
 	if rooms_on:                          # w122-rooms: the office floors read near white on MED (post grade lifts them): warmer, darker walls; houses take the apartment palette
 		wall_c = Color(0.56, 0.55, 0.52) if kind == &"office" else (Color(0.66, 0.55, 0.44) if kind == &"apartment" or kind == &"house" else wall_c)
+		if plan_on and TowerDress.enabled:
+			wall_c = {&"hotel": Color(0.46, 0.41, 0.33), &"office": Color(0.5, 0.52, 0.53)}.get(kind, Color(0.55, 0.5, 0.42))
 	var floor_c := Color(0.36, 0.36, 0.38) if kind == &"office" else (Color(0.34, 0.27, 0.2) if kind == &"apartment" or (rooms_on and kind == &"house") else Color(0.3, 0.12, 0.14))
 	if w134 and kind == &"warehouse":          # w134: bare concrete halls
 		wall_c = Color(0.5, 0.5, 0.49)
@@ -1891,7 +2105,7 @@ func _build_mesh() -> void:
 	for k in _levels.size() - 1:
 		var y0 := _levels[k]
 		var y1 := (_levels[k + 1] - SLAB) if k + 1 < _levels.size() - 1 else top
-		var shown := near.has(k)
+		var shown := near.has(k) and (not _indoors or k == _floor or not TowerDress.enabled)
 		_cy = _levels[k + 1] - SLAB if k + 1 < _levels.size() - 1 else top
 		# outer walls with the facade's windows (every floor: they enclose the stairwell too)
 		var hz: Array = _windows(fu, IN, k, style)
@@ -1993,6 +2207,18 @@ func _build_mesh() -> void:
 	_mbox(du - DOOR_W * 0.5 - 0.25, fo - 0.03, DOOR_H, du + DOOR_W * 0.5 + 0.25, fo + 0.08, DOOR_H + 0.3, Color(1.0, 0.75, 0.3, GLOW_A), 63)
 	if w134:
 		_ladder_mesh()
+
+
+## The arrays of `src` (this object, or the worker's bag) become the tower's meshes.
+func _apply(src: TowerFloors) -> void:
+	glass_panes = src.glass_panes
+	var _v := src._v
+	var _nm := src._nm
+	var _c := src._c
+	var _uv := src._uv
+	var _gl := src._gl
+	var _sh_v := src._sh_v
+	var _sh_c := src._sh_c
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = _v

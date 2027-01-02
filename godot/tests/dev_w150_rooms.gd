@@ -14,6 +14,7 @@ func run(h: Node) -> void:
 	pre = "old_" if OS.get_environment("W150R_OLD") == "1" else ""
 	h.get_tree().root.size = Vector2i(844, 390)
 	L = Lib.new()
+	TowerFloors.threaded = false
 	RenderingServer.render_loop_enabled = false          # drawn only for the shots (needs --fixed-fps); this sandbox has no GPU
 	await L.start(h)
 	pre += "q%d_" % Game.quality
@@ -21,6 +22,9 @@ func run(h: Node) -> void:
 	tf.towers.clear()
 	tf._collect()
 	var kinds := OS.get_environment("KINDS")
+	if OS.get_environment("HOUR") != "" and Game.world is City and (Game.world as City).day_night != null:
+		(Game.world as City).day_night.frozen = true
+		(Game.world as City).day_night.set_hour(float(OS.get_environment("HOUR")))
 	for kn: String in (kinds.split(",", false) if kinds != "" else PackedStringArray()):
 		var tw := tf.nearest(Game.SPAWN, 0.0, StringName(kn))
 		if tw.is_empty():
@@ -68,13 +72,32 @@ func _tower(kn: String, tw: Dictionary) -> void:
 	var iv := TowerFloors.inner_v(tw)
 	var iu := TowerFloors.inner_u(tw)
 	var lv := tf._levels
+	var p2 := TowerFloors.at(tw, du - 0.4, iv - 2.0, 0.05)
+	await _look(p2, Lib.yaw_to(p2, TowerFloors.at(tw, du + 4.5, iv - 5.5)))
+	await _shot(kn + "_1desk")
+	var p3 := TowerFloors.at(tw, du, iv * 0.45, 0.05)
+	await _look(p3, Lib.yaw_to(p3, TowerFloors.at(tw, 1.0, iv - 2.0)))
+	await _shot(kn + "_1lounge")
 	var k := mini(1, lv.size() - 2)
-	var centre := TowerFloors.at(tw, minf(du, iu - 2.0), iv * 0.5 + 0.5, lv[k] + 0.05)
-	var back := TowerFloors.at(tw, iu * 0.75, 1.0, lv[k])
-	await _look(centre, Lib.yaw_to(centre, TowerFloors.at(tw, minf(du, iu - 2.0) - 2.0, iv, lv[k])))
-	await _shot(kn + "_2rooms_upper")
-	await _look(centre, Lib.yaw_to(centre, back))
-	await _shot(kn + "_3back_upper")
+	var hall := TowerFloors.at(tw, 1.6, TowerFloors.SHAFT_W + 1.5, lv[k] + 0.05)
+	await _look(hall, Lib.yaw_to(hall, TowerFloors.at(tw, iu, TowerFloors.SHAFT_W + 1.3)))
+	await _shot(kn + "_2hall")
+	# into the doorway of a street-side room and of the room before it
+	var nroom := clampi(int(iu / 6.5), 2, 5)
+	var g := iu / nroom * 1.5
+	var cv := iv - minf(7.0, iv - TowerFloors.SHAFT_W - 5.0)
+	var room := TowerFloors.at(tw, g, cv + 2.4, lv[k] + 0.05)
+	await _look(room, Lib.yaw_to(room, TowerFloors.at(tw, g - 2.2, iv)))
+	await _shot(kn + "_2room_a")
+	await _look(room, Lib.yaw_to(room, TowerFloors.at(tw, g + 2.2, iv)))
+	await _shot(kn + "_2room_b")
+	var mid := TowerFloors.at(tw, g, cv - 4.0, lv[k] + 0.05)
+	await _look(mid, Lib.yaw_to(mid, TowerFloors.at(tw, g - 2.5, cv)))
+	await _shot(kn + "_2mid")
+	print("DRAWS %s %d prims %d" % [kn, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	var t0 := Time.get_ticks_usec()
+	tf._build_mesh()
+	print("BUILD ms %.1f verts %d" % [(Time.get_ticks_usec() - t0) / 1000.0, tf._v.size()])
 	tf.close()
 
 

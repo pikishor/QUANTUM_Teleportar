@@ -30,3 +30,8 @@ vec3 rooms_surf(vec3 p, inout vec3 n, float layer, float scale, float strength) 
 	// source_color linearised mid grey (0.5 srgb) is 0.214
 	return a / 0.214;
 }
+
+// the mean of a layer's detail (its smallest mip)
+vec3 rooms_mean(float layer) {
+	return textureLod(rt_alb, vec3(0.5, 0.5, layer), 12.0).rgb / 0.214;
+}

@@ -69,6 +69,7 @@ func _run(p_type: StringName, p_seed: int) -> void:
 	_openings()
 	_build_segments()
 	_windows()
+	_reserve_gallery()
 	_programs()
 	_decor_pass()
 	_anchors_pass()
@@ -80,6 +81,7 @@ func _run(p_type: StringName, p_seed: int) -> void:
 	_repair_walkability()
 	_finish_entry()
 	_collect_covers()
+	_gallery_stairs()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -116,7 +118,7 @@ func _layout() -> void:
 			var pi := rng.randi() % rects.size()
 			var pr: Rect2 = rects[pi]
 			var side := rng.randi() % 3
-			var back_room: bool = (rspecs[k] as Dictionary)["role"] in ["toilet", "kitchen"]
+			var back_room: bool = (rspecs[k] as Dictionary)["role"] in ["toilet", "kitchen", "armoury"]
 			if back_room and rects.size() > 1 and attempt < 20:              # w150-rooms: behind the rooms the visitor came for: the street room's walls are the counter's and the sign's
 				pi = 1 + rng.randi() % (rects.size() - 1)
 				pr = rects[pi]
@@ -1347,6 +1349,126 @@ func _box_of(axis: int, line: float, a0: float, a1: float, y0: float, y1: float)
 
 
 const CHAMFER := 0.75
+const DECK_Y := 2.85                 ## the walking height of a hall's upper gallery
+const DECK_W := 1.7
+const STAIR_W := 1.1
+const STAIR_RUN := 3.9
+const DECK_MIN_H := 4.9
+const STAIR_KEEP: Array[String] = ["counter", "bar", "vault", "safe", "terminal", "teller", "stage", "dj", "lift", "elevator", "atm", "register"]     ## never cleared away for a stair
+
+var gallery_why: Array = []          ## why a side had no room for the stair (probe)
+var galleries: Array = []            ## w150-rooms checker: {room, side (+1 left wall, -1 right wall), x (the wall), z0 (foot), z1 (head of the stair), a, b (the deck along z)}
+
+
+## A double-height hall gets a second level one can walk on: a stair along a side wall up to a gallery with a railing. Where nothing that matters stands; a plant or a couch makes way.
+func _gallery_stairs() -> void:
+	if not InteriorArch.enabled or InteriorCountry.has_type(type):
+		return
+	if not _gallery_want.is_empty():
+		_reserved.erase(_gallery_want[3])
+		if _try_gallery(0, rooms[0]["rect"], _gallery_want[1], _gallery_want[2], true, _gallery_want[4]):
+			return
+	for i in rooms.size():
+		var r: Rect2 = rooms[i]["rect"]
+		if float(rooms[i]["h"]) < DECK_MIN_H or r.size.y < STAIR_RUN + 2.2 or r.size.x < 6.0 or rooms[i].get("role", "") == "toilet":
+			continue
+		var done := false
+		for hard in [false, true]:
+			for side: float in [-1.0, 1.0]:
+				for dir: float in [-1.0, 1.0]:              # the stair climbs toward the back (-1) or the front
+					for off in [0.0, 0.9, 1.8]:
+						if not done:
+							done = _try_gallery(i, r, side, dir, hard, off)
+
+
+var _gallery_want: Array = []         ## [room, side, dir, the strip kept free]
+const GALLERY_TYPES: Array[StringName] = [&"bank", &"club"]
+
+
+## The halls that should have a gallery keep the floor under its stair free before any furniture is placed.
+func _reserve_gallery() -> void:
+	if not InteriorArch.enabled or not GALLERY_TYPES.has(type):
+		return
+	var r: Rect2 = rooms[0]["rect"]
+	if float(rooms[0]["h"]) < DECK_MIN_H or r.size.y < STAIR_RUN + 2.2:
+		return
+	for side: float in [-1.0, 1.0]:
+		for dir: float in [-1.0, 1.0]:
+			for off: float in [0.0, 0.9, 1.8]:
+				var far := (r.end.y if dir < 0.0 else r.position.y) + dir * off
+				var x0 := r.position.x if side > 0.0 else r.end.x
+				var x1 := x0 + side * (STAIR_W + 0.05)
+				var z1 := far + dir * (1.0 + STAIR_RUN)
+				if absf((r.position.y if dir < 0.0 else r.end.y) - z1) < 1.15:
+					continue
+				var strip := Rect2(minf(x0, x1), minf(far, z1), absf(x1 - x0), absf(z1 - far))
+				var steps := Rect2(strip.position.x, minf(far + dir, z1), strip.size.x, STAIR_RUN)          # (a doorway beside the foot is fine: that floor stays clear anyway)
+				if (_zones + _dance).any(func(z: Rect2) -> bool: return z.intersects(steps)):
+					continue
+				_gallery_want = [0, side, dir, strip, off]
+				_reserved.append(strip)
+				return
+
+
+func _try_gallery(i: int, r: Rect2, side: float, dir: float, clear_props: bool, off := 0.0) -> bool:
+	var x0 := r.position.x if side > 0.0 else r.end.x
+	var xs := [minf(x0, x0 + side * STAIR_W), maxf(x0, x0 + side * STAIR_W)]
+	var far := (r.end.y if dir < 0.0 else r.position.y) + dir * off              # the floor behind the foot
+	var foot := far + dir * 1.0
+	var head := foot + dir * STAIR_RUN
+	var end := r.position.y if dir < 0.0 else r.end.y
+	if absf(end - head) < 1.15:
+		return false
+	var strip := Rect2(xs[0] + 0.03, minf(foot, head), STAIR_W - 0.06, STAIR_RUN)
+	var need := Rect2(strip.position.x, minf(far, head), strip.size.x, absf(head - far)).grow(-0.03)
+	for z: Rect2 in _zones + _reserved + _dance:
+		if z.intersects(strip):
+			gallery_why.append("zone")
+			return false
+	for k: StringName in anchors:
+		for a: Dictionary in anchors[k]:
+			if need.grow(0.3).has_point(Vector2((a["pos"] as Vector3).x, (a["pos"] as Vector3).z)):
+				gallery_why.append("anchor " + k)
+				return false
+	var out: Array = []
+	for p: Dictionary in props:
+		var f := _footprint(p["size"], float(p["yaw"]))
+		var at: Vector3 = p["pos"]
+		if at.y > DECK_Y + 0.2 or not Rect2(Vector2(at.x, at.z) - f * 0.5, f).intersects(need):
+			continue
+		var kind := String(p["kind"])
+		if STAIR_KEEP.any(func(w: String) -> bool: return kind.contains(w)) or (bool(p["major"]) and not clear_props):
+			gallery_why.append("prop " + kind)
+			return false
+		out.append(p)
+	var keep_props := props.duplicate()
+	var keep_col := colliders.duplicate()
+	for p: Dictionary in out:
+		props.erase(p)
+		if bool(p["major"]):
+			var at: Vector3 = p["pos"]
+			for c in range(colliders.size() - 1, _prop_collider_start - 1, -1):
+				var b: AABB = colliders[c]
+				if Vector2(b.get_center().x - at.x, b.get_center().z - at.z).length() < 0.12 and b.size.y < 2.6:
+					colliders.remove_at(c)
+	# what stands under the upper half of the stair: closed, so nobody walks into the steps
+	var mid := (foot + head) * 0.5
+	colliders.append(AABB(Vector3(xs[0], 0.0, minf(mid, head)), Vector3(STAIR_W, DECK_Y * 0.5 - 0.1, absf(head - mid))))
+	if not nav_unreachable().is_empty():
+		gallery_why.append("nav")
+		props = keep_props
+		colliders = keep_col
+		return false
+	var da := minf(head, end)
+	var db := maxf(head, end)
+	var dx := minf(x0, x0 + side * DECK_W)
+	colliders.append(AABB(Vector3(dx, DECK_Y - 0.16, da), Vector3(DECK_W, 0.16, db - da)))
+	var rx := x0 + side * (DECK_W - 0.06)
+	colliders.append(AABB(Vector3(rx - 0.04, DECK_Y, da), Vector3(0.08, 1.05, db - da)))                       # the railing along the deck
+	var sx := x0 + side * (STAIR_W + 0.02)
+	colliders.append(AABB(Vector3(minf(sx, rx), DECK_Y, (head - 0.04)), Vector3(absf(rx - sx), 1.05, 0.08)))         # and across its open end beside the stair
+	galleries.append({"room": i, "side": side, "x": x0, "z0": foot, "z1": head, "a": da, "b": db})
+	return true
 
 
 ## w150-rooms: the free corners of the rooms are cut by an angled wall, so a room is not a plain box. A corner with a door or furniture in it stays square.

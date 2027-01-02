@@ -28,50 +28,109 @@ const SOFT_PIECES := ["sofa", "armchair", "chair_cushion", "bed_double", "bed_si
 static func bbox(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float, v1: float, y1: float, col: Color, cls := PAINT, bev := 0.035) -> void:
 	tf._cls = cls
 	var b := minf(bev, minf(minf(u1 - u0, v1 - v0), y1 - y0) * 0.45)
-	if b < 0.004:
+	var big := maxf(u1 - u0, maxf(v1 - v0, y1 - y0))
+	if b < 0.004 or (tf._tier == 0 and (b < 0.045 or big < 0.4)) or (tf._tier == 1 and (b < 0.02 or big < 0.25)):          # (a bevel nobody can see costs 32 triangles)
 		tf._mbox(u0, v0, y0, u1, v1, y1, col)
 		return
-	var lo := Vector3(u0, y0, v0)
-	var hi := Vector3(u1, y1, v1)
-	var c := (lo + hi) * 0.5
-	# the corner at (sx, sy, sz) has one vertex on each of its three faces
-	var pt := func(s: Vector3, axis: int) -> Vector3:
-		var p := Vector3()
-		for i in 3:
-			var edge: float = hi[i] if s[i] > 0.0 else lo[i]
-			p[i] = edge if i == axis else edge - s[i] * b
-		return tf.at(tf._cur, p.x, p.z, p.y)
-	var face := func(pts: Array, shade: float) -> void:
-		_poly(tf, pts, tf.at(tf._cur, c.x, c.z, c.y), col * shade)
+	# (w150 checker: the 44 triangles come from a table made once: a floor of rooms has thousands of these boxes)
+	if _tab.is_empty():
+		_make_table()
+	var t: Vector3 = tf._cur["t"]
+	var n: Vector3 = tf._cur["n"]
+	var o := tf.at(tf._cur, 0.0, 0.0, 0.0)
+	var pu := [t * u0, t * (u0 + b), t * (u1 - b), t * u1]
+	var pv := [n * v0, n * (v0 + b), n * (v1 - b), n * v1]
+	var py := [y0, y0 + b, y1 - b, y1]
+	var pts := PackedVector3Array()
+	pts.resize(24)
+	for c in 8:
+		for ax in 3:
+			var iu := (3 if c & 1 else 0) if ax == 0 else (2 if c & 1 else 1)
+			var iy := (3 if c & 2 else 0) if ax == 1 else (2 if c & 2 else 1)
+			var iv := (3 if c & 4 else 0) if ax == 2 else (2 if c & 4 else 1)
+			var q: Vector3 = o + pu[iu] + pv[iv]
+			q.y += py[iy]
+			pts[c * 3 + ax] = q
+	var flip := t.cross(n).y > 0.0
+	var count := _tab.size()
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var cs := PackedColorArray()
+	var us := PackedVector2Array()
+	vs.resize(count * 3)
+	ns.resize(count * 3)
+	cs.resize(count * 3)
+	us.resize(count * 3)
+	us.fill(Vector2(cls, tf._cy))
+	var alpha := 1.0 if col.a > TowerFloors.GLOW_A * 0.6 else 0.0
+	var i := 0
+	for tri: Array in _tab:
+		var nl: Vector3 = tri[3]
+		var nw := t * nl.x + n * nl.z
+		nw.y += nl.y
+		var k: float = tri[4]
+		var cc := Color(col.r * k, col.g * k, col.b * k, alpha)
+		vs[i] = pts[tri[0]]
+		vs[i + 1] = pts[tri[2] if flip else tri[1]]
+		vs[i + 2] = pts[tri[1] if flip else tri[2]]
+		for j in 3:
+			ns[i + j] = nw
+			cs[i + j] = cc
+		i += 3
+	tf._v.append_array(vs)
+	tf._nm.append_array(ns)
+	tf._c.append_array(cs)
+	tf._uv.append_array(us)
+
+
+static var _tab: Array = []          ## bevelled box: [corner * 3 + axis (three of them), normal (u, y, v), shade]
+
+
+## The triangles of a bevelled box: six faces, twelve edges, eight corners. A corner (bits: +u 1, +y 2, +v 4) has one vertex on each of its three faces.
+static func _make_table() -> void:
+	var tab: Array = []
+	var where := func(id: int) -> Vector3:
+		var c := id / 3
+		var ax := id % 3
+		var s := Vector3(1.0 if c & 1 else -1.0, 1.0 if c & 2 else -1.0, 1.0 if c & 4 else -1.0)
+		var p := s * 0.7
+		p[ax] = s[ax]
+		return p
+	var add := func(ids: Array, shade: float) -> void:
+		var a: Vector3 = where.call(ids[0])
+		var nn: Vector3 = ((where.call(ids[1]) as Vector3) - a).cross((where.call(ids[2]) as Vector3) - a).normalized()
+		var mid := Vector3.ZERO
+		for id: int in ids:
+			mid += where.call(id)
+		if nn.dot(mid) < 0.0:
+			nn = -nn
+		for i in range(1, ids.size() - 1):
+			var b: int = ids[i]
+			var c: int = ids[i + 1]
+			if ((where.call(b) as Vector3) - a).cross((where.call(c) as Vector3) - a).dot(nn) > 0.0:       # Godot: clockwise is the front (u, y, v is right-handed when t x n points down)
+				var q := b
+				b = c
+				c = q
+			tab.append([ids[0], b, c, nn, shade])
+	var bits := [1, 2, 4]
 	for axis in 3:
-		var o1 := (axis + 1) % 3
-		var o2 := (axis + 2) % 3
-		for s in [-1.0, 1.0]:
-			var q := []
-			for pr: Array in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
-				var sg := Vector3()
-				sg[axis] = s
-				sg[o1] = pr[0]
-				sg[o2] = pr[1]
-				q.append(pt.call(sg, axis))
-			var shade := 1.0 if axis == 1 and s > 0.0 else (0.7 if axis == 1 else (0.86 if axis == 0 else 0.93))
-			face.call(q, shade)
-		# the four edges running along `axis`
-		for s1 in [-1.0, 1.0]:
-			for s2 in [-1.0, 1.0]:
-				var a := Vector3()
-				var d := Vector3()
-				a[o1] = s1
-				a[o2] = s2
-				a[axis] = -1.0
-				d = a
-				d[axis] = 1.0
-				face.call([pt.call(a, o1), pt.call(d, o1), pt.call(d, o2), pt.call(a, o2)], 1.05 if a.y >= 0.0 else 0.72)
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
-				var s := Vector3(sx, sy, sz)
-				face.call([pt.call(s, 0), pt.call(s, 1), pt.call(s, 2)], 1.02 if sy > 0.0 else 0.72)
+		var b1: int = bits[(axis + 1) % 3]
+		var b2: int = bits[(axis + 2) % 3]
+		var bx: int = bits[axis]
+		for s in 2:
+			var ids := []
+			for pr: Array in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+				ids.append((s * bx + int(pr[0]) * b1 + int(pr[1]) * b2) * 3 + axis)
+			add.call(ids, 1.0 if axis == 1 and s == 1 else (0.7 if axis == 1 else (0.86 if axis == 0 else 0.93)))
+		for s1 in 2:
+			for s2 in 2:
+				var c0: int = s1 * b1 + s2 * b2
+				var c1: int = c0 + bx
+				var up := ((c0 & 2) != 0) or axis == 1
+				add.call([c0 * 3 + (axis + 1) % 3, c1 * 3 + (axis + 1) % 3, c1 * 3 + (axis + 2) % 3, c0 * 3 + (axis + 2) % 3], 1.05 if up else 0.72)
+	for c in 8:
+		add.call([c * 3, c * 3 + 1, c * 3 + 2], 1.02 if c & 2 else 0.72)
+	_tab = tab
 
 
 ## A convex face, wound to look away from `centre`.
@@ -130,6 +189,7 @@ static func model(tf: TowerFloors, piece: String, u0: float, v0: float, y: float
 	var centre := tf.at(tf._cur, (u0 + u1) * 0.5, (v0 + v1) * 0.5, y)
 	if not InteriorFurniture.append_piece(sb, piece, centre, fit, yaw, col, col, Color(0.45, 0.33, 0.24), 0.0):
 		return false
+	var tone := wood_tone(tf._cur["kind"])
 	for i in sb.idx:
 		var c: Color = sb.cols[i]
 		var cls := WOODC
@@ -142,12 +202,20 @@ static func model(tf: TowerFloors, piece: String, u0: float, v0: float, y: float
 			cls = SOFT if piece in SOFT_PIECES or c.r <= c.b * 1.2 else WOODC
 		if cls == WOODC and not glow:
 			var l := out.r * 0.3 + out.g * 0.55 + out.b * 0.15
-			out = Color(lerpf(l, out.r, 0.7) * 0.8, lerpf(l, out.g, 0.7) * 0.8, lerpf(l, out.b, 0.7) * 0.8, 0.0)       # walnut, not orange
+			out = Color(lerpf(l, out.r, 0.45) * tone.r, lerpf(l, out.g, 0.45) * tone.g, lerpf(l, out.b, 0.45) * tone.b, 0.0)       # the building's own timber, not orange pine
 		tf._v.append(sb.verts[i])
 		tf._nm.append(sb.norms[i])
 		tf._c.append(out)
 		tf._uv.append(Vector2(cls, tf._cy))
 	return true
+
+
+static func wood_tone(kind: StringName) -> Color:
+	match kind:
+		&"hotel": return Color(0.3, 0.21, 0.16)
+		&"office": return Color(0.5, 0.47, 0.44)
+		&"warehouse": return Color(0.55, 0.47, 0.38)
+	return Color(0.62, 0.5, 0.4)
 
 
 ## A soft shadow on the floor under a thing: dark in the middle, fading out (the tower's second, multiplying surface).
@@ -195,6 +263,18 @@ static func furniture(tf: TowerFloors, boxes: Array, floor_y: float, full: bool)
 		if glow:
 			col.a = TowerFloors.GLOW_A
 		var face := Vector2(0, -1)
+		if b.size() > 11:
+			face = b[11]
+			if b[10] != "" and not (broken and tag == &"table"):
+				if (full and model(tf, b[10], u0, v0, y0, u1, v1, h, face, col)):
+					if tag == &"table" or tag == &"desk":
+						_clutter(tf, u0, v0, y1, u1, v1, seed_k, broken)
+					continue
+				if not full:
+					bbox(tf, u0, v0, y0, u1, v1, y1, col, WOODC)
+					continue
+		if _plan_piece(tf, b, floor_y, face, full, broken, seed_k):
+			continue
 		match tag:
 			&"wall":
 				tf._cls = WALL
@@ -206,7 +286,7 @@ static func furniture(tf: TowerFloors, boxes: Array, floor_y: float, full: bool)
 				tf._cls = TILE
 				tf._mbox(u0, v0, y0, u1, v1, y1, col)
 			&"door":
-				_frame(tf, u0, u1, (v0 + v1) * 0.5, floor_y, y1)
+				pass                                             # the wall piece over it draws the frame
 			&"chair":
 				if on_floor:
 					var back_plus := _back_plus(boxes, b)
@@ -280,7 +360,7 @@ static func furniture(tf: TowerFloors, boxes: Array, floor_y: float, full: bool)
 					bbox(tf, u0, v0, y0, u1, v1, y1, col, METALC, 0.06)
 			&"kitchen":
 				if on_floor:
-					_kitchen(tf, u0, v0, y0, u1, v1, y1, full)
+					_kitchen(tf, u0, v0, y0, u1, v1, y1, full, face.x if b.size() > 11 else 1.0)
 				else:
 					bbox(tf, u0, v0, y0, u1, v1, y1, col, MARBLE, 0.01)
 			&"bench":
@@ -321,6 +401,307 @@ static func furniture(tf: TowerFloors, boxes: Array, floor_y: float, full: bool)
 					cls = METALC if h > 0.9 or h < 0.1 else PLY
 				bbox(tf, u0, v0, y0, u1, v1, y1, col, cls, 0.018)
 	tf._cls = PAINT
+
+
+## The pieces TowerRooms lays out. True when drawn here.
+static func _plan_piece(tf: TowerFloors, b: Array, floor_y: float, face: Vector2, full: bool, broken: bool, seed_k: int) -> bool:
+	var u0: float = b[0]
+	var v0: float = b[1]
+	var y0: float = b[2]
+	var u1: float = b[3]
+	var v1: float = b[4]
+	var y1: float = b[5]
+	var col: Color = b[7]
+	var um := (u0 + u1) * 0.5
+	var vm := (v0 + v1) * 0.5
+	var along_u := u1 - u0 > v1 - v0
+	match b[9] as StringName:
+		&"floor_wood", &"floor_carpet", &"floor_tile", &"rug", &"runner":
+			tf._cls = {&"floor_wood": 13.0, &"floor_carpet": CARPET, &"floor_tile": 14.0, &"rug": CARPET, &"runner": CARPET}[b[9]]
+			tf._mbox(u0, v0, y0, u1, v1, y1, col, 32)
+			if b[9] == &"runner" and full:                                       # a pale line along both edges
+				for e: Array in ([[u0, v0 + 0.1, u1, v0 + 0.16], [u0, v1 - 0.16, u1, v1 - 0.1]] if along_u else [[u0 + 0.1, v0, u0 + 0.16, v1], [u1 - 0.16, v0, u1 - 0.1, v1]]):
+					tf._mbox(e[0], e[1], y0, e[2], e[3], y1 + 0.003, Color(0.5, 0.4, 0.2), 32)
+		&"paper":
+			tf._cls = WALL
+			tf._mbox(u0, v0, y0, u1, v1, y1, col, 15)
+			if full and not along_u and y0 < floor_y + 0.5:                     # the lower wall is panelled
+				var v := v0 + 0.25
+				while v + 0.9 < v1:
+					for e: Array in [[v, v + 0.9, y0 + 0.1, y0 + 0.13], [v, v + 0.9, y1 - 0.13, y1 - 0.1], [v, v + 0.03, y0 + 0.1, y1 - 0.1], [v + 0.87, v + 0.9, y0 + 0.1, y1 - 0.1]]:
+						tf._mbox(u0 - 0.014, e[0], e[2], u1 + 0.014, e[1], e[3], col * 1.3, 63)
+					v += 1.05
+		&"glazing":
+			var n := maxi(1, int((u1 - u0) / 1.3))
+			var w := (u1 - u0) / n
+			for i in n:
+				tf._pane(false, vm, Rect2(u0 + w * i, y0, w, y1 - y0), y0, y1)
+			bbox(tf, u0, v0 - 0.03, y0, u1, v1 + 0.03, y0 + 0.05, col, METALC, 0.01)
+		&"lamp":
+			cyl(tf, um, vm, y0, y0 + 0.04, 0.15, 0.15, TowerFloors.METAL * 0.5, METALC, 12)
+			cyl(tf, um, vm, y0 + 0.04, y1 - 0.3, 0.018, 0.018, TowerFloors.METAL * 0.6, METALC, 6, false)
+			cyl(tf, um, vm, y1 - 0.34, y1, 0.22, 0.14, Color(col.r, col.g, col.b, TowerFloors.GLOW_A), PAINT, 12)
+		&"pendant":
+			cyl(tf, um, vm, y0 + 0.3, y1, 0.012, 0.012, Color(0.04, 0.04, 0.04), METALC, 5, false)
+			cyl(tf, um, vm, y0 + 0.05, y0 + 0.32, 0.22, 0.05, Color(0.1, 0.09, 0.08), METALC, 12)
+			cyl(tf, um, vm, y0, y0 + 0.06, 0.15, 0.2, Color(col.r, col.g, col.b, TowerFloors.GLOW_A), PAINT, 12)
+		&"art":
+			var g := 0.05
+			bbox(tf, u0, v0, y0, u1, v1, y1, Color(0.1, 0.07, 0.04), WOODC, 0.012)
+			tf._cls = PAINT
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_k
+			for side in [u0 - 0.006, u1 + 0.006]:
+				tf._mbox(side - 0.002, v0 + g, y0 + g, side + 0.002, v1 - g, y1 - g, Color(0.6, 0.57, 0.5), 3)
+				for i in 5:
+					var a := rng.randf_range(v0 + g, v1 - g - 0.2)
+					var c := rng.randf_range(y0 + g, y1 - g - 0.2)
+					var o: float = (0.003 + 0.001 * i) * (1.0 if side > um else -1.0)
+					tf._mbox(side + o - 0.001, a, c, side + o + 0.001, minf(a + rng.randf_range(0.15, 0.7), v1 - g), minf(c + rng.randf_range(0.1, 0.45), y1 - g), col.lerp(Color(rng.randf(), rng.randf(), rng.randf()) * 0.5, 0.4), 3)
+		&"art_u":
+			bbox(tf, u0, v0, y0, u1, v1, y1, Color(0.1, 0.07, 0.04), WOODC, 0.012)
+			tf._cls = PAINT
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_k
+			tf._mbox(u0 + 0.05, v1 + 0.002, y0 + 0.05, u1 - 0.05, v1 + 0.004, y1 - 0.05, Color(0.6, 0.57, 0.5), 8)
+			for i in 6:
+				var a := rng.randf_range(u0 + 0.06, u1 - 0.5)
+				var c := rng.randf_range(y0 + 0.06, y1 - 0.3)
+				tf._mbox(a, v1 + 0.004 + 0.001 * i, c, minf(a + rng.randf_range(0.2, 0.8), u1 - 0.06), v1 + 0.005 + 0.001 * i, minf(c + rng.randf_range(0.1, 0.5), y1 - 0.06), col.lerp(Color(rng.randf(), rng.randf(), rng.randf()) * 0.5, 0.4), 8)
+		&"stone":
+			tf._cls = MARBLE
+			tf._mbox(u0, v0, y0, u1, v1, y1, col, 32)
+		&"plinth":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, WOODC, 0.03)
+		&"pad":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, SOFT, 0.07)
+		&"mirror":
+			bbox(tf, u0 - 0.004, v0 - 0.03, y0 - 0.03, u1 - 0.004, v1 + 0.03, y1 + 0.03, Color(0.2, 0.2, 0.2), METALC, 0.004)
+			tf._cls = METALC
+			tf._mbox(u0, v0, y0, u1 + 0.002, v1, y1, col, 3)
+		&"tub":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, PAINT, 0.12)
+			tf._cls = PAINT
+			bbox(tf, u0 + 0.12, v0 + 0.12, y1 - 0.02, u1 - 0.12, v1 - 0.12, y1 + 0.004, Color(0.18, 0.34, 0.4), METALC, 0.002)
+			cyl(tf, um, v0 + 0.08, y1, y1 + 0.22, 0.02, 0.02, Color(0.6, 0.6, 0.6), METALC, 6)
+		&"washer":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, PAINT, 0.03)
+			_disc(tf, u1 + 0.004 if face.x > 0.0 else u0 - 0.004, vm, (y0 + y1) * 0.5 - 0.04, 0.22, 0.02 * face.x, Color(0.4, 0.42, 0.44))
+			_disc(tf, u1 + 0.026 if face.x > 0.0 else u0 - 0.026, vm, (y0 + y1) * 0.5 - 0.04, 0.17, 0.004 * face.x, Color(0.04, 0.07, 0.1))
+			tf._cls = PAINT
+			tf._mbox(u0 - 0.006, v0 + 0.06, y1 - 0.13, u1 + 0.006, v0 + 0.2, y1 - 0.07, Color(0.3, 0.9, 0.5, TowerFloors.GLOW_A), 3)
+		&"vending":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, METALC, 0.03)
+			tf._cls = PAINT
+			var fu := absf(face.x) > 0.5
+			for r in 4:
+				for c in 4:
+					var can: Color = [Color(0.7, 0.1, 0.08), Color(0.1, 0.4, 0.7), Color(0.75, 0.6, 0.1), Color(0.15, 0.55, 0.25)][(r * 3 + c * 5 + seed_k) % 4]
+					can.a = TowerFloors.GLOW_A
+					var yy := y0 + 0.62 + 0.28 * r
+					if fu:
+						var d := (v1 - v0 - 0.3) / 4.0
+						var at_u := u1 + 0.004 if face.x > 0.0 else u0 - 0.004
+						tf._mbox(at_u - 0.003, v0 + 0.1 + d * c, yy, at_u + 0.003, v0 + 0.05 + d * (c + 1), yy + 0.2, can, 3)
+					else:
+						var d := (u1 - u0 - 0.3) / 4.0
+						var at_v := v1 + 0.004 if face.y > 0.0 else v0 - 0.004
+						tf._mbox(u0 + 0.1 + d * c, at_v - 0.003, yy, u0 + 0.05 + d * (c + 1), at_v + 0.003, yy + 0.2, can, 12)
+		&"rack_it":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, METALC, 0.02)
+			tf._cls = PAINT
+			for r in 9:
+				var yy := y0 + 0.16 + 0.21 * r
+				tf._mbox(u0 - 0.006, v0 + 0.06, yy, u1 + 0.006, v1 - 0.06, yy + 0.16, Color(0.07, 0.075, 0.08), 3)
+				for i in 3:
+					var on := (seed_k * 7 + r * 5 + i * 3) % 4
+					if on > 0:
+						tf._mbox(u0 - 0.01, v0 + 0.1 + 0.09 * i, yy + 0.06, u1 + 0.01, v0 + 0.15 + 0.09 * i, yy + 0.1, Color(0.2, 1.0, 0.5, TowerFloors.GLOW_A) if on < 3 else Color(0.2, 0.6, 1.0, TowerFloors.GLOW_A), 3)
+		&"copier":
+			bbox(tf, u0, v0, y0, u1, v1, y1 - 0.18, col, PAINT, 0.03)
+			bbox(tf, u0 + 0.05, v0 + 0.05, y1 - 0.18, u1 - 0.1, v1 - 0.05, y1, Color(0.1, 0.1, 0.11), PAINT, 0.03)
+			tf._cls = PAINT
+			tf._mbox(u0 - 0.01, v0 + 0.1, y1 - 0.3, u1 + 0.01, v0 + 0.4, y1 - 0.2, Color(0.3, 0.8, 1.0, TowerFloors.GLOW_A), 3)
+		&"lockers":
+			_cabinet(tf, u0, v0, y0, u1, v1, y1, col, true)
+		&"bottles":
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_k
+			var v := v0
+			while v < v1 - 0.06:
+				if rng.randf() < 0.86:
+					var c: Color = [Color(0.1, 0.32, 0.12), Color(0.35, 0.14, 0.03), Color(0.5, 0.5, 0.46), Color(0.1, 0.2, 0.4), Color(0.45, 0.06, 0.06)][rng.randi() % 5]
+					var h := rng.randf_range(0.17, 0.26)
+					cyl(tf, um, v + 0.05, y0, y0 + h, 0.04, 0.04, c, METALC, 6, false)
+					cyl(tf, um, v + 0.05, y0 + h, y0 + h + 0.07, 0.04, 0.014, c, METALC, 6)
+				v += 0.13
+		&"backlight":
+			tf._cls = PAINT
+			col.a = TowerFloors.GLOW_A
+			tf._mbox(u0, v0, y0, u1, v1, y1, Color(col.r * 0.45, col.g * 0.45, col.b * 0.45, TowerFloors.GLOW_A), 3)
+		&"toolboard":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, PLY, 0.005)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_k
+			var v := v0 + 0.15
+			while v < v1 - 0.25:
+				var h := rng.randf_range(0.18, 0.5)
+				bbox(tf, u0 - 0.03, v, y1 - 0.12 - h, u1 + 0.03, v + 0.05, y1 - 0.12, [Color(0.4, 0.42, 0.44), Color(0.5, 0.08, 0.05), Color(0.1, 0.1, 0.1)][rng.randi() % 3], METALC, 0.008)
+				bbox(tf, u0 - 0.03, v - 0.05, y1 - 0.2, u1 + 0.03, v + 0.1, y1 - 0.12, Color(0.4, 0.42, 0.44), METALC, 0.008)
+				v += 0.27
+		&"goods":                                                              # shelves full of packets, both faces
+			var len := (u1 - u0) if along_u else (v1 - v0)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_k
+			bbox(tf, u0, v0, y0, u1, v1, y0 + 0.14, col * 0.6, METALC, 0.01)
+			bbox(tf, u0 if along_u else um - 0.02, vm - 0.02 if along_u else v0, y0 + 0.14, u1 if along_u else um + 0.02, vm + 0.02 if along_u else v1, y1, col, METALC, 0.004)
+			for e in [0.0, len - 0.05]:
+				bbox(tf, u0 + e if along_u else u0, v0 if along_u else v0 + e, y0, u0 + e + 0.05 if along_u else u1, v1 if along_u else v0 + e + 0.05, y1, col * 0.8, METALC, 0.008)
+			var rows := maxi(2, int((y1 - y0 - 0.1) / 0.42))
+			for r in rows:
+				var yy := y0 + 0.14 + (y1 - y0 - 0.14) * r / rows
+				bbox(tf, u0, v0, yy, u1, v1, yy + 0.025, col, METALC, 0.006)
+				var s := 0.08
+				while s < len - 0.2:
+					var c: Color = [Color(0.55, 0.05, 0.03), Color(0.03, 0.18, 0.42), Color(0.6, 0.38, 0.02), Color(0.06, 0.3, 0.09), Color(0.55, 0.52, 0.45), Color(0.3, 0.06, 0.3)][rng.randi() % 6]
+					var run := rng.randi_range(2, 4)
+					var w := rng.randf_range(0.09, 0.17)
+					var h := rng.randf_range(0.16, 0.3)
+					tf._cls = PAINT
+					for q in run:
+						if s > len - 0.2 or not full:
+							break
+						if rng.randf() < 0.9:
+							for side in 2:
+								var d0 := 0.04 if side == 0 else 0.0
+								if along_u:
+									tf._mbox(u0 + s, v0 + 0.03 if side == 0 else vm + 0.05, yy + 0.025, u0 + s + w, vm - 0.05 if side == 0 else v1 - 0.03, yy + 0.025 + h, c, 47)
+									tf._mbox(u0 + s + 0.015, v0 + 0.028 if side == 0 else vm, yy + 0.06 + d0, u0 + s + w - 0.015, vm if side == 0 else v1 - 0.028, yy + 0.06 + h * 0.3, Color(0.7, 0.68, 0.6), 12)
+								else:
+									tf._mbox(u0 + 0.03 if side == 0 else um + 0.05, v0 + s, yy + 0.025, um - 0.05 if side == 0 else u1 - 0.03, v0 + s + w, yy + 0.025 + h, c, 47)
+									tf._mbox(u0 + 0.028 if side == 0 else um, v0 + s + 0.015, yy + 0.06, um if side == 0 else u1 - 0.028, v0 + s + w - 0.015, yy + 0.06 + h * 0.3, Color(0.7, 0.68, 0.6), 3)
+						s += w + 0.012
+					if not full:
+						s += 0.5
+					s += 0.03
+		&"fruit":
+			for i in 12:
+				var fu2 := lerpf(u0, u1, (float(i % 4) + 0.5) / 4.0)
+				var fv2 := lerpf(v0, v1, (float(i / 4) + 0.5) / 3.0)
+				bbox(tf, fu2 - 0.05, fv2 - 0.05, y0, fu2 + 0.05, fv2 + 0.05, y0 + 0.1, col * (0.8 + 0.1 * (i % 4)), PAINT, 0.03)
+		&"board":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, PAINT, 0.01)
+			tf._cls = PAINT
+			for side in [v0 - 0.006, v1 + 0.006]:
+				for i in 6:
+					var w := (u1 - u0 - 0.3) / 6.0
+					tf._mbox(u0 + 0.15 + w * i, side - 0.002, y0 + 0.13, u0 + 0.15 + w * (i + 0.66), side + 0.002, y0 + 0.13 + [0.2, 0.14, 0.2, 0.2, 0.14, 0.2][i], Color(0.95, 0.93, 0.85, TowerFloors.GLOW_A), 12)
+			for u in [u0 + 0.2, u1 - 0.2]:
+				cyl(tf, u, vm, y1, y1 + 0.9, 0.01, 0.01, TowerFloors.METAL, METALC, 4, false)
+		&"line":
+			tf._cls = PAINT
+			tf._mbox(u0, v0, y0, u1, v1, y1, col, 32)
+		&"glazing_v":
+			var n := maxi(1, int((v1 - v0) / 1.3))
+			var w := (v1 - v0) / n
+			for i in n:
+				tf._pane(true, um, Rect2(v0 + w * i, y0, w, y1 - y0), y0, y1)
+		&"hiball":
+			cyl(tf, um, vm, y0 + 0.3, y1, 0.02, 0.02, TowerFloors.METAL * 0.5, METALC, 6, false)
+			cyl(tf, um, vm, y0 + 0.04, y0 + 0.34, 0.34, 0.1, TowerFloors.METAL * 0.7, METALC, 14)
+			cyl(tf, um, vm, y0, y0 + 0.05, 0.28, 0.3, Color(col.r, col.g, col.b, TowerFloors.GLOW_A), PAINT, 14)
+		&"pallet":
+			for i in 3:
+				bbox(tf, u0, v0 + (v1 - v0 - 0.1) * i / 2.0, y0, u1, v0 + (v1 - v0 - 0.1) * i / 2.0 + 0.1, y0 + 0.1, TowerFloors.WOOD, PLY, 0.005)
+			bbox(tf, u0, v0, y0 + 0.1, u1, v1, y0 + 0.14, TowerFloors.WOOD, PLY, 0.005)
+			var nr := maxi(1, int((y1 - y0 - 0.14) / 0.38))
+			var hh := (y1 - y0 - 0.14) / nr
+			for r in nr:
+				for i in 4:
+					var bu := u0 + 0.05 + (u1 - u0 - 0.1) * 0.5 * (i % 2)
+					var bv := v0 + 0.05 + (v1 - v0 - 0.1) * 0.5 * (i / 2)
+					var at_y := y0 + 0.14 + hh * r
+					bbox(tf, bu + 0.01, bv + 0.01, at_y, bu + (u1 - u0 - 0.1) * 0.5 - 0.01, bv + (v1 - v0 - 0.1) * 0.5 - 0.01, at_y + hh - 0.01, col * (0.9 + 0.15 * ((i + r) % 3)), PLY, 0.012)
+					tf._cls = PAINT
+					tf._mbox(bu + 0.005, bv + 0.2, at_y + hh * 0.4, bu + (u1 - u0 - 0.1) * 0.5 - 0.005, bv + 0.3, at_y + hh - 0.006, Color(0.5, 0.44, 0.3), 35)
+		&"forklift":
+			var c2 := col
+			bbox(tf, u0 + 0.75, v0 + 0.1, y0 + 0.25, u1 - 0.1, v1 - 0.1, y0 + 0.75, c2, METALC, 0.06)
+			bbox(tf, u1 - 0.55, v0 + 0.1, y0 + 0.3, u1, v1 - 0.1, y0 + 1.05, Color(0.06, 0.06, 0.06), METALC, 0.1)
+			bbox(tf, u0 + 1.15, v0 + 0.32, y0 + 0.75, u0 + 1.65, v1 - 0.32, y0 + 0.92, Color(0.05, 0.05, 0.05), SOFT, 0.05)
+			bbox(tf, u0 + 1.6, v0 + 0.32, y0 + 0.85, u0 + 1.72, v1 - 0.32, y0 + 1.4, Color(0.05, 0.05, 0.05), SOFT, 0.05)
+			for q: Vector2 in [Vector2(u0 + 0.8, v0 + 0.14), Vector2(u0 + 0.8, v1 - 0.2), Vector2(u1 - 0.5, v0 + 0.14), Vector2(u1 - 0.5, v1 - 0.2)]:
+				bbox(tf, q.x, q.y, y0 + 0.7, q.x + 0.06, q.y + 0.06, y1, Color(0.06, 0.06, 0.06), METALC, 0.008)
+			bbox(tf, u0 + 0.76, v0 + 0.1, y1 - 0.06, u1 - 0.4, v1 - 0.1, y1, Color(0.06, 0.06, 0.06), METALC, 0.02)
+			for vv in [v0 + 0.3, v1 - 0.38]:                                       # the mast and the forks
+				bbox(tf, u0 + 0.6, vv, y0 + 0.05, u0 + 0.7, vv + 0.08, y1, TowerFloors.METAL * 0.5, METALC, 0.01)
+				bbox(tf, u0 - 0.35, vv, y0 + 0.08, u0 + 0.62, vv + 0.1, y0 + 0.13, TowerFloors.METAL, METALC, 0.01)
+			bbox(tf, u0 + 0.56, v0 + 0.2, y0 + 0.13, u0 + 0.62, v1 - 0.2, y0 + 0.8, TowerFloors.METAL * 0.6, METALC, 0.01)
+			for wu in [u0 + 0.95, u1 - 0.4]:
+				for wv in [v0 + 0.02, v1 - 0.2]:
+					var centre := tf.at(tf._cur, wu, wv + 0.09, y0 + 0.25)
+					var f0 := []
+					var f1 := []
+					for i in 12:
+						var an := TAU * i / 12.0
+						f0.append(tf.at(tf._cur, wu + cos(an) * 0.25, wv, y0 + 0.25 + sin(an) * 0.25))
+						f1.append(tf.at(tf._cur, wu + cos(an) * 0.25, wv + 0.18, y0 + 0.25 + sin(an) * 0.25))
+					tf._cls = PAINT
+					for i in 12:
+						_poly(tf, [f0[i], f0[(i + 1) % 12], f1[(i + 1) % 12], f1[i]], centre, Color(0.03, 0.03, 0.03))
+					_poly(tf, f0, centre, Color(0.08, 0.08, 0.08))
+					_poly(tf, f1, centre, Color(0.08, 0.08, 0.08))
+		&"toy", &"post":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, METALC if b[9] == &"post" else PAINT, 0.02 if b[9] == &"toy" else 0.006)
+		&"trim":
+			bbox(tf, u0, v0, y0, u1, v1, y1, col, WOODC, 0.03)
+		&"panel":                                                              # a padded headboard
+			var n := maxi(2, int((v1 - v0) / 0.45))
+			var w := (v1 - v0) / n
+			for i in n:
+				bbox(tf, u0 - 0.02, v0 + w * i + 0.01, y0 + 0.3, u1 + 0.05, v0 + w * (i + 1) - 0.01, y1, col * 1.6, SOFT, 0.03)
+		&"slats":
+			var n := int((u1 - u0) / 0.14)
+			var w := (u1 - u0) / n
+			for i in n:
+				bbox(tf, u0 + w * i + 0.02, v0, y0, u0 + w * (i + 1) - 0.02, v1, y1, col, WOODC, 0.012)
+		&"logo":
+			tf._cls = PAINT
+			var c := Color(col.r, col.g, col.b, TowerFloors.GLOW_A)
+			var name_w := u1 - u0
+			for i in 7:                                                          # a monogram and a bar: the building's own sign
+				var hh: float = (y1 - y0) * [0.5, 1.0, 0.75, 1.0, 0.6, 0.85, 0.5][(i + seed_k) % 7]
+				tf._mbox(u0 + name_w * i / 7.0 + 0.02, v0, y0, u0 + name_w * (i + 0.62) / 7.0, v1, y0 + hh, c, 63)
+			tf._mbox(u0 - 0.1, v0, y0 - 0.12, u1 + 0.1, v1, y0 - 0.06, c, 63)
+		&"stage":
+			tf._cls = 13.0
+			tf._mbox(u0, v0, y0, u1, v1, y1, col * 2.0, 32)
+			tf._cls = WOODC
+			tf._mbox(u0, v0, y0, u1, v1, y1, col, 15)
+		&"steps":
+			bbox(tf, u0, v0, y0, u0 + (u1 - u0) * 0.5, v1, y0 + (y1 - y0) * 0.66, col * 1.5, WOODC, 0.02)
+			bbox(tf, u0, v0, y0, u1, v1, y0 + (y1 - y0) * 0.33, col * 1.5, WOODC, 0.02)
+			tf._cls = PAINT
+			tf._mbox(u1 - 0.03, v0, y0 + 0.02, u1 + 0.004, v1, y0 + 0.05, Color(1.0, 0.75, 0.4, TowerFloors.GLOW_A), 2)
+		&"rail":
+			bbox(tf, u0, v0, y1 - 0.05, u1, v1, y1, Color(0.3, 0.2, 0.1), WOODC, 0.015)
+			var u := u0 + 0.1
+			while u < u1:
+				bbox(tf, u, v0 + 0.01, y0, u + 0.025, v1 - 0.01, y1 - 0.05, col, METALC, 0.004)
+				u += 0.24
+		_:
+			return false
+	return true
+
+
+## A flat round plate facing along u (a washing machine's door).
+static func _disc(tf: TowerFloors, u: float, v: float, y: float, r: float, d: float, col: Color) -> void:
+	tf._cls = METALC
+	var pts := []
+	for i in 14:
+		var a := TAU * i / 14.0
+		pts.append(tf.at(tf._cur, u + d, v + cos(a) * r, y + sin(a) * r))
+	_poly(tf, pts, tf.at(tf._cur, u - signf(d) * 0.2, v, y), col)
 
 
 static func _back_plus(boxes: Array, seat: Array) -> bool:
@@ -389,19 +770,21 @@ static func _cabinet(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float
 					bbox(tf, uu, v0 + w * i + 0.03, yy + 0.03, uu + 0.014, v0 + w * (i + 1) - 0.03, yy + hh - 0.03, col * 1.18, WOODC, 0.005)
 
 
-static func _kitchen(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float, v1: float, y1: float, full: bool) -> void:
+static func _kitchen(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float, v1: float, y1: float, full: bool, side := 1.0) -> void:
 	var n := maxi(1, int((v1 - v0) / 0.65))
 	var w := (v1 - v0) / n
 	var ok := full
+	var f := Vector2(side, 0)
 	for i in n:
-		ok = ok and model(tf, "kitchen_sink" if i == 1 else "kitchen_cabinet", u0, v0 + w * i, y0, u1, v0 + w * (i + 1), 0.92, Vector2(1, 0))
+		ok = ok and model(tf, "kitchen_sink" if i == 1 else "kitchen_cabinet", u0, v0 + w * i, y0, u1, v0 + w * (i + 1), 0.92, f)
 	if not ok:
 		bbox(tf, u0, v0, y0, u1, v1, y1, Color(0.85, 0.84, 0.8), WOODC)
 	if full:
+		var a := u0 if side > 0.0 else u1 - 0.38
 		for i in n:
-			model(tf, "kitchen_upper", u0, v0 + w * i, y0 + 1.5, u0 + 0.38, v0 + w * (i + 1), 0.7, Vector2(1, 0))
-		model(tf, "microwave", u0 + 0.1, v0 + 0.05, y1 + 0.04, u0 + 0.5, v0 + 0.55, 0.3, Vector2(1, 0))
-		model(tf, "coffee_machine", u0 + 0.12, v1 - 0.4, y1 + 0.04, u0 + 0.42, v1 - 0.12, 0.34, Vector2(1, 0))
+			model(tf, "kitchen_upper", a, v0 + w * i, y0 + 1.5, a + 0.38, v0 + w * (i + 1), 0.7, f)
+		model(tf, "microwave", u0 + 0.1, v0 + 0.05, y1 + 0.04, u0 + 0.5, v0 + 0.55, 0.3, f)
+		model(tf, "coffee_machine", u0 + 0.12, v1 - 0.4, y1 + 0.04, u0 + 0.42, v1 - 0.12, 0.34, f)
 
 
 static func _screen(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float, v1: float, y1: float, col: Color, broken: bool) -> void:
@@ -409,6 +792,7 @@ static func _screen(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float,
 	bbox(tf, u0 - 0.02, v0 - 0.01, y0 - 0.02, u1 + 0.02, v1 + 0.01, y1 + 0.02, Color(0.06, 0.06, 0.07), METALC, 0.012)
 	var dark := Color(0.03, 0.04, 0.05)
 	tf._cls = PAINT
+	tf._cls = PAINT if broken else 15.0
 	# bars of a picture on both faces (a shot screen stays black with a crack)
 	var rows := 5
 	var hh := (y1 - y0) / rows
@@ -424,6 +808,7 @@ static func _screen(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float,
 			else:
 				var uu := u0 - 0.028 if side == 0 else u1 + 0.028
 				tf._mbox(uu - 0.002, v0 + s0, y0 + hh * r + 0.008, uu + 0.002, v0 + s1, y0 + hh * (r + 1) - 0.008, c, 1 if side == 0 else 2)
+	tf._cls = PAINT
 	if broken:
 		for i in 4:
 			bbox(tf, lerpf(u0, u1, 0.2 + i * 0.18), v0 - 0.022, lerpf(y0, y1, 0.3 + 0.15 * (i % 2)), lerpf(u0, u1, 0.3 + i * 0.18), v1 + 0.022, lerpf(y0, y1, 0.32 + 0.15 * (i % 2)), Color(0.6, 0.7, 0.75), METALC, 0.003)
@@ -468,7 +853,7 @@ static func _shards(tf: TowerFloors, u: float, v: float, y: float, col: Color, s
 static func _wall_trim(tf: TowerFloors, b: Array, floor_y: float) -> void:
 	var along_u := float(b[3]) - float(b[0]) >= float(b[4]) - float(b[1])
 	var out := 0.03
-	var trim := Color(0.3, 0.2, 0.13)
+	var trim := Color(0.13, 0.085, 0.055)
 	if along_u and absf(float(b[2]) - floor_y) < 0.03 and float(b[3]) - float(b[0]) > 1.4:
 		_wall_things(tf, float(b[0]), float(b[3]), float(b[1]), floor_y, int(float(b[0]) * 7.0 + floor_y * 3.0))
 	var ys: Array = []
@@ -485,10 +870,12 @@ static func _wall_trim(tf: TowerFloors, b: Array, floor_y: float) -> void:
 
 ## What hangs on and stands against a long inner wall (its -v face, toward the open floor): a picture with a picture lamp, a notice board, an extinguisher, a radiator.
 static func _wall_things(tf: TowerFloors, u0: float, u1: float, v: float, y: float, k: int) -> void:
+	if absi(k) % 5 == 4:
+		return
 	var um := (u0 + u1) * 0.5
 	var art: Color = [Color(0.7, 0.24, 0.18), Color(0.16, 0.38, 0.58), Color(0.72, 0.55, 0.16), Color(0.22, 0.46, 0.3)][absi(k) % 4]
 	if absi(k) % 3 == 2:
-		bbox(tf, um - 0.55, v - 0.05, y + 1.25, um + 0.55, v, y + 2.15, Color(0.55, 0.4, 0.22), PLY, 0.012)
+		bbox(tf, um - 0.55, v - 0.05, y + 1.25, um + 0.55, v, y + 2.15, Color(0.24, 0.16, 0.09), PLY, 0.012)
 		for i in 6:
 			tf._cls = PAINT
 			var pu := um - 0.46 + 0.31 * (i % 3)
@@ -502,6 +889,8 @@ static func _wall_things(tf: TowerFloors, u0: float, u1: float, v: float, y: flo
 		tf._mbox(um + 0.05, v - 0.07, y + 1.68, um + 0.3, v - 0.066, y + 1.92, Color(0.9, 0.82, 0.6), 4)
 		bbox(tf, um - 0.2, v - 0.14, y + 2.25, um + 0.2, v - 0.02, y + 2.31, Color(1.0, 0.86, 0.6, TowerFloors.GLOW_A), PAINT, 0.015)
 	# radiator under it, an extinguisher by the end
+	if absi(k) % 2 == 1:
+		return
 	for i in 9:
 		bbox(tf, um - 0.5 + i * 0.115, v - 0.12, y + 0.24, um - 0.42 + i * 0.115, v - 0.03, y + 0.82, Color(0.82, 0.82, 0.8), METALC, 0.025)
 	cyl(tf, u0 + 0.22, v - 0.12, y + 0.35, y + 0.85, 0.09, 0.09, Color(0.75, 0.08, 0.06), METALC, 8)
@@ -510,17 +899,18 @@ static func _wall_things(tf: TowerFloors, u0: float, u1: float, v: float, y: flo
 
 ## The frame of a doorway u0..u1 in a wall at v.
 static func _frame(tf: TowerFloors, u0: float, u1: float, v: float, y: float, top: float) -> void:
-	var c := Color(0.86, 0.83, 0.76)
-	bbox(tf, u0 - 0.09, v - 0.13, y, u0 + 0.01, v + 0.13, top + 0.09, c, WOODC)
-	bbox(tf, u1 - 0.01, v - 0.13, y, u1 + 0.09, v + 0.13, top + 0.09, c, WOODC)
-	bbox(tf, u0 - 0.13, v - 0.15, top, u1 + 0.13, v + 0.15, top + 0.12, c, WOODC)
+	var kind: StringName = tf._cur["kind"]
+	var c := Color(0.12, 0.07, 0.04) if kind == &"hotel" else (Color(0.2, 0.22, 0.24) if kind == &"office" or kind == &"warehouse" else Color(0.5, 0.48, 0.43))
+	bbox(tf, u0 - 0.08, v - 0.11, y, u0 + 0.01, v + 0.11, top + 0.05, c, PAINT, 0.02)
+	bbox(tf, u1 - 0.01, v - 0.11, y, u1 + 0.08, v + 0.11, top + 0.05, c, PAINT, 0.02)
+	bbox(tf, u0 - 0.1, v - 0.12, top, u1 + 0.1, v + 0.12, top + 0.1, c, PAINT, 0.02)
 
 
 # --- the building's architecture --------------------------------------------------------------------------------------------
 
 ## Skirting, cornice, pilasters between the windows, beams across the ceiling, lamp fittings and pictures on the walls of floor y0..y1.
 static func shell(tf: TowerFloors, y0: float, y1: float, iu: float, iv: float, du: float, street: bool, kind: StringName, full: bool) -> void:
-	var trim := Color(0.3, 0.2, 0.13) if kind != &"warehouse" else Color(0.75, 0.62, 0.1)
+	var trim := Color(0.13, 0.085, 0.055) if kind != &"warehouse" else Color(0.5, 0.38, 0.05)
 	var light := Color(0.86, 0.84, 0.79)
 	var su := TowerFloors.SHAFT_L + TowerFloors.SW_T
 	var sv := TowerFloors.SHAFT_W + TowerFloors.SW_T
@@ -561,7 +951,7 @@ static func shell(tf: TowerFloors, y0: float, y1: float, iu: float, iv: float, d
 	var bu := 5.5
 	while bu < iu - 0.5:
 		var v_from := sv if bu < su + TowerFloors.LIFT_BAY.size.x else 0.0
-		bbox(tf, bu - 0.14, v_from, y1 - 0.26, bu + 0.14, iv, y1, Color(0.5, 0.36, 0.24) if kind != &"office" else light * 0.8, WOODC, 0.04)
+		bbox(tf, bu - 0.14, v_from, y1 - 0.26, bu + 0.14, iv, y1, Color(0.16, 0.1, 0.06) if kind == &"hotel" else (Color(0.2, 0.21, 0.22) if kind == &"warehouse" else light * 0.75), WOODC, 0.04)
 		bu += 5.0
 	var gu := 3.0
 	while gu < iu - 1.0:

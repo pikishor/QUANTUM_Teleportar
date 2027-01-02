@@ -6,7 +6,7 @@ extends MultiMeshInstance3D
 ## W149R_OLD=1 (or no skinned files / W147_OLD=1): nothing is made, the actors keep the box bodies and there are no patrons.
 
 const CAP := 20
-const LENS_R := 1.15
+const LENS_R := 1.3
 const AmbientCrowd := preload("res://scripts/ambient/ambient_crowd.gd")
 const PATRONS_BY_TIER: Array[int] = [5, 9, 12]
 const MB := preload("res://scripts/world/mesh_builder.gd")
@@ -187,7 +187,7 @@ func tick(delta: float) -> void:
 
 ## A head against the lens fills the screen: nobody is drawn within LENS_R of the camera.
 func _at_lens(at: Vector3) -> bool:
-	return _eye != Vector3.INF and Vector2(at.x - _eye.x, at.z - _eye.z).length() < LENS_R and _eye.y - at.y < 2.4
+	return _eye != Vector3.INF and Vector2(at.x - _eye.x, at.z - _eye.z).length() < LENS_R and _eye.y - at.y < 2.9
 
 
 func _write(n: int, at: Vector3, yaw: float, size: float, clip: int, was: int, blend: float, ph: float, seed_v: float, amp: float, flags: float) -> void:

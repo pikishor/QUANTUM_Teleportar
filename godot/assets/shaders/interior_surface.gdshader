@@ -465,7 +465,7 @@ void fragment() {
 		if (layer >= 0.0) {
 			vec3 m = rooms_surf(wpos, bn, layer, sc, ns);
 			if (tint) {
-				alb *= mix(vec3(1.0), m, 0.8);
+				alb *= mix(vec3(1.0), m, layer == 5.0 ? 0.3 : (layer == 7.0 ? 0.45 : 0.8));          // (at full strength the grain of a beam read as camouflage at phone size)
 			}
 		}
 	}

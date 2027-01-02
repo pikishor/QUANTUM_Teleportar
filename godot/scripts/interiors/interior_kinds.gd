@@ -315,6 +315,7 @@ static var _dressed := {}
 
 ## w150-rooms: the back of the house: every building has a toilet, and a kitchen or a store, behind the rooms the visitor sees (up to four rooms in all).
 const BACK_ROOMS := [
+	{"role": "armoury", "w": [3.8, 4.6], "d": [3.6, 4.4], "prog": [["wm", "rack", 2, 3, "back"], ["wall", "locker", 2, 3, "right"], ["free", "crate", 1, 2], ["wm", "wall_shelf", 1, 2, "any"], ["detail", "crate_small", 1, 2]]},
 	{"role": "toilet", "w": [3.2, 3.8], "d": [3.2, 3.6], "prog": [["wall", "toilet", 2, 2, "back"], ["wall", "wash_station", 1, 2, "left"], ["wm", "wall_light", 1, 2, "any"], ["detail", "bin", 1, 1]]},
 	{"role": "kitchen", "w": [3.6, 4.6], "d": [3.4, 4.2], "prog": [["wall", "kitchen_run", 1, 1, "back"], ["wall", "fridge_home", 1, 1, "any"], ["sets", "table_round", "chair", 1, 1, 2], ["wall", "shelf", 1, 2, "any"], ["detail", "box_pile", 1, 1]]},
 ]
@@ -330,12 +331,16 @@ static func spec(type: StringName) -> Dictionary:
 		var s := base.duplicate()
 		var rooms: Array = (base["rooms"] as Array).duplicate()
 		for r: Dictionary in BACK_ROOMS:
-			if rooms.size() < 4 and (r["role"] == "toilet" or HAS_KITCHEN.has(type)):
+			if r["role"] == "armoury" and type != &"police":
+				continue
+			if rooms.size() < 4 and (r["role"] in ["toilet", "armoury"] or HAS_KITCHEN.has(type)):
 				rooms.append(r)
 		s["rooms"] = rooms
 		var styles: Dictionary = (base.get("styles", {}) as Dictionary).duplicate()
 		styles["toilet"] = 1
 		s["styles"] = styles
+		if type == &"bank":                                  # w150-rooms checker: a double-height hall with a gallery
+			s["ceil"] = [5.1, 5.5]
 		_backed[type] = s
 	return _backed[type]
 

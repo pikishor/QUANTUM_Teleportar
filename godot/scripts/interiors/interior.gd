@@ -183,6 +183,19 @@ func _make_body() -> void:
 		cs.position = b.position + b.size * 0.5
 		_body.add_child(cs)
 		_shapes += 1
+	for g: Dictionary in plan.galleries:                        # the stair up to the gallery: a ramp along the noses of its steps
+		var pts := PackedVector3Array()
+		var x0: float = g["x"]
+		var x1: float = x0 + float(g["side"]) * InteriorPlan.STAIR_W
+		for x: float in [x0, x1]:
+			pts.append(Vector3(x, 0.0, g["z0"]))
+			pts.append(Vector3(x, InteriorPlan.DECK_Y, g["z1"]))
+			pts.append(Vector3(x, InteriorPlan.DECK_Y - 0.3, g["z1"]))
+		var rs := CollisionShape3D.new()
+		var rh := ConvexPolygonShape3D.new()
+		rh.points = pts
+		rs.shape = rh
+		_body.add_child(rs)
 
 
 func _make_lights() -> void:
