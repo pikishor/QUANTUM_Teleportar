@@ -325,7 +325,7 @@ static var _backed: Dictionary = {}
 
 static func spec(type: StringName) -> Dictionary:
 	var base := spec_base(type)
-	if not InteriorArch.enabled or InteriorCountry.has_type(type) or not SPECS.has(type) or type in [&"lobby", &"apartment", &"clinic"]:     # their job rooms keep the plan the quantum gate corridor fits; they have back rooms of their own
+	if not InteriorArch.enabled or InteriorCountry.has_type(type) or not SPECS.has(type) or type in [&"lobby", &"apartment", &"clinic", &"checkpoint"]:     # their job rooms keep the plan the quantum gate corridor fits; they have back rooms of their own
 		return base
 	if not _backed.has(type):
 		var s := base.duplicate()

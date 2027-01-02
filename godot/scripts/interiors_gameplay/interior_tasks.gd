@@ -197,7 +197,8 @@ func best(pp: Vector3) -> Dictionary:
 	var near_e := _flat(pp, InteriorGameplay.exit_point(gameplay.interior)) / InteriorGameplay.REACH_EXIT
 	# w149-freedom: the things to do (InteriorDeeds): the one the hero is relatively closest to wins; the door and the vendor on a tie
 	var deed := gameplay.deeds.best(pp) if gameplay.deeds != null else {}
-	if not deed.is_empty() and float(deed["near"]) < minf(minf(near_e, near_v), 1.0):
+	# (at the door a locker or a chair beside it does not take the USE button away from LEAVE unless he stands right at it)
+	if not deed.is_empty() and float(deed["near"]) < minf(minf(near_e * (0.55 if deed["spot"].get("deed", &"") in [&"clothes", &"sit", &"watch"] else 1.0), near_v), 1.0):
 		return {"action": &"deed", "prompt": str(deed["prompt"]), "spot": deed["spot"]}
 	if near_e < 1.0 and near_e <= near_v:
 		return {"action": &"exit", "prompt": "LEAVE  %s" % str(gameplay.door.get("name", ""))}

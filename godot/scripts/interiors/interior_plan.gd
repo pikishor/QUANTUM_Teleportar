@@ -1427,7 +1427,7 @@ func _try_gallery(i: int, r: Rect2, side: float, dir: float, clear_props: bool, 
 			return false
 	for k: StringName in anchors:
 		for a: Dictionary in anchors[k]:
-			if need.grow(0.0 if kept else 0.3).has_point(Vector2((a["pos"] as Vector3).x, (a["pos"] as Vector3).z)):
+			if need.grow(0.0 if kept else 0.6).has_point(Vector2((a["pos"] as Vector3).x, (a["pos"] as Vector3).z)):
 				gallery_why.append("anchor " + k)
 				return false
 	var out: Array = []
@@ -1441,6 +1441,7 @@ func _try_gallery(i: int, r: Rect2, side: float, dir: float, clear_props: bool, 
 			gallery_why.append("prop " + kind)
 			return false
 		out.append(p)
+	var tight := nav_unreachable(0.12).size()
 	var keep_props := props.duplicate()
 	var keep_col := colliders.duplicate()
 	for p: Dictionary in out:
@@ -1454,7 +1455,7 @@ func _try_gallery(i: int, r: Rect2, side: float, dir: float, clear_props: bool, 
 	# what stands under the upper half of the stair: closed, so nobody walks into the steps
 	var mid := (foot + head) * 0.5
 	colliders.append(AABB(Vector3(xs[0], 0.0, minf(mid, head)), Vector3(STAIR_W, DECK_Y * 0.5 - 0.1, absf(head - mid))))
-	if not nav_unreachable().is_empty():
+	if not nav_unreachable().is_empty() or nav_unreachable(0.12).size() > tight:          # (a gap that only just passes on this grid does not pass on another)
 		gallery_why.append("nav")
 		props = keep_props
 		colliders = keep_col
@@ -1552,7 +1553,7 @@ func _collect_prop_colliders(from_prop: int) -> void:
 # ---------------------------------------------------------------------------------------------------------------------
 
 ## Runs the flood fill: returns {reached: PackedByteArray, ...}; used by the repair here and a different one in the test.
-func nav_unreachable() -> Array:
+func nav_unreachable(wide := 0.0) -> Array:          # `wide`: a body that much broader
 	var gx0 := bounds.position.x
 	var gz0 := bounds.position.y
 	var nx := int(ceil(bounds.size.x / NAV_CELL)) + 1
@@ -1572,12 +1573,13 @@ func nav_unreachable() -> Array:
 			_mark(open, Rect2(float(dd["c"]) - hw, float(dd["line"]) - T * 0.5 - 0.05, hw * 2.0, T + 0.1), nx, nz, gx0, gz0, 1)
 		else:
 			_mark(open, Rect2(float(dd["line"]) - T * 0.5 - 0.05, float(dd["c"]) - hw, T + 0.1, hw * 2.0), nx, nz, gx0, gz0, 1)
+	var rad := NAV_RADIUS + wide
 	for bx: AABB in colliders:
 		if bx.position.y > 1.6 or bx.end.y < 0.1:
 			continue
 		if bx.size.y > 20.0:
 			continue
-		_mark(blocked, Rect2(bx.position.x - NAV_RADIUS, bx.position.z - NAV_RADIUS, bx.size.x + 2.0 * NAV_RADIUS, bx.size.z + 2.0 * NAV_RADIUS), nx, nz, gx0, gz0, 1)
+		_mark(blocked, Rect2(bx.position.x - rad, bx.position.z - rad, bx.size.x + 2.0 * rad, bx.size.z + 2.0 * rad), nx, nz, gx0, gz0, 1)
 	var start := Vector2(entry.x, entry.z)
 	var si := int((start.x - gx0) / NAV_CELL) + int((start.y - gz0) / NAV_CELL) * nx
 	var seen := PackedByteArray()
