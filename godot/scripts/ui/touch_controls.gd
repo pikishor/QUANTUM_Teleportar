@@ -126,6 +126,7 @@ static func spot(b: Dictionary) -> Dictionary:
 	if not _spots.has(n):
 		var m := b.duplicate()
 		m.merge(SIMPLE_AT[n], true)
+		m["simple"] = true                                # TouchLayout.key_of: this place has an offset of its own
 		_spots[n] = m
 	return _spots[n]
 

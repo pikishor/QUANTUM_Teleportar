@@ -34,8 +34,8 @@ static func reset_ui() -> void:
 
 
 static func key_of(b: Dictionary) -> String:
-	var moved := TouchControls.spot(b) != b
 	b = TouchControls.spot(b)
+	var moved := bool(b.get("simple", false))
 	return ("S" if moved else "") + "%s%s%d_%d" % ["L" if b.get("side", &"") == &"left" else "R", "T" if b.get("top", false) else "B", int(b["dx"]), int(b["dy"])]
 
 
