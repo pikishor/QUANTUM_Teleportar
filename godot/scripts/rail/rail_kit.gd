@@ -359,7 +359,7 @@ static func _tunnel_parts(mb: MB, r: Dictionary, F: Array, i0: int, i1: int, org
 			continue
 		var tp := tube_params(r, i)
 		var prof := arch(tp.x, tp.y, tp.z)
-		_strip(mb, F, i, prof, _c(Color(0.5, 0.5, 0.48), 2.0), org, true)
+		_strip(mb, F, i, prof, _c(Color(0.30, 0.29, 0.28), 2.0), org, true)
 		if int(s[i] / 18.0) != int(s[i + 1] / 18.0):                         # lamps along both walls and a lit strip
 			for sx in [-1.0, 1.0]:
 				mb.box(_o(fp(F, i, float(sx) * (tp.x - 0.12), tp.y + 0.5), org), Vector3(0.22, 0.2, 2.2), LAMP, false)

@@ -296,6 +296,19 @@ func _furniture(b: MB, inner: float, dz: float, k: int, n: int, q: int, sx: floa
 		b.cylinder(Vector3(xb - 0.5, PY + 0.85, -1.6), 0.29, 0.07, 10, Kit.c(Kit.STEEL, Color(0.5, 0.5, 0.5)), 0.20)
 		var vc: Color = [Color(0.60, 0.05, 0.06), Color(0.04, 0.22, 0.50)][(k / 4) % 2]
 		b.box(Vector3(xb - 0.5, PY + 0.95, 0.2), Vector3(0.75, 1.9, 1.0), Kit.c(Kit.COACH, vc), true)
+		for s in [-1.0, 1.0]:                                                    # w150 check: its sides are seen from along the platform: a framed side panel, a lit sign, a kick plate
+			var zs := 0.2 + float(s) * 0.505
+			b.box(Vector3(xb - 0.5, PY + 1.05, zs), Vector3(0.60, 1.35, 0.015), Kit.c(Kit.STEEL, Color(0.55, 0.56, 0.58)), true)
+			b.box(Vector3(xb - 0.5, PY + 0.14, zs), Vector3(0.75, 0.22, 0.015), iron, true)
+			b.box(Vector3(xb - 0.5, PY + 0.98, zs + float(s) * 0.01), Vector3(0.52, 1.10, 0.01), Kit.c(Kit.RUBBER, Color(0.015, 0.02, 0.03)), true)    # the dark window
+			for row in 3:
+				var yy := PY + 0.58 + 0.34 * float(row)
+				b.box(Vector3(xb - 0.5, yy - 0.115, zs + float(s) * 0.025), Vector3(0.50, 0.02, 0.03), Kit.c(Kit.STEEL, Color(0.6, 0.62, 0.64)), true)
+				for j in 4:
+					b.cylinder(Vector3(xb - 0.68 + 0.12 * float(j), yy - 0.10, zs + float(s) * 0.025), 0.035, 0.19, 5, Kit.c(Kit.COACH, [Color(0.55, 0.06, 0.06), Color(0.06, 0.34, 0.14), Color(0.62, 0.38, 0.04), Color(0.08, 0.18, 0.52)][(j + row + k) % 4]))
+			b.uv = Vector2(0.45, 0.0)
+			Txt.put(b, "ICE COLD", Vector3(xb - 0.5, PY + 1.74, zs + float(s) * 0.012), Vector3(s, 0, 0), 0.10, Kit.c(Kit.LAMP, Color(0.75, 0.9, 1.0)))
+			b.uv = Vector2.ZERO
 		b.uv = Vector2(0.7, 0.0)
 		b.box(Vector3(xb - 0.885, PY + 1.20, 0.10), Vector3(0.03, 1.2, 0.68), Kit.c(Kit.LAMP, Color(0.75, 0.85, 0.95)), true)
 		for j in (12 if q > 0 else 0):

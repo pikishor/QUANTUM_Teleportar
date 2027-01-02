@@ -25,13 +25,19 @@ static func _uvq() -> PackedVector2Array:
 	return PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
 
 
+const AWNING_LINING := Color(0.30, 0.22, 0.16, 0.0)   ## the cloth seen from under
+
+
 static func awning_mesh() -> ArrayMesh:
 	var b := _mb(0.0, 0.85)
 	var fab := Color(0.16, 0.035, 0.03, 0.0)
 	var hw := 1.9
 	b.quad(Vector3(-hw, 3.9, 0.0), Vector3(hw, 3.9, 0.0), Vector3(hw, 3.35, 1.4), Vector3(-hw, 3.35, 1.4), Vector3(0, 0.93, 0.37), fab)
 	b.quad(Vector3(-hw, 3.35, 1.4), Vector3(hw, 3.35, 1.4), Vector3(hw, 3.05, 1.4), Vector3(-hw, 3.05, 1.4), Vector3.BACK, fab * 0.8)
-	b.quad(Vector3(-hw, 3.9, 0.0), Vector3(hw, 3.35, 1.4), Vector3(hw, 3.05, 1.4), Vector3(-hw, 3.05, 1.4), Vector3(0, -0.93, -0.37), Color(0.02, 0.02, 0.02, 0.0))
+	b.quad(Vector3(-hw, 3.9, 0.0), Vector3(hw, 3.35, 1.4), Vector3(hw, 3.05, 1.4), Vector3(-hw, 3.05, 1.4), Vector3(0, -0.93, -0.37), AWNING_LINING)
+	for s in [-1.0, 1.0]:                                           # w150 check: cloth cheeks (from below the awning read as a black wedge stuck on the wall)
+		b.quad(Vector3(s * hw, 3.9, 0.0), Vector3(s * hw, 3.35, 1.4), Vector3(s * hw, 3.05, 1.4), Vector3(s * hw, 3.05, 1.4), Vector3(s, 0, 0), fab * 1.6)
+		b.quad(Vector3(s * hw, 3.05, 1.4), Vector3(s * hw, 3.35, 1.4), Vector3(s * hw, 3.9, 0.0), Vector3(s * hw, 3.9, 0.0), Vector3(-s, 0, 0), fab * 1.6)
 	return b.build(null, true, true)
 
 
