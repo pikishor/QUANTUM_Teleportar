@@ -73,7 +73,7 @@ void fragment() {
 		} else if (k == 7.0) {
 			layer = 8.0; scale = 0.5; rough = 0.55; ns = 0.9;
 		} else if (k == 8.0) {
-			layer = 5.0; scale = 0.6; rough = 0.2; ns = 0.2;
+			layer = 3.0; scale = 0.6; rough = 0.2; ns = 0.1;
 		} else if (k == 9.0) {
 			layer = 6.0; scale = 1.2; rough = 0.2; ns = 1.0;
 		} else if (k == 10.0) {
@@ -87,6 +87,12 @@ void fragment() {
 		}
 		vec3 flat_n = n;
 		vec3 alb = base * rooms_surf(wp, n, layer, scale, ns) * (layer == 1.0 ? 0.72 : 1.0);
+		if (k == 1.0 && layer == 1.0) {
+			alb = mix(vec3(dot(alb, vec3(0.3, 0.55, 0.15))), alb, 0.7);         // a carpet's pile, not a red lacquer
+		}
+		if (k == 1.0 && layer == 0.0) {
+			alb = mix(vec3(dot(alb, vec3(0.3, 0.55, 0.15))), alb, 0.75) * 0.66;        // boards, not orange plastic
+		}
 		// lamps: the four ceiling cells round the point
 		vec3 rel = wp - lamp_o;
 		vec2 q = vec2(dot(rel, lamp_t), dot(rel, lamp_n)) / lamp_step;

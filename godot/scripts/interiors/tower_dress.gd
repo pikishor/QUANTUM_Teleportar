@@ -19,6 +19,7 @@ const MARBLE := 11.0
 const PLY := 12.0
 
 static var enabled := OS.get_environment("W150R_OLD") != "1"
+const SOFT_PIECES := ["sofa", "armchair", "chair_cushion", "bed_double", "bed_single"]
 
 
 # --- shapes ---------------------------------------------------------------------------------------------------------------
@@ -138,7 +139,10 @@ static func model(tf: TowerFloors, piece: String, u0: float, v0: float, y: float
 		if id == InteriorFurniture.C_METAL:
 			cls = METALC
 		elif id == InteriorFurniture.C_SOFT:
-			cls = WOODC if c.r > c.b * 1.2 else SOFT
+			cls = SOFT if piece in SOFT_PIECES or c.r <= c.b * 1.2 else WOODC
+		if cls == WOODC and not glow:
+			var l := out.r * 0.3 + out.g * 0.55 + out.b * 0.15
+			out = Color(lerpf(l, out.r, 0.7) * 0.8, lerpf(l, out.g, 0.7) * 0.8, lerpf(l, out.b, 0.7) * 0.8, 0.0)       # walnut, not orange
 		tf._v.append(sb.verts[i])
 		tf._nm.append(sb.norms[i])
 		tf._c.append(out)
@@ -307,6 +311,10 @@ static func furniture(tf: TowerFloors, boxes: Array, floor_y: float, full: bool)
 				if not model(tf, "sink", u0, v0, y0, u1, v1, 0.95, Vector2(0, 1)):
 					bbox(tf, u0, v0, y0 + 0.75, u1, v1, y0 + 0.9, Color(0.92, 0.93, 0.95), PAINT, 0.05)
 				bbox(tf, u0 + 0.05, v0 - 0.02, y0 + 1.15, u1 - 0.05, v0 + 0.03, y0 + 1.95, Color(0.55, 0.68, 0.75), METALC, 0.01)
+			&"shelf" when u1 - u0 < 0.1:                                 # an upright: two steel posts and a brace, not a slab
+				for vv in [v0, v1 - 0.06]:
+					bbox(tf, u0, vv, y0, u1, vv + 0.06, y1, col * 0.8, METALC, 0.008)
+				bbox(tf, u0 + 0.01, v0, y1 - 0.05, u1 - 0.01, v1, y1, col * 0.8, METALC, 0.008)
 			_:
 				var cls := PAINT
 				if tag == &"shelf":
