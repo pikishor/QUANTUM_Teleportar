@@ -312,6 +312,22 @@ func _place_husks(p: Vector3, cap: int) -> void:
 			_slots.append(slot)
 			mi.set_meta(&"hull", [slot, box.size.z * 0.5, box.size.x * 0.5])
 	_publish()
+	_tell_walkers()
+
+
+const Dodge := preload("res://scripts/ambient/crowd_dodge.gd")
+
+
+## People walk round the husks.
+func _tell_walkers() -> void:
+	if Dodge.built_for != Game.world and Game.world is City:
+		Dodge.build(Game.world)
+	var list: Array = []
+	for h in husks:
+		if h.has_meta(&"hull"):
+			var a: Array = h.get_meta(&"hull")
+			list.append([h.global_position, h.rotation.y, a[1], a[2]])
+	Dodge.wrecks(list)
 
 
 ## Traffic goes round the husks (the same hull registry as every other car).

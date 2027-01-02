@@ -249,11 +249,12 @@ void fragment() {
 		alpha *= fade * pop;
 	} else if (kind < 8.5) {
 		// ---- wall breach: crumbling edge, exposed brick that sinks into a dark void, a pale broken rim, a spall scar round it, soot above (up the wall is -y), rusty rebar stubs ----
-		float Rb = 0.4 + 0.13 * sin(3.0 * a + seed * 6.28) + 0.08 * sin(7.0 * a + seed * 11.0) + 0.12 * (vn(vec2(a * 3.0 + seed * 9.0, seed * 4.0)) - 0.5);
+		vec2 dr = p / max(r, 0.001);                                              // (noise round the circle: no seam, no petals)
+		float Rb = 0.47 + 0.05 * sin(2.0 * a + seed * 6.28) + 0.26 * (vn(dr * 1.9 + seed * 9.0) - 0.5) + 0.16 * (vn(dr * 5.3 + seed * 23.0) - 0.5);
 		float nz = 0.6 * vn(p * 9.0 + vec2(seed * 20.0, seed * 7.0)) + 0.4 * vn(p * 21.0 + vec2(seed * 5.0, seed * 31.0));
 		float rr = r + (nz - 0.5) * 0.24;
 		float hole = smoothstep(Rb + 0.03, Rb - 0.03, rr);
-		float rimz = smoothstep(Rb + 0.13, Rb, rr) * (1.0 - hole);
+		float rimz = smoothstep(Rb + 0.075, Rb, rr) * (1.0 - hole);
 		float scar = smoothstep(1.0, Rb * 0.9, r) * (0.3 + 0.7 * vn(p * 6.0 + seed * 13.0)) * (1.0 - hole);
 		float soot = smoothstep(0.15, 0.95, r) * (1.0 - smoothstep(-0.05, 0.25, p.y)) * (0.35 + 0.65 * vn(vec2(p.x * 5.0 + seed * 8.0, p.y * 1.5)));
 		vec2 bp = vec2(p.x * 7.0, p.y * 11.0);
@@ -306,8 +307,8 @@ void fragment() {
 			inner = mix(inner, vec3(0.3, 0.13, 0.06), rebar);
 		}
 		col = inner;
-		col = mix(col, vec3(0.3, 0.27, 0.235) * (0.45 + 0.8 * lit) * (0.7 + 0.6 * nz), rimz * 0.85);
-		col = mix(col, vec3(0.3, 0.28, 0.26), scar * 0.7);
+		col = mix(col, vec3(0.15, 0.135, 0.12) * (0.45 + 0.8 * lit) * (0.5 + 1.0 * nz), rimz * 0.9);
+		col = mix(col, mix(vec3(0.13, 0.12, 0.11), brick, step(0.62, vn(p * 4.0 + seed * 3.0))), scar * 0.8);
 		col = mix(col, vec3(0.025), soot * 0.5);
 		alpha = max(hole * 0.97, max(rimz * 0.88, max(scar * 0.5, soot * 0.4)));
 		alpha *= fade * pop;

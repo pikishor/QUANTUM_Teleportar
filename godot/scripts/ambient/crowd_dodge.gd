@@ -19,6 +19,26 @@ static var u0 := 0.0
 static var ncell := 0
 
 
+static var base := {}             ## w150-fire checker: the tables without wrecks
+
+
+## The burnt-out wrecks that lie for good on a sidewalk ([centre, yaw, half length, half width]): walkers go round them like round a kiosk.
+static func wrecks(list: Array) -> void:
+	if built_for == null:
+		return
+	lines = {}
+	for k: int in base:
+		lines[k] = (base[k] as PackedFloat32Array).duplicate()
+	for w: Array in list:
+		var c: Vector3 = w[0]
+		var s := absf(sin(float(w[1])))
+		var co := absf(cos(float(w[1])))
+		var hx: float = co * float(w[3]) + s * float(w[2])
+		var hz: float = s * float(w[3]) + co * float(w[2])
+		_mark(0, c.x, c.z, hx, hz)
+		_mark(1, c.z, c.x, hz, hx)
+
+
 static func _line_key(axis: int, road: int, side: int) -> int:
 	return (axis * 64 + road) * 2 + (1 if side > 0 else 0)
 
@@ -55,6 +75,9 @@ static func build(city) -> void:
 			hz = sz.x
 		_mark(0, c.x, c.z, hx, hz)          # lines along x: lateral is z
 		_mark(1, c.z, c.x, hz, hx)          # lines along z: lateral is x
+	base = {}
+	for k: int in lines:
+		base[k] = (lines[k] as PackedFloat32Array).duplicate()
 
 
 static func _mark(axis: int, u: float, lat: float, hu: float, hl: float) -> void:

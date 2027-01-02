@@ -217,6 +217,12 @@ func _build_debris() -> void:
 	mat.roughness = 0.8
 	box.material = mat
 	_dmm.mesh = box
+	if DamageLedger.on:                     # w150-fire checker: broken lumps, not dice
+		var lump := DamageKeeper.rubble_mesh().duplicate() as ArrayMesh
+		lump.surface_set_material(0, mat)
+		_dmm.mesh = lump
+	_dhot.resize(DEBRIS)
+	_dhot.fill(0.0)
 	_dmm.instance_count = DEBRIS
 	_dpos.resize(DEBRIS)
 	_dvel.resize(DEBRIS)
@@ -447,6 +453,7 @@ func _spawn_debris(pos: Vector3, vel: Vector3, color: Color, size: float, aspect
 	_dang[i] = Vector3.ZERO
 	_dsize[i] = size
 	_dscale[i] = aspect
+	_dhot[i] = 0.0
 	_dgy[i] = Dmg.ground_y(pos) if pos.y > 0.4 or absf(pos.x) > 360.0 or absf(pos.z) > 360.0 else GROUND
 	_dleft[i] = life
 	_dmm.set_instance_color(i, color)
@@ -461,6 +468,17 @@ func fling(pos: Vector3, vel: Vector3, color: Color, size := 0.15, aspect := Vec
 		return
 	_spawn_debris(pos, vel, color, size, aspect, life)
 	Dmg.bump(&"debris_flung")
+
+
+var _dhot := PackedFloat32Array()            ## w150-fire checker: > 0 = the piece burns as it flies, trails flame and smoke, and lies burning where it lands
+var hot_flung := 0
+
+
+## A burning piece of a blast: it bounces with a trail of fire and burns on where it comes to rest.
+func fling_hot(pos: Vector3, vel: Vector3, size := 0.22) -> void:
+	_spawn_debris(pos, vel, Color(0.05, 0.035, 0.03), size, Vector3(1.0, randf_range(0.4, 0.8), randf_range(0.5, 1.0)), 5.5)
+	_dhot[posmod(_dnext - 1, mini(DEBRIS, maxi(Dmg.cap(&"debris"), 8)))] = 0.05
+	hot_flung += 1
 
 
 func _process(delta: float) -> void:
@@ -496,6 +514,16 @@ func _process_body(delta: float) -> void:
 		else:
 			v.y -= 14.0 * delta
 		p += v * delta
+		if _dhot[i] > 0.0:
+			_dhot[i] -= delta
+			if v == Vector3.ZERO:
+				_dhot[i] = 0.0
+				FireFx.feed(Vector3i(p.round()), Vector3(p.x, gy + 0.03, p.z), 0.38, 4.0)
+			elif _dhot[i] <= 0.0:
+				_dhot[i] = 0.07
+				var bf := BlastFx.instance
+				if is_instance_valid(bf):
+					bf.puff(p, Vector3(0.0, 0.7, 0.0), s * 2.6, s * 1.2, 0.4, Color(1.0, 0.5, 0.12, 0.95), BlastFx.K_FLAME, 0.85, 0.5)
 		_dvel[i] = v
 		_dpos[i] = p
 		_dang[i] += _dspin[i] * delta
