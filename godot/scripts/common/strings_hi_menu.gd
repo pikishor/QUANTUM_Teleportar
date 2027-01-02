@@ -15,6 +15,7 @@ const S := {
 	"STORM AUTOSHOT": "स्टॉर्म ऑटोशॉट", "VOID BOLT RIFLE": "वॉइड बोल्ट राइफ़ल", "RANGE MARKSMAN DMR": "रेंज डीएमआर", "PHASE KNIFE": "फेज़ चाकू",
 	"ACCESS": "सुलभता", "GAME": "खेल", "RESET PAGE": "रीसेट", "TEST SOUND": "ध्वनि जाँच", "PAGE RESET": "पेज रीसेट हुआ",
 	"BEST BATTERY": "सबसे कम बैटरी", "LONG BATTERY": "लंबी बैटरी", "BALANCED": "संतुलित", "SHADOWS": "छायाएँ", "SURFACES": "सतहें", "CROWD": "भीड़",
+	"ULTRA": "अल्ट्रा", "FARTHEST": "सबसे दूर", "FULL DETAIL": "पूरा विवरण", "STRONG PHONES ONLY": "केवल तेज़ फ़ोन", "PHONE IS HOT, GRAPHICS LOWERED:": "फ़ोन गर्म है, ग्राफ़िक्स घटाए गए:",
 	"FLAT": "सपाट", "LIGHT SCANS": "हल्के स्कैन", "NEAR": "पास", "FAR": "दूर", "SCANNED": "स्कैन की हुई", "SHARP SCANS": "तेज़ स्कैन",
 	"FRIEND": "साथी", "GOAL": "लक्ष्य", "SUBTITLES OFF": "उपशीर्षक बंद", "Cross the floor to the beacon.": "हॉल पार करके बीकन तक पहुँचो।", "LOW+": "लो+",
 	"EXTRAS": "अतिरिक्त", "ALL EXTRAS": "सभी अतिरिक्त", "SIDE JOBS": "छोटे काम", "WEAPON INFO": "हथियार जानकारी", "ABILITY POWER": "शक्ति", "HEALTH": "सेहत",

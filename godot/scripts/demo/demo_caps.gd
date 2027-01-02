@@ -82,6 +82,7 @@ static func end() -> void:
 	live = false
 	SnakeSpecies.forced_rounds = -1
 	Sfx.demo_track = &""
+	Sfx.score.pinned = &""
 
 
 ## The factory setting of the page (RESET) and the button that opens everything (MAX).

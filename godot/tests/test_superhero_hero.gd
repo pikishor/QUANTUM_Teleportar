@@ -31,6 +31,7 @@ func _bone_world(rig: CharacterRig, bone: String) -> Vector3:
 
 
 func run(host: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	TestLib.check(HeroCharacter.available(&"male") and HeroCharacter.available(&"female"), "the hero kit is imported (male and female)")
 	if not HeroCharacter.available(&"male"):
 		return

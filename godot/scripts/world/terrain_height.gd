@@ -100,6 +100,8 @@ static func height_at(x: float, z: float) -> float:
 static func height_pre(x: float, z: float) -> float:
 	var w := WaterLayout.carve(x, z, base_height(x, z))
 	var h: float = Airport.carve(x, z, OutskirtsSites.carve(x, z, Harbour.carve(x, z, RailNet.carve(x, z, TerrainRoads.carve(x, z, w)))))       # land, then the rivers, then the road benches (scripts/terrain/terrain_roads.gd), then the railway benches (scripts/rail/rail_net.gd), then the harbour quay (scripts/world/harbour.gd), then the pads of the mountain and outskirt sites (scripts/terrain/outskirts_sites.gd)
+	if x > 1380.0 and x < 1640.0 and absf(z + 640.0) < 60.0:          # w150: the airport's pad ran over DESERT TERMINAL: the rails and the platform edge lay 1.3 m under the sand
+		h = minf(h, RailNet.carve(x, z, h))
 	return WaterLayout.keep(x, z, w, h) if h < w else h       # w137: none of them digs under a river's water or through its banks
 
 

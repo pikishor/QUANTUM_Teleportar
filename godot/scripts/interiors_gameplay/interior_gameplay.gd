@@ -491,6 +491,7 @@ func _apply_enter(d: Dictionary) -> void:
 	_stash_street(Vector3(d["pos"]))
 	var followers := _pick_followers(Vector3(d["pos"]))
 	_hide_street()
+	_damage_place(seed_value + 1)
 	interior = _build_room(type, seed_value)
 	add_child(interior)
 	_walls = _rects_of(interior.get("wall_rects"))
@@ -521,6 +522,21 @@ func _apply_enter(d: Dictionary) -> void:
 	if autosave:
 		save_state()
 	entered.emit(d)
+
+
+## w150: every room stands at the same spot: what is shot here belongs to this door (DamageLedger.place), and the fresh marks of the last room go (the record draws the ones that stay).
+func _damage_place(id: int) -> void:
+	if DamageLedger.place == id:
+		return
+	DamageLedger.place = id
+	FireFx.clear_all()
+	if FX != null and FX.marks != null:
+		FX.marks.clear()
+	var p := Game.player as Player
+	if p != null and p.decals != null:
+		p.decals.clear()
+	if DamageKeeper.current != null:
+		DamageKeeper.current._t = 0.0
 
 
 func _apply_exit() -> void:
@@ -595,6 +611,7 @@ func _restore_outside(with_stash: bool) -> void:
 		interior.queue_free()
 	interior = null
 	active = false
+	_damage_place(0)
 	prompt = ""
 	hud_line = ""
 	status_line = ""

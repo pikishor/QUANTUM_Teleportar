@@ -16,6 +16,7 @@ var tw: Dictionary
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	TowerFloors.critic_on = OS.get_environment("W121_CRITIC_OLD") != "1"
 	PlayerBody.fade_all_on = TowerFloors.critic_on
 	HeroVerbs.ceiling_stop = TowerFloors.critic_on

@@ -43,6 +43,16 @@ All CC0 1.0 (Poly Haven, https://polyhaven.com; licence text and per-asset autho
 | wall (city) | dirty_concrete (Dirty Concrete) | Rob Tuytel |
 | metal (city) | metal_plate_02 (Metal Plate 02) | Rob Tuytel |
 | corr (city) | corrugated_iron (Corrugated Iron) | Jenelle van Heerden, Dimitrios Savva |
+| arch brick (building walls, stations, wave 150) | red_brick (Red Brick) | Rob Tuytel |
+| arch darkbrick (building walls, stations, wave 150) | brick_wall_10 (Brick Wall 10) | Dimitrios Savva |
+| arch ashlar (building walls, stations, wave 150) | sandstone_blocks_08 (Sandstone Blocks 08) | Rob Tuytel |
+| arch stonetile (building walls, stations, wave 150) | stone_tile_wall (Stone Tile Wall) | Charlotte Baglioni |
+| arch concrete (building walls, stations, wave 150) | concrete_layers_02 (Concrete Layers 02) | Rob Tuytel |
+| arch plaster (building walls, stations, wave 150) | painted_plaster_wall (Painted Plaster Wall) | Amal Kumar |
+| arch metal (building walls, stations, wave 150) | box_profile_metal_sheet (Box Profile Metal Sheet) | Amal Kumar |
+| arch granite (building walls, stations, wave 150) | granite_tile_03 (Granite Tile 03) | Charlotte Baglioni |
+| arch wornplaster (building walls, stations, wave 150) | worn_plaster_wall (Worn Plaster Wall) | Dimitrios Savva |
+| arch rustic (building walls, stations, wave 150) | medieval_blocks_03 (Medieval Blocks 03) | Rob Tuytel |
 | i plaster (interior) | white_plaster_02 (White Plaster 02) | Rob Tuytel |
 | i brick (interior) | brick_wall_02 (Brick Wall 02) | Dimitrios Savva |
 | i tile (interior) | floor_tiles_02 (Floor Tiles 02) | Rob Tuytel |
@@ -52,6 +62,10 @@ All CC0 1.0 (Poly Haven, https://polyhaven.com; licence text and per-asset autho
 | sky probe dusk | sunset_jhbcentral (Joburg Central Sunset) | Greg Zaal, Dimitrios Savva |
 | sky probe night | cobblestone_street_night (Cobblestone Street Night) | Greg Zaal, Jenelle van Heerden |
 | sky probe overcast | potsdamer_platz (Potsdamer Platz) | Greg Zaal |
+
+## Music (wave 150)
+
+Nineteen full-length tracks by vitalezzz, tricksntraps, congusbongus, Pro Sensory, Ruskerdax and cynicmusic from OpenGameArt.org, all CC0 1.0. The table (file, page, author) is in docs/AUDIO_SOURCES.md.
 
 ## Audio (round 4: real recordings, all CC0)
 
@@ -176,3 +190,6 @@ No new third-party asset. The Quaternius Universal Base Characters kit (CC0, the
 
 ## Skinned crowd people (wave 147)
 No new third-party art outside packs already credited above. `godot/assets/models/citizen_w147_{hi,near,far}.res` and `godot/assets/anim/citizen_w147.res` are built by `godot/tools/citizen/` from the Quaternius Universal Base Characters kit (CC0, bodies) and the Quaternius Universal Animation Library 1 and 2 (CC0, walk, jog, sit, talk, phone, drink and crouch clips); the clothes, hair cuts, coat tails, hats, bags, cup and phone are our own shapes and shader patterns, and the feet of the gaits are re-solved by our own foot lock.
+
+## Wave 150 room surface textures (godot/assets/textures/rooms/)
+`rooms_albedo.webp` and `rooms_normal.webp` are texture arrays built from Poly Haven textures (https://polyhaven.com, licence CC0), 1K JPG diffuse and GL normal maps, resized to 512 px, the albedo made near-neutral so the room's own colour tints it. Sources in layer order: wood_floor_deck, dirty_carpet, floor_tiles_06, painted_plaster_wall, marble_01, concrete_floor_02, long_white_tiles, wood_table_001, brown_leather, plywood.

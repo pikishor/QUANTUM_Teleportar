@@ -120,6 +120,12 @@ static func apply(pos: Vector3, radius: float, level: int) -> void:
 		rng.randomize()
 	var power := clampf(radius / 6.0, 0.5, 1.8)
 	var pieces: int = [3, 6, 10][tier]
+	if DamageLedger.on and Game.world != null and level >= 1:                      # w150-fire checker: trees, lamp posts and street furniture go down, and stay down
+		var rf := clampf(radius * (0.45 + 0.1 * level), 1.2, 11.0)
+		if StreetDetail.instance != null:
+			StreetDetail.instance.fell_blast(pos, rf)
+		if Game.world.has_method(&"prop_colliders") and Game.world.prop_colliders() != null:
+			Game.world.prop_colliders().knock_blast(pos, rf, 4 + 3 * level)
 	# --- the street: a crater from level 2, a ring of thrown earth
 	if level >= 2 and crater_k > 0.0 and debris_kind != &"none":
 		var g: Vector3 = FX.marks.ground_under(pos, 6.0)
@@ -183,7 +189,8 @@ static func apply(pos: Vector3, radius: float, level: int) -> void:
 			var bsz := clampf(radius * 0.55 * (0.7 + close), 1.9, 5.8)
 			if not FX.marks.wall_fits(Vector3(at.x, by, at.z), n, bsz, bsz):     # w135-critic: no hole hanging off a pole, a kiosk or the edge of a facade
 				continue
-			FX.marks.breach(Vector3(at.x, by, at.z), n, bsz)
+			var real := FacadeRelief.window_at(Vector3(at.x, by, at.z), n) if by < 3.3 else {}      # a shop's glass front: the hole is in the glass, behind the posts and the sign band
+			FX.marks.breach(Vector3(at.x, by, at.z), n, bsz, BlastMarks.LIFE_STRUCT, maxf(float(real.get("deep", 0.0)) - 0.1, 0.0))
 			breaches_made += 1
 			_chunks(Vector3(at.x, by, at.z), n, pieces + 2, power * 1.3, debris_kind)
 			_dust(Vector3(at.x, by, at.z), n, radius, 2)
@@ -203,17 +210,25 @@ static func _window(at: Vector3, n: Vector3, close: float, level: int) -> bool:
 	else:
 		c.y = 2.1
 		wh = 2.5
+	var ww := BAY_W * 0.88
+	var deep := 0.0
+	var real := FacadeRelief.window_at(at, n)                            # w150: the pane that is really there, as wide as it is and as deep as it lies
+	if not real.is_empty():
+		c = (real["c"] as Vector3) + n * n.dot(at - (real["c"] as Vector3))
+		ww = real["w"]
+		wh = real["h"]
+		deep = maxf(float(real["deep"]) - 0.1, 0.0)
 	var key := Vector3i(roundi(c.x * 2.0), roundi(c.y * 2.0), roundi(c.z * 2.0))
 	if _windows.has(key):
 		return false
-	if not FX.marks.wall_fits(c, n, BAY_W * 0.88, wh):                    # w135-critic: the pane must be on the facade, not on a lamp pole or past the facade's edge
+	if not FX.marks.wall_fits(c, n, ww, wh):                    # w135-critic: the pane must be on the facade, not on a lamp pole or past the facade's edge
 		return false
 	_windows[key] = _now()
 	if _windows.size() > CELL_MAX * 2:
 		_windows.clear()
 	var lit := _rng.randf() < 0.55
 	var room := Color(1.0, 0.78, 0.45) if lit else Color(0.2, 0.3, 0.45)
-	FX.marks.window_broken(c, n, BAY_W * 0.88, wh, clampf(0.4 + 0.5 * close + 0.1 * float(level), 0.35, 1.0), room)
+	FX.marks.window_broken(c, n, ww, wh, clampf(0.4 + 0.5 * close + 0.1 * float(level), 0.35, 1.0), room, BlastMarks.LIFE_STRUCT, deep)
 	windows_broken += 1
 	return true
 

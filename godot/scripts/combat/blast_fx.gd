@@ -766,6 +766,11 @@ func _real(e: Dictionary, pos: Vector3, radius: float, cam_d: float, gk: StringN
 		var up := 2.2 + 2.8 * k + r * 0.12
 		puff(foot + Vector3(_rng.randf_range(-0.15, 0.15) * r, r * (0.35 + 0.45 * k), _rng.randf_range(-0.15, 0.15) * r), WIND * (0.5 + 0.5 * k) + Vector3(0.0, up, 0.0),
 				r * (0.55 + 0.15 * k), r * (1.35 + 0.65 * k), 4.2 + 1.6 * k + r * 0.12, Color(smoke.r, smoke.g, smoke.b, 0.88 * near_k), K_SMOKE, 0.12 if i == 0 else 0.0, 0.35)
+	# burning pieces: thrown high, they bounce down the street with a tail of fire and go on burning where they stop (w150-fire checker)
+	if DamageLedger.on and element == &"fire" and r >= 3.0 and Breakables.current != null and cam_d < 70.0:
+		for i in [2, 4, 7][tier]:
+			var ha := TAU * (float(i) + _rng.randf()) / float([2, 4, 7][tier])
+			Breakables.current.fling_hot(pos + Vector3(0.0, 0.6, 0.0), Vector3(cos(ha) * _rng.randf_range(2.5, 7.0), _rng.randf_range(6.0, 11.0), sin(ha) * _rng.randf_range(2.5, 7.0)), _rng.randf_range(0.16, 0.34))
 	# the dust skirt: low puffs that roll out along the ground and settle
 	var dust := dust_color(gk)
 	var n := 2 if tier == 0 else (4 if tier == 1 else 6)

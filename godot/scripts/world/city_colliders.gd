@@ -246,15 +246,75 @@ func knock(c: Object, push := Vector3.ZERO) -> bool:
 	var src := _assigned[k]
 	if src < 0:
 		return false
+	return _knock_src(src, push, k)
+
+
+## w150-fire checker: a blast throws down the lamp posts, signals, hydrants, planters, kiosks and the street kit within `r` m of `pos`. Returns how many (at most `cap`, the nearest first).
+func knock_blast(pos: Vector3, r: float, cap := 10) -> int:
+	if not knock_on or not DamageLedger.on:
+		return 0
+	var near: Array = []
+	for cx in range(int(floor((pos.x - r + OFF) / CELL)), int(floor((pos.x + r + OFF) / CELL)) + 1):
+		for cz in range(int(floor((pos.z - r + OFF) / CELL)), int(floor((pos.z + r + OFF) / CELL)) + 1):
+			for id in (_grid.get((cx << 10) | cz, PackedInt32Array()) as PackedInt32Array):
+				var o := _xf[id].origin
+				var d := Vector2(o.x - pos.x, o.z - pos.z).length()
+				if d <= r and absf(o.y - pos.y) < 4.0 and not down.has(id):
+					near.append([d, id])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var n := 0
+	for e: Array in near:
+		if n >= cap:
+			break
+		var o := _xf[int(e[1])].origin
+		var out := Vector3(o.x - pos.x, 0.0, o.z - pos.z).normalized()
+		if _knock_src(int(e[1]), out * 5.0, _assigned.find(int(e[1])), n < 3):
+			n += 1
+	return n
+
+
+## What the record says lies, lies; everything else stands (a loaded game, REPAIR CITY, NEW GAME).
+func apply_ledger() -> void:
+	for src: int in down.keys():
+		if not DamageLedger.down.has(DamageLedger.down_key(_xf[src].origin, _down_class(src))):
+			down.erase(src)
+			if on_knock.is_valid():
+				on_knock.call(String((_spec_list[_spec[src]] as Array)[3]), _xf[src].origin, false, not _part_spec.has(_spec[src]))
+	for k: Vector3i in DamageLedger.down:
+		if k.z == DamageLedger.D_DETAIL:
+			continue
+		for id in (_grid.get(_key(k.x / 20.0, k.y / 20.0), PackedInt32Array()) as PackedInt32Array):
+			if down.has(id) or DamageLedger.down_key(_xf[id].origin, k.z) != k or _down_class(id) != k.z:
+				continue
+			down[id] = true
+			var b := _assigned.find(id)
+			if b >= 0:
+				_release(b)
+			if on_knock.is_valid():
+				on_knock.call(String((_spec_list[_spec[id]] as Array)[3]), _xf[id].origin, true, not _part_spec.has(_spec[id]))
+	last_follow = Vector3.INF
+
+
+func _down_class(src: int) -> int:
+	return DamageLedger.D_POLE if String((_spec_list[_spec[src]] as Array)[3]) in ["Lamps", "Signals"] else DamageLedger.D_OTHER
+
+
+func _knock_src(src: int, push: Vector3, k: int, loud := true) -> bool:
 	var fam := String((_spec_list[_spec[src]] as Array)[3])
 	var kit := not _part_spec.has(_spec[src])                # a piece of the street kit window (bins, benches, transformers, crates ...): knockable at street level
 	if (not kit and not KNOCKABLE.has(fam)) or (kit and _xf[src].origin.y > KIT_MAX_Y):
 		return false
 	down[src] = true
 	knocked_total += 1
-	_release(k)
-	in_use = maxi(in_use - 1, 0)
+	if k >= 0:
+		_release(k)
+		in_use = maxi(in_use - 1, 0)
 	var o := _xf[src].origin
+	DamageLedger.add_down(o, _down_class(src), atan2(push.x, push.z) if push.length_squared() > 0.01 else _xf[src].basis.get_euler().y)          # w150-fire: it stays down
+	if not loud:
+		if on_knock.is_valid():
+			on_knock.call(fam, o, true, kit)
+		return true
 	if on_knock.is_valid():
 		on_knock.call(fam, o, true, kit)
 	var br := Breakables.current
@@ -269,6 +329,8 @@ func knock(c: Object, push := Vector3.ZERO) -> bool:
 
 
 func _restore_far(p: Vector3) -> void:
+	if DamageLedger.on:
+		return                                               # w150-fire: nothing stands up by itself any more
 	var back: Array = []
 	for src: int in down:
 		var o := _xf[src].origin

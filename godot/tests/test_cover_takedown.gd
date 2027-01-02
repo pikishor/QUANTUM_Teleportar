@@ -13,6 +13,7 @@ func _wait(host: Node, cond: Callable, max_frames := 240) -> bool:
 
 
 func run(host: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	# pure maths
 	TestLib.check(PlayerCover.is_behind(Vector3(0, 0, -1), Vector3(0, 0, 2)), "behind an enemy that faces away")
 	TestLib.check(not PlayerCover.is_behind(Vector3(0, 0, -1), Vector3(0, 0, -2)), "not behind when in front")

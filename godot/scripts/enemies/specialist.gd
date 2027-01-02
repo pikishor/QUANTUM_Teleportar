@@ -400,6 +400,15 @@ static var pounce_fix := OS.get_environment("W139P_OLD") != "1"
 
 
 ## Leap: a 0.5 s crouch (the lock is the direction at its end, a sidestep dodges it), then a fast straight lunge that hurts the player once on contact.
+## w150: how high a leap bites: d is measured on the ground only, so a pouncer under a hovering helicopter bit it 36 m up. W150C_OLD=1: as it was.
+static var pounce_height := OS.get_environment("W150C_OLD") != "1"
+const POUNCE_UP := 2.6
+
+
+func _pounce_reach(slack := 0.0) -> bool:
+	return not pounce_height or not is_instance_valid(Game.player) or absf(Game.player.global_position.y - global_position.y) < POUNCE_UP + slack
+
+
 func _move_pouncer(delta: float, ux: float, uz: float, d: float, speed: float) -> void:
 	_pounce_cd = maxf(0.0, _pounce_cd - delta)
 	if pounce_fix and _pounce_back > 0.0:
@@ -421,7 +430,7 @@ func _move_pouncer(delta: float, ux: float, uz: float, d: float, speed: float) -
 		_mx = _pounce_dir.x
 		_mz = _pounce_dir.y
 		_speed = speed * 4.2
-		if d < 1.8 and not _pounce_hit:
+		if d < 1.8 and not _pounce_hit and _pounce_reach():
 			_pounce_hit = true
 			_pounces += 1
 			var p := Game.player
@@ -434,7 +443,7 @@ func _move_pouncer(delta: float, ux: float, uz: float, d: float, speed: float) -
 			if pounce_fix:
 				_pounce_back = POUNCE_BACK
 		return
-	if _pounce_cd <= 0.0 and d > 4.0 and d < 16.0 and los:
+	if _pounce_cd <= 0.0 and d > 4.0 and d < 16.0 and los and _pounce_reach(4.0):
 		_pounce_wind = POUNCE_WIND
 		return
 	_mx = ux

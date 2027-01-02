@@ -36,6 +36,8 @@ var far_props := 0                       ## props at the simplified level
 var triangles := 0
 var rebuilds := 0
 
+var old_facades := true                  ## w150: false = the random facade pieces (cornice, pilaster, window frame, balcony, shutter, colonnade, parapet, fire escape, ledge) are left out: arch_detail.gd models them on the window grid
+const OLD_FACADE_KINDS := [0, 1, 2, 12 + 2, 12 + 3, 12 + 4, 12 + 5, 12 + 7, 12 + 10]       ## city_kit_world.gd kinds
 var hidden := {}                         ## w128-open: Vector2i(x * 20, z * 20) of kit pieces a tank knocked down (city_colliders.gd knock): left out of the window
 var _sel_near := PackedInt32Array()
 var _sel_far := PackedInt32Array()
@@ -106,11 +108,20 @@ func rebuild(cam: Vector2) -> void:
 				s = s * 1000003 + c * 2
 	for it in landmarks:
 		var lp: Vector3 = it["pos"]
+		if _out_of_range(it, cam):
+			s = s * 1000003 + 5
+			continue
 		s = s * 1000003 + (7 if Vector2(lp.x, lp.z).distance_to(cam) <= LM_NEAR else 3)
 	if s == sig:
 		return
 	sig = s
 	_fill(cam, false)
+
+
+## w150: the landmarks of the four outer zones are drawn within their own range (the four of the core always are, as before).
+func _out_of_range(it: Dictionary, cam: Vector2) -> bool:
+	var lp: Vector3 = it["pos"]
+	return it.has("range") and Vector2(lp.x, lp.z).distance_to(cam) > float(it["range"]) * scale
 
 
 ## w128-open: leave the kit piece standing at `o` out of the window (hide) or put it back, and refill the window.
@@ -121,6 +132,16 @@ func hide_at(o: Vector3, hide: bool) -> void:
 	else:
 		hidden.erase(key)
 	sig = -1
+	if built_at.x < 1.0e8 and kit != null and not _refill_due:          # w150-fire: a blast takes several at once: one refill for all of them
+		_refill_due = true
+		_refill.call_deferred()
+
+
+var _refill_due := false
+
+
+func _refill() -> void:
+	_refill_due = false
 	if built_at.x < 1.0e8 and kit != null:
 		rebuild(built_at)
 
@@ -168,6 +189,8 @@ func _fill(cam: Vector2, everything: bool) -> void:
 				var z := arr[o + 2]
 				if not hidden.is_empty() and hidden.has(Vector2i(roundi(x * 20.0), roundi(z * 20.0))):
 					continue
+				if not old_facades and kind >= Kit.KC_FIRST and kind != Kit.PLAZA and OLD_FACADE_KINDS.has(kind - Kit.KC_FIRST):
+					continue
 				var d := _district(x, z)
 				if kind >= Kit.DRESS_FIRST and scale < DRESS_MIN_SCALE and kind != Kit.PLAZA:
 					continue
@@ -196,6 +219,8 @@ func _fill(cam: Vector2, everything: bool) -> void:
 	landmark_tris = 0
 	for it in landmarks:
 		var lp2: Vector3 = it["pos"]
+		if not everything and _out_of_range(it, cam):
+			continue
 		var lg: Dictionary = it["near"] if everything or Vector2(lp2.x, lp2.z).distance_to(cam) <= LM_NEAR else it["far"]
 		var xf2 := Transform3D(Basis.IDENTITY, lp2)
 		v.append_array(xf2 * (lg["v"] as PackedVector3Array))

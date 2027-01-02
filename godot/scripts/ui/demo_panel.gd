@@ -34,6 +34,7 @@ var items: Array[Dictionary] = []          ## {rect (content space), label, fn: 
 var _canvas: Control
 var _resume: StringName = &""
 var _down := -1
+var _down_ms := 0
 var _down_pos := Vector2.ZERO
 var _last_pos := Vector2.ZERO
 var _moved := false
@@ -230,6 +231,7 @@ func _page_items() -> Array[Dictionary]:
 			out.append(_act("HEAL AND FILL AMMO", _heal))
 			out.append(_act("REVEAL THE MAP", DemoMode.reveal_map))
 			out.append(_act("KILL ALL ENEMIES", TestMode.kill_all_enemies))
+			out.append(_act("REPAIR CITY (TAP TWICE)", _repair_city))            # w150-fire
 			out.append(_head("TELEPORT"))
 			for pair: Array in [["NEAREST CORE", "core"], ["A ROOFTOP", "roof"], ["SPAWN", "spawn"], ["CORNER NW", "nw"], ["CORNER NE", "ne"], ["CORNER SW", "sw"], ["CORNER SE", "se"]]:
 				out.append(_act(pair[0], TestMode.teleport.bind(pair[1])))
@@ -296,6 +298,19 @@ func _garage_car(kind: StringName) -> String:
 		prog.garage.levels[st] = Garage.MAX_LEVEL
 	prog.changed.emit()
 	return "GARAGE CAR  %s" % String(kind).to_upper()
+
+
+var _repair_at := -10.0
+
+
+func _repair_city() -> String:
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _repair_at > 4.0:
+		_repair_at = now
+		return "TAP AGAIN TO REPAIR THE CITY"
+	_repair_at = -10.0
+	DamageKeeper.repair_city()
+	return "CITY REPAIRED"
 
 
 func _heal() -> String:
@@ -477,8 +492,9 @@ func handle_pointer(kind: int, pos: Vector2, id: int) -> bool:
 	if is_open:
 		match kind:
 			1:
-				if _down == -1:
+				if _down == -1 or Time.get_ticks_msec() - _down_ms > 1500:       # w150: a finger whose lift never came (the app lost the focus under it) locked the menu for good
 					_down = id
+					_down_ms = Time.get_ticks_msec()
 					_down_pos = pos
 					_last_pos = pos
 					_moved = false

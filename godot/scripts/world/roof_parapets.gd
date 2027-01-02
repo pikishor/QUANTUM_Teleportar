@@ -148,12 +148,21 @@ func _build(pp: Vector3) -> void:
 		if Vector2(lot.cx - pp.x, lot.cz - pp.z).length() > RADIUS + maxf(lot.w, lot.d) * 0.5:
 			continue
 		var parts: Array = BM.CLASSES[b.cls]
-		for p: Array in parts:
+		for pi in parts.size():
+			var p: Array = parts[pi]
 			var top: float = float(p[5]) * lot.h
 			var x0: float = lot.cx + float(p[0]) * lot.w
 			var x1: float = lot.cx + float(p[1]) * lot.w
 			var z0: float = lot.cz + float(p[2]) * lot.d
 			var z1: float = lot.cz + float(p[3]) * lot.d
+			if BM.cut(b.cls, pi) != Vector2.ZERO:                     # w150: cut and rounded corners: the wall follows the outline
+				var ol := BM.outline(b.cls, pi)
+				for k in ol.size():
+					var q0 := Vector3(lot.cx + ol[k].x * lot.w, top, lot.cz + ol[k].y * lot.d)
+					var q1 := Vector3(lot.cx + ol[(k + 1) % ol.size()].x * lot.w, top, lot.cz + ol[(k + 1) % ol.size()].y * lot.d)
+					var d := (q1 - q0).normalized()
+					_edge(st, b, q0, q1, Vector3(-d.z, 0.0, d.x))
+				continue
 			_edge(st, b, Vector3(x0, top, z0), Vector3(x1, top, z0), Vector3(0, 0, -1))
 			_edge(st, b, Vector3(x0, top, z1), Vector3(x1, top, z1), Vector3(0, 0, 1))
 			_edge(st, b, Vector3(x0, top, z0), Vector3(x0, top, z1), Vector3(-1, 0, 0))
@@ -198,6 +207,9 @@ func _edge(st: SurfaceTool, b, a: Vector3, c: Vector3, out: Vector3) -> void:
 
 
 func _wall(st: SurfaceTool, a: Vector3, c: Vector3, out: Vector3) -> void:
+	if absf(out.x) < 0.99 and absf(out.z) < 0.99:
+		_slant_wall(st, a, c, out)
+		return
 	var lo := Vector3(minf(a.x, c.x), a.y, minf(a.z, c.z)) - out * THICK * (0.0 if (out.x + out.z) < 0.0 else 1.0)
 	var hi := Vector3(maxf(a.x, c.x), a.y + HEIGHT, maxf(a.z, c.z)) - out * THICK * (1.0 if (out.x + out.z) < 0.0 else 0.0)
 	if absf(out.x) > 0.5:
@@ -225,4 +237,32 @@ func _wall(st: SurfaceTool, a: Vector3, c: Vector3, out: Vector3) -> void:
 		var shade := 1.0 if f[0] == 4 else 0.75
 		for k: int in order:
 			st.set_color(Color(col.r * shade, col.g * shade, col.b * shade))
+			st.add_vertex(q[k])
+
+
+## w150: a piece of parapet on a slanted edge: a turned box.
+func _slant_wall(st: SurfaceTool, a: Vector3, c: Vector3, out: Vector3) -> void:
+	var t := (c - a).normalized()
+	var l := a.distance_to(c) + 0.12
+	var basis := Basis(t, Vector3.UP, t.cross(Vector3.UP))
+	var mid := (a + c) * 0.5 - out * THICK * 0.5 + Vector3(0.0, HEIGHT * 0.5, 0.0)
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(l, HEIGHT, THICK)
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	cs.transform = Transform3D(basis, mid)
+	_body.add_child(cs)
+	built += 1
+	var h := sh.size * 0.5
+	for f: Array in [[Vector3.UP, 1.0], [basis.z, 0.75], [-basis.z, 0.75], [basis.x, 0.75], [-basis.x, 0.75]]:
+		var n: Vector3 = f[0]
+		var u := basis.x if absf(n.dot(basis.x)) < 0.5 else basis.z
+		var w := n.cross(u)
+		var hn := h.y if absf(n.y) > 0.5 else (h.z if absf(n.dot(basis.z)) > 0.5 else h.x)
+		var hu := h.x if absf(u.dot(basis.x)) > 0.5 else h.z
+		var hw := h.y if absf(w.y) > 0.5 else (h.z if absf(w.dot(basis.z)) > 0.5 else h.x)
+		var o := mid + n * hn
+		var q: Array = [o - u * hu - w * hw, o + u * hu - w * hw, o + u * hu + w * hw, o - u * hu + w * hw]
+		for k: int in [0, 2, 1, 0, 3, 2]:                       # clockwise seen from outside
+			st.set_color(Color(0.16, 0.16, 0.18) * float(f[1]))
 			st.add_vertex(q[k])

@@ -22,6 +22,7 @@ uniform float floor_y = 0.0;
 uniform float detail = 1.0;            // 0 LOW, 1 MED, 2 HIGH: grime octaves
 uniform float balance = 0.55;          // colour balance: how much of the pools' saturation survives (1 = the club keeps all of it)
 uniform float finish = 0.0;            // w149: what the plain walls (style 0) are made of: 0 plaster, 1 marble slabs with brass joints, 2 satin panels with a colour band, 3 wood slats over plaster, 4 a neon grid
+uniform float kept = 0.0;              // w150: 1 = a public place that is cleaned and lit (bank, office, station, flat): little grime, a bright ceiling
 uniform vec3 accent = vec3(0.3, 0.8, 1.0);
 uniform float show = 0.0;              // club light show: pools and dance floor pulse
 uniform float pool_n = 8.0;
@@ -58,6 +59,8 @@ float hash21(vec2 p) {
 	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
 }
+
+#include "res://assets/shaders/rooms_tex.gdshaderinc"
 
 float vnoise(vec2 p) {
 	vec2 i = floor(p);
@@ -220,7 +223,9 @@ void fragment() {
 					alb = mix(alb, alb * 1.35 + vec3(0.02), (1.0 - smoothstep(0.0, 0.014, v2)) * 0.5);
 					alb *= 0.86 + 0.28 * vnoise(vec2(t * 2.3 + warp * 2.0, h * 2.0 - warp));
 					float mj = min(min(mf.x, 1.0 - mf.x) * 1.2, min(mf.y, 1.0 - mf.y) * 1.42);
-					alb = mix(vec3(0.46, 0.33, 0.13), alb, smoothstep(0.006, 0.014, mj));
+					alb = mix(mix(vec3(0.46, 0.33, 0.13), alb * 0.55, kept), alb, smoothstep(0.004, 0.009, mj));
+					vec3 slab = texture(rt_alb, vec3(vec2(t, h) / 2.4 + vec2(mid, mid * 3.7), 4.0)).rgb / 0.214;          // the scanned stone, each slab cut from another place
+					alb = mix(alb, vcol.rgb * slab * (0.9 + 0.2 * mid) * smoothstep(0.004, 0.009, mj), 0.75 * kept);
 					rough = 0.16;
 					gloss = 0.4;
 				} else if (finish < 2.5) {
@@ -255,7 +260,7 @@ void fragment() {
 				}
 			} else if (scan_k > 0.5 && sty < 1.5) {                                  // plastered wall (above the tiles when there are some): real plaster mottling, hairline cracks and trowel marks
 				vec4 sp = scan_tap(scan_plaster, vec2(t, h) / 1.4, wdx / 1.4, wdy / 1.4);
-				alb *= mix(vec3(1.0), 2.0 * sp.rgb, 0.95 * (1.0 - lo * step(0.5, sty)));
+				alb *= mix(vec3(1.0), 2.0 * sp.rgb, mix(0.95, 0.35, kept) * (1.0 - lo * step(0.5, sty)));
 				rough = mix(rough, sp.a, 0.4);
 			}
 		}
@@ -265,12 +270,12 @@ void fragment() {
 		alb += vec3(0.05) * rail;
 		alb *= mix(1.0, 0.55, smoothstep(ch - 0.18, ch - 0.02, h));      // crown shadow
 		float s = abs(fract(t / 1.5 + 0.5) - 0.5) * 1.5;
-		alb *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.016, s)) * step(0.16, h) * (1.0 - clean);
+		alb *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.016, s)) * step(0.16, h) * (1.0 - clean) * (1.0 - kept);
 		float grime = smoothstep(0.35, 0.95, streak) * (0.45 + 0.55 * g1);
 		if (detail > 1.5) {
 			grime += 0.25 * vnoise(vec2(t * 19.0, h * 11.0));
 		}
-		grime *= 1.0 - 0.85 * clean;
+		grime *= (1.0 - 0.85 * clean) * (1.0 - 0.8 * kept);
 		alb *= 1.0 - (0.5 * grime) * mix(0.7, 1.0, 1.0 - smoothstep(0.0, 2.2, h));
 		alb *= mix(0.6, 1.0, smoothstep(0.0, 0.7, h));                   // dirt at the foot of the wall
 	} else if (cls < 1.5) {
@@ -436,21 +441,61 @@ void fragment() {
 		}
 	}
 
+	// w150-rooms: real normal maps under the baked light (walls, floors, ceilings, props), and grain on the furniture
+	vec3 bn = wnrm;
+	if (lit) {
+		float layer = -1.0;
+		float sc = 1.5;
+		float ns = 1.1;
+		bool tint = false;
+		if (cls < 0.5) {
+			float sty = floor(vcol.a * 4.0 + 0.5);
+			layer = sty > 2.5 ? 5.0 : (sty > 0.5 && sty < 1.5 && h < 1.06 ? 6.0 : 3.0);
+		} else if (cls < 1.5) {
+			float fsty = floor(vcol.a * 4.0 + 0.5);
+			layer = fsty > 2.5 ? 5.0 : (fsty > 1.5 ? 0.0 : 2.0);
+			tint = fsty > 1.5 && fsty < 2.5;
+			sc = fsty > 1.5 ? 1.6 : 1.8;
+		} else if (cls < 2.5) {
+			layer = 3.0; sc = 2.5; ns = 0.5; tint = true;
+		} else if (cls < 3.5) {
+			layer = 5.0; sc = 0.6; ns = 0.25; tint = true;
+		} else if (cls < 4.5) {
+			// warm colours read as wood, the rest as cloth
+			bool wood = vcol.r > vcol.b * 1.25 && vcol.r >= vcol.g && vcol.g > vcol.r * 0.45;
+			layer = wood ? 7.0 : 8.0; sc = wood ? 0.9 : 0.5; ns = 0.8; tint = true;
+		}
+		if (layer >= 0.0) {
+			vec3 m = rooms_surf(wpos, bn, layer, sc, ns);
+			if (tint) {
+				if (layer > 6.5) {
+					vec3 mean = rooms_mean(layer);                                  // the scanned leather and wood are brown: cloth takes the grain only, so a white cistern stays white and a blue chair blue; wood keeps its hue
+					float gm = dot(m, vec3(0.33)) / max(dot(mean, vec3(0.33)), 0.05);
+					m = layer > 7.5 ? vec3(gm) : m / max(dot(mean, vec3(0.33)), 0.05);
+				}
+				alb *= mix(vec3(1.0), m, layer == 5.0 ? mix(0.3, 0.1, kept) : (layer == 7.0 ? 0.6 : 0.6));          // (at full strength the grain of a beam read as camouflage at phone size)
+				if (layer == 7.0) {
+					alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))), 0.28) * 0.86;          // oak and walnut, not orange plastic
+				}
+			}
+		}
+	}
+
 	// ---- baked light: ambient + pools (+ glossy reflection of the pools on shiny surfaces)
 	vec3 vw = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);   // surface -> camera, world space
-	vec3 rv = reflect(-vw, wnrm);
+	vec3 rv = reflect(-vw, bn);
 	vec3 pl = ambient_col;
 	vec3 pa = vec3(0.0);
 	vec3 gsum = vec3(0.0);
 	vec3 gacc = vec3(0.0);
-	add_pool(pool_pos0, pool_col0, 0.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos1, pool_col1, 1.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos2, pool_col2, 2.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos3, pool_col3, 3.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos4, pool_col4, 4.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos5, pool_col5, 5.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos6, pool_col6, 6.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
-	add_pool(pool_pos7, pool_col7, 7.0, wpos, wnrm, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos0, pool_col0, 0.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos1, pool_col1, 1.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos2, pool_col2, 2.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos3, pool_col3, 3.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos4, pool_col4, 4.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos5, pool_col5, 5.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos6, pool_col6, 6.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
+	add_pool(pool_pos7, pool_col7, 7.0, wpos, bn, rv, gloss, pl, pa, gsum, gacc);
 	// colour balance: the pools stack up (key, neon, street glow); a saturated sum turns the whole room one colour, so the baked light keeps `balance` of its saturation (the club: all of it).
 	// ACCENT pools (negative radius) are local on purpose (two or three per room, a few metres wide) and keep their colour: that is where the room gets its hues.
 	float pl_l = dot(pl, vec3(0.2126, 0.7152, 0.0722));
@@ -459,7 +504,7 @@ void fragment() {
 	gsum = mix(vec3(gs_l), gsum, balance * 0.8) + gacc;
 	if (cls > 1.5 && cls < 2.5) {
 		// the ceiling is the surface nearest to the lamp pools (a job room's lamp hangs at 2.3 m): lit at full strength it was a white slab across the top of the frame
-		pl *= 0.4;
+		pl *= mix(0.4, 0.85, kept);
 		gsum *= 0.4;
 	}
 	if (lit) {

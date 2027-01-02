@@ -53,7 +53,7 @@ const HINTS := {
 	&"opt_subs": "Words for every voice line", &"opt_cb": "Colour-blind marker colours", &"opt_flash": "Softer blasts and flashes", &"opt_motion": "Less camera shake and sway",
 	&"opt_post": "Glow, bloom and colour grade", &"opt_cine": "Story scenes between missions", &"opt_civ": "Bystanders can be hurt", &"opt_dmg": "Numbers when you hit",
 	&"opt_extras": "Show every hidden screen", &"opt_mute": "All game sound", &"opt_fps": "Lower saves battery", &"opt_fpsbox": "A frame counter on screen",
-	&"opt_res": "How sharp the picture is", &"opt_haptic": "Strength of the rumble", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
+	&"opt_res": "How sharp the picture is", &"opt_haptic": "Off, light, normal, strong", &"opt_haptic_test": "A shot, a kill, a slam, a blast", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
 	&"opt_controls": "Remap keys and controller buttons", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
 }
 ## w137: the hints of rows whose meaning depends on the device or the screen.
@@ -66,6 +66,8 @@ static var reset_armed := false
 static var tab_reset_armed := false
 ## The demo slot has its own confirm (`opt_reset_demo`): press, then press again.
 static var reset_demo_armed := false
+## w150-fire: REPAIR CITY (GAME tab) is pressed twice.
+static var repair_armed := false
 const SUB_BG_NAMES: Array[String] = ["SOFT", "", "SOLID"]
 const CB_NAMES: Array[String] = ["DEUTAN", "TRITAN"]
 const ORDER: Array[StringName] = [
@@ -87,7 +89,7 @@ static func is_extra(id: StringName) -> bool:
 
 
 static func is_option(id: StringName) -> bool:
-	return is_extra(id) or SLIDERS.has(id) or TOGGLES.has(id) or id == &"opt_fps" or id == &"opt_bench" or VOLUME_BUSES.has(id) or id == &"opt_mute" or id == &"opt_tier" or id == &"opt_res" or id == &"opt_page" or is_tab(id) or PAGE2.has(id)
+	return id == &"opt_repair" or is_extra(id) or id == &"opt_haptic_test" or SLIDERS.has(id) or TOGGLES.has(id) or id == &"opt_fps" or id == &"opt_bench" or VOLUME_BUSES.has(id) or id == &"opt_mute" or id == &"opt_tier" or id == &"opt_res" or id == &"opt_page" or is_tab(id) or PAGE2.has(id)
 
 
 static func slider_value(st: UiSettings, id: StringName) -> float:
@@ -151,7 +153,9 @@ static func label(st: UiSettings, id: StringName) -> String:
 	if id == &"opt_diff":
 		return Tr.t("DIFFICULTY") + "  " + Tr.t(Difficulty.mode_name(st.difficulty))
 	if id == &"opt_haptic":
-		return Tr.t("HAPTICS") + "  " + Tr.t(UiSettings.HAPTIC_NAMES[clampi(st.haptic_level, 0, 2)])
+		return Tr.t("HAPTICS") + "  " + Tr.t(Haptics.CHOICES[1 + clampi(st.haptic_level, 0, 2) if st.vibration else 0])       # w150: OFF, LIGHT, NORMAL, STRONG
+	if id == &"opt_haptic_test":
+		return Tr.t("TEST VIBRATION") + "  " + Tr.t("PLAYING" if Haptics.testing() else "TEST")
 	if id == &"opt_controls":
 		return Tr.t("CONTROLS")
 	if id == &"opt_reset":
@@ -226,19 +230,30 @@ static func press(st: UiSettings, id: StringName) -> bool:
 	if id == &"opt_tierauto":                               # w137: AUTO: the tier the device starts on; the governor may lower it and raise it back
 		st.quality = -1
 		st.low_plus = false
+		st.ultra = false
 		UiSettings.s_quality = -1
 		Game.set_tier_index(AutoQuality.auto_tier_index())
 		return true
 	if String(id).begins_with("opt_tierset_"):                  # a graphics chip: that tier, now
-		var chip := clampi(String(id).substr(12).to_int(), 0, 3)
-		UiSettings.s_quality = maxi(chip - 1, 0)
-		st.quality = maxi(chip - 1, 0)
+		var chip := clampi(String(id).substr(12).to_int(), 0, 4)
+		UiSettings.s_quality = clampi(chip - 1, 0, 2)
+		st.quality = clampi(chip - 1, 0, 2)
+		st.ultra = chip == 4                                  # w150
 		st.low_plus = chip == 0
 		Game.set_tier_index(chip)
 		return true
 	if id == &"opt_sndtest":
 		Sfx.play(&"shot")
 		return true
+	if id == &"opt_repair":                              # w150-fire
+		if not repair_armed:
+			repair_armed = true
+			return true
+		repair_armed = false
+		DamageKeeper.repair_city()
+		Game.message.emit("CITY REPAIRED", 2.0)
+		return true
+	repair_armed = false
 	if id == &"opt_reset_tab":
 		if not tab_reset_armed:
 			tab_reset_armed = true
@@ -299,9 +314,13 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		Difficulty.set_mode(st.difficulty)
 		return true
 	if id == &"opt_haptic":
-		st.haptic_level = (st.haptic_level + 1) % 3
-		UiSettings.s_haptic = st.haptic_level
-		UiSettings.buzz(60)                                  # a preview at the new strength
+		Haptics.set_choice(st, (1 + clampi(st.haptic_level, 0, 2) if st.vibration else 0) + 1)       # w150: OFF, LIGHT, NORMAL, STRONG, OFF ...
+		Haptics.play(&"kill")                                # a preview at the new strength
+		return true
+	if id == &"opt_haptic_test":                              # w150: a shot, a kill, a teleport, a slam and a blast, one after the other
+		if not st.vibration:
+			Haptics.set_choice(st, 2)
+		Haptics.demo()
 		return true
 	if id == &"opt_controls":                                # page 2: the remap screen (scripts/ui/controls_screen.gd)
 		UiSettings.s_opt_page = 2
@@ -327,12 +346,13 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		st.res_mode = RenderRes.next_mode()
 		RenderRes.set_user(st.res_mode)
 		return true
-	if id == &"opt_tier":                                    # AUTO -> LOW+ -> LOW -> MED -> HIGH -> AUTO (w137: AUTO is a choice; a tier picked here is fixed, the governor leaves it alone)
-		if st.quality >= 0 and Game.tier_index() >= 3:
+	if id == &"opt_tier":                                    # AUTO -> LOW+ -> LOW -> MED -> HIGH -> ULTRA -> AUTO (w137: AUTO is a choice; a tier picked here is fixed, the governor leaves it alone)
+		if st.quality >= 0 and Game.tier_index() >= 4:
 			return press(st, &"opt_tierauto")
 		var ti := 0 if st.quality < 0 else Game.tier_index() + 1
-		st.quality = maxi(ti - 1, 0)
+		st.quality = clampi(ti - 1, 0, 2)
 		st.low_plus = ti == 0
+		st.ultra = ti == 4
 		UiSettings.s_quality = st.quality
 		Game.set_tier_index(ti)
 		return true
@@ -355,7 +375,7 @@ static func col_rect(col: int, row: int, cx: float, s: float) -> Rect2:
 const TABS := [
 	[&"CONTROLS", &"controls", [&"opt_look_x", &"opt_look_y", &"opt_ads", &"opt_aim", &"opt_auto", &"opt_left", &"opt_vib", &"opt_controls"]],
 	[&"GRAPHICS", &"display", [&"opt_tier", &"opt_res", &"opt_fps", &"opt_post", &"opt_hud", &"opt_btn", &"opt_fpsbox", &"opt_bench"]],
-	[&"SOUND", &"sound", [&"opt_vol_music", &"opt_vol_sfx", &"opt_mute", &"opt_haptic", &"opt_chatter"]],
+	[&"SOUND", &"sound", [&"opt_vol_music", &"opt_vol_sfx", &"opt_mute", &"opt_haptic", &"opt_haptic_test", &"opt_chatter"]],
 	[&"ACCESS", &"gameplay", [&"opt_lang", &"opt_text", &"opt_subs", &"opt_subsize", &"opt_subbg", &"opt_cb", &"opt_flash", &"opt_motion"]],
 	[&"GAME", &"data", [&"opt_diff", &"opt_hints", &"opt_cine", &"opt_civ", &"opt_dmg", &"opt_extras", &"opt_reset", &"opt_reset_demo"]],       # w137: CUTSCENES is a game choice, STORY CHATTER a sound one
 ]
@@ -383,6 +403,7 @@ const TIER_FACTS := [
 	[["SHADOWS", "OFF"], ["SURFACES", "LIGHT SCANS"], ["CROWD", "LIGHT"], "LONG BATTERY"],
 	[["SHADOWS", "NEAR"], ["SURFACES", "SCANNED"], ["CROWD", "FULL"], "BALANCED"],
 	[["SHADOWS", "FAR"], ["SURFACES", "SHARP SCANS"], ["CROWD", "FULL"], "HEAVY"],
+	[["SHADOWS", "FARTHEST"], ["SURFACES", "FULL DETAIL"], ["CROWD", "FULL"], "STRONG PHONES ONLY"],       # w150 ULTRA
 ]
 const TIER_SHOT := "res://assets/ui/tier_%d.jpg"
 static var _tier_tex: Dictionary = {}
@@ -435,14 +456,15 @@ static func card_rect(cx: float, s: float) -> Rect2:
 	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, w * s, CARD_H * s)
 
 
-## Tier chip `i` (LOW+, LOW, MED, HIGH): slots 1..4 of the chip row (slot 0 is AUTO).
+## Tier chip `i` (LOW+, LOW, MED, HIGH, ULTRA): slots 1..5 of the chip row (slot 0 is AUTO).
 static func chip_rect(i: int, cx: float, s: float) -> Rect2:
 	return _chip_slot(i + 1, cx, s)
 
 
 static func _chip_slot(k: int, cx: float, s: float) -> Rect2:
-	var w := _col_w(s)
-	var cw := (w - 4.0 * 8.0) * 0.2
+	# w150: six chips of the full touch size: the row runs past the column's right edge where the screen has the room (844x390 does)
+	var vp_w := Game.get_viewport().get_visible_rect().size.x / s if Game.is_inside_tree() else 1600.0
+	var cw := minf(maxf((_col_w(s) - 5.0 * 8.0) / 6.0, 84.0), (vp_w * 0.5 - 8.0 - 20.0 - 5.0 * 8.0) / 6.0)
 	return Rect2(cx + (8.0 + float(k) * (cw + 8.0)) * s, BAND_TOP * s, cw * s, 64.0 * s)
 
 
@@ -578,10 +600,12 @@ static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
 		slot += 1
 	if tab == 1:
 		hud.buttons.append({"id": &"opt_tierauto", "rect": auto_chip_rect(cx, s), "label": "AUTO", "on": st.quality < 0})
-		for i in 4:
+		for i in Game.TIER_LABELS.size():
 			hud.buttons.append({"id": StringName("opt_tierset_%d" % i), "rect": chip_rect(i, cx, s), "label": Game.TIER_LABELS[i], "on": Game.tier_index() == i})
 	elif tab == 2:                                             # the sound test: a shot at the SFX volume, so the sliders can be judged by ear
 		hud.buttons.append({"id": &"opt_sndtest", "rect": row_rect(slot, cx, s, band), "label": "TEST SOUND", "on": false})
+	if tab == 4:                                               # w150-fire: REPAIR CITY at the left end of the BACK row
+		hud._add_card(&"opt_repair", Rect2(cx - (w + 8.0) * s, OPT_BACK_Y * s, RESET_W * s, UiUtil.TOUCH_MIN * s), "TAP AGAIN: REPAIR" if repair_armed else "REPAIR CITY", &"abort", "", false, UiUtil.RED if repair_armed else UiUtil.CYAN)
 	# w137: BACK in the middle, RESET PAGE far from it at the right end of the row (they stood side by side, the same size), and RESET PAGE asks before it resets
 	hud._add_card(&"opt_reset_tab", Rect2(cx + (w + 8.0 - RESET_W) * s, OPT_BACK_Y * s, RESET_W * s, UiUtil.TOUCH_MIN * s), "TAP AGAIN: RESET" if tab_reset_armed else "RESET PAGE", &"abort", "", false, UiUtil.RED if tab_reset_armed else UiUtil.MAGENTA)
 	hud._add_card(&"options_back", Rect2(cx - 110.0 * s, OPT_BACK_Y * s, 220.0 * s, UiUtil.TOUCH_MIN * s), "BACK", &"back", "", false, UiUtil.AMBER)

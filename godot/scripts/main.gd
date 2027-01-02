@@ -51,7 +51,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	if loaded == 0:
 		_build_placeholder()
-	Game.set_quality(Game.quality)      # every module starts on the same graphics tier (--quality=N, saved setting)
+	Game.set_quality(Game.quality, Game.ultra)      # every module starts on the same graphics tier (--quality=N, saved setting)
 	add_child(PerfTiers.new())          # mesh LOD threshold, anisotropy and mip bias per tier, Compatibility pool caps (scripts/common/perf_tiers.gd)
 	add_child(AutoQuality.new())        # touchscreens start on the tier of their graphics chip until the player chooses; a sustained low frame rate drops one tier
 	add_child(PerfOverlay.new())        # phone profiling: frame time percentiles, device report, user://perf_log.txt, governor log (long-press the FPS box)
@@ -64,6 +64,7 @@ func _ready() -> void:
 	add_child(preload("res://scripts/world/city_events.gd").new())   # city events: ambush, race, rescue, drop, rift (actors, rewards, minimap markers, rift gravity)
 	add_child(StreetHappenings.new())                                 # w149-freedom: robberies, gang fights, chases, crashes and witnesses (FREE ROAM and the DEMO)
 	add_child(Breakables.new())         # breakable props (crates, glass, poles ...), pooled debris, bullet decal surfaces (scripts/world/breakables.gd)
+	add_child(DamageKeeper.new())       # w150-fire: damage that stays and is saved (scripts/damage/damage_keeper.gd)
 	add_child(DamageWorld.new())        # damage everywhere (wave 113): hits, plates, splatter, statuses and deaths of people, bullet holes and wrecks of cars (scripts/damage/damage_world.gd)
 	add_child(Wanted.new())             # wanted v2: patrol responses by level, roadblocks, hide-and-lose (scripts/enemies/wanted.gd; factions in factions.gd)
 	add_child(Encounters.new())         # encounter director: a squad within 26-40 m almost always, rushing, with a threat cue (scripts/enemies/encounters.gd; off under tools / tests)
@@ -76,6 +77,7 @@ func _ready() -> void:
 	add_child(TestMenu.new())           # the hack / test menu, its TEST button and the weapon quick buttons (debug builds or the 'test mode' setting); LAST: it sees input first
 	add_child(DemoPanel.new())          # DEMO MODE: the DEMO menu and badge while the sandbox profile runs (scripts/demo/demo_mode.gd); after the TEST menu so it sees input first
 	if not Game.autostart:
+		Sfx.score.enable()              # w150: the full-length tracks
 		Sfx.play_music()                # the ambient loop: not under tools, tests and bots (Game.autostart), which stay silent
 	if overlay != null:                 # behind the opaque loading overlay: draw every effect, enemy type and car kind once, so the first fight has no shader hitch
 		overlay.progress = float(MODULES.size() + 1) / float(MODULES.size() + 2)

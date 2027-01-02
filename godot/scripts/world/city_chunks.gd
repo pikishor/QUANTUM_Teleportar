@@ -232,6 +232,20 @@ func _assign(key: int) -> void:
 
 ## One box of a body: its size and place, solid or parked.
 func _put(body: StaticBody3D, sh: Array, box: Array, solid: bool) -> void:
+	var hull := box.size() > 2 and solid                          # w150: a building part with cut or rounded corners stands as a convex solid in the same shape owner
+	if hull or sh.size() > 2:
+		body.shape_owner_clear_shapes(sh[0])
+		if hull:
+			var cv := ConvexPolygonShape3D.new()
+			cv.points = box[2]
+			body.shape_owner_add_shape(sh[0], cv)
+			if sh.size() < 3:
+				sh.append(true)
+			body.shape_owner_set_transform(sh[0], Transform3D(Basis.IDENTITY, box[0]))
+			body.shape_owner_set_disabled(sh[0], false)
+			return
+		body.shape_owner_add_shape(sh[0], sh[1])
+		sh.resize(2)
 	if (sh[1] as BoxShape3D).size != box[1]:
 		(sh[1] as BoxShape3D).size = box[1]
 	body.shape_owner_set_transform(sh[0], Transform3D(Basis.IDENTITY, box[0] if solid else PARK))

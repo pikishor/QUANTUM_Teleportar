@@ -75,6 +75,9 @@ func setup(p_plan: InteriorPlan, p_origin: Vector3, p_quality: int, mesh_set: Di
 	_make_body()
 	_make_lights()
 	_apply_tier()
+	_mat_window.set_shader_parameter(&"day", 1.0 - DayNight.night_amount(DayNight.hour_now()))
+	_mat_window.set_shader_parameter(&"rain_amount", 0.65 * DayNight.night_amount(DayNight.hour_now()))
+	_make_doors()
 	set_process(type == &"club")
 
 
@@ -82,6 +85,7 @@ func _make_materials() -> void:
 	var pal: Dictionary = plan.pal
 	_mat_surface = ShaderMaterial.new()
 	_mat_surface.shader = SURFACE_SHADER
+	RoomsTex.bind(_mat_surface)
 	var amb: Color = pal["amb"]
 	var amb_l := amb.get_luminance()
 	amb = amb.lerp(Color(amb_l * 0.95, amb_l, amb_l * 1.08), 0.45)             # a neutral-cool fill under the warm key: shadows are not tinted with the kind's accent
@@ -89,7 +93,10 @@ func _make_materials() -> void:
 	var amb_lum := amb_v.dot(Vector3(0.2126, 0.7152, 0.0722))
 	if amb_lum < AMBIENT_FLOOR:
 		amb_v *= AMBIENT_FLOOR / maxf(amb_lum, 0.005)               # a room never goes pitch black: walls and floor read even where no pool reaches (director review 4, #2)
+	if InteriorArch.is_public(type):
+		amb_v *= 1.75                                              # a bank, an office, a station: lit for its visitors, not a cellar (owner: "just a box")
 	_mat_surface.set_shader_parameter(&"ambient_col", amb_v)
+	_mat_surface.set_shader_parameter(&"kept", 1.0 if InteriorArch.is_public(type) else 0.0)
 	var compat := 1.0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 0.0
 	_mat_surface.set_shader_parameter(&"compat", compat)
 	_mat_surface.set_shader_parameter(&"floor_y", origin.y)
@@ -179,6 +186,19 @@ func _make_body() -> void:
 		cs.position = b.position + b.size * 0.5
 		_body.add_child(cs)
 		_shapes += 1
+	for g: Dictionary in plan.galleries:                        # the stair up to the gallery: a ramp along the noses of its steps
+		var pts := PackedVector3Array()
+		var x0: float = g["x"]
+		var x1: float = x0 + float(g["side"]) * InteriorPlan.STAIR_W
+		for x: float in [x0, x1]:
+			pts.append(Vector3(x, 0.0, g["z0"]))
+			pts.append(Vector3(x, InteriorPlan.DECK_Y, g["z1"]))
+			pts.append(Vector3(x, InteriorPlan.DECK_Y - 0.3, g["z1"]))
+		var rs := CollisionShape3D.new()
+		var rh := ConvexPolygonShape3D.new()
+		rh.points = pts
+		rs.shape = rh
+		_body.add_child(rs)
 
 
 func _make_lights() -> void:
@@ -196,6 +216,24 @@ func _make_lights() -> void:
 		l.light_cull_mask = LIGHT_LAYER
 		add_child(l)
 		_lights.append(l)
+
+
+## w150-rooms: every doorway between two rooms has a door that swings open as the hero comes up to it.
+func _make_doors() -> void:
+	if not InteriorArch.enabled:
+		return
+	for dd: Dictionary in plan.doors:
+		if int(dd["b"]) < 0:
+			continue
+		var w := float(dd["w"])
+		var c := float(dd["c"]) - w * 0.5
+		var door := RoomDoor.make(w, InteriorPlan.DOOR_H - 0.03, (plan.pal["trim"] as Color).lerp(Color(0.32, 0.2, 0.12), 0.65))
+		if int(dd["axis"]) == 0:
+			door.position = Vector3(c, 0.01, float(dd["line"]))
+		else:
+			door.position = Vector3(float(dd["line"]), 0.01, c)
+			door.rotation.y = -PI * 0.5
+		add_child(door)
 
 
 func _apply_tier() -> void:

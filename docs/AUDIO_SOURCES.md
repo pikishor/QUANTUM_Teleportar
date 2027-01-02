@@ -31,6 +31,32 @@ Pipeline: `tools/audio/real_clips.py` cuts the clips (kept in `art_sources/audio
 
 Still synthesised (no suitable CC0 source found or fetched): tyre squeal (`tyre_squeal`), `engine_hover_*`, the quantum ability sounds (blink, link, superposition, collapse: these are the game's own identity), voices (troopers, aliens, hero, radio babble), stings, heartbeat and breath, sirens, pickups.
 
+## Music: the full-length score (wave 150)
+
+Nineteen tracks by OpenGameArt.org musicians, every page checked for the licence CC0 1.0 on 2027-01-01. `tools/audio/make_score_w150.py` cuts them to at most three minutes, fades them, brings them to -16 LUFS (two-pass loudnorm) and encodes OGG Vorbis q3.5; the numbers are measured on the encoded files. `scripts/audio/full_score.gd` plays them; the stems below stay as the fallback and their stings as the layer on top. No person of the team has listened to them: they were picked by title, tags, tempo, loudness and spectrum.
+
+| Track | Original file | Source | Author | Licence | Length, loudness |
+|---|---|---|---|---|---|
+| `score/score_title.ogg` | throughtheuniverse_3.mp3 | https://opengameart.org/content/through-the-universe | vitalezzz | CC0 1.0 | 180s, -16.2 LUFS, peak -1.7 dBFS |
+| `score/score_day_0.ogg` | Synth_Wave_0.mp3 | https://opengameart.org/content/synth-wave | Pro Sensory | CC0 1.0 | 180s, -16.0 LUFS, peak -1.6 dBFS |
+| `score/score_day_1.ogg` | signal_pursuit_0.mp3 | https://opengameart.org/content/signal-pursuit | vitalezzz | CC0 1.0 | 175s, -16.0 LUFS, peak -3.7 dBFS |
+| `score/score_night_0.ogg` | 002_Synthwave_15k.mp3 | https://opengameart.org/content/calm-ambient-2-synthwave-15k | cynicmusic | CC0 1.0 | 172s, -15.9 LUFS, peak -1.7 dBFS |
+| `score/score_night_1.ogg` | 007_Synthwave_421k.mp3 | https://opengameart.org/content/calm-relax-1-synthwave-421k | cynicmusic | CC0 1.0 | 178s, -16.0 LUFS, peak -1.9 dBFS |
+| `score/score_night_2.ogg` | Ruskerdax_-_Pondering_the_Cosmos_0.mp3 | https://opengameart.org/content/pondering-the-cosmos | Ruskerdax | CC0 1.0 | 178s, -16.0 LUFS, peak -1.6 dBFS |
+| `score/score_market.ogg` | the_casino_120bpm.ogg | https://opengameart.org/content/t-t-free-cyberpunk-pack-2 | tricksntraps | CC0 1.0 | 178s, -16.0 LUFS, peak -4.4 dBFS |
+| `score/score_foundry.ogg` | new_factory_129bpm_0.ogg | https://opengameart.org/content/t-t-free-cyberpunk-pack-2 | tricksntraps | CC0 1.0 | 130s, -16.1 LUFS, peak -4.6 dBFS |
+| `score/score_slums.ogg` | through_the_sewers_1766bpm.ogg | https://opengameart.org/content/t-t-free-cyberpunk-pack-2 | tricksntraps | CC0 1.0 | 178s, -16.0 LUFS, peak -4.9 dBFS |
+| `score/score_towers.ogg` | night_club_chill_100bpm.ogg | https://opengameart.org/content/t-t-free-cyberpunk-pack-2 | tricksntraps | CC0 1.0 | 178s, -16.0 LUFS, peak -5.9 dBFS |
+| `score/score_drive_0.ogg` | midnight_drive.ogg | https://opengameart.org/content/midnight-drive | congusbongus | CC0 1.0 | 178s, -15.8 LUFS, peak -1.6 dBFS |
+| `score/score_drive_1.ogg` | net_infiltration_0.mp3 | https://opengameart.org/content/net-infiltration | vitalezzz | CC0 1.0 | 178s, -16.1 LUFS, peak -1.6 dBFS |
+| `score/score_fly_0.ogg` | 001_Synthwave_4k_0.mp3 | https://opengameart.org/content/calm-ambient-1-synthwave-4k | cynicmusic | CC0 1.0 | 158s, -15.9 LUFS, peak -1.4 dBFS |
+| `score/score_fly_1.ogg` | space_elevator_0.mp3 | https://opengameart.org/content/space-elevator | vitalezzz | CC0 1.0 | 178s, -15.9 LUFS, peak -1.8 dBFS |
+| `score/score_combat_0.ogg` | ai_fight_120bpm.ogg | https://opengameart.org/content/t-t-free-cyberpunk-pack-2 | tricksntraps | CC0 1.0 | 178s, -16.0 LUFS, peak -4.4 dBFS |
+| `score/score_combat_1.ogg` | brute_force_0.mp3 | https://opengameart.org/content/brute-force | vitalezzz | CC0 1.0 | 157s, -16.0 LUFS, peak -1.8 dBFS |
+| `score/score_boss.ogg` | hunter-class_lifeform_1.mp3 | https://opengameart.org/content/hunter-class-lifeform | vitalezzz | CC0 1.0 | 149s, -16.0 LUFS, peak -2.1 dBFS |
+| `score/score_chase.ogg` | system_overload_154bpm.ogg | https://opengameart.org/content/t-t-free-cyberpunk-pack-2 | tricksntraps | CC0 1.0 | 178s, -16.0 LUFS, peak -6.4 dBFS |
+| `score/score_sneak.ogg` | orbital_graveyard_0.mp3 | https://opengameart.org/content/orbital-graveyard | vitalezzz | CC0 1.0 | 178s, -16.0 LUFS, peak -1.9 dBFS |
+
 ## Music (composed as MIDI, rendered with a SoundFont)
 
 The music is no longer synthesised: `godot/tools/music/compose.py` composes four original tracks (explore 96 BPM, menu 64, combat 144, chase 160) plus seven theme layers as MIDI (`godot/tools/music/midi/`) and renders them with FluidSynth and the **FluidR3 GM SoundFont by Frank Wen, MIT licence** (https://musescore.org/download/fluid-soundfont.tar.gz, installed from the Ubuntu package `fluid-soundfont-gm`; licence text and SOURCE.md in `art_sources/soundfont_fluidr3_gm/`; the 148 MB `.sf2` is not committed). Tracks, stems, loop method, mastering numbers, how to run it and what was blocked or not done: **docs/MUSIC.md**. Wave 148 adds nine tracks (four districts, five kinds of ride) made the same way by `godot/tools/music/compose_w148.py`: our own notes, the same MIT SoundFont, nothing sampled from other music.

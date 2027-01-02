@@ -33,6 +33,7 @@ const NEAR_ROOMS := 45.0         ## LOW / LOW+: metres within which a window sho
 
 static var enabled := OS.get_environment("W122_SHOPS_OLD") != "1"       ## W122_SHOPS_OLD=1 in the checks: no walk-in shops and no LOW room parallax (the wave 121 street)
 static var instance: ShopFronts
+static var cut_box := AABB()          ## w150: the opening of the open shop's front, world metres
 static var open_lot := -1
 static var prompt_text := ""
 static var bought_rides := 0
@@ -437,14 +438,15 @@ func _build_facade() -> void:
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(lot.w, lot.h, lot.d)), Vector3(lot.cx, 0.0, lot.cz)))
 	mm.set_instance_color(0, b.tint)
-	mm.set_instance_custom_data(0, Color(b.seed, float(lot.neon), float(b.style), float(b.flags)))
+	mm.set_instance_custom_data(0, Color(b.seed, float(lot.neon), float(b.arch), float(b.flags)))
 	var m := (bm as ShaderMaterial).duplicate() as ShaderMaterial
 	m.shader = SHADER_FAR_CUT if (bm as ShaderMaterial).shader == Buildings.LEAN_SHADER else SHADER_CUT
 	var s := _cur
-	var a := at(s, float(s["s0"]) + 0.02, -0.4, -1.0)
-	var c := at(s, float(s["s1"]) - 0.02, 0.4, H)
+	var a := at(s, float(s["s0"]) + 0.02, -0.4, -1.0)          # w150: 1 m deep inside (was 0.4): near the player the facade's glass lies up to 0.8 m behind the wall
+	var c := at(s, float(s["s1"]) - 0.02, 1.0, H)
 	m.set_shader_parameter(&"cut_min", Vector3(minf(a.x, c.x), -1.0, minf(a.z, c.z)))
 	m.set_shader_parameter(&"cut_max", Vector3(maxf(a.x, c.x), H, maxf(a.z, c.z)))
+	cut_box = AABB(Vector3(minf(a.x, c.x), -1.0, minf(a.z, c.z)), Vector3(absf(a.x - c.x), H + 1.0, absf(a.z - c.z)))          # w150: the relief and the modelled pieces leave the same hole
 	_facade = MultiMeshInstance3D.new()
 	_facade.name = "ShopFacade"
 	_facade.multimesh = mm
@@ -494,6 +496,17 @@ func _build_room() -> void:
 	for i in nl:
 		var x := lerpf(s0 + 1.0, s1 - 1.0, (float(i) + 0.5) / float(nl))
 		_box(x - 0.08, 0.6, H - 0.08, x + 0.08, d - 0.6, H - 0.02, Color(1.0, 0.97, 0.9))
+	# w150-rooms: ceiling beams on posts and a cornice, so the shop is not a smooth box
+	if TowerDress.enabled:
+		var bx := s0 + 0.1
+		while bx < s1:
+			_box(bx, 0.15, H - 0.26, bx + 0.18, d, H - 0.02, pal["counter"] * 1.3)
+			_box(bx, d - 0.18, 0.14, bx + 0.18, d, H - 0.26, pal["wall"] * 0.75)
+			bx += (s1 - s0 - 0.28) / maxf(1.0, roundf((s1 - s0) / 2.8))
+		_box(s0, 0.0, H - 0.14, s0 + 0.1, d, H - 0.02, pal["wall"] * 1.15)
+		_box(s1 - 0.1, 0.0, H - 0.14, s1, d, H - 0.02, pal["wall"] * 1.15)
+		_box(s0, 0.0, 0.0, s0 + 0.04, d, 0.14, pal["wall"] * 0.5)
+		_box(s1 - 0.04, 0.0, 0.0, s1, d, 0.14, pal["wall"] * 0.5)
 	# the counter (back left), a till on it
 	_box(s0 + 0.5, d - 2.3, 0.0, s0 + 2.7, d - 1.6, 1.0, pal["counter"])
 	_box(s0 + 0.45, d - 2.35, 1.0, s0 + 2.75, d - 1.55, 1.06, pal["top"])
@@ -526,6 +539,12 @@ func _build_room() -> void:
 	_room = MeshInstance3D.new()
 	_room.name = "ShopRoom"
 	_room.mesh = _st.commit()
+	if TowerDress.enabled and _mat_room.albedo_texture == null:      # w150-rooms: plaster grain on walls, counter and goods (the palette tints it)
+		_mat_room.albedo_texture = load("res://assets/textures/world_i_plaster_a.webp")
+		_mat_room.uv1_triplanar = true
+		_mat_room.uv1_world_triplanar = true
+		_mat_room.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		_mat_room.albedo_color = Color(1.7, 1.7, 1.7)
 	_room.material_override = _mat_room
 	_room.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_room)

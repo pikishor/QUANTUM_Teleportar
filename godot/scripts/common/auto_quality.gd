@@ -147,6 +147,8 @@ func _process(delta: float) -> void:
 func tick(avg_fps: float, dt: float) -> bool:
 	last_fps = avg_fps
 	_since_raise += dt
+	if Game.ultra:                                          # w150: ULTRA is the one picked tier the game leaves by itself (too slow or too hot)
+		return _tick_ultra(avg_fps, dt)
 	if UiSettings.s_quality >= 0:                           # w137: a tier the player picked is fixed: the governor leaves it alone
 		_low_t = 0.0
 		_high_t = 0.0
@@ -177,6 +179,27 @@ func tick(avg_fps: float, dt: float) -> bool:
 	_warm = WARMUP
 	_show_notice("%s %s" % [Tr.t("GRAPHICS LOWERED FOR SMOOTHER PLAY:"), Tr.t(Game.tier_label())])
 	lowered.emit(level)
+	return true
+
+
+## ULTRA (w150): under Ultra.STEP_FPS for LOW_FOR seconds, or a phone hotter than Ultra.HOT_C for HOT_FOR seconds: down to HIGH. The saved choice stays ULTRA (the next start tries again).
+var _hot_t := 0.0
+var temp_override := -1.0            ## tests: degrees
+
+func _tick_ultra(avg_fps: float, dt: float) -> bool:
+	var temp := temp_override if temp_override >= 0.0 else PerfOverlay.battery_temp()
+	_hot_t = _hot_t + dt if temp >= Ultra.HOT_C else 0.0
+	_low_t = _low_t + dt if avg_fps < Ultra.STEP_FPS else 0.0
+	if _hot_t < Ultra.HOT_FOR and _low_t < LOW_FOR:
+		return false
+	var hot := _hot_t >= Ultra.HOT_FOR
+	_hot_t = 0.0
+	_low_t = 0.0
+	_since_drop = 0.0
+	Game.set_quality(2)
+	_warm = WARMUP
+	_show_notice("%s %s" % [Tr.t("PHONE IS HOT, GRAPHICS LOWERED:" if hot else "GRAPHICS LOWERED FOR SMOOTHER PLAY:"), Tr.t(Game.tier_label())])
+	lowered.emit(2)
 	return true
 
 

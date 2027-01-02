@@ -37,6 +37,13 @@ func _init() -> void:
 
 func _setup() -> void:
 	_setup_done = true
+	DamageLedger.disk = false
+	DamageKeeper.repair_city()                                       # w150-fire: the staged view is a whole city, whatever an earlier run on this machine left in user://damage.cfg
+	if OS.get_environment("PERF_DAMAGED") != "":                     # ... or a battered one: wrecks, breaches, craters and scorch round the hero
+		for k in 6:
+			var a := TAU * k / 6.0
+			DamageLedger.add_wreck(Game.SPAWN + Vector3(cos(a) * 14.0, 0.05, sin(a) * 14.0), a, [&"sedan", &"van", &"taxi", &"pickup", &"suv", &"sedan"][k])
+			DamageLedger.add(DamageLedger.C_CRATER, 1, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * 4.0), Game.SPAWN + Vector3(cos(a + 0.5) * 9.0, 0.03, sin(a + 0.5) * 9.0)), Color.WHITE, 0.5)
 	_p = Game.player as Player
 	_em = Game.enemies as EnemyManager
 	_tier = Game.quality
@@ -251,11 +258,11 @@ func step(_t: float, _delta: float) -> bool:
 		print("PERF lights ", lights.size(), " ", lights)
 		print(PerfProbe.line("PERF death_worst", _death))
 		print("PERF death_series (total draws per frame after the trigger) ", _series)
-		var bad := PerfProbe.violations(_stage, _tier, _death, Game.low_plus)
+		var bad := PerfProbe.violations(_stage, _tier, _death, Game.low_plus, Game.ultra)
 		if Game.force_touch and hud_draws > PerfProbe.HUD_TOUCH_MAX_DRAWS + 8:
 			bad.append("canvas draws %d" % hud_draws)
 		print("PERF RESULT tier=%d label=%s renderer=%s touch=%d draws=%d prims=%d total_draws=%d total_prims=%d nodes=%d tex_mb=%.0f lights=%d hud_draws=%d death_draws=%d death_prims=%d enemies=%d roster=%d verdict=%s %s" % [
-			_tier, Game.tier_label(), RenderingServer.get_current_rendering_method(), 1 if Game.force_touch else 0,
+			3 if Game.ultra else _tier, Game.tier_label(), RenderingServer.get_current_rendering_method(), 1 if Game.force_touch else 0,
 			_stage.get("draws", 0), _stage.get("prims", 0), _stage.get("total_draws", 0), _stage.get("total_prims", 0), _stage.get("nodes", 0), _stage.get("tex_mb", 0.0), lights.size(), hud_draws,
 			_death.get("total_draws", 0), _death.get("total_prims", 0), _drones.size(), _roster.size(), "OVER" if not bad.is_empty() else "OK", ";".join(bad)])
 		return true

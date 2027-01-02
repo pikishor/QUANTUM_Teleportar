@@ -50,6 +50,11 @@ void fragment() {
 		col *= 0.8 + 0.36 * grain;
 		float stain = smoothstep(0.55, 0.9, vnoise(vec2(u * 0.5, wpos.y * 0.15) + 7.0));
 		col *= 1.0 - 0.28 * stain * (side ? 1.0 : 0.3);
+		// w150 check: formwork panels on walls and paving joints on slabs (platforms, tunnel walls and piers read as blank white sheets)
+		vec2 cell = side ? vec2(u / 2.4, wpos.y / 1.2) : wpos.xz / 1.2;
+		vec2 edge = min(fract(cell), 1.0 - fract(cell)) * (side ? vec2(2.4, 1.2) : vec2(1.2));
+		float joint = 1.0 - smoothstep(0.015, 0.045, min(edge.x, edge.y));
+		col *= (0.88 + 0.24 * hash21(floor(cell))) * (1.0 - 0.45 * joint);
 		rough = mix(0.92, 0.5, wetness);
 	} else if (kind == 3) {
 		col *= 0.9 + 0.2 * vnoise(wpos.xz * 2.0 + wpos.y * 5.0);

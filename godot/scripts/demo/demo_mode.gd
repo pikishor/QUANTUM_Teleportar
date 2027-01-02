@@ -331,6 +331,8 @@ static func _catalog_w149(out: Array[Dictionary]) -> void:
 	var sg: Array[Dictionary] = [{"id": "off", "label": "LET THE SCORE PICK", "cls": "THE SCORE"}]
 	for t: StringName in Sfx.TRACKS:
 		sg.append({"id": "track:%s" % t, "label": String(t).to_upper(), "cls": "THE SCORE"})
+	for sct: StringName in FullScore.tracks():                 # w150: the full-length score
+		sg.append({"id": "score:%s" % sct, "label": String(sct).trim_prefix("score_").replace("_", " ").to_upper(), "cls": "MUSIC"})
 	for i in CarRadio.STATIONS.size():
 		for k in RadioShows.songs(i).size():
 			sg.append({"id": "radio:%d:%d" % [i, k], "label": String((RadioShows.songs(i)[k] as Array)[0]), "cls": "CAR RADIO  %s" % String(CarRadio.STATIONS[i]["name"])})
@@ -719,7 +721,15 @@ static func _use_warp(p: Player) -> String:
 static func play_song(key: String) -> String:
 	var a := key.split(":")
 	match a[0]:
+		"score":                                                      # w150: a full-length track
+			Sfx.demo_track = &""
+			if not FullScore.has_track(StringName(a[1])):
+				return ""
+			Sfx.score.enable()
+			Sfx.score.pinned = StringName(a[1])
+			return "SONG  %s" % a[1].trim_prefix("score_").replace("_", " ").to_upper()
 		"off":
+			Sfx.score.pinned = &""
 			Sfx.demo_track = &""
 			Sfx.set_music_state(Sfx.music_state)
 			return "THE SCORE PICKS"
@@ -729,6 +739,7 @@ static func play_song(key: String) -> String:
 				return ""
 			if is_instance_valid(Game.vehicles) and (Game.vehicles as VehicleManager).radio != null and (Game.vehicles as VehicleManager).radio.on:
 				(Game.vehicles as VehicleManager).radio.turn_off()             # or nobody hears it
+			Sfx.score.pinned = &""
 			Sfx.demo_track = t
 			Sfx.set_music_state(Sfx.music_state)
 			return "SONG  %s" % a[1].to_upper()

@@ -484,6 +484,39 @@ func add_dent(at: Vector3, dir: Vector3, frac: float) -> void:
 					var sx := 1.0 if c.x > 0.0 else -1.0
 					bend_wheel(k, sx * (0.06 + frac * 0.2), (dir.z * sx) * (0.04 + frac * 0.2))
 	_push_dents()
+	break_at(at, frac)
+
+
+var lamps_out := Vector4.ZERO          ## w150-fire: front left, front right, rear left, rear right
+var hanging := 0                       ## w150-fire: bits of PART_BITS that hang
+
+
+## w150-fire: damage shows where the hit was: the lamp of that corner breaks, a bumper comes loose at that end, the door on that flank springs.
+func break_at(at: Vector3, frac: float) -> void:
+	if not DamageLedger.on or frac < 0.07:
+		return
+	var z := 0.0
+	for k in wheel_centres.size():
+		z = maxf(z, absf(wheel_centres[k].z))
+	if absf(at.z) > z * 0.7 and absf(at.z) > 0.4:
+		var front := at.z < 0.0
+		var i := (0 if front else 2) + (0 if at.x < 0.0 else 1)
+		lamps_out[i] = 1.0
+		if absf(at.x) < 0.3:                          # square on: both lamps
+			lamps_out[i ^ 1] = 1.0
+		if frac > 0.13:
+			hanging |= 1 << int(PART_BITS[&"bumper_f" if front else &"bumper_r"])
+	elif frac > 0.13:
+		hanging |= 1 << int(PART_BITS[&"door_fr" if at.x > 0.0 else &"door_fl"])
+		for m in _body_mats():
+			m.set_shader_parameter(&"hang_z", at.z - 0.55)
+	_push_hang()
+
+
+func _push_hang() -> void:
+	for m in _body_mats():
+		m.set_shader_parameter(&"hang_mask", float(hanging))
+		m.set_shader_parameter(&"lamp_out", lamps_out)
 
 
 func _push_dents() -> void:
@@ -692,6 +725,9 @@ func repair() -> void:
 	parts_lost = 0
 	parts_open = 0
 	_push_parts()
+	hanging = 0
+	lamps_out = Vector4.ZERO
+	_push_hang()
 	set_burning(false)
 	for side in doors:
 		(doors[side] as Node3D).visible = false

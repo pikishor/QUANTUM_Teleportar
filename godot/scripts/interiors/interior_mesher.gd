@@ -55,6 +55,7 @@ static func build(plan: InteriorPlan, quality: int) -> Dictionary:
 		var base: Vector3 = b["pos"]
 		var segs := 8 if quality > 0 else 6
 		gb.funnel(base, 0.05, float(b["radius"]), segs, 0.06, Color(bc.r, bc.g, bc.b, 0.45 if quality > 0 else 0.35))
+	InteriorArch.build(sb, plan)                            # w150-rooms: angled corners, beams, galleries
 	var keep: float = KEEP[quality]
 	var drawn := 0
 	for p: Dictionary in plan.props:
@@ -157,7 +158,7 @@ static func _segment(sb: RefCounted, wb: RefCounted, plan: InteriorPlan, s: Dict
 	var h := float(s["h"])
 	var col_pos := _room_wall(plan, int(s["pos_room"]))
 	var col_neg := _room_wall(plan, int(s["neg_room"]))
-	var trim: Color = plan.pal["trim"]
+	var trim := InteriorArch.joinery(plan)
 	for pc: Array in plan.seg_pieces(s, true):
 		_wall_piece(sb, axis, line, float(pc[0]), float(pc[1]), float(pc[2]), float(pc[3]), col_pos, col_neg, trim, h)
 	# door frames: jambs, head and an accent strip on the head

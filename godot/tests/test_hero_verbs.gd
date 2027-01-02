@@ -13,6 +13,7 @@ var _mode := 0
 
 
 func run(host: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	_mode = Difficulty.current
 	await e.setup(host)
 	p = e.p

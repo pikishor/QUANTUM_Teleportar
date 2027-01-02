@@ -39,7 +39,7 @@ const DEFS := {
 	"lamp_floor": [0.4, 1.7, 0.4, F_DETAIL], "lamp_hang": [0.7, 0.5, 0.7, F_CEILING], "pipe_run": [4.0, 0.3, 0.3, F_CEILING | F_DETAIL],
 	"wall_light": [0.3, 0.4, 0.14, F_WALL | F_DETAIL], "vent": [0.9, 0.12, 0.6, F_CEILING | F_DETAIL], "cables": [1.4, 0.8, 0.08, F_WALL | F_DETAIL],
 	"ac_unit": [1.0, 0.34, 0.3, F_WALL | F_DETAIL], "box_stack": [0.9, 0.62, 0.7, F_DETAIL], "trash_bag": [0.5, 0.45, 0.5, F_DETAIL],
-	"rug": [2.4, 0.02, 1.7, F_DETAIL], "bin": [0.42, 0.7, 0.42, F_DETAIL], "crate_small": [0.5, 0.5, 0.5, F_DETAIL],
+	"toilet": [0.6, 0.9, 0.75, F_COLLIDER], "rug": [2.4, 0.02, 1.7, F_DETAIL], "bin": [0.42, 0.7, 0.42, F_DETAIL], "crate_small": [0.5, 0.5, 0.5, F_DETAIL],
 	# wall dressing (InteriorPlan._dress_walls: no bare wall run longer than about 4 m): never dropped by a lower tier
 	"wall_shelf": [1.8, 0.9, 0.28, F_WALL], "ad_panel": [1.5, 1.0, 0.08, F_WALL], "banner": [0.7, 1.9, 0.05, F_WALL], "hazard_sign": [1.3, 0.9, 0.05, F_WALL],
 	"mural": [2.6, 1.5, 0.04, F_WALL], "clock": [0.5, 0.5, 0.08, F_WALL],
@@ -149,6 +149,12 @@ static func _build_procedural(sb: RefCounted, gb: RefCounted, p: Dictionary) -> 
 	var d := size.z
 	var ph := _rng.randf() * 20.0
 	match kind:
+		"toilet":
+			var china := Color(0.72, 0.74, 0.76)
+			_bx(sb, Vector3(0, 0.66, d * 0.36), Vector3(w * 0.75, 0.42, d * 0.24), china)
+			_cyl(sb, Vector3(0, 0.2, -d * 0.05), 0.2, 0.4, china.darkened(0.15))
+			_cyl(sb, Vector3(0, 0.44, -d * 0.08), 0.26, 0.1, china)
+			_cyl(sb, Vector3(0, 0.5, -d * 0.08), 0.2, 0.03, Color(0.12, 0.2, 0.24))
 		"arcade_cab":
 			var side := Color.from_hsv(_rng.randf(), 0.7, 0.3)
 			_bx(sb, Vector3(0, h * 0.5, 0.12), Vector3(w, h, d * 0.62), side)

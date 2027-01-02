@@ -59,6 +59,7 @@ func _jump_row() -> Dictionary:
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: AIM and TELEPORT of their own are chips of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL)
 	a = Audit.new()
 	a.quiet = true
 	var ok := await a.boot(h, "w137ctl")

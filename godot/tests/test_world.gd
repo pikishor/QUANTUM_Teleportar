@@ -184,7 +184,9 @@ func _test_colliders(host: Node, city: City) -> void:
 	for c in body.get_children():
 		if c is CollisionShape3D:
 			shapes += 1
-			if (c as CollisionShape3D).shape is BoxShape3D:
+			# w150: a setback with cut or rounded corners is a convex solid, and only such a part may be one
+			var sh := (c as CollisionShape3D).shape
+			if sh is BoxShape3D or (sh is ConvexPolygonShape3D and String(c.name).begins_with("Building") and (sh as ConvexPolygonShape3D).points.size() >= 16):
 				boxes += 1
 	TestLib.check(shapes == boxes and shapes >= 232 + 1 + 4, "collision shapes exist: %d boxes for the 232 core buildings, a ground and four border walls (the outer blocks are chunks)" % shapes)
 	var space := (host as Node).get_viewport().world_3d.direct_space_state

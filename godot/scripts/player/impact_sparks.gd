@@ -101,6 +101,8 @@ static func surface_at(pos: Vector3, normal: Vector3) -> StringName:
 ## A shot landing on the world, by surface: wet asphalt splashes droplets and mist, concrete chips and dust, shopfront glass sprays glittering shards,
 ## metal throws a hot spark shower.
 func impact_world(pos: Vector3, normal: Vector3, surface := &"") -> void:
+	if TowerFloors.instance != null:
+		TowerFloors.instance.damage_at(pos)          # w150-rooms: a shot inside a building puts a lamp out, breaks a screen or a bottle
 	var n := normal if normal != Vector3.ZERO else Vector3.UP
 	var kind := surface if surface != &"" else surface_at(pos, n)
 	Sfx.impact(kind, pos, n)

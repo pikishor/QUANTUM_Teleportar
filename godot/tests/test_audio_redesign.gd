@@ -10,7 +10,7 @@ extends RefCounted
 
 const DIR := "res://assets/audio/"
 const TMP := "user://test_audio_redesign.cfg"
-const BUDGET_MB := 27.0                ## 24 MB until wave 113: the 19 weapon sound sets of the roster (tools/audio/make_weapons_v3.py, 4 takes each, 0.7 MB); 25 MB in wave 113; 27 MB in wave 114: the weapon sound LAYERS (tools/audio/make_weapons_v4.py: mechanisms, tails, reloads, blast sizes, materials, markers: 148 OGG, 1.3 MB)
+const BUDGET_MB := 100.0                ## w150: 100 MB (owner's plan, docs/design/wave150_owner_orders.md): 19 full-length music tracks in assets/audio/score (44 MB) instead of 30 s loops, counted here; 24 MB until wave 113: the 19 weapon sound sets of the roster (tools/audio/make_weapons_v3.py, 4 takes each, 0.7 MB); 25 MB in wave 113; 27 MB in wave 114: the weapon sound LAYERS (tools/audio/make_weapons_v4.py: mechanisms, tails, reloads, blast sizes, materials, markers: 148 OGG, 1.3 MB)
 const CLOSE_SHOTS: Array[String] = ["shot", "shot_1", "shot_2", "shot_3", "shot_twin", "shot_rev", "shot_scatter", "shot_mini", "shot_burst", "shot_flux", "enemy_shot", "enemy_shot_1", "enemy_shot_2"]
 const STEMS: Array[String] = ["pad", "pulse", "bass", "perc", "lead"]
 const LAYERS: Array[String] = ["music_district_0", "music_district_1", "music_district_2", "music_district_3", "music_boss", "music_chase", "music_night"]
@@ -172,6 +172,9 @@ func _test_music_files() -> void:
 	for n in DirAccess.get_files_at(DIR):
 		if n.ends_with(".wav") or n.ends_with(".ogg"):
 			total += FileAccess.open(DIR + n, FileAccess.READ).get_length()
+	for n in DirAccess.get_files_at(DIR + "score"):                 # w150: the full-length tracks count too
+		if n.ends_with(".ogg"):
+			total += FileAccess.open(DIR + "score/" + n, FileAccess.READ).get_length()
 	var mb := float(total) / 1048576.0
 	print("  audio folder: %.2f MB (budget %.0f MB)" % [mb, BUDGET_MB])
 	TestLib.check(mb <= BUDGET_MB, "the audio folder is %.1f MB, inside the %.0f MB budget" % [mb, BUDGET_MB])

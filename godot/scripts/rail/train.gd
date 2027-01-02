@@ -23,6 +23,7 @@ var lay: Array[Dictionary] = []
 var cars: Array[Dictionary] = []                # {root, mesh, type, off, len, flip, spec}
 var state := {"u": 0.0, "dir": 1, "v": 0.0, "stop": 0, "dwell_left": 0.0}
 var active := false
+var show: TrainShow
 var derailed := false
 var hits := 0
 var length := 0.0
@@ -74,6 +75,8 @@ func setup(r: Dictionary, k: StringName, ph: float, schedule: RailSchedule) -> v
 		add_child(root)
 		cars.append({"root": root, "mesh": mi, "type": l["type"], "off": l["off"], "len": l["len"], "flip": l["flip"], "spec": spec})
 		_tilt.append(Vector3.ZERO)
+	show = TrainShow.new()                                            # w150: the modelled train, its doors, people, sparks and wind (train_show.gd)
+	show.setup(self)
 	evaluate(0.0)
 
 
@@ -163,8 +166,10 @@ func step(delta: float, clock: float, hero: Vector3) -> void:
 	var near := hero.is_finite() and centre().distance_to(hero) < SHOW_RANGE + length
 	set_active(near)
 	if not active:
+		show.hide_all()
 		return
 	place()
+	show.step(delta, hero)
 	_audio(hero)
 	if speed() > 3.0 or derailed:
 		_wake_fx(delta)
@@ -182,6 +187,8 @@ func horn() -> void:
 	_horn_cd = 9.0
 	var fp := front() + Vector3(0.0, 3.0, 0.0)
 	Sfx.play_at(&"train_horn" if kind != &"maglev" else &"maglev_chime", fp, 2.0)
+	if Game.player is Node3D and (Game.player as Node3D).global_position.distance_to(fp) < 45.0:
+		Haptics.play(&"train_horn")
 	horned.emit()
 
 

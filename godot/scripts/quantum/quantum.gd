@@ -264,11 +264,12 @@ func _blink_input(delta: float) -> void:
 		_hold = 0.0
 	if not _holding:
 		return
-	if Input.is_action_pressed(&"blink"):
+	if Input.is_action_pressed(&"blink") or _tp_hold:
 		_hold += delta
 		if _hold >= HOLD_AIM and not has_beacon:
 			if not aiming and not can_aim():
 				_holding = false
+				_tp_hold = false
 				return
 			aiming = true
 			aim_pos = _aim_floor_point()
@@ -281,6 +282,40 @@ func _blink_input(delta: float) -> void:
 			aim_go()
 		else:
 			blink()
+
+
+## w150 (QuickBlink): the TELEPORT button held down aims exactly like a held `blink` action; let go goes. Returns true when the teleport happened.
+var _tp_hold := false
+
+
+func hold_aim(on: bool) -> bool:
+	if on:
+		_tp_hold = true
+		_holding = true
+		_hold = HOLD_AIM
+		_remove_beacon()
+		return false
+	if not _tp_hold:
+		return false
+	_tp_hold = false
+	_holding = false
+	return aim_go()
+
+
+## w150: the skill-tree damage at both ends of a quick blink, and the screen's short flash (a third of the big teleport's).
+func quick_shock(from: Vector3, to: Vector3) -> void:
+	var foe := false                                          # only with an enemy beside one of the ends: a hero who crosses the city by blinks does not hurt the people he lands among (and is not wanted for it)
+	if is_instance_valid(Game.enemies):
+		for d: Variant in Game.enemies.get(&"list"):
+			if is_instance_valid(d) and d is Drone and _alive(d as Drone) and minf((d as Drone).global_position.distance_to(from), (d as Drone).global_position.distance_to(to)) < 6.0:
+				foe = true
+				break
+	if foe:
+		_skill_blink_damage(from, to)
+	phase.begin(0.35)
+	if not UiSettings.s_reduce_flash:
+		fx_flash = maxf(fx_flash, 0.3)
+	PostFx2.pulse(0.4)
 
 
 func can_aim() -> bool:
@@ -311,6 +346,7 @@ func cancel_aim() -> void:
 		aiming = false
 		_remove_beacon()
 	_holding = false
+	_tp_hold = false
 	_slow_end()
 
 

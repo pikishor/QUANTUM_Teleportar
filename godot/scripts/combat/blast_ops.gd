@@ -1219,6 +1219,10 @@ func _step_zones(dt: float) -> void:
 			&"storm":
 				_tick_storm(z)
 		if done:
+			if kind == &"fire" and DamageLedger.on and FX.marks != null:          # w150-fire: what burnt is charred, for good
+				var g: Vector3 = FX.marks.ground_under(z["pos"], 5.0)
+				if g != Vector3.INF:
+					FX.marks.scorch(g, Vector3.UP, clampf(float(z["radius"]) * 1.5, 1.5, 9.0), Color(1.0, 0.4, 0.08))
 			_free_node(z)
 			if kind == &"pre":
 				var e: Dictionary = z["e"]
@@ -1270,9 +1274,12 @@ func _tick_fire(z: Dictionary) -> void:
 	var radius := float(z["radius"])
 	var dps := float(z["dps"])
 	BlastFx.shared().flames(pos, radius, 6)
+	FireFx.feed(Vector3i(pos.round()), pos, radius * 0.62, minf(float(z["left"]), 3.0))          # w150-fire: flames with body, embers, a smoke column, light on the walls
 	if not bool(z.get("burnt", true)):                          # the first tick: props in the fire go up
 		z["burnt"] = true
 		if Breakables.current != null:
+			for at: Vector3 in Breakables.current.burn_area(pos, radius):        # w150-fire: wood, stalls and crates catch and stay black
+				FireFx.feed(Vector3i(at.round()), Vector3(at.x, 0.1, at.z), 0.75, 11.0)
 			Breakables.current.blast(pos, radius * 0.8)
 	var gen := int(z.get("gen", 0))
 	if gen < FIRE_SPREAD_GEN and float(z["left"]) > 2.0 and randf() < FIRE_SPREAD_CHANCE:     # the fire spreads to the ground next to it

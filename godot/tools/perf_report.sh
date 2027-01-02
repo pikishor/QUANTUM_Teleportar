@@ -3,6 +3,7 @@
 # governor off (tools): visible and total (with shadow passes) draw calls and triangles, node count, texture memory, the canvas draws of the HUD, and the worst
 # frame of the 4-enemy simultaneous death. Software Vulkan under xvfb (numbers of draws / triangles are the same as on a phone, frame times are not).
 #   tools/perf_report.sh [tiers]            default "0 1 2"; e.g. tools/perf_report.sh 1;  "lp" = LOW+ (tools/perf_report.sh 0 lp); each tier also prints the per-system CPU table (PerfTimers)
+#                                           3 = ULTRA (w150: HIGH with Game.ultra, judged by PerfProbe.ULTRA_BUDGET: 300 draws, 1,200,000 triangles); not in the default list
 #   env  RENDERER=compat   OpenGL Compatibility renderer;   BOT_TOUCH=1   touch layout;   BOT_DUMP=1   biggest shadow casters;   BOT_FAR=1   enemies at 55 m
 #   env  PERF_SEED=n       world seed of the bot (default 20260101: props, traffic and drops differ per seed)
 #   env  PERF_CHECK=1      exit status 1 when a tier is over its budget (scripts/common/perf_probe.gd BUDGETS): this is the budget gate

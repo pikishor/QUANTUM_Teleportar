@@ -246,7 +246,7 @@ func _title(size: Vector2i) -> void:
 		if String(b["id"]) in ["menu_gear", "options", "deploy", "continue", "freeroam"]:
 			named[String(b["id"])] = (b["rect"] as Rect2).grow(4.0 * s)
 	TestLib.check(named.has("menu_gear") and named.has("options") and (named.has("deploy") or named.has("continue")), "%s title has PLAY, OPTIONS and MORE only" % tag)
-	TestLib.check(hud.buttons.size() == 4 and named.has("freeroam") and tm.entry_rect().size.x == 0.0, "%s the title shows 4 buttons (w149: FREE ROAM) and no TEST badge (%d)" % [tag, hud.buttons.size()])
+	TestLib.check(hud.buttons.size() == 5 and named.has("freeroam") and tm.entry_rect().size.x == 0.0, "%s the title shows 5 buttons (w149: FREE ROAM, w150: HERO POWERS) and no TEST badge (%d)" % [tag, hud.buttons.size()])
 	TestLib.check(VisualQaLib.overlap(named) == "", "%s title buttons keep a gap: %s" % [tag, VisualQaLib.overlap(named)])
 	var sz := int(Hud.TITLE_SIZE * s)
 	var tw := font.get_string_size("QUANTUM TELEPORTAR", HORIZONTAL_ALIGNMENT_LEFT, -1.0, sz).x

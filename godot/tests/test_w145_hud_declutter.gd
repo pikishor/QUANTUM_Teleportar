@@ -38,6 +38,7 @@ func _seconds(s: float) -> void:
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: the tray's own test: the set of buttons under it is the wave 149 one (in the SIMPLE set BLAST comes and goes with the fight)
 	a = Audit.new()
 	shots = OS.get_environment("C_SHOTS")
 	if shots != "":

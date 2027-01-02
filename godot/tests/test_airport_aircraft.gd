@@ -18,6 +18,7 @@ var _city: City
 
 
 func run(host: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	_host = host
 	for f in ["user://progress.cfg", "user://save.cfg", "user://save.cfg.bak", "user://map.cfg", "user://boat_run.cfg", "user://outskirts.cfg"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))

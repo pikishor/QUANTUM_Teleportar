@@ -20,6 +20,7 @@ var said: Array[String] = []
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test is about the wave 149 set of buttons (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	Sfx.muted = true
 	a = Audit.new()
 	TestLib.check(await a.boot(h, "w137cb"), "the main scene boots as a phone")

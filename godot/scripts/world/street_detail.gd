@@ -113,10 +113,13 @@ var _door_grid := {}                    ## 8 m cells -> Array[int] door indices
 var _rng := RandomNumberGenerator.new()
 static var solid_on: bool = OS.get_environment("W1242C_OLD") != "1"   ## w1242-critic: trunks, news boxes and town clutter stop the hero (W1242C_OLD=1: walk-through props, raised-crown off)
 var _body := RID()                      ## one static body: the near window's solid props (no nodes)
+static var chairs_solid := OS.get_environment("W150C_OLD") != "1"
+var _chair := RID()
 var _shapes := {}                       ## kind*4+variant -> [shape RID, local Transform3D]
 var solids := 0
 ## w146: the chairs of the cafe terraces as [x, z, axis, face] (AmbientCrowd.pin_sitter: axis 0 faces +-z, axis 1 faces +-x): TerraceLife seats people on them.
 var terrace_seats: Array[Vector4] = []
+var canopies: Array[Vector4] = []        ## w150: the cafe parasols of the near window: x, z, radius, height of the rim
 
 
 ## The shared window glass (tower and lobby window holes): light blue, see-through, both faces.
@@ -640,12 +643,74 @@ func fell(pos: Vector3, f: Vector3, hl: float, hw: float) -> PackedVector3Array:
 				if absf(d.x * f.x + d.y * f.z) > hl + 0.35 or absf(d.x * f.z - d.y * f.x) > hw + 0.35:
 					continue
 				out.append(Vector3(arr[o + 1], arr[o + 2], arr[o + 3]))
+				if DamageLedger.on:                     # w150-fire: it lies where it was run over, for good
+					if lying.has(Vector2i(k, o)):
+						out.resize(out.size() - 1)
+						continue
+					lying[Vector2i(k, o)] = atan2(f.x, f.z)
+					DamageLedger.add_down(Vector3(arr[o + 1], 0.0, arr[o + 3]), DamageLedger.D_DETAIL, atan2(f.x, f.z))
+					continue
 				cells[k][o + 2] -= FELLED_DOWN
 				_felled.append(Vector2i(k, o))
 	if not out.is_empty():
 		felled_total += out.size()
 		update(_built_at, true)
 	return out
+
+
+var lying := {}                          ## w150-fire checker: Vector2i(cell, offset) -> yaw: what fell lies there for good (DamageLedger.down), a tree with its crown in the street
+
+
+## A blast at `pos` throws down the trees, news boxes and bins within `r` m. Returns how many.
+func fell_blast(pos: Vector3, r: float) -> int:
+	if not built or not DamageLedger.on:
+		return 0
+	var n := 0
+	for k: int in _cells_round(pos, r):
+		var arr: PackedFloat32Array = cells[k]
+		for o in range(0, arr.size(), 8):
+			var kind := int(arr[o])
+			if (kind != TREE and kind != NEWS_BOX and kind != CLUTTER) or absf(arr[o + 2] - pos.y) > 4.0 or lying.has(Vector2i(k, o)):
+				continue
+			var d := Vector2(arr[o + 1] - pos.x, arr[o + 3] - pos.z)
+			if d.length() > r:
+				continue
+			lying[Vector2i(k, o)] = atan2(d.x, d.y)
+			DamageLedger.add_down(Vector3(arr[o + 1], 0.0, arr[o + 3]), DamageLedger.D_DETAIL, atan2(d.x, d.y))
+			felled_total += 1
+			n += 1
+	if n > 0 and _built_at.x < 1.0e8:
+		update(_built_at, true)
+	return n
+
+
+func _cells_round(pos: Vector3, r: float) -> Array:
+	var out := []
+	for dx in [-r, 0.0, r]:
+		for dz in [-r, 0.0, r]:
+			var k := _key(pos.x + dx, pos.z + dz)
+			if cells.has(k) and not out.has(k):
+				out.append(k)
+	return out
+
+
+## What the record says lies, lies; everything else stands (a loaded game, REPAIR CITY, NEW GAME).
+func apply_ledger() -> void:
+	if not built:
+		return
+	var was := lying.size()
+	lying.clear()
+	for dk: Vector3i in DamageLedger.down:
+		if dk.z != DamageLedger.D_DETAIL:
+			continue
+		var at := Vector3(dk.x / 20.0, 0.0, dk.y / 20.0)
+		for k: int in _cells_round(at, 0.2):
+			var arr: PackedFloat32Array = cells[k]
+			for o in range(0, arr.size(), 8):
+				if absf(arr[o + 1] - at.x) < 0.06 and absf(arr[o + 3] - at.z) < 0.06 and int(arr[o]) in [TREE, NEWS_BOX, CLUTTER]:
+					lying[Vector2i(k, o)] = float(DamageLedger.down[dk])
+	if (was > 0 or not lying.is_empty()) and _built_at.x < 1.0e8:
+		update(_built_at, true)
 
 
 func _stand_again(cam: Vector2) -> void:
@@ -741,6 +806,9 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 				if g.is_empty():
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3]))
+				if not lying.is_empty() and lying.has(Vector2i(k, o)):          # w150-fire: fallen over its foot toward the yaw it was pushed
+					var fy := float(lying[Vector2i(k, o)])
+					xf = Transform3D(Basis(Vector3(cos(fy), 0.0, -sin(fy)), 1.47 if kind == TREE else 1.55) * xf.basis, xf.origin + Vector3(0.0, 0.14 if kind == TREE else 0.24, 0.0))
 				v.append_array(xf * (g["v"] as PackedVector3Array))
 				nr.append_array(Transform3D(xf.basis, Vector3.ZERO) * (g["n"] as PackedVector3Array))
 				uv.append_array(g["uv"])
@@ -762,6 +830,12 @@ func _fill(sel_near: Array[int], sel_far: Array[int]) -> void:
 	row_tris = int(dr[0])
 	row_levels = [int(dr[1]), int(dr[2]), int(dr[3])]
 	_fill_solids(sel_near)
+	canopies.clear()                                             # w150: the parasols near the hero (CameraRig._canopy_clear)
+	for k in sel_near:
+		var ca: PackedFloat32Array = cells[k]
+		for o in range(0, ca.size(), 8):
+			if int(ca[o]) == TERRACE:
+				canopies.append(Vector4(ca[o + 1], ca[o + 3], 1.32, ca[o + 2] + 2.22))
 	mesh.clear_surfaces()
 	triangles = v.size() / 3
 	if v.is_empty():
@@ -823,11 +897,20 @@ func _fill_solids(sel_near: Array[int]) -> void:
 			var kind := int(arr[o])
 			if kind != TREE and kind != NEWS_BOX and kind != CLUTTER and kind != TERRACE:
 				continue
+			if lying.has(Vector2i(k, o)):
+				continue
 			var e := _solid_shape(kind, int(arr[o + 6]))
 			if e.is_empty():
 				continue
 			var xf := Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3])) * (e[1] as Transform3D)
 			PhysicsServer3D.body_add_shape(_body, e[0], xf)
+			if kind == TERRACE and chairs_solid:                         # w150: the two chairs too (he stood inside them)
+				if not _chair.is_valid():
+					_chair = PhysicsServer3D.box_shape_create()
+					PhysicsServer3D.shape_set_data(_chair, Vector3(0.2, 0.42, 0.2))
+					_shapes[-1] = [_chair, Transform3D.IDENTITY]                # freed with the others
+				for sg: float in [-1.0, 1.0]:
+					PhysicsServer3D.body_add_shape(_body, _chair, Transform3D(Basis(Vector3.UP, arr[o + 4]), Vector3(arr[o + 1], arr[o + 2], arr[o + 3])) * Transform3D(Basis(), Vector3(sg * SEAT_X, 0.42, 0.0)))
 			solids += 1
 	for it: Dictionary in district_rows.items:                                  # w148: the tables, drums and shop fronts of the district rows near the camera
 		if DistrictRows.row_level(it, _built_at) != 2:

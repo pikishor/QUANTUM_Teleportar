@@ -8,6 +8,7 @@ extends RefCounted
 
 const MB := preload("res://scripts/world/mesh_builder.gd")
 const Roofs := preload("res://scripts/world/city_roofs.gd")
+const Arch := preload("res://scripts/world/arch_styles.gd")
 const BM := preload("res://scripts/world/building_meshes.gd")
 
 const RADIUS := 48.0                   # the kit's window: a balcony or a dish beyond 48 m is a few pixels (every instance pays for the whole mesh)
@@ -100,7 +101,7 @@ func build(props, layout: CityLayout, buildings: Array) -> void:
 		var faces: Array[int] = [0 if sx > 0 else 1, 2 if sz > 0 else 3]
 		var top := minf(lot.h - 1.5, MAX_Y)
 		var nfl := int(floor((top - GROUND_H) / FLOOR_H))
-		var curtain: bool = b.style == 2 or b.style == 3                      # glass walls and fins carry no balconies
+		var curtain: bool = Arch.is_glass(b.arch)                      # glass walls and fins carry no balconies
 		for face in faces:
 			var fw := Roofs.wall_width(lot, face)
 			var nb := maxi(2, int(floor(fw / 4.8 + 0.5)))
@@ -144,3 +145,6 @@ func build(props, layout: CityLayout, buildings: Array) -> void:
 				var u := rng.randf_range(0.3, 0.6) if rng.randf() < 0.5 else fw - rng.randf_range(0.3, 0.6)
 				items.append(_inst(rng, lot, face, u, 0.0, M_PIPE, Vector3(1.0, minf(lot.h - 1.4, MAX_Y), 1.0)))
 	props.add_family("FacadeKit", kit_mesh(), items, false, false, 0, RADIUS)
+	if BM.shaped:                                  # w150: the roof edges of the skyline (roof_crowns.gd)
+		var crowns: GDScript = preload("res://scripts/world/roof_crowns.gd")
+		props.add_family("RoofCrowns", crowns.call("mesh"), crowns.call("items", buildings), false, false, 2, float(crowns.get("RADIUS")))

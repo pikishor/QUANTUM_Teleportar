@@ -89,7 +89,10 @@ static func fire(event: StringName, target: Object = null) -> Dictionary:
 		if float(p["blur"]) > 0.0:
 			rig.blur = maxf(rig.blur, float(p["blur"]))
 	if int(p["buzz"]) > 0:
-		UiSettings.buzz(int(p["buzz"]))
+		if Haptics.has(event):                                 # w150: every event of this table has a vibration pattern of its own (scripts/common/haptics.gd)
+			Haptics.play(event)
+		else:
+			UiSettings.buzz(int(p["buzz"]))
 	return p
 
 
