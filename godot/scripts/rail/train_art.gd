@@ -637,6 +637,8 @@ static func _loco(c: Ctx, electric: bool) -> void:
 	for e in [-1.0, 1.0]:
 		var ze: float = e * l * 0.5
 		b.uv = Vector2(0.0, 0.3)
+		b.box(Vector3(0, 0.90, ze + e * 0.02), Vector3(2.92, 0.46, 0.34), c.skirt, true)          # the buffer beam
+		b.quad(Vector3(-1.45, 0.94, ze + e * 0.07), Vector3(1.45, 0.94, ze + e * 0.07), Vector3(1.25, 0.28, ze + e * 0.52), Vector3(-1.25, 0.28, ze + e * 0.52), Vector3(0, -0.4, -e * 0.9).normalized(), c.skirt)
 		b.quad(Vector3(-1.45, 0.95, ze + e * 0.1), Vector3(1.45, 0.95, ze + e * 0.1), Vector3(1.25, 0.28, ze + e * 0.55), Vector3(-1.25, 0.28, ze + e * 0.55), Vector3(0, 0.4, e * 0.9).normalized(), Kit.c(Kit.PAINT, Color(0.72, 0.52, 0.06)))
 		if c.q > 0:
 			for k in 4:

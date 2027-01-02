@@ -27,3 +27,21 @@ clock, gates, travellers), `pixel_text.gd` (lettering as geometry), `ride_people
 
 ## Look bot
 `tools/w150_city.sh TAG QUALITY OUTDIR` with `W150_VIEWS`, `W150_HOURS`, `W150_WEATHER` (`tests/dev_w150_city.gd`): every zone at street level, wall, door, roof; every train outside, cab, inside; every station.
+
+## Frames (`w150-city/`, left Wave 149, right now unless said)
+`streets_noon_high`, `trains_noon_high`, `dusk_high`, `night_high`; `roofs_stations_freight` (first row before / after, the rest now); `low_noon_night` (LOW, noon left, night right); `ultra_noon`.
+
+## Perf gate (staged view, run tier by tier because one lock hold is under 10 minutes)
+| Tier | Draws | Triangles | Death draws | Wave 149 |
+|---|---|---|---|---|
+| LOW | 95 / 100 | 123,788 / 160,000 | 109 / 115 | 96, 137,760 |
+| MED | 126 / 140 | 252,082 / 280,000 | 139 / 150 | 123, 229,227 |
+| HIGH | 147 / 160 | 415,747 / 430,000 | 159 / 170 | 142, 333,154 |
+| ULTRA | 166 / 300 | 937,896 / 1,200,000 | 178 / 320 | new |
+
+## Open
+- A road of the airport crosses the platform of DESERT TERMINAL (`rail_net.gd` and `terrain_roads.gd` laid them there before this wave). The rails are no longer under sand.
+- Station views in the forest are far over the HIGH triangle number (about 490,000 to 700,000; Wave 149: 405,000 to 565,000); the gate has no such view. Most of it is the forest.
+- HIGH has 14,000 triangles left: the parts merged after this one should look at it. First things to cut: `ArchDetail.MAX_SHOWN`, `WindowUnits.CAP`.
+- Nothing ran on a phone. ULTRA's step down by heat reads the battery sensor of Android; iPhones do not give it (there only the frame rate counts).
+- Balconies, turrets and canopies have no colliders, like the ones they replace.
