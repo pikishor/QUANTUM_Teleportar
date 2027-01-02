@@ -72,6 +72,7 @@ func _run(p_type: StringName, p_seed: int) -> void:
 	_reserve_gallery()
 	_programs()
 	_decor_pass()
+	_small_room_decor()
 	_anchors_pass()
 	_finish_anchors()
 	_dress_walls()
@@ -107,7 +108,7 @@ func _layout() -> void:
 	parents.append(-1)
 	var kept := [0]
 	for k in range(1, rspecs.size()):
-		if (rspecs[k] as Dictionary)["role"] == "kitchen" and InteriorArch.enabled and rng.randf() < 0.35:     # w150-rooms: not every building has one
+		if (rspecs[k] as Dictionary)["role"] == "kitchen" and InteriorArch.enabled and rng.randf() < 0.35 and rects.size() + rspecs.size() - k > 2:     # w150-rooms: not every building has one (but a house of two rooms keeps both)
 			continue
 		if (rspecs[k] as Dictionary)["role"] == "toilet" and InteriorArch.enabled and (type == &"bodega" or (type in [&"weapons", &"tech", &"checkpoint"] and rng.randf() < 0.4)):     # a kiosk of a shop
 			continue
@@ -580,6 +581,28 @@ func _decor_pass() -> void:
 					props.append(_new_prop(i, "vent", Vector3(x, h, z), float(rng.randi() % 2) * PI * 0.5))
 				_:
 					_op_wm(i, "poster", "any")
+
+
+## w150: the toilets, kitchens and the armoury behind a room are somebody's too: a poster, a bin, a mat or a plant each (their own random stream: the rest of the plan stays as it was).
+func _small_room_decor() -> void:
+	var was := rng.state
+	for i in range(1, rooms.size()):
+		if not String(rooms[i].get("role", "")) in ["toilet", "kitchen", "armoury"]:
+			continue
+		rng.seed = seed_value * 31 + i
+		if rooms[i]["role"] == "kitchen":
+			for kind: String in ["wall_shelf", "clock"]:
+				_op_wm(i, kind, "any")
+		for kind: String in ["poster", "rug", "plant", "bin"]:
+			if props.any(func(p: Dictionary) -> bool: return int(p["room"]) == i and String(p["kind"]) == kind):
+				continue
+			if kind == "poster":
+				_op_wm(i, "poster", "any")
+				continue
+			var sp := _free_spot(i, kind, 40, 0.06)
+			if not sp.is_empty():
+				_place(i, kind, sp[0], float(rng.randi() % 2) * PI * 0.5 if kind == "rug" else rng.randf() * TAU, 0.1)
+	rng.state = was
 
 
 ## Wall dressing: every wall run of a room that is still bare for longer than DRESS_GAP gets a wall-mounted piece (a shelf of goods, a lit price board, a banner, a mural, a hazard plate),

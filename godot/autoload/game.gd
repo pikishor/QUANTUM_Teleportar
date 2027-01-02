@@ -97,6 +97,7 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_add(&"relief_mark", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)     # w150: the eye and the radius of the facade relief (FacadeRelief), for the damage marks
 	RenderingServer.global_shader_parameter_add(&"fire_lamp", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)       # w150: the nearest fire (place, strength), for the unshaded walk-in buildings
 	RenderingServer.global_shader_parameter_add(&"night", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)      # 0 day .. 1 night, driven by DayNight (windows and lamp pools read it)
+	Haptics.node()              # w150: the vibration's node lives with the game, not with a scene
 	CitySunShadow.register()    # w143: global `city_sun` (towards the sun + shadow strength) for the height-map building shadows
 	DaylightW149.register()     # w149: global `day_look` (0 night .. 1 clear noon): the surfaces' day paint and the sky in the glass
 	MaterialsV2.register()      # global `mv2_amount`: materials v2 strength by tier (macro variation, decals, wear, glass, sign flicker)

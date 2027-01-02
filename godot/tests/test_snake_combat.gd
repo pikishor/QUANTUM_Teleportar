@@ -776,6 +776,15 @@ func _wheel() -> void:
 	TestLib.check(drawn[0] >= 1 and SnakeIcons.handles(&"sb_mega") and SnakeIcons.handles(&"sv_net") and not SnakeIcons.handles(&"carbine"), "all 22 powers draw their own picture (no script error, the weapon icons route to them)")
 	c.queue_free()
 	# the ability wheel
+	# (w150: the ABILITY wheel belongs to BUTTONS: ALL; the POWERS wheel of the simple layout holds the same powers and more)
+	tc._open_wheel(&"ability", -1, Vector2.ZERO)
+	if TouchControls.simple():
+		var power: Array = tc.wheel.items
+		var names := str(power)
+		TestLib.check(power.size() >= 11 and names.contains("phase") and names.contains("sv_net") and names.contains("entangle"), "the POWERS wheel has the quantum verbs and the snakes (%d discs)" % power.size())
+		tc.wheel.close()
+	var all_was := UiSettings.s_all_buttons
+	UiSettings.s_all_buttons = true
 	tc._open_wheel(&"ability", -1, Vector2.ZERO)
 	var abil: Array = tc.wheel.items
 	var snake_abilities := 0
@@ -783,6 +792,7 @@ func _wheel() -> void:
 		if str(it["label"]).begins_with("SNAKE"):
 			snake_abilities += 1
 	TestLib.check(abil.size() == 11 and snake_abilities == 4, "the ABILITY wheel has the seven quantum verbs and four snake quick casts (%d discs)" % abil.size())
+	UiSettings.s_all_buttons = all_was
 	tc.wheel.close()
 	await _stage(1, 10.0)
 	war.cd.clear()

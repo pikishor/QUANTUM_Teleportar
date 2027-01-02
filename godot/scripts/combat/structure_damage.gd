@@ -124,7 +124,7 @@ static func apply(pos: Vector3, radius: float, level: int) -> void:
 		var rf := clampf(radius * (0.45 + 0.1 * level), 1.2, 11.0)
 		if StreetDetail.instance != null:
 			StreetDetail.instance.fell_blast(pos, rf)
-		if Game.world.has_method(&"prop_colliders") and Game.world.prop_colliders() != null:
+		if Game.world.has_method(&"prop_colliders") and Game.world.prop_colliders() != null and Game.world.prop_colliders().has_method(&"knock_blast"):      # (a test's small world has colliders of its own)
 			Game.world.prop_colliders().knock_blast(pos, rf, 4 + 3 * level)
 	# --- the street: a crater from level 2, a ring of thrown earth
 	if level >= 2 and crater_k > 0.0 and debris_kind != &"none":

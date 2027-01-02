@@ -49,6 +49,7 @@ class Family extends RefCounted:
 	var built_dir := Vector2.ZERO  ## the view direction the window was built for
 	var built_half := -1.0         ## half angle (rad) of the window's wedge; < 0: the whole disc
 	var reach := 16.0              ## metres an instance reaches from its origin, flat (the mesh's box times the largest instance scale)
+	var drawn := true              ## w150: false = its node is hidden on this tier (RoofCrowns below HIGH, FacadeKit where the modelled facades are): no window is made for it
 	var turn_step := 0.2           ## the camera has turned this far (rad): the window is built again when there is time, long before it has to be
 
 	var roof_cy := 1.0e9           ## w149-look: the camera height the roof test of this window is good for
@@ -228,6 +229,8 @@ func update(cam: Vector2, force := false, use_view := false) -> void:
 	var vw := _view_ok(use_view)
 	var add := air_add_for(cam_y) if not AIR_OLD else 0.0
 	for f in families:
+		if not f.drawn:
+			continue
 		if f.air and f.air_add != add:
 			f.air_add = add
 			f.apply_lod()
@@ -281,7 +284,7 @@ func late_view(cam: Vector2) -> int:
 	var vw := _view_ok(true)
 	var n := 0
 	for f in families:
-		if f.shown < 0:
+		if f.shown < 0 or not f.drawn:
 			continue
 		# a jump in the same frame also leaves what the roofs hid behind (a teleport up or far: w149-look's roof test is for one place and height)
 		var stale := f.roof_out > 0 and (cam_y > f.roof_cy - 1.0 or cam.distance_to(f.built_at) > ROOF_MOVE - 1.0)
@@ -533,6 +536,20 @@ func set_keep(f: Family, rank_off: int, keep: float) -> void:
 	f.keep = keep
 	f.built_at = Vector2(1.0e9, 1.0e9)
 	f.sig = -1
+
+
+## A family whose node is hidden (the tier leaves it out) is not windowed and counts nothing; shown again, its window is made on the next update.
+func set_drawn(mm: MultiMesh, on: bool) -> void:
+	for f in families:
+		if f.mm != mm or f.drawn == on:
+			continue
+		f.drawn = on
+		f.built_at = Vector2(1.0e9, 1.0e9)
+		f.sig = -1
+		f.built_half = -1.0
+		if not on:
+			f.shown = 0
+			f.mm.visible_instance_count = 0
 
 
 ## Apply a new quality scale to the radii (and the shader fade ranges); the windows are rebuilt on the next update.

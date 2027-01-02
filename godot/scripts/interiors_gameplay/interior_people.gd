@@ -155,6 +155,7 @@ func patron_pose(p: Dictionary) -> Dictionary:
 
 func tick(delta: float) -> void:
 	_time += delta
+	_dt = delta
 	_watch_fire(delta)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	_eye = cam.global_position if cam != null else Vector3.INF
@@ -249,8 +250,37 @@ func _solid_at(n: int, at: Vector3, flags: float) -> void:
 		_shape.height = 1.7
 	while PhysicsServer3D.body_get_shape_count(_body.get_rid()) <= n:
 		PhysicsServer3D.body_add_shape(_body.get_rid(), _shape.get_rid(), Transform3D(Basis(), Vector3(0.0, -500.0, 0.0)))
-	var seated := flags >= 3.5
+	var seated := flags >= 3.5 or _makes_way(n, at)
 	PhysicsServer3D.body_set_shape_transform(_body.get_rid(), n, Transform3D(Basis(), at + Vector3(0.0, 0.85 if not seated else -500.0, 0.0)))
+
+
+## w150 integration: who stands in the only way past a counter or through a door lets the hero by when he leans on him for a moment (two people in a doorway shut a whole room).
+const LEAN := 0.3                   ## s of pushing
+const WAY := 2.5                    ## s the way stays free
+var _lean := {}
+var _free := {}
+var _dt := 0.016
+
+
+func _makes_way(n: int, at: Vector3) -> bool:
+	if float(_free.get(n, -1.0)) > _time:
+		return true
+	var p := Game.player as CharacterBody3D
+	if p == null or not is_instance_valid(p):
+		return false
+	var to := Vector2(at.x - p.global_position.x, at.z - p.global_position.z)
+	if to.length() > 1.0 or absf(at.y - p.global_position.y) > 1.5:
+		_lean.erase(n)
+		return false
+	var want := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	if want.length() < 0.2:
+		return false
+	_lean[n] = float(_lean.get(n, 0.0)) + _dt
+	if float(_lean[n]) < LEAN:
+		return false
+	_lean.erase(n)
+	_free[n] = _time + WAY
+	return true
 
 
 func _solid_end(n: int) -> void:
