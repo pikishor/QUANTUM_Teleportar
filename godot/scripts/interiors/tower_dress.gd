@@ -269,6 +269,8 @@ static func furniture(tf: TowerFloors, boxes: Array, floor_y: float, full: bool)
 				if (full and model(tf, b[10], u0, v0, y0, u1, v1, h, face, col)):
 					if tag == &"table" or tag == &"desk":
 						_clutter(tf, u0, v0, y1, u1, v1, seed_k, broken)
+					elif tag == &"shelf":
+						_books(tf, u0, v0, y0, u1, v1, y1, seed_k)
 					continue
 				if not full:
 					bbox(tf, u0, v0, y0, u1, v1, y1, col, WOODC)
@@ -425,7 +427,7 @@ static func _plan_piece(tf: TowerFloors, b: Array, floor_y: float, face: Vector2
 		&"paper":
 			tf._cls = WALL
 			tf._mbox(u0, v0, y0, u1, v1, y1, col, 15)
-			if full and not along_u and y0 < floor_y + 0.5:                     # the lower wall is panelled
+			if full and tf._tier > 0 and not along_u and y0 < floor_y + 0.5:                     # the lower wall is panelled
 				var v := v0 + 0.25
 				while v + 0.9 < v1:
 					for e: Array in [[v, v + 0.9, y0 + 0.1, y0 + 0.13], [v, v + 0.9, y1 - 0.13, y1 - 0.1], [v, v + 0.03, y0 + 0.1, y1 - 0.1], [v + 0.87, v + 0.9, y0 + 0.1, y1 - 0.1]]:
@@ -534,7 +536,7 @@ static func _plan_piece(tf: TowerFloors, b: Array, floor_y: float, face: Vector2
 					var h := rng.randf_range(0.17, 0.26)
 					cyl(tf, um, v + 0.05, y0, y0 + h, 0.04, 0.04, c, METALC, 6, false)
 					cyl(tf, um, v + 0.05, y0 + h, y0 + h + 0.07, 0.04, 0.014, c, METALC, 6)
-				v += 0.13
+				v += 0.13 if tf._tier > 0 else 0.2
 		&"backlight":
 			tf._cls = PAINT
 			col.a = TowerFloors.GLOW_A
@@ -565,25 +567,58 @@ static func _plan_piece(tf: TowerFloors, b: Array, floor_y: float, face: Vector2
 				while s < len - 0.2:
 					var c: Color = [Color(0.55, 0.05, 0.03), Color(0.03, 0.18, 0.42), Color(0.6, 0.38, 0.02), Color(0.06, 0.3, 0.09), Color(0.55, 0.52, 0.45), Color(0.3, 0.06, 0.3)][rng.randi() % 6]
 					var run := rng.randi_range(2, 4)
-					var w := rng.randf_range(0.09, 0.17)
+					var w := rng.randf_range(0.09, 0.17) * (1.0 if tf._tier > 0 else 1.5)
 					var h := rng.randf_range(0.16, 0.3)
 					tf._cls = PAINT
 					for q in run:
 						if s > len - 0.2 or not full:
 							break
 						if rng.randf() < 0.9:
-							for side in 2:
+							var two := tf._tier > 0
+							if along_u:
+								tf._mbox(u0 + s, v0 + 0.03, yy + 0.025, u0 + s + w, v1 - 0.03, yy + 0.025 + h, c, 44 if two else 12)
+							else:
+								tf._mbox(u0 + 0.03, v0 + s, yy + 0.025, u1 - 0.03, v0 + s + w, yy + 0.025 + h, c, 35 if two else 3)
+							for side in (2 if two else 0):
 								var d0 := 0.04 if side == 0 else 0.0
 								if along_u:
-									tf._mbox(u0 + s, v0 + 0.03 if side == 0 else vm + 0.05, yy + 0.025, u0 + s + w, vm - 0.05 if side == 0 else v1 - 0.03, yy + 0.025 + h, c, 47)
-									tf._mbox(u0 + s + 0.015, v0 + 0.028 if side == 0 else vm, yy + 0.06 + d0, u0 + s + w - 0.015, vm if side == 0 else v1 - 0.028, yy + 0.06 + h * 0.3, Color(0.7, 0.68, 0.6), 12)
+									tf._mbox(u0 + s + 0.015, v0 + 0.028 if side == 0 else vm, yy + 0.06 + d0, u0 + s + w - 0.015, vm if side == 0 else v1 - 0.028, yy + 0.06 + h * 0.3, Color(0.7, 0.68, 0.6), 4 if side == 0 else 8)
 								else:
-									tf._mbox(u0 + 0.03 if side == 0 else um + 0.05, v0 + s, yy + 0.025, um - 0.05 if side == 0 else u1 - 0.03, v0 + s + w, yy + 0.025 + h, c, 47)
-									tf._mbox(u0 + 0.028 if side == 0 else um, v0 + s + 0.015, yy + 0.06, um if side == 0 else u1 - 0.028, v0 + s + w - 0.015, yy + 0.06 + h * 0.3, Color(0.7, 0.68, 0.6), 3)
+									tf._mbox(u0 + 0.028 if side == 0 else um, v0 + s + 0.015, yy + 0.06, um if side == 0 else u1 - 0.028, v0 + s + w - 0.015, yy + 0.06 + h * 0.3, Color(0.7, 0.68, 0.6), 1 if side == 0 else 2)
 						s += w + 0.012
 					if not full:
 						s += 0.5
 					s += 0.03
+		&"cooler":                                                              # a run of glass-doored fridges full of bottles, facing -u
+			if b[8]:
+				return true                                                      # (the old lit slab: the fridge draws its own light)
+			bbox(tf, u0 + 0.3, v0, y0, u1, v1, y1, Color(0.2, 0.22, 0.24), METALC, 0.03)
+			bbox(tf, u0, v0, y0, u1, v1, y0 + 0.16, Color(0.1, 0.11, 0.12), METALC, 0.01)
+			bbox(tf, u0, v0, y1 - 0.2, u1, v1, y1, Color(0.06, 0.16, 0.3), METALC, 0.02)
+			tf._cls = PAINT
+			tf._mbox(u0 - 0.004, v0 + 0.05, y1 - 0.16, u0, v1 - 0.05, y1 - 0.05, Color(0.5, 0.85, 1.0, TowerFloors.GLOW_A), 1)
+			tf._mbox(u0 + 0.29, v0 + 0.03, y0 + 0.2, u0 + 0.3, v1 - 0.03, y1 - 0.22, Color(0.3, 0.42, 0.48, TowerFloors.GLOW_A), 1)
+			var n := maxi(1, int((v1 - v0) / 0.75))
+			var w := (v1 - v0) / n
+			for i in n + 1:
+				bbox(tf, u0, v0 + w * i - 0.025 if i > 0 else v0, y0 + 0.16, u0 + 0.05, v0 + w * i + 0.025 if i < n else v1, y1 - 0.2, Color(0.5, 0.52, 0.54), METALC, 0.006)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_k
+			for r in 4:
+				var yy := y0 + 0.2 + 0.39 * r
+				bbox(tf, u0 + 0.06, v0, yy, u0 + 0.3, v1, yy + 0.02, Color(0.5, 0.52, 0.54), METALC, 0.004)
+				var v := v0 + 0.08
+				var c := Color()
+				while v < v1 - 0.1 and full:
+					if rng.randf() < 0.25 or c == Color():
+						c = [Color(0.5, 0.04, 0.03), Color(0.04, 0.3, 0.1), Color(0.5, 0.3, 0.02), Color(0.04, 0.14, 0.45), Color(0.5, 0.5, 0.5)][rng.randi() % 5]
+					tf._cls = PAINT
+					tf._mbox(u0 + 0.1, v, yy + 0.02, u0 + 0.18, v + 0.08, yy + 0.25, c, 45)
+					tf._mbox(u0 + 0.12, v + 0.02, yy + 0.25, u0 + 0.16, v + 0.06, yy + 0.31, c * 0.7, 13)
+					v += 0.115 if tf._tier > 0 else 0.2
+			for i in n:
+				tf._pane(true, u0, Rect2(v0 + w * i, y0 + 0.16, w, y1 - y0 - 0.36), y0 + 0.16, y1 - 0.2, false)
+				bbox(tf, u0 - 0.04, v0 + w * (i + 1) - 0.09, y0 + 0.75, u0 - 0.015, v0 + w * (i + 1) - 0.06, y0 + 1.25, Color(0.6, 0.62, 0.64), METALC, 0.004)
 		&"fruit":
 			for i in 12:
 				var fu2 := lerpf(u0, u1, (float(i % 4) + 0.5) / 4.0)
@@ -838,6 +873,25 @@ static func _clutter(tf: TowerFloors, u0: float, v0: float, y: float, u1: float,
 			_:
 				for k in 3:
 					bbox(tf, u - 0.12 + 0.01 * k, v - 0.08, y + 0.035 * k, u + 0.12, v + 0.08, y + 0.035 * k + 0.032, [Color(0.5, 0.12, 0.1), Color(0.12, 0.22, 0.4), Color(0.55, 0.45, 0.15)][k], PAINT, 0.004)
+
+
+## Books on a bookcase that stands against a wall along v: rows of spines with gaps, a few lying flat.
+static func _books(tf: TowerFloors, u0: float, v0: float, y0: float, u1: float, v1: float, y1: float, seed_k: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_k
+	tf._cls = PAINT
+	var wide := 1.0 if tf._tier > 0 else 2.2
+	for r in 4:
+		var yy := y0 + (y1 - y0) * (0.09 + 0.225 * r)
+		var v := v0 + 0.07
+		while v < v1 - 0.12:
+			if rng.randf() < 0.16:
+				v += rng.randf_range(0.08, 0.22)
+				continue
+			var w := rng.randf_range(0.03, 0.06) * wide
+			var c: Color = [Color(0.28, 0.05, 0.04), Color(0.05, 0.12, 0.25), Color(0.07, 0.17, 0.1), Color(0.35, 0.28, 0.14), Color(0.4, 0.38, 0.33), Color(0.16, 0.08, 0.16)][rng.randi() % 6]
+			tf._mbox(u0 + 0.1, v, yy, u1 - 0.06, v + w - 0.004, yy + rng.randf_range(0.2, 0.31), c, 35)
+			v += w
 
 
 static func _shards(tf: TowerFloors, u: float, v: float, y: float, col: Color, seed_k: int) -> void:

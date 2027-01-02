@@ -1366,7 +1366,7 @@ func _gallery_stairs() -> void:
 		return
 	if not _gallery_want.is_empty():
 		_reserved.erase(_gallery_want[3])
-		if _try_gallery(0, rooms[0]["rect"], _gallery_want[1], _gallery_want[2], true, _gallery_want[4]):
+		if _try_gallery(0, rooms[0]["rect"], _gallery_want[1], _gallery_want[2], true, _gallery_want[4], true):
 			return
 	for i in rooms.size():
 		var r: Rect2 = rooms[i]["rect"]
@@ -1410,7 +1410,7 @@ func _reserve_gallery() -> void:
 				return
 
 
-func _try_gallery(i: int, r: Rect2, side: float, dir: float, clear_props: bool, off := 0.0) -> bool:
+func _try_gallery(i: int, r: Rect2, side: float, dir: float, clear_props: bool, off := 0.0, kept := false) -> bool:          # `kept`: the floor was kept free from the start, so what lies beside it is in nobody's way (the walkability test has the last word)
 	var x0 := r.position.x if side > 0.0 else r.end.x
 	var xs := [minf(x0, x0 + side * STAIR_W), maxf(x0, x0 + side * STAIR_W)]
 	var far := (r.end.y if dir < 0.0 else r.position.y) + dir * off              # the floor behind the foot
@@ -1421,13 +1421,13 @@ func _try_gallery(i: int, r: Rect2, side: float, dir: float, clear_props: bool, 
 		return false
 	var strip := Rect2(xs[0] + 0.03, minf(foot, head), STAIR_W - 0.06, STAIR_RUN)
 	var need := Rect2(strip.position.x, minf(far, head), strip.size.x, absf(head - far)).grow(-0.03)
-	for z: Rect2 in _zones + _reserved + _dance:
+	for z: Rect2 in (_zones + _dance if kept else _zones + _reserved + _dance):
 		if z.intersects(strip):
 			gallery_why.append("zone")
 			return false
 	for k: StringName in anchors:
 		for a: Dictionary in anchors[k]:
-			if need.grow(0.3).has_point(Vector2((a["pos"] as Vector3).x, (a["pos"] as Vector3).z)):
+			if need.grow(0.0 if kept else 0.3).has_point(Vector2((a["pos"] as Vector3).x, (a["pos"] as Vector3).z)):
 				gallery_why.append("anchor " + k)
 				return false
 	var out: Array = []

@@ -120,5 +120,14 @@ func _use(type: StringName) -> void:
 	var c := r1.get_center()
 	await _look(it.origin + Vector3(c.x + r1.size.x * 0.3, 0.05, c.y + r1.size.y * 0.3), atan2(r1.size.x, r1.size.y))
 	await _shot(String(type) + "_3back")
+	if not p.galleries.is_empty():
+		var g: Dictionary = p.galleries[0]
+		var at := it.origin + Vector3(r0.get_center().x - float(g["side"]) * r0.size.x * 0.2, 0.05, r0.get_center().y + 1.5)
+		await _look(at, Lib.yaw_to(at, it.origin + Vector3(float(g["x"]), 0.0, (float(g["z0"]) + float(g["z1"])) * 0.5)), -0.02)
+		await _shot(String(type) + "_4gallery")
+		var up := it.origin + Vector3(float(g["x"]) + float(g["side"]) * 0.9, InteriorPlan.DECK_Y + 0.05, (float(g["a"]) + float(g["b"])) * 0.5)
+		await _look(up, Lib.yaw_to(up, it.origin + Vector3(r0.get_center().x, 0.0, r0.get_center().y)), -0.3)
+		await _shot(String(type) + "_5up")
+	print("DRAWS %s %d prims %d" % [type, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	gp.leave(true)
 	await L.f(10)

@@ -681,9 +681,20 @@ func shop(iu: float, iv: float, du: float) -> void:
 	seats.append([1.05, lerpf(8.6, iv, 0.5), 0.0, Vector2(-1, 0), &"stand"])
 	var u := 2.1
 	while u + 0.9 < du - 2.6:
-		_box(u, iv - 5.6, 0.0, u + 0.8, iv - 1.4, 1.45, true, WHITE, &"goods")
+		var v_from := maxf(iv - 9.5, 3.8 + (iv - 4.8) * (u + 0.1) / maxf(du - 0.7, 1.0) + 1.7)          # (the way from the door to the stairs stays open)
+		if iv - 1.4 - v_from > 1.5:
+			_box(u, v_from, 0.0, u + 0.8, iv - 1.4, 1.45, true, WHITE, &"goods")
 		seats.append([u + 1.3, iv - 3.0, 0.0, Vector2(-1, 0), &"phone" if u > 3.0 else &"stand"])
 		u += 2.5
+	# rows of shelves on the far side of the aisle, back to the hall by the stairs
+	var rv := HALL_V + 1.2
+	var nr := 0
+	while rv + 0.8 < iv - 7.2 and iu - 1.9 - (du + 1.7) > 2.0:
+		_clear(du + 1.6, rv - 0.9, iu - 1.0, rv + 1.7)
+		_box(du + 1.7, rv, 0.0, iu - 1.9, rv + 0.8, 1.6, true, WHITE, &"goods")
+		seats.append([lerpf(du + 1.7, iu - 1.9, 0.3 + 0.4 * (nr % 2)), rv - 0.55, 0.0, Vector2(0, 1), &"stand"])
+		rv += 2.7
+		nr += 1
 	# the checkout: a lit wall of goods behind the keeper
 	var cu := du + 2.6 if du + 4.2 < iu else du - 3.3
 	if cu > du and cu + 2.4 < iu:
@@ -734,6 +745,20 @@ func hall(k: int, iu: float, iv: float, du: float) -> void:
 			for i in 4:
 				var bu := du - 3.2 + 0.72 * (i % 2)
 				_box(bu, iv - 3.6 + 0.72 * (i / 2), 0.0, bu + 0.62, iv - 2.98 + 0.72 * (i / 2), 0.92, true, [Color(0.05, 0.16, 0.3), Color(0.4, 0.05, 0.03), Color(0.32, 0.25, 0.04)][(i + k) % 3], &"barrel")
+	# racks over the other half of the floor (the street floor keeps the way from the door to the stairs)
+	if k > 0 and du - 1.8 - 3.6 > 2.0:
+		var rv := HALL_V + 1.3
+		while rv + 0.9 < iv - 5.2:
+			if rv < aisle + 1.1 and rv + 0.9 > aisle - 1.1:
+				rv = aisle + 1.1
+				continue
+			_clear(3.5, rv - 1.0, du - 1.6, rv + 1.9)
+			TowerFloors._shelf(out, 3.6, du - 1.8, rv, rv + 0.9, y, 2.4)
+			rv += 3.3
+	elif k == 0 and iv > 20.0:
+		for i in 3:
+			_box(0.25, 12.0 + 1.5 * i, 0.0, 1.35, 13.1 + 1.5 * i, 0.9 + 0.38 * ((i + 1) % 3), true, OAK, &"pallet")
+			_box(1.7, 13.4 + 1.5 * i, 0.0, 2.8, 14.5 + 1.5 * i, 0.9 + 0.38 * (i % 3), true, OAK, &"pallet")
 	_zone(&"workbench", 0.0, 1.0, 2.6, 6.2, 8.8)
 	_zone(&"storage", 0.0, 1.0, 2.6, 9.0, 11.6)
 	for u in [iu * 0.3, iu * 0.55, iu * 0.8]:
