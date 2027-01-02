@@ -30,4 +30,4 @@ Nobody has listened to the music; no run on a real phone; TRY IT uses the DEMO, 
 - Reran the six new tests on 29d99162: all PASS, no script errors. Fail-first: `test_w150_moves` with W150H_OLD=1 fails 15 of 27, `test_w150_near` with W150C_OLD=1 fails 7 of 13. The haptics, score, powers and touch-audit tests have no old-code switch (their systems are new).
 - Frames of HUD, wheel, HERO POWERS, TRY IT, street and tank looked at; the tank boarded again from rest is whole in the picture. Nothing changed in the code.
 - No deleted files.
-- Weak, left as is: the TRY IT card at the bottom covers the hero's legs; the wheel covers most of the screen; music and vibration not heard or felt by anyone; no phone run. Older tests and the perf gate were not rerun here (numbers above are the builder's, on the same head).
+- Weak, left as is: the TRY IT card at the bottom covers the hero's legs; the wheel covers most of the screen; music and vibration not heard or felt by anyone; no phone run. Perf staged rerun: LOW 97/100, 135,364 tris; HIGH 142/160, 333,154 tris, both OK. MED, airfield and older tests not rerun here.
