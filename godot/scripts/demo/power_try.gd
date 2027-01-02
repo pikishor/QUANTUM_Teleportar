@@ -354,6 +354,8 @@ func _physics_process(delta: float) -> void:
 			_base = _mark()
 			_far = false
 		return
+	if not in_run and DemoMode.active:
+		Game.heat = 0.0                                       # the safe place: nobody comes for him while he tries a move
 	var p := _hero()
 	if p != null and p.quick_blink.held:
 		_far = true

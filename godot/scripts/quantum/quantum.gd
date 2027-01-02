@@ -304,7 +304,14 @@ func hold_aim(on: bool) -> bool:
 
 ## w150: the skill-tree damage at both ends of a quick blink, and the screen's short flash (a third of the big teleport's).
 func quick_shock(from: Vector3, to: Vector3) -> void:
-	_skill_blink_damage(from, to)
+	var foe := false                                          # only with an enemy beside one of the ends: a hero who crosses the city by blinks does not hurt the people he lands among (and is not wanted for it)
+	if is_instance_valid(Game.enemies):
+		for d: Variant in Game.enemies.get(&"list"):
+			if is_instance_valid(d) and d is Drone and _alive(d as Drone) and minf((d as Drone).global_position.distance_to(from), (d as Drone).global_position.distance_to(to)) < 6.0:
+				foe = true
+				break
+	if foe:
+		_skill_blink_damage(from, to)
 	phase.begin(0.35)
 	if not UiSettings.s_reduce_flash:
 		fx_flash = maxf(fx_flash, 0.3)
