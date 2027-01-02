@@ -159,7 +159,8 @@ func run(h: Node) -> void:
 	await _ticks(10)
 	TestLib.check(p.snake.mode == SnakeTraversal.Mode.FLY, "M3 FLY takes off (%s)" % p.snake.mode_name())
 	await _ticks(20)
-	p.global_position.y += 45.0                                  # over the street signs and the cables
+	p.global_position = Vector3(-60.0, 40.0, 0.0)                 # along the street, over its signs and cables
+	p.camera_rig.yaw = -PI * 0.5
 	await _ticks(10)
 	from = p.global_position
 	await _tap(&"teleport_now")
