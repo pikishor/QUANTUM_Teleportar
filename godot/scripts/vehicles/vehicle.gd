@@ -350,12 +350,31 @@ func char_body(on: bool) -> void:
 		var nm := String(mi.name).to_lower()
 		if nm.contains("shadow") or nm.contains("glow") or nm.contains("flame") or nm.contains("blur") or nm.contains("beam"):
 			continue
+		if nm.contains("disc"):                                   # the blur of a turning rotor: a wreck's rotor stands (in the husk's paint it was a black lid over the street)
+			if on:
+				mi.visible = false
+			continue
+		var blur := _blur_surfaces(mi.mesh)
+		if not blur.is_empty():
+			for s in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(s, null if not on else (DamageKeeper.nothing_material() if blur.has(s) else DamageKeeper.husk_material()))
+			continue
 		if on and not mi.has_meta(&"clean_mat"):
 			mi.set_meta(&"clean_mat", [mi.material_override])
 			mi.material_override = DamageKeeper.husk_material()
 		elif not on and mi.has_meta(&"clean_mat"):
 			mi.material_override = mi.get_meta(&"clean_mat")[0]
 			mi.remove_meta(&"clean_mat")
+
+
+static func _blur_surfaces(mesh: Mesh) -> Array[int]:
+	var out: Array[int] = []
+	if mesh != null:
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s)
+			if m != null and m.resource_name == "Blur":
+				out.append(s)
+	return out
 
 
 func become_wreck() -> void:

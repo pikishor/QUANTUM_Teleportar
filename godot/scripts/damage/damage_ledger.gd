@@ -177,8 +177,9 @@ static func smash(lot: int, key: String) -> void:
 
 
 ## Marks within `range_m` of `p`, nearest first.
-static func near(p: Vector3, range_m: float) -> Array:
+static func near(p: Vector3, range_m: float, small := 1.0e9) -> Array:          # `small`: how far bullet marks and chips count
 	var out: Array = []
+	var keys: Array = []
 	var r := ceili(range_m / CELL)
 	var c := cell_of(p)
 	for dx in range(-r, r + 1):
@@ -190,11 +191,15 @@ static func near(p: Vector3, range_m: float) -> Array:
 				if int(m.get("pl", 0)) != place:
 					continue
 				var d := (m["x"] as Transform3D).origin.distance_squared_to(p)
-				if d <= range_m * range_m:
+				if d <= range_m * range_m and (d <= small * small or (int(m["c"]) != C_BULLET and int(m["c"]) != C_CHIP)):
 					m["d"] = d
+					keys.append([d, out.size()])
 					out.append(m)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
-	return out
+	keys.sort()                                # (the engine's own order on [distance, index]: a script callback per comparison cost 20 ms on a full record)
+	var sorted: Array = []
+	for k: Array in keys:
+		sorted.append(out[k[1]])
+	return sorted
 
 
 static func count_class(cls: int) -> int:
