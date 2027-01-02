@@ -72,7 +72,7 @@ void fragment() {
 			ns = 0.8;
 		} else if (k == 3.0) {
 			layer = 3.0; scale = 2.5; ns = 0.35;
-		} else if (k == 4.0) {
+		} else if (cls > 3.5 && cls < 4.5) {
 			layer = 5.0; scale = 1.5; ns = 0.9;
 		} else if (k == 5.0) {
 			layer = 5.0; scale = 1.0;

@@ -49,6 +49,9 @@ func _look(pos: Vector3, yaw: float, pitch := -0.14) -> void:
 
 
 func _shot(name: String) -> void:
+	if OS.get_environment("HOUR") != "" and Game.world is City and (Game.world as City).day_night != null:
+		print("HOUR was ", (Game.world as City).day_night.hour, " night ", DayNight.night_now)
+		(Game.world as City).day_night.set_hour(float(OS.get_environment("HOUR")))
 	RenderingServer.render_loop_enabled = true
 	await L.f(6)
 	await RenderingServer.frame_post_draw
