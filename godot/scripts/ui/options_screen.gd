@@ -87,7 +87,7 @@ static func is_extra(id: StringName) -> bool:
 
 
 static func is_option(id: StringName) -> bool:
-	return is_extra(id) or SLIDERS.has(id) or TOGGLES.has(id) or id == &"opt_fps" or id == &"opt_bench" or VOLUME_BUSES.has(id) or id == &"opt_mute" or id == &"opt_tier" or id == &"opt_res" or id == &"opt_page" or is_tab(id) or PAGE2.has(id)
+	return is_extra(id) or id == &"opt_haptic_test" or SLIDERS.has(id) or TOGGLES.has(id) or id == &"opt_fps" or id == &"opt_bench" or VOLUME_BUSES.has(id) or id == &"opt_mute" or id == &"opt_tier" or id == &"opt_res" or id == &"opt_page" or is_tab(id) or PAGE2.has(id)
 
 
 static func slider_value(st: UiSettings, id: StringName) -> float:
