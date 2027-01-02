@@ -271,7 +271,14 @@ func _ram(list: Array[Transform3D], what: String, gone: Callable, back: Callable
 		vm._release(tk)
 	vm._count_fixed()
 	pc.refill(lamp + Vector3(200.0, 0.0, 0.0))
-	TestLib.check(back.call(lamp) and pc.down.is_empty(), "the %s stands again once the hero is far away" % what)
+	if DamageLedger.on:                     # w150 (owner: damage stays): it lies there until REPAIR CITY
+		TestLib.check(not back.call(lamp) and not pc.down.is_empty(), "the %s still lies there once the hero has been far away" % what)
+		DamageKeeper.repair_city()
+		if DamageKeeper.current != null:
+			DamageKeeper.current.refresh(lamp)
+		pc.apply_ledger()
+		pc.refill(lamp + Vector3(200.0, 0.0, 0.0))
+	TestLib.check(back.call(lamp) and pc.down.is_empty(), "the %s stands again (w150: after REPAIR CITY)" % what)
 	pc.refill(p.global_position)
 
 

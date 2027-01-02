@@ -484,6 +484,8 @@ func set_quality(level: int) -> void:
 		for n in multimesh_nodes:
 			if n.name == &"FacadeKit":
 				n.visible = arch_detail.radius <= 0.0
+	for n in multimesh_nodes:
+		_stream.set_drawn(n.multimesh, n.visible)
 	relief.sync(_building_mat)                                    # w150: the boxes paint with every setting of the wall
 
 

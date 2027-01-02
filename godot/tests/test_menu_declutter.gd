@@ -93,7 +93,7 @@ func run(h: Node) -> void:
 func _title(tag: String) -> void:
 	_state(&"menu")
 	var ids := _ids()
-	TestLib.check(ids.size() == 4 and ids.has(&"options") and ids.has(&"menu_gear") and ids.has(&"freeroam") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title shows PLAY / CONTINUE, FREE ROAM (w149, the owner's order), OPTIONS and MORE only (%s)" % [tag, str(ids)])
+	TestLib.check(ids.size() == 5 and ids.has(&"powers") and ids.has(&"options") and ids.has(&"menu_gear") and ids.has(&"freeroam") and (ids.has(&"deploy") or ids.has(&"continue")), "%s: the title shows PLAY / CONTINUE, FREE ROAM (w149, the owner's order), HERO POWERS (w150, the owner's order), OPTIONS and MORE only (%s)" % [tag, str(ids)])
 	var main_label := String((_btn(&"continue") if ids.has(&"continue") else _btn(&"deploy"))["label"])
 	TestLib.check(main_label == "PLAY" or main_label == "CONTINUE", "%s: the first button reads %s" % [tag, main_label])
 	_sane(tag + " title")
@@ -117,7 +117,7 @@ func _pause(tag: String) -> void:
 	TestLib.check(prog != null, "the campaign exists")
 	_state(&"paused")
 	var ids := _ids()
-	TestLib.check(ids.size() == 7 and ids.has(&"board_open") and ids.has(&"resume") and ids.has(&"pause_map") and ids.has(&"loadout") and ids.has(&"hero_open") and ids.has(&"options") and ids.has(&"menu_gear"), "%s: the pause menu shows RESUME, MISSIONS, MAP, LOADOUT, UPGRADES, OPTIONS and EXTRAS (%s)" % [tag, str(ids)])
+	TestLib.check(ids.size() == 8 and ids.has(&"powers") and ids.has(&"board_open") and ids.has(&"resume") and ids.has(&"pause_map") and ids.has(&"loadout") and ids.has(&"hero_open") and ids.has(&"options") and ids.has(&"menu_gear"), "%s: the pause menu shows RESUME, MISSIONS, MAP, LOADOUT, UPGRADES, HERO POWERS, OPTIONS and EXTRAS (%s)" % [tag, str(ids)])
 	_sane(tag + " pause")
 	var tm := main.find_children("*", "TestMenu", true, false)
 	TestLib.check(tm.is_empty() or (tm[0] as TestMenu).entry_rect().size.x == 0.0, "%s: no TEST badge on the pause menu" % tag)
