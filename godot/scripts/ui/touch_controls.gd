@@ -859,7 +859,7 @@ func touch_up(id: int, keep_fast := false) -> void:
 		if _hot_tap:                                    # a short tap on the SHOWN readout: the next graphics tier (a long press already took the finger away: _process)
 			_hot_tap = false
 			if perf_tap_cycles():                       # w137 (ui #11): only a developer's build cycles the tier; a player's stray tap changed the graphics, unsaved
-				Game.set_tier_index((Game.tier_index() + 1) % 4)
+				Game.set_tier_index((Game.tier_index() + 1) % Game.TIER_LABELS.size())
 				_perf_t = 0.0
 			return
 	if id == _wheel_finger:

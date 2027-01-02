@@ -41,7 +41,7 @@ func apply(level: int) -> void:
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED       # phone GPUs: no FXAA / TAA pass on any tier (MSAA is the world's, 2x / 4x only on MED / HIGH)
 	vp.use_taa = false
 	vp.use_debanding = tier >= 1                                 # the debanding noise pass is a full-screen read on LOW for a gradient the 0.67 render scale hides anyway
-	vp.mesh_lod_threshold = float(LOD_THRESHOLD[tier]) * (1.6 if (tier == 0 and LowPlus.on()) else 1.0)       # LOW+: the lower mesh LODs start sooner
+	vp.mesh_lod_threshold = (Ultra.LOD_THRESHOLD if Ultra.on() else float(LOD_THRESHOLD[tier])) * (1.6 if (tier == 0 and LowPlus.on()) else 1.0)       # LOW+: the lower mesh LODs start sooner
 	vp.anisotropic_filtering_level = ANISO[tier] as Viewport.AnisotropicFiltering
 	vp.texture_mipmap_bias = float(MIP_BIAS[tier]) if not (tier == 0 and TextureBudget.halved_count > 0) else 0.0      # LOW with half-size atlases already reads the 1K level
 
@@ -67,9 +67,9 @@ static func surface_mip_bias(level: int) -> float:
 static func light_range(level: int) -> float:
 	if level == 0 and LowPlus.on():
 		return 1.0                       # LOW+: the lights a model carries are off (the emissive lamps stay)
-	return float(LIGHT_RANGE[clampi(level, 0, 2)])
+	return Ultra.pick(float(LIGHT_RANGE[clampi(level, 0, 2)]), Ultra.LIGHT_RANGE)
 
 
 ## Camera distance beyond which dynamic things cast no shadow (the tier's shadow distance is shorter or equal on MED: 55 m).
 static func shadow_range() -> float:
-	return float(SHADOW_RANGES[clampi(Game.quality, 0, 2)])
+	return Ultra.pick(float(SHADOW_RANGES[clampi(Game.quality, 0, 2)]), Ultra.CHAR_SHADOW_RANGE)

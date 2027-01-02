@@ -51,7 +51,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	if loaded == 0:
 		_build_placeholder()
-	Game.set_quality(Game.quality)      # every module starts on the same graphics tier (--quality=N, saved setting)
+	Game.set_quality(Game.quality, Game.ultra)      # every module starts on the same graphics tier (--quality=N, saved setting)
 	add_child(PerfTiers.new())          # mesh LOD threshold, anisotropy and mip bias per tier, Compatibility pool caps (scripts/common/perf_tiers.gd)
 	add_child(AutoQuality.new())        # touchscreens start on the tier of their graphics chip until the player chooses; a sustained low frame rate drops one tier
 	add_child(PerfOverlay.new())        # phone profiling: frame time percentiles, device report, user://perf_log.txt, governor log (long-press the FPS box)

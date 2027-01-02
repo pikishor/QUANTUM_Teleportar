@@ -37,3 +37,15 @@ Packed by `godot/tools/materials/pack_sky_probes.py` (1K .hdr, box-downsampled) 
 | dusk | sunset_jhbcentral | Joburg Central Sunset | Greg Zaal, Dimitrios Savva | https://polyhaven.com/a/sunset_jhbcentral |
 | night | cobblestone_street_night | Cobblestone Street Night | Greg Zaal, Jenelle van Heerden | https://polyhaven.com/a/cobblestone_street_night |
 | overcast | potsdamer_platz | Potsdamer Platz | Greg Zaal | https://polyhaven.com/a/potsdamer_platz |
+
+Wave 150 (building styles, godot/scripts/world/arch_styles.gd):
+- arch_brick: Red Brick, by Rob Tuytel, https://polyhaven.com/a/red_brick, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_darkbrick: Brick Wall 10, by Dimitrios Savva, https://polyhaven.com/a/brick_wall_10, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_ashlar: Sandstone Blocks 08, by Rob Tuytel, https://polyhaven.com/a/sandstone_blocks_08, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_stonetile: Stone Tile Wall, by Charlotte Baglioni, https://polyhaven.com/a/stone_tile_wall, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_concrete: Concrete Layers 02, by Rob Tuytel, https://polyhaven.com/a/concrete_layers_02, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_plaster: Painted Plaster Wall, by Amal Kumar, https://polyhaven.com/a/painted_plaster_wall, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_metal: Box Profile Metal Sheet, by Amal Kumar, https://polyhaven.com/a/box_profile_metal_sheet, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_granite: Granite Tile 03, by Charlotte Baglioni, https://polyhaven.com/a/granite_tile_03, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_wornplaster: Worn Plaster Wall, by Dimitrios Savva, https://polyhaven.com/a/worn_plaster_wall, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)
+- arch_rustic: Medieval Blocks 03, by Rob Tuytel, https://polyhaven.com/a/medieval_blocks_03, CC0 1.0 (1K diffuse, arm, nor_gl; wave 150)

@@ -199,6 +199,19 @@ func battery_text() -> String:
 	return out
 
 
+## w150 (ULTRA steps down when the phone is hot): the battery's temperature in Celsius, -1 where the OS does not say. The CPU zones are no use here: 80 C is normal for a core at work.
+static func battery_temp() -> float:
+	for path: String in ["/sys/class/power_supply/battery/temp", "/sys/class/power_supply/bms/temp"]:
+		if not FileAccess.file_exists(path):
+			continue
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f != null:
+			var v := float(f.get_line().strip_edges()) * 0.1        # tenths of a degree
+			if v > 0.0 and v < 120.0:
+				return v
+	return -1.0
+
+
 ## Hottest thermal zone in Celsius, read from /sys/class/thermal where the OS allows it (many phones do, Godot itself has no thermal API); "n/a" otherwise.
 func thermal_text() -> String:
 	var hottest := -1.0

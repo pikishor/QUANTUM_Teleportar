@@ -9,6 +9,7 @@ const BM := preload("res://scripts/world/building_meshes.gd")
 const Districts := preload("res://scripts/world/city_districts.gd")
 const BUILDING_SHADER := preload("res://assets/shaders/building.gdshader")
 const MIRROR_SHADER := preload("res://assets/shaders/building_mirror.gdshader")
+const Arch := preload("res://scripts/world/arch_styles.gd")
 const LEAN_SHADER := preload("res://assets/shaders/building_far.gdshader")       ## LOW+: the lean facade of the distant megacity on every building
 
 ## Facade tints: desaturated concrete / glass / brick, the shader darkens them for night.
@@ -23,6 +24,8 @@ const STYLE_CURTAIN := 2
 const STYLE_FINS := 3
 const STYLE_BRICK := 4
 
+const STYLE_BY_ARCH := false            ## the old class decides which walk-in kind and how many floors a building has: it stays as it was
+
 const FLAG_CORNER := 1
 const FLAG_BANDS := 2
 const FLAG_ROOF_NEON := 4
@@ -33,7 +36,8 @@ const FLAG_BEACON := 16
 class Building extends RefCounted:
 	var lot: CityLayout.Lot
 	var cls: StringName = &"block"
-	var style := 0
+	var style := 0                ## the old five-way class (interiors, walk-in kinds and the facade kit ask it)
+	var arch := 0                 ## w150: one of the twelve building styles (arch_styles.gd): what the walls look like
 	var flags := 0
 	var seed := 0.0
 	var tint := Color.WHITE        ## rgb = wall tint, a = lit probability
@@ -92,6 +96,9 @@ func assign(layout: CityLayout) -> void:
 		var tint := TINTS[lot.tint % TINTS.size()]
 		var lit_p := lerpf(0.30, 0.62, hash01(i, 8)) if h >= 44.0 else lerpf(0.14, 0.42, hash01(i, 8))
 		var district := Districts.look_at(lot.cx, lot.cz)
+		b.arch = Arch.pick(Districts.zone_at(lot.cx, lot.cz), h, hash01(i, 31))                # w150: every district has its own mix of styles
+		b.style = [STYLE_BRICK, STYLE_BRICK, STYLE_PUNCHED, STYLE_PUNCHED, STYLE_PUNCHED, STYLE_RIBBON, STYLE_CURTAIN, STYLE_FINS, STYLE_RIBBON, STYLE_PUNCHED, STYLE_BRICK, STYLE_CURTAIN][b.arch] if STYLE_BY_ARCH else b.style
+		tint = Arch.tint(b.arch, hash01(i, 32))
 		b.tint = Districts.wall_tint(Color(tint.r, tint.g, tint.b, lit_p), district)           # district palette: warm market, rust foundry, green-grey slums, cool towers
 		lot.neon = Districts.neon_index(lot.neon, i, district)                                # most lots take the district's neon colour (ground spill and signs follow lot.neon)
 		buildings.append(b)
@@ -116,7 +123,7 @@ func build_multimeshes() -> void:
 			var b: Building = list[k]
 			var lot := b.lot
 			var xf := Transform3D(Basis.from_scale(Vector3(lot.w, lot.h, lot.d)), Vector3(lot.cx, 0.0, lot.cz))
-			MB.write_instance(buf, k, xf, true, b.tint, true, Color(b.seed, float(lot.neon), float(b.style), float(b.flags)))
+			MB.write_instance(buf, k, xf, true, b.tint, true, Color(b.seed, float(lot.neon), float(b.arch), float(b.flags)))
 		mm.buffer = buf
 		multimeshes[cls] = mm
 		instance_count += list.size()

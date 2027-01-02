@@ -66,6 +66,8 @@ func run(h: Node) -> void:
 	budget = PerfProbe.BUDGETS[tier].duplicate()
 	if Game.low_plus and tier == 0:
 		budget.merge(PerfProbe.LOW_PLUS_BUDGET, true)
+	if Game.ultra:
+		budget.merge(PerfProbe.ULTRA_BUDGET, true)          # w150: --quality=3
 	await _f(10)
 	real = int(PerfProbe.snapshot(host.get_viewport())["total_draws"]) > 0
 	if not real:

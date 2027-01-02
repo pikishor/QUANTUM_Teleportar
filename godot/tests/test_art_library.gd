@@ -493,7 +493,19 @@ func _test_folded(city: City) -> void:
 	TestLib.check(kit.kind_count[Kit.HYDRANT] > 20 and kit.kind_count[Kit.KIOSK_LIT] > 5 and kit.kind_count[Kit.VENT_GRATE] > 20, "all of them are still there (%d hydrants, %d kiosks, %d grates)" % [kit.kind_count[Kit.HYDRANT], kit.kind_count[Kit.KIOSK_LIT], kit.kind_count[Kit.VENT_GRATE]])
 	var pc := city.prop_colliders()
 	TestLib.check(pc.instances_of("Hydrants").size() == kit.kind_count[Kit.HYDRANT] and pc.instances_of("Kiosks").size() == kit.kind_count[Kit.KIOSK_LIT], "hydrants and kiosks keep their colliders under the old family names")
-	TestLib.check(city.multimesh_nodes.size() <= 66 and city.multimesh_nodes.size() <= 45, "the MultiMesh families number %d (was 40 before the fold, +2 for NearTraffic and the street vendors, +1 for the sidewalk dressing, +1 for the RoadLamps of the far road traffic, +1 for the HI cars of the near traffic: hidden while it holds none, so a frame pays its draw call only while a car is within about 20 m)" % city.multimesh_nodes.size())
+	# w150: RoofCrowns came, FacadeKit went (arch_detail.gd models its pieces; it is drawn on LOW+ only): the limit stays 45 families that a frame can draw together
+	var together := true
+	var q_was := Game.tier_index()
+	for ti: int in [0, 1, 2, 3, 4]:
+		Game.set_tier_index(ti)
+		var on := {}
+		for n in city.multimesh_nodes:
+			on[String(n.name)] = n.visible
+		together = together and not (bool(on.get("FacadeKit", false)) and bool(on.get("RoofCrowns", false)))
+	Game.set_tier_index(q_was)
+	TestLib.check(together, "the old facade kit and the roof crowns are never drawn in the same tier")
+	var fam_n := city.multimesh_nodes.size() - (1 if names.has("FacadeKit") and names.has("RoofCrowns") and together else 0)
+	TestLib.check(fam_n <= 45, "the MultiMesh families number %d (was 40 before the fold, +2 for NearTraffic and the street vendors, +1 for the sidewalk dressing, +1 for the RoadLamps of the far road traffic, +1 for the HI cars of the near traffic: hidden while it holds none, so a frame pays its draw call only while a car is within about 20 m)" % fam_n)
 	# the steam still finds its vents
 	TestLib.check(city._props.vents.size() >= 30, "steam vents are unchanged (%d)" % city._props.vents.size())
 

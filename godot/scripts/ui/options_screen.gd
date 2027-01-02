@@ -228,13 +228,15 @@ static func press(st: UiSettings, id: StringName) -> bool:
 	if id == &"opt_tierauto":                               # w137: AUTO: the tier the device starts on; the governor may lower it and raise it back
 		st.quality = -1
 		st.low_plus = false
+		st.ultra = false
 		UiSettings.s_quality = -1
 		Game.set_tier_index(AutoQuality.auto_tier_index())
 		return true
 	if String(id).begins_with("opt_tierset_"):                  # a graphics chip: that tier, now
-		var chip := clampi(String(id).substr(12).to_int(), 0, 3)
-		UiSettings.s_quality = maxi(chip - 1, 0)
-		st.quality = maxi(chip - 1, 0)
+		var chip := clampi(String(id).substr(12).to_int(), 0, 4)
+		UiSettings.s_quality = clampi(chip - 1, 0, 2)
+		st.quality = clampi(chip - 1, 0, 2)
+		st.ultra = chip == 4                                  # w150
 		st.low_plus = chip == 0
 		Game.set_tier_index(chip)
 		return true
@@ -333,12 +335,13 @@ static func press(st: UiSettings, id: StringName) -> bool:
 		st.res_mode = RenderRes.next_mode()
 		RenderRes.set_user(st.res_mode)
 		return true
-	if id == &"opt_tier":                                    # AUTO -> LOW+ -> LOW -> MED -> HIGH -> AUTO (w137: AUTO is a choice; a tier picked here is fixed, the governor leaves it alone)
-		if st.quality >= 0 and Game.tier_index() >= 3:
+	if id == &"opt_tier":                                    # AUTO -> LOW+ -> LOW -> MED -> HIGH -> ULTRA -> AUTO (w137: AUTO is a choice; a tier picked here is fixed, the governor leaves it alone)
+		if st.quality >= 0 and Game.tier_index() >= 4:
 			return press(st, &"opt_tierauto")
 		var ti := 0 if st.quality < 0 else Game.tier_index() + 1
-		st.quality = maxi(ti - 1, 0)
+		st.quality = clampi(ti - 1, 0, 2)
 		st.low_plus = ti == 0
+		st.ultra = ti == 4
 		UiSettings.s_quality = st.quality
 		Game.set_tier_index(ti)
 		return true
@@ -389,6 +392,7 @@ const TIER_FACTS := [
 	[["SHADOWS", "OFF"], ["SURFACES", "LIGHT SCANS"], ["CROWD", "LIGHT"], "LONG BATTERY"],
 	[["SHADOWS", "NEAR"], ["SURFACES", "SCANNED"], ["CROWD", "FULL"], "BALANCED"],
 	[["SHADOWS", "FAR"], ["SURFACES", "SHARP SCANS"], ["CROWD", "FULL"], "HEAVY"],
+	[["SHADOWS", "FARTHEST"], ["SURFACES", "FULL DETAIL"], ["CROWD", "FULL"], "STRONG PHONES ONLY"],       # w150 ULTRA
 ]
 const TIER_SHOT := "res://assets/ui/tier_%d.jpg"
 static var _tier_tex: Dictionary = {}
@@ -441,14 +445,15 @@ static func card_rect(cx: float, s: float) -> Rect2:
 	return Rect2(cx - (w + 8.0) * s, BAND_TOP * s, w * s, CARD_H * s)
 
 
-## Tier chip `i` (LOW+, LOW, MED, HIGH): slots 1..4 of the chip row (slot 0 is AUTO).
+## Tier chip `i` (LOW+, LOW, MED, HIGH, ULTRA): slots 1..5 of the chip row (slot 0 is AUTO).
 static func chip_rect(i: int, cx: float, s: float) -> Rect2:
 	return _chip_slot(i + 1, cx, s)
 
 
 static func _chip_slot(k: int, cx: float, s: float) -> Rect2:
-	var w := _col_w(s)
-	var cw := (w - 4.0 * 8.0) * 0.2
+	# w150: six chips of the full touch size: the row runs past the column's right edge where the screen has the room (844x390 does)
+	var vp_w := Game.get_viewport().get_visible_rect().size.x / s if Game.is_inside_tree() else 1600.0
+	var cw := minf(maxf((_col_w(s) - 5.0 * 8.0) / 6.0, 84.0), (vp_w * 0.5 - 8.0 - 20.0 - 5.0 * 8.0) / 6.0)
 	return Rect2(cx + (8.0 + float(k) * (cw + 8.0)) * s, BAND_TOP * s, cw * s, 64.0 * s)
 
 
@@ -584,7 +589,7 @@ static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
 		slot += 1
 	if tab == 1:
 		hud.buttons.append({"id": &"opt_tierauto", "rect": auto_chip_rect(cx, s), "label": "AUTO", "on": st.quality < 0})
-		for i in 4:
+		for i in Game.TIER_LABELS.size():
 			hud.buttons.append({"id": StringName("opt_tierset_%d" % i), "rect": chip_rect(i, cx, s), "label": Game.TIER_LABELS[i], "on": Game.tier_index() == i})
 	elif tab == 2:                                             # the sound test: a shot at the SFX volume, so the sliders can be judged by ear
 		hud.buttons.append({"id": &"opt_sndtest", "rect": row_rect(slot, cx, s, band), "label": "TEST SOUND", "on": false})

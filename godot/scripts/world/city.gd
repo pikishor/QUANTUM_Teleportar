@@ -13,6 +13,7 @@ const EDGE_WALL_LO := -300.0    ## w121-lifts: bottom of the invisible world-edg
 const EDGE_WALL_HI := 1600.0    ## w121-lifts: top of the walls, above the 1000 m plane ceiling and any snake flight
 const MB := preload("res://scripts/world/mesh_builder.gd")
 const BM := preload("res://scripts/world/building_meshes.gd")
+const Arch := preload("res://scripts/world/arch_styles.gd")
 const Env := preload("res://scripts/world/city_env.gd")
 const Ground := preload("res://scripts/world/city_ground.gd")
 const Buildings := preload("res://scripts/world/city_buildings.gd")
@@ -99,6 +100,8 @@ var _cone_heads: Array = []             ## every lamp head of the city; the cone
 var _cones_at := Vector2(1.0e9, 1.0e9)
 var lamp_cones: MeshInstance3D          ## one merged additive mesh of street-lamp light cones (LightingPolish), MED and HIGH
 var _tiered: Array = []            ## [GeometryInstance3D, min quality] pairs: families that only exist from a given tier up
+var relief := FacadeRelief.new()   ## w150: the real relief of the facades near the camera (facade_relief.gd)
+var arch_detail: ArchDetail        ## w150: entrances, shop fronts, cornices, balconies, bays ... on the nearest buildings (arch_detail.gd)
 var _kit_window := KitWindow.new() ## the street kit: one merged mesh of the props around the camera (city_kit_window.gd)
 var _landmarks := Landmarks.new()  ## the four district landmarks (city_landmarks.gd)
 var _skyway := Skyway.new()        ## w145: the SKYWAY bridges over the core streets (city_skyway.gd), merged into the street-kit window
@@ -296,6 +299,18 @@ func _late_view() -> void:
 	var p := cam.global_position
 	_stream.cam_y = p.y
 	_stream.late_view(Vector2(p.x, p.z))
+	_relief_tick(cam)
+
+
+## w150: the real relief, the windows and the architecture near the camera (facade_relief.gd).
+func _relief_tick(cam: Camera3D) -> void:
+	if relief.node == null or relief.radius <= 0.0:
+		return
+	var v := view_of(cam)
+	var mats: Array = [_building_mat]
+	if ShopFronts.instance != null and is_instance_valid(ShopFronts.instance._facade):          # the building of the open walk-in shop is drawn by its own material
+		mats.append(ShopFronts.instance._facade.material_override)
+	relief.update(cam.global_position, v[0], v[1], mats)
 
 
 ## w1242-fps: high over the outskirts the sun's shadow range (MED 55 m, HIGH 130 m from the camera) ends in the air: no ground, tree or roof is inside it, yet its pass
@@ -397,7 +412,7 @@ func ground_height(x: float, z: float, from_y := 1.0e9) -> float:
 		var p: Array = parts[pi]
 		var top: float = p[5] * lot.h
 		if top <= from_y + 0.9 and top > best and x - lot.cx > p[0] * lot.w and x - lot.cx < p[1] * lot.w \
-				and z - lot.cz > p[2] * lot.d and z - lot.cz < p[3] * lot.d:
+				and z - lot.cz > p[2] * lot.d and z - lot.cz < p[3] * lot.d and BM.in_plan(b.cls, pi, (x - lot.cx) / lot.w, (z - lot.cz) / lot.d):
 			best = top
 	return best
 
@@ -428,8 +443,15 @@ func set_quality(level: int) -> void:
 			_refresh_cones(_cones_at if _cones_at.x < 1.0e8 else Vector2(Game.SPAWN.x, Game.SPAWN.z))
 	if day_night != null:
 		day_night.set_tier(quality)
-	_stream.set_scale([0.65, 0.85, 1.0][quality])
-	_kit_window.scale = [0.65, 0.85, 1.0][quality]
+	var win_k: float = Ultra.pick([0.65, 0.85, 1.0][quality], Ultra.STREAM_SCALE)        # w150: ULTRA sees the props further
+	_stream.set_scale(win_k)
+	_kit_window.scale = win_k
+	if relief.node != null:
+		Arch.apply(_building_mat, quality)
+		Arch.apply(relief.material, quality)
+		Arch.prune(quality)
+		relief.set_tier(quality)
+		_building_mat.set_shader_parameter(&"relief_eye", Vector4.ZERO)
 	var shadows := quality >= 1
 	for n in _shadow_casters:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -456,6 +478,13 @@ func set_quality(level: int) -> void:
 	_apply_low_plus(quality == 0 and LowPlus.on())
 	for m: ShaderMaterial in [_ground.material, _ground.material_lite, _building_mat] + _prop_mats:
 		CitySunShadow.apply(m, quality, quality == 0 and LowPlus.on())     # w143: building shadows from the height map on the street, the facades and the furniture (LOW+ leaves them out)
+	if arch_detail != null:
+		arch_detail.set_tier(quality)
+		_kit_window.old_facades = arch_detail.radius <= 0.0        # the small random facade pieces of the older kits give way to the modelled ones (they stay on LOW+)
+		for n in multimesh_nodes:
+			if n.name == &"FacadeKit":
+				n.visible = arch_detail.radius <= 0.0
+	relief.sync(_building_mat)                                    # w150: the boxes paint with every setting of the wall
 
 
 ## LOW+: the lean facade shader for every building (no shop floors, accents, screens or relief), no quantum surface layer on the ground and the facades, material v2 off (MaterialsV2).
@@ -645,6 +674,13 @@ func _build_buildings() -> void:
 		bf.air = true                                                    # w134-world: the whole city from the air (city_stream.gd AIR_GROW)
 
 
+	Arch.apply(_building_mirror_mat, 0)                                 # w150: the same styles in the wet ground (colours and window grid, no textures)
+	_building_mirror_mat.set_shader_parameter(&"arch_tex", 0.0)
+	_building_mirror_mat.set_shader_parameter(&"arch_a", null)
+	relief.setup(self, _real_root, _building_mat)
+	arch_detail = ArchDetail.attach(self, relief)
+
+
 func _build_misc() -> void:
 	_misc.build(layout, building_data, _props.vents, _props.rng)
 	var cable_mat := Misc.make_material(Misc.CABLE_SHADER) if not _misc.cable_chunks.is_empty() else null
@@ -795,7 +831,10 @@ func _build_kit() -> void:
 	if StreetDetail.on:
 		sd = StreetDetail.attach(self, _real_root, mat)        # w1242-street: street signs, trees, meters, storefront depth, town clutter (one more merged mesh)
 	_landmarks.build(layout)
-	_kit_window.landmarks = _landmarks.items
+	_landmarks.build_outer(layout)                       # w150: the four outer zones have a landmark each too
+	var marks: Array = _landmarks.items.duplicate()
+	marks.append_array(_landmarks.outer)
+	_kit_window.landmarks = marks
 	if sd != null:                                        # w145: the SKYWAY bridges ride in the street-detail mesh (no draw call of their own): no layer, no bridges
 		_skyway.build(layout, building_data)
 		sd.setpieces = _skyway.items
@@ -844,7 +883,7 @@ func _build_collision() -> void:
 			continue                                              # the outer districts are streamed (city_chunks.gd)
 		var boxes := BM.collision_boxes(b.cls, lot.cx, lot.cz, lot.w, lot.d, lot.h)
 		for k in boxes.size():
-			_add_box(boxes[k][0], boxes[k][1], "Building%d_%d" % [lot.index, k])
+			_add_box(boxes[k][0], boxes[k][1], "Building%d_%d" % [lot.index, k], boxes[k][2] if (boxes[k] as Array).size() > 2 else PackedVector3Array())
 	_chunks.build(self, layout, building_data)
 	var fp := _follow_point()
 	_chunks.refill(fp if fp != Vector3.INF else Game.SPAWN)
@@ -867,9 +906,14 @@ func _build_collision() -> void:
 	_add_box(Vector3(0.0, wy, -e - t * 0.5), Vector3(len, wh, t), "WallN")
 
 
-func _add_box(center: Vector3, size: Vector3, shape_name: String) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
+func _add_box(center: Vector3, size: Vector3, shape_name: String, hull := PackedVector3Array()) -> void:
+	var shape: Shape3D
+	if hull.is_empty():
+		shape = BoxShape3D.new()
+		(shape as BoxShape3D).size = size
+	else:                                                     # w150: a part with cut or rounded corners
+		shape = ConvexPolygonShape3D.new()
+		(shape as ConvexPolygonShape3D).points = hull
 	var cs := CollisionShape3D.new()
 	cs.name = shape_name
 	cs.shape = shape

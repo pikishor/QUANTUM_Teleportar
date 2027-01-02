@@ -246,6 +246,8 @@ static func _line_cell(key: int) -> PackedFloat32Array:
 		var h := TerrainHeight.height_at(q.x, q.y)
 		if h < TerrainHeight.SEA_LEVEL + 2.5 or TerrainHeight.water_level_for(q.x, q.y, h) != TerrainHeight.NO_WATER:
 			continue
+		if on_railway(q.x, q.y, true):
+			continue
 		if TerrainRoads.in_span(q.x, q.y) or OutskirtsSites.inside(q.x, q.y, 6.0) >= 0 or Airport.inside(q.x, q.y, 10.0):
 			continue
 		var nrd := TerrainRoads.nearest(q.x, q.y)
@@ -301,6 +303,24 @@ static func _gentle_patches(x0: float, z0: float) -> PackedByteArray:
 
 
 ## The plants of one cell of one layer.
+## w150-city: trees stood on the tracks and grew through the platforms (the scatter never asked the railway): nothing grows on a line's bench, no tree where its crown would hang over the
+## track, nothing but grass beside a station's building. W150T_OLD=1: the old forest on the rails.
+static var rail_on := OS.get_environment("W150T_OLD") != "1"
+
+static func on_railway(x: float, z: float, tree: bool) -> bool:
+	if not rail_on:
+		return false
+	var rn := RailNet.nearest(x, z)
+	if int(rn[1]) < 0 or int(rn[3]) == RailNet.MODE_TUNNEL:
+		return false
+	var bench := float(rn[4]) if rn.size() > 4 else RailNet.BENCH
+	if int(rn[3]) == RailNet.MODE_VIADUCT:
+		return tree and float(rn[0]) < 9.0
+	if bench > RailNet.BENCH + 1.0:                                      # beside a platform: the station stands 20 m wide there
+		return float(rn[0]) < (21.0 if tree else bench + 1.0)
+	return float(rn[0]) < bench + (4.0 if tree else 0.5)
+
+
 static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 	warm()
 	var out := PackedFloat32Array()
@@ -416,6 +436,8 @@ static func cell(layer: int, ci: int, cj: int) -> PackedFloat32Array:
 					scale = minf((0.55 + rnd * 0.9) * (1.0 + big * (1.0 + 1.6 * _rs(hh, 9))), 4.6)
 					sink = scale * (0.26 + 0.9 * clampf(sl, 0.0, 1.2))                # dig into a slope: the coarse terrain mesh is a few metres off the true height under a big rock
 			if OutskirtsSites.inside(x, z, 7.0) >= 0 or Airport.inside(x, z, 10.0) or LandscapeSites.inside_strip(x, z, 6.0) or LandscapeSites.near_feature(x, z, 2.5) or TestAreaData.inside(x, z, 40.0):     # w131-testarea: nothing grows on the test grounds
+				continue
+			if on_railway(x, z, layer == T_TREES):
 				continue
 			var rd := TerrainRoads.nearest(x, z)
 			if int(rd[1]) >= 0:

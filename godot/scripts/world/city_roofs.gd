@@ -25,13 +25,19 @@ static func _uvq() -> PackedVector2Array:
 	return PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
 
 
+const AWNING_LINING := Color(0.30, 0.22, 0.16, 0.0)   ## the cloth seen from under
+
+
 static func awning_mesh() -> ArrayMesh:
 	var b := _mb(0.0, 0.85)
 	var fab := Color(0.16, 0.035, 0.03, 0.0)
 	var hw := 1.9
 	b.quad(Vector3(-hw, 3.9, 0.0), Vector3(hw, 3.9, 0.0), Vector3(hw, 3.35, 1.4), Vector3(-hw, 3.35, 1.4), Vector3(0, 0.93, 0.37), fab)
 	b.quad(Vector3(-hw, 3.35, 1.4), Vector3(hw, 3.35, 1.4), Vector3(hw, 3.05, 1.4), Vector3(-hw, 3.05, 1.4), Vector3.BACK, fab * 0.8)
-	b.quad(Vector3(-hw, 3.9, 0.0), Vector3(hw, 3.35, 1.4), Vector3(hw, 3.05, 1.4), Vector3(-hw, 3.05, 1.4), Vector3(0, -0.93, -0.37), Color(0.02, 0.02, 0.02, 0.0))
+	b.quad(Vector3(-hw, 3.9, 0.0), Vector3(hw, 3.35, 1.4), Vector3(hw, 3.05, 1.4), Vector3(-hw, 3.05, 1.4), Vector3(0, -0.93, -0.37), AWNING_LINING)
+	for s in [-1.0, 1.0]:                                           # w150 check: cloth cheeks (from below the awning read as a black wedge stuck on the wall)
+		b.quad(Vector3(s * hw, 3.9, 0.0), Vector3(s * hw, 3.35, 1.4), Vector3(s * hw, 3.05, 1.4), Vector3(s * hw, 3.05, 1.4), Vector3(s, 0, 0), fab * 1.6)
+		b.quad(Vector3(s * hw, 3.05, 1.4), Vector3(s * hw, 3.35, 1.4), Vector3(s * hw, 3.9, 0.0), Vector3(s * hw, 3.9, 0.0), Vector3(-s, 0, 0), fab * 1.6)
 	return b.build(null, true, true)
 
 
@@ -311,6 +317,7 @@ func build(props, layout: CityLayout, buildings: Array) -> void:
 		var rx1: float = lot.cx + tp[1] * lot.w - 1.4
 		var rz0: float = lot.cz + tp[2] * lot.d + 1.4
 		var rz1: float = lot.cz + tp[3] * lot.d - 1.4
+		_pull = [b.cls, lot] if BM.cut(b.cls, (BM.CLASSES[b.cls] as Array).size() - 1) != Vector2.ZERO else []        # w150: a top with cut or rounded corners: what would stand on thin air moves in
 		var roof_y := lot.h
 		if rx1 - rx0 < 3.0 or rz1 - rz0 < 3.0:
 			continue
@@ -427,5 +434,23 @@ static func _free_cell(rng: RandomNumberGenerator, taken: Dictionary, x0: float,
 		if avoid != Vector2.INF and spot.distance_to(avoid) < avoid_r:
 			continue
 		taken[key] = true
-		return spot
+		return _pulled(spot, size * 0.5)
 	return Vector2.INF
+
+
+static var _pull: Array = []                    ## [class, lot] while the roof being dressed has cut corners
+
+## The spot itself, or moved towards the roof's middle until the piece (`r` m round it) stands on the shaped roof. The places of all other roofs and the random stream stay as they were.
+static func _pulled(spot: Vector2, r: float) -> Vector2:
+	if _pull.is_empty():
+		return spot
+	var lot: CityLayout.Lot = _pull[1]
+	var pi := (BM.CLASSES[_pull[0]] as Array).size() - 1
+	var tp: Array = BM.CLASSES[_pull[0]][pi]
+	var mid := Vector2(lot.cx + (float(tp[0]) + float(tp[1])) * 0.5 * lot.w, lot.cz + (float(tp[2]) + float(tp[3])) * 0.5 * lot.d)
+	for k in 12:
+		var out := (spot - mid).normalized() * minf(r, 1.6)
+		if BM.in_plan(_pull[0], pi, (spot.x + out.x - lot.cx) / lot.w, (spot.y + out.y - lot.cz) / lot.d):
+			break
+		spot = spot.move_toward(mid, 0.5)
+	return spot

@@ -6,6 +6,7 @@ const DEFAULT_PATH := "user://settings.cfg"
 
 var path: String
 var quality := -1            ## graphics tier 0..2, -1 = never chosen (keep the default / --quality)
+var ultra := false           ## w150: ULTRA chosen (quality is 2 then): the tier above HIGH, scripts/common/ultra.gd
 var low_plus := false        ## LOW+ chosen (quality is 0 then): the tier below LOW
 var post := true             ## post-process (grain, vignette, grade)
 var muted := false
@@ -123,6 +124,7 @@ func load_file() -> void:
 		language = device_language()
 		return
 	quality = clampi(Progress._num(cf.get_value("graphics", "quality", -1)), -1, 2)
+	ultra = quality == 2 and _b(cf.get_value("graphics", "ultra", false))
 	low_plus = quality == 0 and _b(cf.get_value("graphics", "low_plus", false))
 	post = _b(cf.get_value("graphics", "post", true))
 	muted = _b(cf.get_value("audio", "muted", false))
@@ -282,6 +284,7 @@ static func buzz(ms := 30) -> void:
 func save() -> bool:
 	var cf := ConfigFile.new()
 	cf.set_value("graphics", "quality", quality)
+	cf.set_value("graphics", "ultra", ultra and quality == 2)
 	cf.set_value("graphics", "low_plus", low_plus and quality == 0)
 	cf.set_value("graphics", "post", post)
 	cf.set_value("audio", "muted", muted)

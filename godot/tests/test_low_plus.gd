@@ -24,7 +24,7 @@ func run(h: Node) -> void:
 	TestLib.check(LowPlus.weak_gpu("Mali-G52 MC2") and LowPlus.weak_gpu("Adreno (TM) 610") and LowPlus.weak_gpu("PowerVR GE8320"), "weak GPUs are recognised")
 	TestLib.check(not LowPlus.weak_gpu("Adreno (TM) 740") and not LowPlus.weak_gpu("Mali-G710") and not LowPlus.weak_gpu("Apple A17 GPU"), "strong GPUs are not")
 	TestLib.check(LowPlus.device_default("Mali-G52") == 0 and LowPlus.device_default("Adreno (TM) 740") == 1, "a weak GPU defaults to LOW+ (tier index 0), another touchscreen to LOW (1)")
-	TestLib.check(Game.TIER_LABELS == ["LOW+", "LOW", "MED", "HIGH"], "the player sees four tiers")
+	TestLib.check(Game.TIER_LABELS == ["LOW+", "LOW", "MED", "HIGH", "ULTRA"], "the player sees five tiers (w150: ULTRA above HIGH)")
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	host.add_child(main)
 	await _frames(30)
