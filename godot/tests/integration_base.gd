@@ -51,7 +51,9 @@ func run(h: Node) -> void:
 	p = Game.player as Player
 	city = Game.world as City
 	if sweep_part > 0:
+		TowerFloors.threaded = true                                 # as in the game itself (w150): the sweep jumps to another building every half second, each makes its floors on a worker
 		await _sweeps()
+		TowerFloors.threaded = DisplayServer.get_name() != "headless"
 		Engine.time_scale = 1.0
 		Engine.physics_ticks_per_second = 60
 		Sfx.muted = false

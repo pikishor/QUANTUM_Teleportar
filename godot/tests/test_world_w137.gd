@@ -25,7 +25,7 @@ func _teleport_tap() -> bool:
 			break
 		await L.f(1)
 	for i in w.items.size():
-		if w.item_id(i) == &"blink":
+		if w.item_id(i) == (&"marker" if TouchControls.simple() else &"blink"):          # w150: the marker of the POWERS wheel (BUTTONS: ALL keeps the QUANTUM TELEPORT disc)
 			L.fg.down(6, w.item_centre(i))
 			await L.f(3)
 			L.fg.up(6)

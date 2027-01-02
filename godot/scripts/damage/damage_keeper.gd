@@ -125,6 +125,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t <= 0.0:
 		_t = REFRESH
+		_yield_to_jobs()
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
 			# the picture only changes when the record does, the eye has moved, or (every 2 s) a fresh mark has faded into its kept twin
@@ -519,9 +520,42 @@ func _tell_walkers() -> void:
 ## Traffic goes round the husks (the same hull registry as every other car).
 func _publish() -> void:
 	for h in husks:
-		if h.has_meta(&"hull"):
+		if h.has_meta(&"hull") and not h.has_meta(&"yields"):
 			var a: Array = h.get_meta(&"hull")
 			TrafficField.put_yaw(TrafficField.WRECK, a[0], h.global_position.x, h.global_position.z, h.rotation.y, a[1], a[2], 0.0, TrafficField.F_STATIC)
+
+
+const YIELD_R := 45.0
+
+
+## w150 integration: a wreck that stays must not stop a job for good (the CONVOY ESCORT stood for minutes before the tanks its own fight had burnt): while a job's vehicle drives near it (the convoy, a chase,
+## the foes that come for them) it keeps its picture and is no obstacle. A tank rolls over it.
+func _yield_to_jobs() -> void:
+	if husks.is_empty() or not is_instance_valid(Game.vehicles):
+		return
+	var at: Array[Vector3] = []
+	for v: Variant in Game.vehicles.get(&"list"):
+		if is_instance_valid(v) and v.active and not v.dead and (v.scripted or v.has_meta(&"tank_puppet") or v.cls == &"tank"):
+			at.append((v as Node3D).global_position)
+	var changed := false
+	for h in husks:
+		if not is_instance_valid(h):
+			continue
+		var near := at.any(func(p: Vector3) -> bool: return p.distance_to(h.global_position) < YIELD_R)
+		if near == h.has_meta(&"yields"):
+			continue
+		changed = true
+		if near:
+			h.set_meta(&"yields", true)
+			if h.has_meta(&"hull"):
+				TrafficField.remove(TrafficField.WRECK, int((h.get_meta(&"hull") as Array)[0]))
+		else:
+			h.remove_meta(&"yields")
+		for b in h.get_children():
+			if b is StaticBody3D:
+				(b as StaticBody3D).collision_layer = 0 if near else Game.L_WORLD
+	if changed:
+		_publish()
 
 
 ## A wreck that lies on a marked place (a job, an event) or on the hero keeps its picture and loses its collision: it never blocks an objective.

@@ -420,6 +420,8 @@ func _family(city: City, family_name: String) -> Stream.Family:
 
 ## True when every instance of the family within its fade distance of `cam` is part of the drawn window.
 func _window_complete(f: Stream.Family, cam: Vector2) -> bool:
+	if not f.drawn:                       # w150: its node is hidden on this tier (RoofCrowns below HIGH, FacadeKit where the modelled facades are)
+		return true
 	var buf := f.mm.buffer
 	var drawn := {}
 	for i in f.shown:

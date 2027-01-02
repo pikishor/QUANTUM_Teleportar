@@ -142,6 +142,30 @@ func run(h: Node) -> void:
 	Game.exploded.emit(Vector3(306.0, 0.0, 0.0), 4.0)
 	TestLib.check(folk.scared_count() == 1, "people in a room duck when something blows up")
 	folk.queue_free()
+	# --- 6c. a wreck that stays does not stop a job's convoy
+	var vm := Game.vehicles as VehicleManager
+	var spot2 := Vector3(-30.0, 0.0, 60.0)
+	DamageLedger.add_wreck(spot2, 0.0, &"sedan")
+	var kp := DamageKeeper.current
+	kp.refresh(spot2 + Vector3(0.0, 3.0, 20.0))
+	var hull := 0
+	for hk in kp.husks:
+		if hk.global_position.distance_to(spot2) < 2.0:
+			for bd in hk.find_children("*", "StaticBody3D", false, false):
+				hull = (bd as StaticBody3D).collision_layer
+	while vm.list.size() >= vm.cap():
+		vm._release(vm.list[0])
+	var truck: Vehicle = vm.spawn_parked(&"van", spot2 + Vector3(0.0, 0.0, 25.0), 0.0)
+	truck.scripted = true
+	if kp.has_method(&"_yield_to_jobs"):
+		kp.call(&"_yield_to_jobs")
+	var after := -1
+	for hk in kp.husks:
+		if hk.global_position.distance_to(spot2) < 2.0:
+			for bd in hk.find_children("*", "StaticBody3D", false, false):
+				after = (bd as StaticBody3D).collision_layer
+	TestLib.check(hull == Game.L_WORLD and after == 0, "a burnt-out car steps aside for a convoy (layer %d, then %d)" % [hull, after])
+	truck.scripted = false
 	# --- 7. ULTRA has its own fire and damage
 	var tier := Game.tier_index()
 	Game.set_tier_index(4)

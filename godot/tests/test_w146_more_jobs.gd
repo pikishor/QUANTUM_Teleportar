@@ -20,7 +20,12 @@ const TIMEOUT_SECONDS := 900
 const Probe := preload("res://tests/dev_w136_critic.gd")
 
 
+var parts_default := "drive,air"          ## w150: FIRESTORM is played in test_w146_more_jobs_b.gd (the three together ran into the 140 s limit)
+
+
 func run(h: Node) -> void:
+	if OS.get_environment("J_PARTS") == "":
+		OS.set_environment("J_PARTS", parts_default)
 	if OS.get_environment("C_PHASES") == "":
 		OS.set_environment("C_PHASES", "jobs")
 	if OS.get_environment("W146F_OLD") == "1":
