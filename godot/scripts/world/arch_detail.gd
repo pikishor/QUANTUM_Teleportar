@@ -14,10 +14,11 @@ const Districts := preload("res://scripts/world/city_districts.gd")
 const Relief := preload("res://scripts/world/facade_relief.gd")
 
 const RADIUS: Array[float] = [26.0, 40.0, 66.0]
-const RADIUS_ULTRA := 150.0
+const RADIUS_ULTRA := 115.0
+const FLOORS: Array[int] = [3, 5, 8, 40]       ## storeys that carry small pieces, per tier (the higher ones are too far over the street to read)
 const KEEP := 24                       ## built buildings kept in memory beyond the shown ones
-const MAX_SHOWN: Array[int] = [2, 3, 6]
-const MAX_ULTRA := 46
+const MAX_SHOWN: Array[int] = [2, 3, 5]
+const MAX_ULTRA := 30
 
 static var on := OS.get_environment("W150A_OLD") != "1"
 static var instance: ArchDetail
@@ -93,7 +94,7 @@ func update(eye: Vector3, sync := false) -> void:
 		var i: int = near[k][1]
 		used[i] = true
 		if _nodes.has(i):                                   # shadows of the pieces: every building on ULTRA, the nearest two on HIGH
-			(_nodes[i]["node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (Ultra.on() or (Game.quality >= 2 and k < 2)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(_nodes[i]["node"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Game.quality >= 2 and k < (10 if Ultra.on() else 2) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not _nodes.has(i):
 			if not _jobs.has(i) and (_jobs.size() < 2 or sync):
 				var res := {}
@@ -426,7 +427,7 @@ static func _quoins(w: W) -> void:
 		return
 	var y := w.y0 + w.gh + 0.3
 	var k := 0
-	var top := minf(w.y1 - 1.4, w.y0 + (26.0 if w.q < 3 else 90.0))
+	var top := minf(w.y1 - 1.4, w.y0 + 3.5 * float(FLOORS[clampi(w.q, 0, 3)]))
 	while y < top:
 		var l := 0.85 if k % 2 == 0 else 0.5
 		for e in 2:
@@ -543,7 +544,7 @@ static func _balconies(w: W, how: int, look: int) -> void:
 	if not w.street or w.nfl < 2:
 		return
 	var b := w.b
-	var limit: int = [4, 7, 9, 40][clampi(w.q, 0, 3)]
+	var limit: int = FLOORS[clampi(w.q, 0, 3)]
 	var d := 1.05
 	for k in range(1 if how != 2 else 0, mini(w.nfl, limit)):
 		var y := w.floor_y(k) + w.win.y * w.fh - 0.10
@@ -615,7 +616,7 @@ static func _shutters(w: W) -> void:
 	var col := Kit.c(Kit.PAINT, [Color(0.12, 0.34, 0.32), Color(0.16, 0.26, 0.42), Color(0.42, 0.16, 0.12), Color(0.22, 0.34, 0.16)][int(w.fw * 7.0 + w.h_total) % 4])
 	var sw := (w.win.x) * w.cw * 0.85
 	var wh := (w.win.w - w.win.y) * w.fh
-	for k in mini(w.nfl, 8 if w.q < 3 else 30):
+	for k in mini(w.nfl, FLOORS[clampi(w.q, 0, 3)]):
 		for c in w.ncol:
 			if w.rng.randf() < 0.25:
 				continue
@@ -634,7 +635,7 @@ static func _bays(w: W, every: int) -> void:
 		return
 	var b := w.b
 	var y0 := w.floor_y(0) + 0.25
-	var y1 := w.floor_y(mini(w.nfl, 8 if w.q < 3 else 30)) - 0.35
+	var y1 := w.floor_y(mini(w.nfl, FLOORS[clampi(w.q, 0, 3)])) - 0.35
 	if y1 > w.y1 - 1.6:
 		y1 = w.y1 - 1.6
 	for c in range(1, w.ncol - 1, 2 + every):
@@ -689,7 +690,7 @@ static func _fire_escape(w: W) -> void:
 	var u0 := float(c) * w.cw + 0.1
 	var u1 := minf(u0 + w.cw * 2.0 - 0.2, w.fw - 0.3)
 	var d := 1.15
-	var nf := mini(w.nfl, 9 if w.q < 3 else 24)
+	var nf := mini(w.nfl, FLOORS[clampi(w.q, 0, 3)])
 	for k in nf:
 		var y := w.floor_y(k) + w.win.y * w.fh - 0.16
 		b.box(Vector3((u0 + u1) * 0.5, y, d * 0.5), Vector3(u1 - u0, 0.06, d), it, true)
@@ -723,7 +724,7 @@ static func _acs(w: W, share: float) -> void:
 	if w.q < 1:
 		return
 	var b := w.b
-	for k in mini(w.nfl, 8 if w.q < 3 else 24):
+	for k in mini(w.nfl, FLOORS[clampi(w.q, 0, 3)]):
 		for c in w.ncol:
 			if w.rng.randf() > share:
 				continue
@@ -797,7 +798,7 @@ static func _flutes(w: W) -> void:
 	# gold bands in the spandrels and stepped caps on the piers that rise over the roof line
 	var b := w.b
 	var gold := Kit.c(Kit.PAINT, Color(0.66, 0.48, 0.18))
-	var lim := mini(w.nfl, 7 if w.q < 3 else 40)
+	var lim := mini(w.nfl, FLOORS[clampi(w.q, 0, 3)])
 	if w.q > 0:
 		for k in range(1, lim):
 			for c in w.ncol:
@@ -821,7 +822,7 @@ static func _brutal(w: W) -> void:
 	if w.q < 1:
 		return
 	# deep hoods over the windows and, on one end, a blind stair tower standing out of the wall
-	for k in mini(w.nfl, 9 if w.q < 3 else 30):
+	for k in mini(w.nfl, FLOORS[clampi(w.q, 0, 3)]):
 		for c in w.ncol:
 			if (c + k) % 2 == 0:
 				var y := w.floor_y(k) + w.win.w * w.fh + 0.1
@@ -850,7 +851,7 @@ static func _shades(w: W) -> void:
 		return
 	var b := w.b
 	var m := Kit.c(Kit.PAINT, Color(0.80, 0.80, 0.78))
-	for k in mini(w.nfl, 9 if w.q < 3 else 30):
+	for k in mini(w.nfl, FLOORS[clampi(w.q, 0, 3)]):
 		var y := w.floor_y(k) + w.win.w * w.fh + 0.02
 		for s in 3:
 			b.box(Vector3(w.fw * 0.5, y, 0.16 + 0.22 * float(s)), Vector3(w.fw - 0.5, 0.035, 0.13), m, true)
@@ -866,7 +867,7 @@ static func _round_balconies(w: W) -> void:
 	var gl := Kit.c(Kit.GLASS, Color(0.5, 0.7, 0.75))
 	var cu := w.fw if w.corner > 0 else 0.0
 	var inw := -1.0 if w.corner > 0 else 1.0
-	for k in range(1, mini(w.nfl, 10 if w.q < 3 else 30)):
+	for k in range(1, mini(w.nfl, FLOORS[clampi(w.q, 0, 3)])):
 		var y := w.floor_y(k) + 0.04
 		var ring := PackedVector3Array()
 		var ring2 := PackedVector3Array()

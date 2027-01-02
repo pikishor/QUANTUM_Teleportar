@@ -14,7 +14,7 @@ const SHADER := preload("res://assets/shaders/building_relief.gdshader")
 
 ## Radius (metres from the camera to the building) per tier: LOW+ off.
 const RADIUS: Array[float] = [44.0, 56.0, 78.0]
-const RADIUS_ULTRA := 170.0
+const RADIUS_ULTRA := 135.0
 const CAP := 9000
 const STEP := 2.5
 const TURN := 0.14                                  ## radians the view may turn before the window is joined again
@@ -96,7 +96,7 @@ func setup(city: City, parent: Node3D, base: ShaderMaterial) -> void:
 
 func set_tier(tier: int) -> void:
 	radius = 0.0 if (not on or (tier == 0 and LowPlus.on())) else Ultra.pick(RADIUS[clampi(tier, 0, 2)], RADIUS_ULTRA)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tier >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Ultra.on() else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sig = 0
 	_eye = Vector3(1e9, 0, 0)
 	node.visible = radius > 0.0
