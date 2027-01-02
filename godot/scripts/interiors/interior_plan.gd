@@ -107,7 +107,7 @@ func _layout() -> void:
 	for k in range(1, rspecs.size()):
 		if (rspecs[k] as Dictionary)["role"] == "kitchen" and InteriorArch.enabled and rng.randf() < 0.35:     # w150-rooms: not every building has one
 			continue
-		if (rspecs[k] as Dictionary)["role"] == "toilet" and InteriorArch.enabled and type in [&"bodega", &"weapons", &"tech", &"checkpoint"] and rng.randf() < 0.4:     # a kiosk of a shop
+		if (rspecs[k] as Dictionary)["role"] == "toilet" and InteriorArch.enabled and (type == &"bodega" or (type in [&"weapons", &"tech", &"checkpoint"] and rng.randf() < 0.4)):     # a kiosk of a shop
 			continue
 		var placed := false
 		for attempt in 28:
@@ -1354,6 +1354,12 @@ func _chamfer_corners() -> void:
 	for i in rooms.size():
 		var r: Rect2 = rooms[i]["rect"]
 		var h: float = rooms[i]["h"]
+		var job := false                              # a room with a job in it stays square: the quantum gate corridor needs the floor
+		for k: StringName in [&"safe", &"terminal", &"hostage"]:
+			for a: Dictionary in anchors.get(k, []):
+				job = job or r.has_point(Vector2((a["pos"] as Vector3).x, (a["pos"] as Vector3).z))
+		if job:
+			continue
 		for sx in [1.0, -1.0]:
 			for sz in [1.0, -1.0]:
 				var c := Vector2(r.position.x if sx > 0.0 else r.end.x, r.position.y if sz > 0.0 else r.end.y)
