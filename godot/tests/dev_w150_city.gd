@@ -158,6 +158,10 @@ func _place(v: Dictionary) -> void:
 				pos = xf * Vector3(0.0, TrainKit.FLOOR + 0.1, float(t2.cars[i]["len"]) * 0.5 - 2.2)
 				yaw = atan2(xf.basis.z.x, xf.basis.z.z)
 	p.teleport_to(pos)
+	if p.global_position.distance_to(pos) > 6.0:                 # an underground station: teleport_to puts the hero on the hill above it
+		p.global_position = pos
+		p.velocity = Vector3.ZERO
+		p._snap_interpolation()
 	p.camera_rig.reset_view(yaw, float(v["pitch"]))
 	city.update_colliders(pos)
 
