@@ -22,6 +22,11 @@ static var disk := DisplayServer.get_name() != "headless"
 static var cells: Dictionary = {}          ## Vector2i -> Array of marks {c, k, s, x: Transform3D, col: Color, tw (not saved), n (serial)}
 static var wrecks: Array[Dictionary] = []  ## {p: Vector3, h: float, k: StringName, tw}
 static var props := PackedByteArray()      ## per Breakables prop: 0 standing, 1 broken, 2 burnt
+static var down := {}                      ## w150-fire checker: street furniture and trees that were blown or driven over: Vector3i(x * 20, z * 20, class) -> the yaw they fell toward
+const D_DETAIL := 0                        ## a street tree, a news box, a town's bin (StreetDetail)
+const D_POLE := 1                          ## a lamp post, a signal (CityColliders)
+const D_OTHER := 2                         ## a hydrant, a planter, a kiosk, a bench, a dumpster ...
+const MAX_DOWN := 900
 static var total := 0
 static var revision := 0                   ## bumps on every change (the keeper redraws and saves)
 static var _serial := 0
@@ -31,6 +36,7 @@ static var loaded_path := ""
 static func forget() -> void:
 	cells.clear()
 	wrecks.clear()
+	down.clear()
 	props = PackedByteArray()
 	total = 0
 	loaded_path = ""
@@ -124,6 +130,27 @@ static func add_wreck(p: Vector3, heading: float, kind: StringName, twin: Array 
 				break
 
 
+static func down_key(at: Vector3, cls: int) -> Vector3i:
+	return Vector3i(roundi(at.x * 20.0), roundi(at.z * 20.0), cls)
+
+
+## Something that stood on the street at `at` lies there now, fallen toward `yaw`. Full: the oldest entry of the class that has the most makes room.
+static func add_down(at: Vector3, cls: int, yaw: float) -> void:
+	if not on:
+		return
+	down[down_key(at, cls)] = yaw
+	revision += 1
+	if down.size() > MAX_DOWN:
+		var n := [0, 0, 0]
+		for k: Vector3i in down:
+			n[k.z] += 1
+		var top := n.find(n.max())
+		for k: Vector3i in down:
+			if k.z == top:
+				down.erase(k)
+				break
+
+
 static func set_prop(i: int, state: int, count: int) -> void:
 	if not on or i < 0:
 		return
@@ -187,6 +214,10 @@ static func save_now() -> bool:
 		var wp: Vector3 = e["p"]
 		w.append([wp.x, wp.y, wp.z, e["h"], String(e["k"])])
 	cf.set_value("damage", "wrecks", w)
+	var dn := PackedFloat32Array()
+	for k: Vector3i in down:
+		dn.append_array(PackedFloat32Array([k.x, k.y, k.z, down[k]]))
+	cf.set_value("damage", "down", dn)
 	cf.set_value("damage", "props", props)
 	return cf.save(ProfileFiles.path(SAVE)) == OK
 
@@ -212,5 +243,8 @@ static func load_now() -> void:
 		total += 1
 	for e: Array in cf.get_value("damage", "wrecks", []):
 		wrecks.append({"p": Vector3(e[0], e[1], e[2]), "h": float(e[3]), "k": StringName(e[4]), "tw": []})
+	var dn: PackedFloat32Array = cf.get_value("damage", "down", PackedFloat32Array())
+	for i in range(0, dn.size() - 3, 4):
+		down[Vector3i(roundi(dn[i]), roundi(dn[i + 1]), clampi(roundi(dn[i + 2]), 0, 2))] = dn[i + 3]
 	props = cf.get_value("damage", "props", PackedByteArray())
 	revision += 1

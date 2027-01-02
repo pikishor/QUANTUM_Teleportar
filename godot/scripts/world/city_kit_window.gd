@@ -121,6 +121,16 @@ func hide_at(o: Vector3, hide: bool) -> void:
 	else:
 		hidden.erase(key)
 	sig = -1
+	if built_at.x < 1.0e8 and kit != null and not _refill_due:          # w150-fire: a blast takes several at once: one refill for all of them
+		_refill_due = true
+		_refill.call_deferred()
+
+
+var _refill_due := false
+
+
+func _refill() -> void:
+	_refill_due = false
 	if built_at.x < 1.0e8 and kit != null:
 		rebuild(built_at)
 

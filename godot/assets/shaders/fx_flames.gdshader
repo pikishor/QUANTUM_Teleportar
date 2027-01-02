@@ -93,8 +93,8 @@ void fragment() {
 		float ground = smoothstep(v_base - 0.05, v_base + 0.3, v_wy);               // soft where it meets the ground
 		body *= ground * v_power * smoothstep(0.3, 1.1, v_cam);
 		col = blackbody(heat);
-		a = body * 0.62;
-		ALBEDO = col * body * (0.65 + heat * 0.6);
+		a = body * 0.74;
+		ALBEDO = col * body * (0.62 + heat * 0.36);                                  // (layered tongues added up to a white wall when the fire was near)
 		ALPHA = a;
 	} else if (kind < 2.5) {
 		float d = length(p);

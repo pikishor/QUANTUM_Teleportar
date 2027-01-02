@@ -239,8 +239,8 @@ void fragment() {
 		room = mix(room, vec3(0.2, 0.18, 0.16) * (q.y < -v_size.y * 0.4 ? 1.7 : 1.0), reveal);
 		vec3 glass_col = vec3(0.6, 0.74, 0.84);
 		col = mix(glass_col, room, gone);
-		float rim = 1.0 - smoothstep(0.0, 0.075, abs(dist - Rh));                  // the teeth of glass still in the frame
-		col = mix(col, vec3(0.78, 0.88, 0.95), rim * 0.85);
+		float rim = (1.0 - smoothstep(0.0, 0.03 + 0.05 * teeth, abs(dist - Rh))) * step(0.42, vn(vec2(a * 7.0 + seed * 11.0, seed * 9.0)));          // the teeth of glass still in the frame: some of the way round, not a white line
+		col = mix(col, vec3(0.36, 0.44, 0.5) * (0.7 + 0.6 * vn(p * 16.0)), rim * 0.8);
 		alpha = pane * mix(0.22 + 0.5 * web, 0.97, gone);
 		alpha = max(alpha, pane * rim * 0.9);
 		float frame = (1.0 - smoothstep(0.0, 0.035, abs(max(abs(p.x), abs(p.y)) - 0.93))) * pane;

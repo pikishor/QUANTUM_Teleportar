@@ -4,6 +4,7 @@ extends RefCounted
 ##   newgame  NEW GAME starts with an undamaged city
 ##   car      a hit at the front left corner breaks that lamp and no other, loosens that bumper; a hit in the flank springs that door; the burning car stays as a husk
 ##   walkers  people on the sidewalk go round a husk that lies there
+##   street   a blast throws down the trees and lamp posts beside it; they stay down when he walks off, and after the record is read back; REPAIR CITY stands them up
 ##   blast    an explosion throws burning pieces that go on burning where they land; the fire has flames, smoke and a light
 const TIMEOUT_SECONDS := 140
 const Lib := preload("res://tests/w120_reach_lib.gd")
@@ -56,6 +57,7 @@ func run(h: Node) -> void:
 	hud = h.get_tree().get_first_node_in_group(&"hud") as Hud
 	DamageLedger.forget()
 	await _blast()
+	await _street()
 	await _car()
 	await _walkers()
 	await _repair_options()
@@ -77,6 +79,55 @@ func _blast() -> void:
 		await L.f(3)
 		landed = maxi(landed, FireFx.shared().live() if FireFx.shared() != null else 0)
 	TestLib.check(landed >= 2, "they go on burning where they come to rest (%d small fires)" % landed)
+
+
+func _street() -> void:
+	var pc = Game.world.prop_colliders()
+	var lamp := Vector3.INF
+	for xf: Transform3D in pc.instances_of("Lamps"):
+		if lamp == Vector3.INF or Lib.flat(xf.origin, Game.SPAWN) < Lib.flat(lamp, Game.SPAWN):
+			lamp = xf.origin
+	var sd := StreetDetail.instance
+	var tree := Vector3.INF
+	for k: int in sd.cells:
+		var arr: PackedFloat32Array = sd.cells[k]
+		for o in range(0, arr.size(), 8):
+			var at := Vector3(arr[o + 1], arr[o + 2], arr[o + 3])
+			if int(arr[o]) == StreetDetail.TREE and (tree == Vector3.INF or Lib.flat(at, Game.SPAWN) < Lib.flat(tree, Game.SPAWN)):
+				tree = at
+	TestLib.check(lamp != Vector3.INF and tree != Vector3.INF, "a lamp post and a street tree near the start")
+	for at: Vector3 in [lamp, tree]:
+		await L.tp(at + Vector3(4.0, 0.3, 9.0), 0.0)
+		BlastTable.apply(&"la_rocket", at + Vector3(0.9, 0.4, 0.5), L.p)
+		await L.f(4)
+	var has := func() -> Array:
+		var d: Dictionary = DamageLedger.down
+		return [d.has(Vector3i(roundi(lamp.x * 20.0), roundi(lamp.z * 20.0), 1)), d.has(Vector3i(roundi(tree.x * 20.0), roundi(tree.z * 20.0), 0))]
+	TestLib.check(has.call() == [true, true], "the blast throws down the lamp post and the tree (%s)" % str(has.call()))
+	pc.refill(lamp + Vector3(400.0, 0.0, 0.0))          # he is far away: the old rule stood them up again
+	pc.refill(lamp)
+	var id := -1
+	for i: int in pc.down:
+		if (pc._xf[i] as Transform3D).origin.distance_to(lamp) < 0.05:
+			id = i
+	TestLib.check(id >= 0, "the post is still down when he comes back")
+	DamageLedger.disk = true
+	DamageLedger.save_now()
+	DamageLedger.forget()
+	if pc.has_method(&"apply_ledger"):
+		pc.apply_ledger()
+		sd.apply_ledger()
+	TestLib.check(not pc.down.has(id), "without the record it stands")
+	DamageLedger.load_now()
+	if pc.has_method(&"apply_ledger"):
+		pc.apply_ledger()
+		sd.apply_ledger()
+	TestLib.check(pc.down.has(id) and (sd.get(&"lying") as Dictionary if sd.get(&"lying") != null else {}).size() >= 1, "saved and loaded: post and tree lie there again")
+	DamageKeeper.repair_city()
+	if DamageKeeper.current != null:
+		DamageKeeper.current.refresh(lamp)
+	TestLib.check(pc.down.is_empty() and (sd.get(&"lying") as Dictionary if sd.get(&"lying") != null else {}).is_empty(), "REPAIR CITY stands them up")
+	DamageLedger.disk = false
 
 
 func _car() -> void:

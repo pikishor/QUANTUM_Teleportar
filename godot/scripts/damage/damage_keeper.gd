@@ -166,6 +166,9 @@ func refresh(p: Vector3) -> void:
 			n += 1
 		if r < rcap and (cls == DamageLedger.C_BREACH or cls == DamageLedger.C_CRATER):
 			r = _rubble_at(x, cls, float(m["s"]), r, rcap, tier)
+	_apply_down()
+	if r < rcap and not DamageLedger.down.is_empty():
+		r = _fallen(p, r, rcap, tier)
 	_mm.visible_instance_count = n
 	_node.visible = n > 0
 	_rmm.visible_instance_count = r
@@ -173,6 +176,61 @@ func refresh(p: Vector3) -> void:
 	drawn_marks = n
 	drawn_rubble = r
 	_place_husks(p, HUSKS[tier])
+
+
+var _down_for := []          ## what the record's fallen things were last applied to
+
+
+## Lamp posts, trees and the rest of the record lie down in the city that is loaded now (once per city and per loaded record).
+func _apply_down() -> void:
+	var w = Game.world
+	if w == null or not w.has_method(&"prop_colliders") or w.prop_colliders() == null:
+		return
+	var key := [w, w.prop_colliders().source_count, StreetDetail.instance, StreetDetail.instance != null and StreetDetail.instance.built]
+	if key == _down_for:
+		return
+	_down_for = key
+	w.prop_colliders().apply_ledger()
+	if StreetDetail.instance != null:
+		StreetDetail.instance.apply_ledger()
+
+
+## What is left of the posts (a bent length of steel across the pavement and its stump) and of the other furniture (a heap), in the rubble's one MultiMesh.
+func _fallen(p: Vector3, r: int, rcap: int, tier: int) -> int:
+	var list: Array = []
+	for k: Vector3i in DamageLedger.down:
+		if k.z != DamageLedger.D_DETAIL:
+			var d := Vector2(k.x / 20.0 - p.x, k.y / 20.0 - p.z).length()
+			if d < RANGE * 0.7:
+				list.append([d, k])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for e: Array in list:
+		var k: Vector3i = e[1]
+		var at := Vector3(k.x / 20.0, Dmg.ground_y(Vector3(k.x / 20.0, 1.0, k.y / 20.0)), k.y / 20.0)
+		var yaw := float(DamageLedger.down[k])
+		var dir := Vector3(sin(yaw), 0.0, cos(yaw))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = k.x * 7919 + k.y
+		var steel := Color(0.13, 0.14, 0.15)
+		if k.z == DamageLedger.D_POLE:
+			for q: Array in [[0.35, 0.3, Vector3(0.24, 0.7, 0.24)], [2.3, 0.13, Vector3(0.17, 0.17, 3.9)], [5.0, 0.16, Vector3(0.15, 0.15, 1.9)], [5.9, 0.2, Vector3(0.7, 0.16, 0.36)]]:
+				if r >= rcap:
+					return r
+				var off: float = q[0]
+				var bend := yaw + (0.28 if off > 4.0 else 0.0)
+				_rmm.set_instance_transform(r, Transform3D(Basis(Vector3.UP, bend) * Basis.from_scale(q[2]), at + (dir * off if off > 1.0 else Vector3.ZERO) + Vector3(0.0, q[1], 0.0)))
+				_rmm.set_instance_color(r, steel if off < 5.5 else Color(0.42, 0.4, 0.34))
+				r += 1
+		else:
+			for i in [3, 5, 7][tier]:
+				if r >= rcap:
+					return r
+				var s := rng.randf_range(0.14, 0.42)
+				var b := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))) * Basis.from_scale(Vector3(s * 1.5, s * 0.5, s))
+				_rmm.set_instance_transform(r, Transform3D(b, at + dir * rng.randf_range(0.0, 1.1) + Vector3(rng.randf_range(-0.6, 0.6), s * 0.2, rng.randf_range(-0.6, 0.6))))
+				_rmm.set_instance_color(r, steel.lerp(Color(0.36, 0.34, 0.3), rng.randf()))
+				r += 1
+	return r
 
 
 func _rubble_at(x: Transform3D, cls: int, seed_v: float, r: int, rcap: int, tier: int) -> int:
@@ -240,6 +298,7 @@ static func husk_mesh(kind: StringName) -> Mesh:
 	root.free()
 	if used == 0:
 		return null
+	st.set_material(husk_material())          # (the kind's own materials go away with `root`)
 	var mesh := st.commit()
 	_mesh_cache[kind] = mesh
 	return mesh
@@ -342,6 +401,12 @@ func _publish() -> void:
 func _blocks_something(at: Vector3) -> bool:
 	if is_instance_valid(Game.player) and Game.player.global_position.distance_to(at) < 5.0:
 		return true
+	var w = Game.world
+	if w != null and w.get(&"doors") is Array:                       # (w150-fire checker) nor a street door
+		for d: Dictionary in w.get(&"doors"):
+			var dp: Vector3 = d.get("pos", Vector3.INF)
+			if absf(dp.x - at.x) < 4.0 and absf(dp.z - at.z) < 4.0:
+				return true
 	var host := get_parent()
 	for n in host.get_children() if host != null else []:
 		if n.has_method(&"markers"):
@@ -367,6 +432,7 @@ func restore() -> void:
 	if Breakables.current != null:
 		Breakables.current.apply_ledger()
 	_husk_key = [null]
+	_down_for = []
 	_t = 0.0
 
 
@@ -383,6 +449,7 @@ static func repair_city() -> void:
 	FireFx.clear_all()
 	if current != null:
 		current._husk_key = [null]
+		current._down_for = []
 		current._saved_rev = DamageLedger.revision
 		var cam := current.get_viewport().get_camera_3d()
 		current.refresh(cam.global_position if cam != null else Vector3.ZERO)
