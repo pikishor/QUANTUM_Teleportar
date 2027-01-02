@@ -17,5 +17,9 @@
 3. Haptics module, OFF / LIGHT / NORMAL / STRONG, TEST. `test_w150_haptics`.
 4. Full-length score, 19 CC0 tracks, limit 100 MB. `test_w150_score`.
 5. Parasol, passer-by, tank view, markers, chairs and people, pouncer. `test_w150_near`.
+6. Found by the older tests and fixed: the layout editor moves the SIMPLE buttons; a lost finger lift no longer locks the TEST and DEMO menus; TEST VIBRATION answers a finger; a quick blink hurts nobody when no enemy is near.
+Frames: `docs/sprint/w150_hero/before_after.jpg`, `wheel_and_powers.jpg`.
 ## Next
-Rerun of the older UI, audio and player tests; frames at 844x390; perf gate.
+Last reruns of older tests (list in the hand-back); air views of MED and HIGH in parts.
+## Open
+Nobody has listened to the music; no run on a real phone; TRY IT uses the DEMO, so a running game is saved and left first.
