@@ -28,10 +28,10 @@ void fragment() {
 	float b = n3(v_p * 7.0 + 3.0);
 	float c = n3(v_p * 19.0);
 	vec3 soot = vec3(0.035, 0.032, 0.03) + vec3(0.05) * c;
-	vec3 rust = mix(vec3(0.26, 0.095, 0.035), vec3(0.42, 0.2, 0.08), c);
-	vec3 ash = vec3(0.34, 0.33, 0.31) * (0.7 + 0.6 * c);
-	vec3 col = mix(soot, rust, smoothstep(0.5, 0.62, a * 0.7 + b * 0.3));
-	col = mix(col, ash, smoothstep(0.55, 0.7, b) * smoothstep(0.4, 0.9, v_up));
+	vec3 rust = mix(vec3(0.115, 0.06, 0.04), vec3(0.2, 0.115, 0.07), c);
+	vec3 ash = vec3(0.2, 0.195, 0.185) * (0.7 + 0.6 * c);
+	vec3 col = mix(soot, rust, smoothstep(0.4, 0.8, a * 0.55 + b * 0.25 + c * 0.2));
+	col = mix(col, ash, smoothstep(0.45, 0.85, b) * smoothstep(0.4, 0.9, v_up));
 	col = mix(col, vec3(0.006), 1.0 - smoothstep(0.1, 0.3, v_p.y));        // burnt tyres
 	ALBEDO = col;
 	ROUGHNESS = 0.78 - 0.3 * c;
