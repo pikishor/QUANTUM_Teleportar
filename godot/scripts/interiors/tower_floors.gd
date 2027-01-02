@@ -1075,7 +1075,7 @@ func _back_rooms(out: Array, k: int) -> void:
 			_bx(out, wc - 0.85, 0.08, y, wc - 0.12, 0.75, y + 1.9, true, Color(0.9, 0.9, 0.92), &"fridge")
 	if (k == 0 and kind != &"house" and kind != &"shopflat" and kind != &"warehouse") or kind == &"warehouse":
 		var du := door_u(tw)
-		for cu: float in [du - 2.6, du + 2.6]:
+		for cu: float in [du - 2.6, du + (2.6 if kind == &"warehouse" else 5.3)]:          # (not at du + 2.6: there the customer stands before the desk)
 			if cu > 1.5 and cu < iu - 1.5:
 				var cvv := iv - 2.4
 				if not _overlaps(out, cu - 0.35, cvv - 0.35, cu + 0.35, cvv + 0.35, y):
