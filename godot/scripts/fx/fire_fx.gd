@@ -30,6 +30,7 @@ var _heat := false
 ## The game scene is gone: so are its flames, nothing stays behind in the FX autoload.
 static func drop() -> void:
 	instance = null
+	RenderingServer.global_shader_parameter_set(&"fire_lamp", Vector4.ZERO)
 	if FX == null:
 		return
 	for n in FX.get_children():
@@ -108,6 +109,15 @@ static func heat_at(p: Vector3) -> float:
 	return best
 
 
+## Whether anything burns within `r` m of `p`.
+static func near(p: Vector3, r: float) -> bool:
+	if is_instance_valid(instance):
+		for s: Dictionary in instance.sources.values():
+			if (s["p"] as Vector3).distance_to(p) < r:
+				return true
+	return false
+
+
 func live() -> int:
 	return sources.size()
 
@@ -159,6 +169,8 @@ func _process(delta: float) -> void:
 			var ph := _clock * 11.0 + float(k) * 2.1
 			l.light_energy = float(l.get_meta(&"e", 2.0)) * (0.82 + 0.12 * sin(ph) + 0.09 * sin(ph * 2.7 + 1.3) + 0.06 * sin(ph * 5.9))
 		k += 1
+	var l0 := lights[0]
+	RenderingServer.global_shader_parameter_set(&"fire_lamp", Vector4(l0.global_position.x, l0.global_position.y, l0.global_position.z, l0.light_energy if l0.visible else 0.0))
 
 
 func _strength(s: Dictionary) -> float:
@@ -244,6 +256,7 @@ func rebuild() -> void:
 	_shimmer(order, cam, tier)
 	if sources.is_empty():
 		set_process(false)
+		RenderingServer.global_shader_parameter_set(&"fire_lamp", Vector4.ZERO)
 
 
 ## HIGH and above: the air over the nearest fire shimmers (the post film's heat haze), unless an explosion is using it.

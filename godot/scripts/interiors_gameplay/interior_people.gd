@@ -50,6 +50,44 @@ func setup(tier: int, light: Color) -> void:
 	custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 10, 80))
 
 
+## w150: a blast or a fire near them: they duck or film it (they went on chatting beside a burning sofa).
+func _enter_tree() -> void:
+	if not Game.exploded.is_connected(_on_blast):
+		Game.exploded.connect(_on_blast)
+
+
+func _exit_tree() -> void:
+	if Game.exploded.is_connected(_on_blast):
+		Game.exploded.disconnect(_on_blast)
+
+
+## Where the people are (the node itself may stand at the world's origin: places are world coordinates).
+func _centre() -> Vector3:
+	if not patrons.is_empty():
+		return patrons[0]["pos"]
+	for c: Variant in actors:
+		if is_instance_valid(c):
+			return (c as Node3D).global_position
+	return global_position
+
+
+func _on_blast(pos: Vector3, radius: float) -> void:
+	if pos.distance_to(_centre()) < 30.0 + radius:
+		scare(9.0)
+
+
+var _fire_t := 0.0
+
+
+func _watch_fire(delta: float) -> void:
+	_fire_t -= delta
+	if _fire_t > 0.0:
+		return
+	_fire_t = 0.5
+	if FireFx.near(_centre(), 18.0):
+		scare(3.0)
+
+
 func add_actor(c: InteriorCivilian) -> void:
 	actors.append(c)
 	c.drawn_by_people = true
@@ -117,6 +155,7 @@ func patron_pose(p: Dictionary) -> Dictionary:
 
 func tick(delta: float) -> void:
 	_time += delta
+	_watch_fire(delta)
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	_eye = cam.global_position if cam != null else Vector3.INF
 	var n := 0
@@ -226,8 +265,15 @@ func _at_lens(at: Vector3) -> bool:
 	return _eye != Vector3.INF and Vector2(at.x - _eye.x, at.z - _eye.z).length() < LENS_R and _eye.y - at.y < 2.9
 
 
+## The very tall long-necked people (archetype 6 of prop_crowd_core.gdshaderinc: seed * 6 from 3.6 to 4) put their antennae through a room's ceiling: indoors they are drawn a fifth smaller.
+static func indoor_size(seed_v: float) -> float:
+	var g := seed_v * 6.0
+	return 0.8 if g >= 3.6 and g < 4.0 else 1.0
+
+
 func _write(n: int, at: Vector3, yaw: float, size: float, clip: int, was: int, blend: float, ph: float, seed_v: float, amp: float, flags: float) -> void:
 	_solid_at(n, at, flags)
+	size *= indoor_size(seed_v)
 	if _at_lens(at):
 		size = 0.0
 	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at - global_position)

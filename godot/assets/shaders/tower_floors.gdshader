@@ -11,6 +11,7 @@ render_mode cull_back, unshaded, fog_disabled;
 
 uniform float actors = 0.0;
 uniform float srgb = 0.0;                   // 1: the vertex colours are written as sRGB (the street shops)
+global uniform vec4 fire_lamp;              // w150: the nearest fire (FireFx): place and flickering strength: it lights the room it burns in
 uniform vec3 lamp_o = vec3(0.0);            // world position of lamp cell (0, 0)
 uniform vec3 lamp_t = vec3(1.0, 0.0, 0.0);
 uniform vec3 lamp_n = vec3(0.0, 0.0, 1.0);
@@ -144,6 +145,9 @@ void fragment() {
 		}
 		float amb = 0.17 + 0.06 * n.y + 0.035 * n.x - 0.02 * n.z;
 		vec3 lit = vec3(amb * 0.92, amb, amb * 1.12) + lamp_col * diff * 1.0;
+		vec3 fd = fire_lamp.xyz - wp;
+		float f2 = dot(fd, fd);
+		lit += vec3(1.0, 0.42, 0.12) * fire_lamp.w * 0.5 * max(dot(n, fd * inversesqrt(max(f2, 0.01))) * 0.7 + 0.3, 0.0) / (1.0 + f2 * 0.22) * (1.0 - smoothstep(40.0, 90.0, f2));
 		ALBEDO = alb * lit * ao + lamp_col * spec * (1.0 - rough) * 0.5 * ao;
 	}
 }

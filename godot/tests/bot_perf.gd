@@ -44,6 +44,20 @@ func _setup() -> void:
 			var a := TAU * k / 6.0
 			DamageLedger.add_wreck(Game.SPAWN + Vector3(cos(a) * 14.0, 0.05, sin(a) * 14.0), a, [&"sedan", &"van", &"taxi", &"pickup", &"suv", &"sedan"][k])
 			DamageLedger.add(DamageLedger.C_CRATER, 1, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * 4.0), Game.SPAWN + Vector3(cos(a + 0.5) * 9.0, 0.03, sin(a + 0.5) * 9.0)), Color.WHITE, 0.5)
+	if OS.get_environment("PERF_DAMAGED") == "full":                 # the record as full as it can get: 48 wrecks, 3000 marks, 900 fallen things round the start
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for k in 60:
+			DamageLedger.add_wreck(Game.SPAWN + Vector3(rng.randf_range(-90, 90), 0.05, rng.randf_range(-90, 90)), rng.randf() * TAU, &"sedan")
+		for k in 9000:
+			var at := Game.SPAWN + Vector3(rng.randf_range(-220, 220), rng.randf_range(0.5, 9.0), rng.randf_range(-220, 220))
+			DamageLedger.add([0, 1, 2, 3, 5, 6][k % 6], [2, 3, 7, 8, 10, 11][k % 6], Transform3D(Basis.from_scale(Vector3(1.5, 1.5, 1.0)), at), Color.WHITE, rng.randf())
+		for k in 1000:
+			DamageLedger.add_down(Game.SPAWN + Vector3(rng.randf_range(-200, 200), 0.0, rng.randf_range(-200, 200)), 1 + k % 2, rng.randf() * TAU)
+		DamageLedger.disk = true
+		DamageLedger.save_now()
+		DamageLedger.disk = false
+		print("PERF damage record: marks=%d wrecks=%d down=%d save_bytes=%d" % [DamageLedger.total, DamageLedger.wrecks.size(), DamageLedger.down.size(), FileAccess.get_file_as_bytes(ProfileFiles.path(DamageLedger.SAVE)).size()])
 	_p = Game.player as Player
 	_em = Game.enemies as EnemyManager
 	_tier = Game.quality

@@ -119,6 +119,29 @@ func run(h: Node) -> void:
 				t.place()
 				shook = maxf(shook, float((HapticSense as Script).call(&"train_near", (t.cars[0]["root"] as Node3D).global_position + Vector3(5.0, 0.0, 0.0))))
 	TestLib.check(shook > 0.2, "a train that goes by is felt (%.2f)" % shook)
+	# --- 6b. who steps into a standing train is not left waiting for its timetable
+	var rw := RailWorld.instance
+	var reg: Train = null
+	for t in rw.trains:
+		if t.kind == &"regional":
+			reg = t
+	for k in 900:
+		if int(reg.state["stop"]) >= 0 and float(reg.state["dwell_left"]) > 25.0:
+			break
+		rw.set_clock(rw.clock + 1.0)
+	var was := float(reg.state["dwell_left"])
+	L.p.teleport_to(reg.car_xf(1).origin + Vector3(0.0, 1.3, 0.0))
+	await L.secs(4.0)
+	TestLib.check(rw.riding(L.p.global_position) and was - float(reg.state["dwell_left"]) > 12.0, "aboard, the stop passes quickly (%.0f s left, was %.0f)" % [float(reg.state["dwell_left"]), was])
+	var small := 1.0 if not _has(InteriorPeople, &"indoor_size") else float((InteriorPeople as Script).call(&"indoor_size", 3.8 / 6.0))
+	TestLib.check(small * 2.9 < 2.5, "the tallest people fit under a ceiling")
+	var folk := InteriorPeople.new()
+	h.add_child(folk)
+	folk.global_position = Vector3(0.0, 0.0, 0.0)
+	folk.patrons.append({"pos": Vector3(300.0, 0.0, 0.0), "yaw": 0.0, "mode": &"talk", "seed": 0.3, "size": 1.0, "t": 0.0, "scared": 0.0})
+	Game.exploded.emit(Vector3(306.0, 0.0, 0.0), 4.0)
+	TestLib.check(folk.scared_count() == 1, "people in a room duck when something blows up")
+	folk.queue_free()
 	# --- 7. ULTRA has its own fire and damage
 	var tier := Game.tier_index()
 	Game.set_tier_index(4)

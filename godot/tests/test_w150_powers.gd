@@ -155,6 +155,24 @@ func run(h: Node) -> void:
 	_touch(PowerTry.instance._next_r.get_center(), false)
 	await _ticks(2)
 	TestLib.check(not PowerTry.up() and hud.settings.moves_lesson_done and not PowerTry.first_lesson(hud), "P4 SKIP in the first run ends it for good")
+	# P4b (integration) the first run does not teach what he has just done, makes room when he does something else, and keeps out of buildings
+	hud.settings.moves_lesson_done = false
+	p.snake.cancel()
+	PowerTry.first_lesson(hud)
+	p.quick_blink.count += 1                                   # his first tap, in the moment the plate appears
+	p.snake.swings += 1                                        # and a swing right after it
+	await _ticks(6)
+	TestLib.check(PowerTry.instance.done, "P4b the tap that came with the plate counts")
+	await _ticks(130)
+	TestLib.check(PowerTry.up() and PowerTry.instance.id != &"blink" and PowerTry.instance.id != &"swing", "P4b a move he has already used is not taught again (%s)" % PowerTry.instance.id)
+	PowerTry.instance._layout()
+	var full := PowerTry.instance._plate.size
+	PowerTry.instance.t = 13.99
+	await _ticks(6)
+	PowerTry.instance._layout()
+	TestLib.check(PowerTry.instance._plate.get_area() < full.x * full.y * 0.6, "P4b left alone it shrinks to one line (%s, was %s)" % [PowerTry.instance._plate.size, full])
+	PowerTry.instance.end()
+	hud.settings.moves_lesson_done = true
 	# P5 from the pause menu of the sandbox
 	Game.state = &"paused"
 	await _frames(3)
