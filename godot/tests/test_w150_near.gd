@@ -37,14 +37,14 @@ func run(h: Node) -> void:
 	var worst := INF
 	var inside := 0
 	var looks := 0
-	for k in 12:                                                  # round the table at 2.2 m, looking away from it: the lens goes into the cloth
-		var a := TAU * float(k) / 12.0
+	for k in 24:                                                  # (the second round looks a little down: the lens stands higher, in the cloth) round the table at 2.2 m, looking away from it: the lens goes into the cloth
+		var a := TAU * float(k % 12) / 12.0
 		var at := mid + Vector3(sin(a), 0.0, cos(a)) * 2.2
 		p.global_position = at + Vector3(0.0, 0.1, 0.0)
 		p.velocity = Vector3.ZERO
 		var out := (at - mid).normalized()
 		rig.yaw = atan2(-out.x, -out.z)
-		rig.pitch = 0.0
+		rig.pitch = 0.0 if k < 12 else -0.18
 		await _ticks(2)
 		rig.snap()
 		for i in 12:
