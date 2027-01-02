@@ -1,0 +1,1 @@
+power_icons.png (godot/assets/ui) is drawn by make_icons.py in this folder: the project's own work, CC0 1.0.

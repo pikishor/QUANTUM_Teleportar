@@ -23,6 +23,7 @@ var t0 := 0
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	t0 = Time.get_ticks_msec()
 	A = Audit.new()
 	Sfx.muted = true

@@ -25,6 +25,7 @@ var items: Array[Dictionary] = []          ## {rect: Rect2 (content space), labe
 var _canvas: Control
 var _resume: StringName = &""
 var _down := -1                              ## the finger / button that is down, -1 none
+var _down_ms := 0
 var _down_pos := Vector2.ZERO
 var _last_pos := Vector2.ZERO
 var _moved := false
@@ -69,6 +70,7 @@ func open() -> bool:
 	if not TestMode.available() or is_open:
 		return false
 	is_open = true
+	_down = -1
 	_resume = &""
 	if Game.state == &"play":                       # the game stands still behind the menu
 		_resume = &"play"
@@ -437,8 +439,9 @@ func handle_pointer(kind: int, pos: Vector2, id: int) -> bool:
 	if is_open:
 		match kind:
 			1:
-				if _down == -1:
+				if _down == -1 or Time.get_ticks_msec() - _down_ms > 1500:       # w150: a finger whose lift never came (the app lost the focus under it) locked the menu for good
 					_down = id
+					_down_ms = Time.get_ticks_msec()
 					_down_pos = pos
 					_last_pos = pos
 					_moved = false

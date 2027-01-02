@@ -111,7 +111,7 @@ func _title(host: Node) -> void:
 	Game.state = &"play"
 	Game.state = &"menu"
 	hud._ensure_layout()
-	TestLib.check(_ids().has(&"deploy") and not _ids().has(&"continue") and _button(&"deploy")["label"] == "PLAY" and _ids().size() == 4 and _ids().has(&"freeroam"), "no save: the title offers PLAY, FREE ROAM (w149), OPTIONS and MORE only")
+	TestLib.check(_ids().has(&"deploy") and not _ids().has(&"continue") and _button(&"deploy")["label"] == "PLAY" and _ids().size() == 5 and _ids().has(&"freeroam") and _ids().has(&"powers"), "no save: the title offers PLAY, FREE ROAM (w149), OPTIONS, MORE and HERO POWERS (w150) only")
 	TestLib.check(not hud.press_button(&"continue"), "CONTINUE does nothing without a save")
 	# a save with progress
 	prog.credits = 640
@@ -122,7 +122,7 @@ func _title(host: Node) -> void:
 	Game.state = &"play"
 	Game.state = &"menu"
 	hud._ensure_layout()
-	TestLib.check(_ids()[0] == &"continue" and not _ids().has(&"deploy") and _button(&"continue")["label"] == "CONTINUE" and _ids().size() == 4 and _ids().has(&"freeroam"), "with a save the title offers CONTINUE, FREE ROAM (w149), OPTIONS and MORE")
+	TestLib.check(_ids()[0] == &"continue" and not _ids().has(&"deploy") and _button(&"continue")["label"] == "CONTINUE" and _ids().size() == 5 and _ids().has(&"freeroam") and _ids().has(&"powers"), "with a save the title offers CONTINUE, FREE ROAM (w149), OPTIONS, MORE and HERO POWERS (w150)")
 	hud._gear_open = true
 	hud._layout_key = ""
 	hud._ensure_layout()
@@ -163,7 +163,7 @@ func _shop(host: Node) -> void:
 	prog.new_campaign()
 	hud.pause_game()
 	hud._ensure_layout()
-	TestLib.check(_ids().has(&"resume") and _ids().has(&"pause_map") and _ids().has(&"loadout") and _ids().has(&"options") and _ids().has(&"hero_open") and _ids().has(&"menu_gear") and _ids().has(&"board_open") and _ids().size() == 7, "the pause screen has RESUME, MISSIONS, MAP, LOADOUT, UPGRADES, OPTIONS and EXTRAS")
+	TestLib.check(_ids().has(&"resume") and _ids().has(&"pause_map") and _ids().has(&"loadout") and _ids().has(&"options") and _ids().has(&"hero_open") and _ids().has(&"menu_gear") and _ids().has(&"board_open") and _ids().has(&"powers") and _ids().size() == 8, "the pause screen has RESUME, MISSIONS, MAP, LOADOUT, UPGRADES, OPTIONS and EXTRAS")
 	TestLib.check(not hud.press_button(&"buy_damage"), "buy buttons do nothing outside the shop")
 	TestLib.check(hud.press_button(&"shop") and hud._shop_open, "UPGRADES opens the shop")
 	hud._ensure_layout()

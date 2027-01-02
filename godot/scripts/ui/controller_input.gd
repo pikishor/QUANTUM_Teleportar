@@ -551,4 +551,4 @@ func _haptics(dt: float) -> void:
 	if device >= 0:
 		Input.start_joy_vibration(device, amp, 0.0, ENGINE_PERIOD + 0.05)
 	elif DisplayServer.is_touchscreen_available():
-		Input.vibrate_handheld(UiSettings.MIN_MS, minf(amp, 0.5))
+		pass                                                  # w150: a phone's engine is VehicleFeel's (scripts/vehicles/vehicle_feel.gd): engine, gear, skid, rotor, tracks as patterns of their own

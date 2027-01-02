@@ -197,7 +197,7 @@ func commit(id: StringName, at := Vector3.INF) -> void:
 	last_used = id
 	used.emit(id)
 	HeroLook.pulse_glow(look_color(id), 1.0, 0.4)
-	UiSettings.buzz(26 if SnakeRows.is_bomb(id) else 14)
+	Haptics.play(&"ability", 1.0 if SnakeRows.is_bomb(id) else 0.7)
 	if react != null:
 		react.on_power(id, at if at != Vector3.INF else p.global_position)
 	if SnakeWarMissions.hooked():

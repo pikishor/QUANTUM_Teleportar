@@ -212,6 +212,45 @@ func tick(p: Player, dt: float, forward_in: float, wish: Vector3, on_floor: bool
 	return kicked
 
 
+## w150: SLAM under the thumb (action `slam_now`, the SLAM button in the air): a press in flight, on a rope, on a wall or a zip lets go of it and dives; a press too early (a jump that
+## has just left the ground) waits up to SLAM_BUFFER seconds instead of being lost.
+const SLAM_ACTION := &"slam_now"
+const SLAM_BUFFER := 0.4
+var _slam_want := 0.0
+var _slam_was := false
+
+
+func slam_poll(p: Player, dt: float) -> void:
+	var down := InputMap.has_action(SLAM_ACTION) and Input.is_action_pressed(SLAM_ACTION)
+	if down and not _slam_was:
+		_slam_want = SLAM_BUFFER
+	_slam_was = down
+	if _slam_want <= 0.0:
+		return
+	_slam_want -= dt
+	if slamming or holding:
+		_slam_want = 0.0
+		return
+	if p.is_on_floor() and p.snake.mode == SnakeTraversal.Mode.NONE and p.air_time <= 0.0:
+		return
+	if p.snake.mode == SnakeTraversal.Mode.NONE and p.air_time <= SLAM_MIN_AIR:
+		return
+	if p.energy < HeroPower.cost(cfg("slam_cost")):
+		_slam_want = 0.0
+		Haptics.play(&"denied")
+		return
+	_slam_want = 0.0
+	_p = p
+	p.snake.let_go()
+	p.traversal.cancel()
+	wall_running = false
+	bursting = false
+	slamming = true
+	slams += 1
+	p.energy -= HeroPower.cost(cfg("slam_cost"))
+	p.velocity = Vector3(0.0, -SLAM_SPEED, 0.0)
+
+
 # --- wall-run ---------------------------------------------------------------------------------------------------------
 
 func _wall_tick(p: Player, dt: float, forward_in: float, wish: Vector3, on_floor: bool, jump_buffered: bool) -> bool:

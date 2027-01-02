@@ -994,7 +994,7 @@ func shield_absorb(amount: float, from_pos: Vector3) -> bool:
 	shield["flare"] = 0.25
 	if SnakeSpecies.live():
 		SnakeSpecies.instance.answer(from_pos)
-	UiSettings.buzz(18)
+	Haptics.play(&"ability", 0.7)
 	if float(shield["hp"]) <= 0.0:
 		_end_shield(true)
 		Game.say("SHIELD BROKEN", 0.9)

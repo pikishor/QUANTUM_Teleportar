@@ -52,6 +52,9 @@ const WHIFF_COOLDOWN := 0.35
 const SCAN_RATE := 0.09
 const ASSIST_DEFAULT := true
 
+static var chain_moves := OS.get_environment("W150H_OLD") != "1"        ## w150: FLY, ZIP and SWING take over from a running rope / zip / climb, a press during the cooldown waits PRESS_BUFFER s
+const PRESS_BUFFER := 0.3
+var _press_keep := 0.0
 static var zip_takes_press := true         ## the press that started a zip cannot also start a flight when it is held on (a test switches it off to show the old behaviour)
 static var assist := ASSIST_DEFAULT        ## the anchor assist (OPTIONS / TEST menu toggle): off = the crosshair ray alone
 static var instance: SnakeTraversal        ## the player's (tests, tools and the HUD read it)
@@ -355,6 +358,30 @@ func _tick_body(pl: Player, dt: float, iv: Vector2, wish: Vector3, on_floor: boo
 	else:
 		ground_time = 0.0
 	var cam_fwd := _aim()
+	if chain_moves and mode != Mode.NONE and mode != Mode.FLY and not p.control_hold:       # w150: a press of FLY, ZIP or SWING during another snake move was lost: it takes over now
+		if fly_pressed and SnakePower.flight_unlocked():
+			let_go()
+			_start_flight(false)
+			if mode == Mode.FLY:
+				return true
+		elif _zip_pressed and mode != Mode.ZIP:
+			var nz := anchors.find_zip(p, _aim(), SnakePower.range_m(), assist)
+			if not nz.is_empty() and zip_cd <= 0.0:
+				let_go()
+				_start_zip(nz)
+		elif pressed and mode == Mode.ZIP:
+			var ns := _scan_swing()
+			if not ns.is_empty():
+				let_go()
+				_start_swing(ns, false)
+			pressed = false
+	if chain_moves and mode == Mode.NONE:
+		_press_keep = maxf(0.0, _press_keep - dt)
+		if pressed and swing_cd > 0.0:
+			_press_keep = PRESS_BUFFER                               # w150: SWING pressed while the last rope still cools down: the press waits
+		elif _press_keep > 0.0 and swing_cd <= 0.0 and not pressed:
+			_press_keep = 0.0
+			pressed = true
 	var started_mode := mode
 	match mode:
 		Mode.SWING:
@@ -664,6 +691,35 @@ func _start_flight(on_floor: bool) -> void:
 		_hold_t = 0.0
 		cam.on_mode(mode)
 		pose.on_mode(mode, self)
+
+
+## w150: the way out of any snake state for another move (SLAM, FLY from a rope, ZIP from a rope): what runs ends, the speed stays with the hero.
+func let_go() -> void:
+	match mode:
+		Mode.SWING:
+			swing.release(p, false, &"hand")
+		Mode.ZIP:
+			zip.cancel()
+		Mode.CLIMB:
+			climb.drop(p)
+		Mode.FLY:
+			flight.end(p, false)
+	if mode != Mode.NONE:
+		swing.cancel()
+		zip.cancel()
+		climb.cancel()
+		flight.cancel()
+		mode = Mode.NONE
+		cam.on_mode(mode)
+	_chain_armed = 0.0
+	_swing_blocked_press = false
+	_hold_t = 0.0
+
+
+## w150: an aimed teleport out of a flight: he comes out flying.
+func resume_flight() -> void:
+	if p != null and mode == Mode.NONE:
+		_start_flight(false)
 
 
 func _whiff(aim: Vector3, reach: float) -> void:

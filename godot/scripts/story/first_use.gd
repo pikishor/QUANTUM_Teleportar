@@ -62,7 +62,26 @@ func use_touch() -> bool:
 
 
 func current() -> Dictionary:
-	return HINTS[cur] if cur >= 0 else {}
+	return hint(cur) if cur >= 0 else {}
+
+
+## w150: what the SIMPLE touch layout says instead (its buttons are TELEPORT and POWERS).
+const SIMPLE := {
+	&"teleport": {"touch": "TAP TELEPORT: YOU ARE THERE", "show": &"teleport_now", "btn": "TELEPORT"},
+	&"entangle": {"touch": "POWERS: ENTANGLE", "btn": "POWERS"},
+	&"superposition": {"touch": "POWERS: SUPERPOSITION", "btn": "POWERS"},
+	&"collapse": {"touch": "POWERS: COLLAPSE", "btn": "POWERS"},
+}
+
+
+## Row `i` of HINTS as the touch layout in use needs it.
+static func hint(i: int) -> Dictionary:
+	var h := HINTS[i]
+	if not TouchControls.simple() or not SIMPLE.has(h["id"]):
+		return h
+	var out := h.duplicate()
+	out.merge(SIMPLE[h["id"]], true)
+	return out
 
 
 ## The label of the hint on screen for the current input method ("" none).
@@ -74,7 +93,7 @@ func label() -> String:
 
 ## The label of hint `i` for the current input method, translated; a keyboard label with %s carries the key the action is bound to now.
 func label_of(i: int) -> String:
-	var h := HINTS[i]
+	var h := hint(i)
 	if use_touch():
 		return Tr.t(str(h["touch"]))
 	var kb := Tr.t(str(h["kb"]))
@@ -88,7 +107,7 @@ func label_of(i: int) -> String:
 func button() -> StringName:
 	if cur < 0 or not use_touch():
 		return &""
-	var show: StringName = HINTS[cur].get("show", &"")
+	var show: StringName = hint(cur).get("show", &"")
 	return &"" if show in [&"stick", &"minimap", &"pause"] else show
 
 
@@ -106,7 +125,7 @@ func target(i := -2) -> Dictionary:
 	var tc := touch_controls()
 	if i < 0 or tc == null:
 		return {}
-	var show: StringName = HINTS[i].get("show", &"")
+	var show: StringName = hint(i).get("show", &"")
 	var vp := tc.get_viewport().get_visible_rect().size
 	var s := TouchControls.touch_scale(vp)
 	match show:
@@ -155,7 +174,7 @@ func _active_tutorial() -> bool:
 func tick(delta: float) -> void:
 	var p := Game.player
 	var prog := Game.progress as Progress
-	if not enabled or prog == null or not is_instance_valid(p) or (Game.autostart and not force) or _active_tutorial():
+	if not enabled or prog == null or not is_instance_valid(p) or (Game.autostart and not force) or _active_tutorial() or PowerTry.up():       # w150: one teacher at a time
 		return
 	_play += delta
 	if cur >= 0:
@@ -182,7 +201,7 @@ func tick(delta: float) -> void:
 
 ## False for a hint the current input method has no words for, or (on a phone) whose button is not on screen right now.
 func _usable(i: int) -> bool:
-	var h := HINTS[i]
+	var h := hint(i)
 	if str(h["touch" if use_touch() else "kb"]) == "":
 		return false
 	if use_touch() and touch_controls() != null and h.has("show"):
@@ -255,7 +274,7 @@ func _done(id: StringName, p: Node) -> bool:
 		&"map":
 			return MapScreen.up
 		&"teleport":
-			return q != null and (q.get("aiming") == true or q.get("last_fix") != "")
+			return q != null and (q.get("aiming") == true or q.get("last_fix") != "" or (p is Player and (p as Player).quick_blink.count > 0))
 		&"entangle":
 			return q != null and not (q.get("links") as Array).is_empty()
 		&"superposition":

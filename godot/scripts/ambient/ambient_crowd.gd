@@ -1142,6 +1142,14 @@ func _spawn_group(i: int) -> void:
 
 
 ## Advance everything by `delta` seconds around `center` and refresh the MultiMesh (one buffer write).
+static var near_cam_fade := OS.get_environment("W150C_OLD") != "1"       ## w150: W150C_OLD=1: a head may fill the picture, the hero walks through people
+static var hero_room := OS.get_environment("W150C_OLD") != "1"
+const CAM_FADE_NEAR := 1.0                 ## m from the lens: gone at this, whole again at CAM_FADE_FAR
+const CAM_FADE_FAR := 2.1
+const HERO_ROOM := 0.85                    ## m between the hero and a person on the sidewalk
+var made_room := 0                         ## steps somebody made aside for the hero (tests)
+
+
 func step(delta: float, center: Vector3) -> void:
 	var spawned := 0
 	_nn = 0
@@ -1267,6 +1275,18 @@ func step(delta: float, center: Vector3) -> void:
 				_steer[i] = 0.0
 			_dodge[i] += dd
 			aside = dd
+			if hero_room and not fleeing and absf(center.y - _gy[i]) < 1.6:       # w150: he makes room for the hero (who walked through people): an arm's length, to the side he is on already
+				var hu := center.x if _axis[i] == 0 else center.z
+				var hl := center.z if _axis[i] == 0 else center.x
+				var away := _lat[i] + _off[i] + _dodge[i] - hl
+				var along := absf(u - hu)
+				if along < HERO_ROOM * 1.6 and absf(away) < HERO_ROOM:
+					var reach := HERO_ROOM * clampf(1.6 - along / HERO_ROOM, 0.0, 1.0)
+					if absf(away) < reach:
+						var stp := minf(reach - absf(away), delta * 5.0) * (1.0 if away >= 0.0 else -1.0)
+						_dodge[i] += stp
+						aside += stp
+						made_room += 1
 		var p := _position(i)
 		var dx := p.x - center.x
 		var dz := p.z - center.z
@@ -1335,6 +1355,10 @@ func _fill(buf: PackedFloat32Array, o: int, i: int, fade: float) -> void:
 		var pp := _position(i)
 		var dh := 1.0 - clampf((radius - Vector2(pp.x - _last_c.x, pp.z - _last_c.z).length()) / FADE_W, 0.0, 1.0)
 		hide = maxf(dh, 1.0 - fade)
+		if near_cam_fade and _behind:                          # w150: a passer-by close to the lens dissolves instead of filling the picture with his head
+			var dc := Vector2(pp.x - _cam_p.x, pp.z - _cam_p.y).length()
+			if dc < CAM_FADE_FAR:
+				hide = maxf(hide, 1.0 - clampf((dc - CAM_FADE_NEAR) / (CAM_FADE_FAR - CAM_FADE_NEAR), 0.0, 1.0))
 	var f := _forward(i)
 	var c := -f.y                                             # forward is -Z in the model: Basis(UP, yaw) maps it to (-s, -c)
 	var s := -f.x

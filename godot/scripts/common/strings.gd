@@ -50,6 +50,7 @@ const _WV4 := preload("res://scripts/common/strings_weapons_v4.gd")  ## the Arse
 const _SW := preload("res://scripts/common/strings_snake_war.gd")    ## the snake combat powers, HUD lines and missions of wave 115
 const _NPC := preload("res://scripts/npc/npc_dialogue_data.gd")
 const _W149F := preload("res://scripts/common/strings_w149f.gd")    ## wave 149: rooms, new places, FREE ROAM
+const _W150 := preload("res://scripts/common/strings_w150.gd")    ## wave 150: HERO POWERS, the POWERS wheel, the first lesson, vibration
 
 static var _tables := {}
 static var _pats := {}          ## lang -> {key with numbers as # -> translation with a \u0001 slot per number}
@@ -78,6 +79,7 @@ static func table(l: String) -> Dictionary:
 			d.merge(_SW.ES)
 			d.merge(_NPC.table("es"))
 			d.merge(_W149F.ES)
+			d.merge(_W150.ES)
 		elif l == "hi":
 			d.merge(_HI.S)
 			d.merge(_HI2.S)
@@ -94,6 +96,7 @@ static func table(l: String) -> Dictionary:
 			d.merge(_SW.HI)
 			d.merge(_NPC.table("hi"))
 			d.merge(_W149F.HI)
+			d.merge(_W150.HI)
 		_tables[l] = d
 	return _tables[l]
 

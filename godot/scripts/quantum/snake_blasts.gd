@@ -195,7 +195,7 @@ func cycle(dir: int) -> StringName:
 		SnakeSpecies.instance.choose(id)
 	Sfx.play(&"ui_tap", -2.0, 1.1 if dir >= 0 else 0.9)
 	Sfx.play(StringName("sn_%s_throw" % VOICE[id]), -10.0)
-	UiSettings.buzz(12)
+	Haptics.play(&"wheel_tick")
 	return id
 
 
@@ -287,7 +287,6 @@ func throw(id: StringName = &"", at := Vector3.INF) -> bool:
 	if charges <= 0:
 		denied += 1
 		Sfx.play(&"ui_deny", -4.0)
-		UiSettings.buzz(10)
 		return false
 	ensure()
 	charges -= 1
@@ -317,7 +316,7 @@ func throw(id: StringName = &"", at := Vector3.INF) -> bool:
 				return k < 1.0})
 	Sfx.play(&"snw_bomb_throw", -3.0)
 	threw.emit(id)
-	UiSettings.buzz(20)
+	Haptics.play(&"ability", 0.9)
 	p.camera_rig.kick(0.02)
 	FX.burst(from, color_of(id), 6, 4.0, 0.3, 1.0, 1.0)
 	return true

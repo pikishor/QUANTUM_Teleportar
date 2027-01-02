@@ -34,6 +34,7 @@ var items: Array[Dictionary] = []          ## {rect (content space), label, fn: 
 var _canvas: Control
 var _resume: StringName = &""
 var _down := -1
+var _down_ms := 0
 var _down_pos := Vector2.ZERO
 var _last_pos := Vector2.ZERO
 var _moved := false
@@ -477,8 +478,9 @@ func handle_pointer(kind: int, pos: Vector2, id: int) -> bool:
 	if is_open:
 		match kind:
 			1:
-				if _down == -1:
+				if _down == -1 or Time.get_ticks_msec() - _down_ms > 1500:       # w150: a finger whose lift never came (the app lost the focus under it) locked the menu for good
 					_down = id
+					_down_ms = Time.get_ticks_msec()
 					_down_pos = pos
 					_last_pos = pos
 					_moved = false

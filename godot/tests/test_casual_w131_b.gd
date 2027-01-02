@@ -15,6 +15,7 @@ var pw: PlayerWeapon
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	A = Audit.new()
 	A.shot_dir = OS.get_environment("W131_SHOTS")                 # frames to look at (empty: none)
 	Sfx.muted = true

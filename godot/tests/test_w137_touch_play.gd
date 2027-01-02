@@ -59,6 +59,7 @@ func _wait(seconds: float) -> void:
 
 
 func run(h: Node) -> void:
+	TouchControls.all_forced = true                                  # w150: this test presses buttons of the wave 149 set (OPTIONS > CONTROLS > BUTTONS: ALL); the SIMPLE set has test_w150_moves and test_w150_touch_audit
 	a = Audit.new()
 	a.quiet = true
 	var ok := await a.boot(h, "w137play")
