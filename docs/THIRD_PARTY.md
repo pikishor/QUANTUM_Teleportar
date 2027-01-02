@@ -190,3 +190,6 @@ No new third-party asset. The Quaternius Universal Base Characters kit (CC0, the
 
 ## Skinned crowd people (wave 147)
 No new third-party art outside packs already credited above. `godot/assets/models/citizen_w147_{hi,near,far}.res` and `godot/assets/anim/citizen_w147.res` are built by `godot/tools/citizen/` from the Quaternius Universal Base Characters kit (CC0, bodies) and the Quaternius Universal Animation Library 1 and 2 (CC0, walk, jog, sit, talk, phone, drink and crouch clips); the clothes, hair cuts, coat tails, hats, bags, cup and phone are our own shapes and shader patterns, and the feet of the gaits are re-solved by our own foot lock.
+
+## Wave 150 room surface textures (godot/assets/textures/rooms/)
+`rooms_albedo.webp` and `rooms_normal.webp` are texture arrays built from Poly Haven textures (https://polyhaven.com, licence CC0), 1K JPG diffuse and GL normal maps, resized to 512 px, the albedo made near-neutral so the room's own colour tints it. Sources in layer order: wood_floor_deck, dirty_carpet, floor_tiles_06, painted_plaster_wall, marble_01, concrete_floor_02, long_white_tiles, wood_table_001, brown_leather, plywood.

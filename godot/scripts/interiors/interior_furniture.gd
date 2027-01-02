@@ -21,7 +21,17 @@ static var enabled := OS.get_environment("QT_FURNITURE") != "0"
 
 
 ## The parsed triangles of a piece ({} when the glb is not there).
+static var _lock := Mutex.new()          ## w150-rooms: a tower floor is made on a worker thread
+
+
 static func data(piece: String) -> Dictionary:
+	_lock.lock()
+	var d := _read(piece)
+	_lock.unlock()
+	return d
+
+
+static func _read(piece: String) -> Dictionary:
 	if _cache.has(piece):
 		return _cache[piece]
 	var d := {}

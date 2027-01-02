@@ -496,6 +496,17 @@ func _build_room() -> void:
 	for i in nl:
 		var x := lerpf(s0 + 1.0, s1 - 1.0, (float(i) + 0.5) / float(nl))
 		_box(x - 0.08, 0.6, H - 0.08, x + 0.08, d - 0.6, H - 0.02, Color(1.0, 0.97, 0.9))
+	# w150-rooms: ceiling beams on posts and a cornice, so the shop is not a smooth box
+	if TowerDress.enabled:
+		var bx := s0 + 0.1
+		while bx < s1:
+			_box(bx, 0.15, H - 0.26, bx + 0.18, d, H - 0.02, pal["counter"] * 1.3)
+			_box(bx, d - 0.18, 0.14, bx + 0.18, d, H - 0.26, pal["wall"] * 0.75)
+			bx += (s1 - s0 - 0.28) / maxf(1.0, roundf((s1 - s0) / 2.8))
+		_box(s0, 0.0, H - 0.14, s0 + 0.1, d, H - 0.02, pal["wall"] * 1.15)
+		_box(s1 - 0.1, 0.0, H - 0.14, s1, d, H - 0.02, pal["wall"] * 1.15)
+		_box(s0, 0.0, 0.0, s0 + 0.04, d, 0.14, pal["wall"] * 0.5)
+		_box(s1 - 0.04, 0.0, 0.0, s1, d, 0.14, pal["wall"] * 0.5)
 	# the counter (back left), a till on it
 	_box(s0 + 0.5, d - 2.3, 0.0, s0 + 2.7, d - 1.6, 1.0, pal["counter"])
 	_box(s0 + 0.45, d - 2.35, 1.0, s0 + 2.75, d - 1.55, 1.06, pal["top"])
@@ -528,6 +539,12 @@ func _build_room() -> void:
 	_room = MeshInstance3D.new()
 	_room.name = "ShopRoom"
 	_room.mesh = _st.commit()
+	if TowerDress.enabled and _mat_room.albedo_texture == null:      # w150-rooms: plaster grain on walls, counter and goods (the palette tints it)
+		_mat_room.albedo_texture = load("res://assets/textures/world_i_plaster_a.webp")
+		_mat_room.uv1_triplanar = true
+		_mat_room.uv1_world_triplanar = true
+		_mat_room.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		_mat_room.albedo_color = Color(1.7, 1.7, 1.7)
 	_room.material_override = _mat_room
 	_room.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_room)

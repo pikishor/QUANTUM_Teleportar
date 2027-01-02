@@ -10,6 +10,7 @@ uniform vec3 neon_c : source_color = vec3(1.0, 0.6, 0.15);
 uniform float far_dist = 22.0;
 uniform float rain_amount = 0.65;
 uniform float detail = 1.0;
+uniform float day = 0.0;               // w150-rooms: the street at the right hour (1 in daylight)
 uniform float view_h = 4.0;            // w149: how high above the street the window is (a penthouse looks down on the roofs)
 uniform float spread = 1.0;            // w149: how much further off the skylines stand (a high window sees more, smaller, buildings)
 
@@ -84,6 +85,43 @@ vec3 street(vec3 wp, vec3 r, vec3 n, vec3 tg, float k, float pane_y, float phase
 	return col;
 }
 
+// w150-rooms: the same street by day: a blue sky with cloud, two rows of stone and glass buildings with window grids, a pavement and passing cars
+vec3 street_day(vec3 wp, vec3 r, vec3 n, vec3 tg, float k, float pane_y, float phase) {
+	float vh = view_h - (pane_y - 1.2);
+	float up = clamp(r.y, 0.0, 1.0);
+	vec3 col = mix(vec3(0.72, 0.8, 0.86), vec3(0.24, 0.45, 0.78), smoothstep(0.0, 0.7, up));
+	for (int i = 0; i < 2; i++) {
+		float dist = i == 0 ? 55.0 : 20.0;
+		vec3 h = wp + r * (dist * spread / k);
+		float u = dot(h, tg);
+		float v = h.y + vh;
+		float bw = i == 0 ? 13.0 : 8.0;
+		float bid = floor(u / bw + phase + float(i) * 3.0);
+		float bh = (i == 0 ? 34.0 : 15.0) * (0.35 + 0.65 * hash21(vec2(bid, 3.1 + float(i))));
+		if (v >= 0.0 && v <= bh) {
+			float t = hash21(vec2(bid, 8.0 + float(i)));
+			vec3 face = mix(mix(vec3(0.5, 0.34, 0.26), vec3(0.62, 0.59, 0.52), step(0.33, t)), vec3(0.3, 0.4, 0.5), step(0.7, t));
+			vec2 w = fract(vec2(u / 1.5, v / 2.4));
+			float win = step(0.16, w.x) * step(w.x, 0.8) * step(0.22, w.y) * step(w.y, 0.8);
+			face = mix(face, vec3(0.12, 0.18, 0.26) + vec3(0.25, 0.3, 0.36) * w.y, win);
+			face *= 0.8 + 0.2 * step(0.05, fract(u / bw + phase + float(i) * 3.0));
+			col = mix(face, col, i == 0 ? 0.35 : 0.0);
+			if (i == 1 && v < 3.0) {
+				col = mix(vec3(0.16, 0.14, 0.13), mix(vec3(0.75, 0.2, 0.15), vec3(0.15, 0.45, 0.6), step(0.5, t)), step(2.3, v));
+			}
+		}
+		if (i == 1 && v < 0.9 && v >= 0.0) {
+			float cu = u + TIME * 5.0;
+			float car = step(0.8, hash21(vec2(floor(cu / 5.0), 6.0))) * step(0.15, fract(cu / 5.0)) * step(fract(cu / 5.0), 0.85);
+			col = mix(col, vec3(0.6, 0.62, 0.65), car);
+		}
+		if (i == 1 && v < 0.0) {
+			col = vec3(0.34, 0.33, 0.32) * (0.9 + 0.1 * step(0.5, fract(u / 1.2)));
+		}
+	}
+	return col;
+}
+
 void fragment() {
 	vec3 vw = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);   // pane -> camera
 	vec3 r = -vw;                                                     // camera -> pane -> street
@@ -91,6 +129,7 @@ void fragment() {
 	vec3 tg = normalize(cross(vec3(0.0, 1.0, 0.0), n));
 	float k = max(dot(r, -n), 0.08);
 	vec3 col = street(wpos, r, n, tg, k, wpos.y, vuv.y);
+	col = mix(col, street_day(wpos, r, n, tg, k, wpos.y, vuv.y), day);
 	// rain on the glass: fast streaks and a few slow drops
 	float pu = dot(wpos, tg);
 	float pv = wpos.y;
@@ -103,5 +142,5 @@ void fragment() {
 	// faint reflection of the room: a vignette so the pane reads as glass, not a screen
 	float edge = pow(1.0 - clamp(dot(vw, n), 0.0, 1.0), 3.0);
 	glass += vec3(0.05, 0.07, 0.09) * edge;
-	ALBEDO = min(glass * 1.05, vec3(0.62));   // unshaded: albedo is the output; capped so the pane (and a doorway) never blooms to white
+	ALBEDO = min(glass * 1.05, vec3(mix(0.62, 0.86, day)));   // unshaded: albedo is the output; capped so the pane (and a doorway) never blooms to white
 }
