@@ -176,6 +176,7 @@ func refresh(p: Vector3) -> void:
 	drawn_marks = n
 	drawn_rubble = r
 	_place_husks(p, HUSKS[tier])
+	_join(tier == 0)
 
 
 var _down_for := []          ## what the record's fallen things were last applied to
@@ -263,6 +264,100 @@ func _rubble_at(x: Transform3D, cls: int, seed_v: float, r: int, rcap: int, tier
 		_rmm.set_instance_color(r, Color(g, g * 0.95, g * 0.9) if cls == DamageLedger.C_BREACH and i % 4 != 0 else (Color(0.42, 0.2, 0.14) if cls == DamageLedger.C_BREACH else Color(g * 0.5, g * 0.47, g * 0.43)))
 		r += 1
 	return r
+
+
+# --- one draw call for every wreck ------
+
+var _joined: MeshInstance3D
+var _join_key: Array = []
+var _join_husks: Array = []            ## [vertices, normals, colours, custom] of the husks in the joined mesh
+
+
+## All the husks are ONE mesh (each was a draw call of its own), and on LOW, whose budget has two draws to spare, the rubble is baked into it as well.
+func _join(with_rubble: bool) -> void:
+	if husks.is_empty():
+		if _joined != null:
+			_joined.visible = false
+		_join_key = []
+		return
+	var n := _rmm.visible_instance_count if with_rubble else 0
+	var key := [_husk_key, n, _rmm.get_instance_transform(0) if n > 0 else null, _rmm.get_instance_transform(n - 1) if n > 0 else null]
+	if n > 0:
+		_rnode.visible = false
+	if key == _join_key and _joined != null:
+		_joined.visible = true
+		return
+	var o: Vector3 = husks[0].global_position
+	if _join_key.is_empty() or _join_key[0] != _husk_key:
+		_join_husks = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedFloat32Array()]
+		for h in husks:
+			var mi := h as MeshInstance3D
+			mi.layers = 0                                                  # drawn by the joined mesh
+			for s in mi.mesh.get_surface_count():
+				var a := mi.mesh.surface_get_arrays(s)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				if not ix.is_empty():
+					var v2 := PackedVector3Array()
+					var n2 := PackedVector3Array()
+					v2.resize(ix.size())
+					n2.resize(ix.size())
+					for i in ix.size():
+						v2[i] = v[ix[i]]
+						n2[i] = nr[ix[i]]
+					v = v2
+					nr = n2
+				_join_part(_join_husks, v, nr, Transform3D(mi.basis, mi.global_position - o), Color.WHITE, 0.0)
+	_join_key = key
+	var all: Array = [_join_husks[0].duplicate(), _join_husks[1].duplicate(), _join_husks[2].duplicate(), _join_husks[3].duplicate()]
+	if n > 0:
+		var ra := rubble_mesh().surface_get_arrays(0)
+		for i in n:
+			var x := _rmm.get_instance_transform(i)
+			x.origin -= o
+			_join_part(all, ra[Mesh.ARRAY_VERTEX], ra[Mesh.ARRAY_NORMAL], x, _rmm.get_instance_color(i), 1.0)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = all[0]
+	arr[Mesh.ARRAY_NORMAL] = all[1]
+	arr[Mesh.ARRAY_COLOR] = all[2]
+	arr[Mesh.ARRAY_CUSTOM0] = all[3]
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	if _joined == null:
+		_joined = MeshInstance3D.new()
+		_joined.name = "Wrecks"
+		_joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := husk_material().duplicate() as ShaderMaterial
+		m.set_shader_parameter(&"joined", 1.0)
+		_joined.material_override = m
+		add_child(_joined)
+	_joined.mesh = am
+	_joined.global_position = o
+	_joined.visible = true
+
+
+static func _join_part(to: Array, v: PackedVector3Array, nr: PackedVector3Array, x: Transform3D, col: Color, lump: float) -> void:
+	var c := PackedColorArray()
+	c.resize(v.size())
+	c.fill(col)
+	var cu := PackedFloat32Array()
+	cu.resize(v.size() * 4)
+	for i in v.size():
+		cu[i * 4] = v[i].x
+		cu[i * 4 + 1] = v[i].y
+		cu[i * 4 + 2] = v[i].z
+		cu[i * 4 + 3] = lump
+	to[0] = (to[0] as PackedVector3Array) + x * v
+	to[1] = (to[1] as PackedVector3Array) + Transform3D(x.basis.inverse().transposed(), Vector3.ZERO) * nr
+	to[2] = (to[2] as PackedColorArray) + c
+	to[3] = (to[3] as PackedFloat32Array) + cu
+
+
+## Draw calls the kept damage costs now.
+func draws() -> int:
+	return int(_node.visible) + int(_rnode.visible) + int(_joined != null and _joined.visible)
 
 
 # --- wrecks ---------------------------------------------------------------------------------------------------------------------

@@ -72,6 +72,17 @@ func run(host: Node) -> void:
 	TestLib.check(keeper.drawn_marks >= 5, "loaded: the marks are drawn (%d)" % keeper.drawn_marks)
 	TestLib.check(keeper.drawn_rubble > 0, "loaded: rubble lies under the breach (%d)" % keeper.drawn_rubble)
 	TestLib.check(keeper.husks.size() >= 1, "loaded: the wreck is there (%d)" % keeper.husks.size())
+	# --- cheap: any number of wrecks is one draw call, on LOW with the rubble in it
+	DamageLedger.add_wreck(AT + Vector3(6.0, 0.0, 5.0), 0.4, &"van")
+	var q := Game.quality
+	for tier in [2, 0]:
+		Game.quality = tier
+		keeper.refresh(AT + Vector3(0.0, 3.0, 12.0))
+		var drawn := 0
+		for h in keeper.husks:
+			drawn += int((h as MeshInstance3D).layers != 0)
+		TestLib.check(keeper.husks.size() >= 2 and keeper.drawn_rubble > 0 and drawn == 0 and keeper.draws() <= (3 if tier > 0 else 2), "tier %d: %d wrecks, rubble and marks in %d draw calls" % [tier, keeper.husks.size(), keeper.draws()])
+	Game.quality = q
 	# --- bounded, and a class is never dropped
 	for i in 600:
 		DamageLedger.add(DamageLedger.C_BULLET, 11, Transform3D(Basis.from_scale(Vector3.ONE * 0.2), Vector3(200.0 + float(i % 40), 1.0 + float(i / 40), 200.0)), Color.BLACK, 0.5)

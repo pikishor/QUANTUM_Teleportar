@@ -37,6 +37,13 @@ func _init() -> void:
 
 func _setup() -> void:
 	_setup_done = true
+	DamageLedger.disk = false
+	DamageKeeper.repair_city()                                       # w150-fire: the staged view is a whole city, whatever an earlier run on this machine left in user://damage.cfg
+	if OS.get_environment("PERF_DAMAGED") != "":                     # ... or a battered one: wrecks, breaches, craters and scorch round the hero
+		for k in 6:
+			var a := TAU * k / 6.0
+			DamageLedger.add_wreck(Game.SPAWN + Vector3(cos(a) * 14.0, 0.05, sin(a) * 14.0), a, [&"sedan", &"van", &"taxi", &"pickup", &"suv", &"sedan"][k])
+			DamageLedger.add(DamageLedger.C_CRATER, 1, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * 4.0), Game.SPAWN + Vector3(cos(a + 0.5) * 9.0, 0.03, sin(a + 0.5) * 9.0)), Color.WHITE, 0.5)
 	_p = Game.player as Player
 	_em = Game.enemies as EnemyManager
 	_tier = Game.quality
