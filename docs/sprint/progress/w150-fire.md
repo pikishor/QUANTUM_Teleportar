@@ -24,4 +24,4 @@ Still weak:
 - Water, muzzle, impact and electric effects are as in wave 149; no new fire spread between cars and furniture indoors.
 - Rail and airport objects: not verified that they stay broken.
 - A burning car a few metres from the camera fills the picture with flame.
-- Doors are not checked against a wreck lying in front of them (wrecks lose collision only near markers).
+- Wrecks lose their collision near street doors and markers, so they never block; they can still be seen standing there.
