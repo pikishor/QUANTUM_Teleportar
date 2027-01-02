@@ -457,30 +457,6 @@ func _build_facade() -> void:
 
 # --- the room ------------------------------------------------------------------------------------------------------------------
 
-var _cls := 0.0                  ## w150-rooms: surface class of the quads being written (shaders/tower_floors.gdshader)
-var _mat_tex: ShaderMaterial      ## w150-rooms: textured, lamp-lit room material (the flat vertex material stays as W150R_OLD)
-
-
-## w150-rooms: the tower rooms' shader on the shop: real textures with normal maps, light from the ceiling lamps.
-func _textured(s: Dictionary) -> Material:
-	if _mat_tex == null:
-		_mat_tex = ShaderMaterial.new()
-		_mat_tex.shader = TowerFloors.SHADER
-		RoomsTex.bind(_mat_tex)
-		_mat_tex.set_shader_parameter(&"srgb", 1.0)
-		_mat_tex.set_shader_parameter(&"lamp_step", 3.0)
-		_mat_tex.set_shader_parameter(&"floor_layer", 2.0)
-		var dead := PackedVector3Array()
-		dead.resize(8)
-		dead.fill(Vector3(0.0, 0.0, -1000.0))
-		_mat_tex.set_shader_parameter(&"dead", dead)
-	var t: Vector3 = s["t"]
-	_mat_tex.set_shader_parameter(&"lamp_o", at(s, float(s["s0"]) + 1.3, 1.6, 0.0))
-	_mat_tex.set_shader_parameter(&"lamp_t", t)
-	_mat_tex.set_shader_parameter(&"lamp_n", -(s["n"] as Vector3))
-	return _mat_tex
-
-
 func _build_room() -> void:
 	_mat_room.vertex_color_is_srgb = TowerFloors.crit_on      # w122-critic: the palette is written as sRGB; read as linear by the unshaded material the walls, ceiling and counter burned to white
 	var s := _cur
@@ -495,8 +471,6 @@ func _build_room() -> void:
 	var pal := _palette(kind)
 	_st = SurfaceTool.new()
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_st.set_smooth_group(-1)
-	_cls = 1.0
 	# shell: floor tiles, walls, ceiling (inward faces), with a warm wash toward the ceiling
 	var tile := 1.0
 	var si := s0
@@ -508,13 +482,10 @@ func _build_room() -> void:
 			_quad_up(si, vi, minf(si + tile, s1), minf(vi + tile, d), FLOOR_Y if TowerFloors.crit_on else 0.0, fc)     # w122-critic: at y 0 the tiles z-fought the street's ground (black and white stripes on the shop floor)
 			vi += tile
 		si += tile
-	_cls = 2.0
 	_wall_v(d, s0, s1, 0.0, H, pal["wall"], true)               # back wall
 	_wall_s(s0, 0.0, d, 0.0, H, pal["wall"] * 0.92, true)       # left wall
 	_wall_s(s1, 0.0, d, 0.0, H, pal["wall"] * 0.92, false)      # right wall
-	_cls = 3.0
 	_box(s0, 0.0, H - 0.02, s1, d, H, pal["ceil"])               # ceiling slab (its underside faces the room)
-	_cls = 6.0
 	# skirting and a coloured band near the ceiling (the shop's colour)
 	_box(s0, d - 0.06, 0.0, s1, d, 0.14, pal["wall"] * 0.5)
 	_box(s0, d - 0.05, H - 0.55, s1, d, H - 0.4, acc * 0.9)
@@ -522,9 +493,7 @@ func _build_room() -> void:
 	var nl := maxi(2, int((s1 - s0) / 2.6))
 	for i in nl:
 		var x := lerpf(s0 + 1.0, s1 - 1.0, (float(i) + 0.5) / float(nl))
-		_glowing = true
 		_box(x - 0.08, 0.6, H - 0.08, x + 0.08, d - 0.6, H - 0.02, Color(1.0, 0.97, 0.9))
-		_glowing = false
 	# w150-rooms: ceiling beams on posts and a cornice, so the shop is not a smooth box
 	if TowerDress.enabled:
 		var bx := s0 + 0.1
@@ -548,7 +517,6 @@ func _build_room() -> void:
 		&"motors": _fill_motors(s, rng, pal)
 		&"electronics": _fill_electronics(s, rng, pal)
 		_: _fill_pharmacy(s, rng, pal)
-	_cls = 0.0
 	# the shop front from outside: a dark frame, mullions, a door frame, a sign board over the glass
 	var fr := Color(0.08, 0.085, 0.1)
 	_box(s0 - 0.12, -0.1, H - 0.02, s1 + 0.12, 0.05, H + 0.16, fr)
@@ -569,7 +537,13 @@ func _build_room() -> void:
 	_room = MeshInstance3D.new()
 	_room.name = "ShopRoom"
 	_room.mesh = _st.commit()
-	_room.material_override = _textured(s) if TowerDress.enabled else _mat_room
+	if TowerDress.enabled and _mat_room.albedo_texture == null:      # w150-rooms: plaster grain on walls, counter and goods (the palette tints it)
+		_mat_room.albedo_texture = load("res://assets/textures/world_i_plaster_a.webp")
+		_mat_room.uv1_triplanar = true
+		_mat_room.uv1_world_triplanar = true
+		_mat_room.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		_mat_room.albedo_color = Color(1.7, 1.7, 1.7)
+	_room.material_override = _mat_room
 	_room.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_room)
 	# glass: the two panes beside the door, a hair outside the facade
@@ -665,13 +639,8 @@ func _p(sv: float, v: float, y: float) -> Vector3:
 	return at(_cur, sv, v, y)
 
 
-var _glowing := false
-
-
 func _tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-	col.a = 1.0 if _glowing else 0.0
 	for p in [a, b, c]:
-		_st.set_uv(Vector2(_cls, H))
 		_st.set_color(col)
 		_st.add_vertex(p)
 

@@ -122,6 +122,8 @@ func _layout() -> void:
 				pr = rects[pi]
 			elif back_room and pi == 0 and side == 0:
 				side = 1 + rng.randi() % 2
+			if back_room:
+				side = 2                                                    # w150-rooms: only off a right-hand wall: the back walls hold the vault and the bar, the left ones the lift
 			var cand := Rect2()
 			if side == 0:                                                   # behind the parent
 				var x0 := _snap(rng.randf_range(pr.position.x - (sz.x - 3.2), pr.end.x - 3.2))

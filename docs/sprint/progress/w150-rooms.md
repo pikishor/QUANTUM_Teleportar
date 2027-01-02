@@ -1,10 +1,12 @@
-# w150-rooms progress
+# w150-rooms progress (finished)
 ## Done
-- Walk-in towers: textured, normal-mapped, lamp-lit shader; furniture models and bevelled joinery; skirting, cornice, pilasters, beams; toilets and kitchens behind doors that open; columns; contact shadows; lamps, screens, plants, bottles break.
+- Walk-in towers: textured, normal-mapped, lamp-lit shader; furniture models and bevelled joinery; skirting, cornice, pilasters, beams; toilets and kitchens behind doors that open; columns; contact shadows; lamps, screens, plants and bottles break.
 - USE rooms: normal maps, angled corners, beams, hall galleries, toilet / kitchen rooms, doors that open, street seen by day or night.
-- Street shops: textured lamp-lit material, beams and cornice.
-- Indoor HUD: cores line off, room status plate fades out after 7 s.
-## Next
-- tests (shared Godot lock is heavily contended), after frames on LOW and HIGH, perf gate.
+- Street shops: plaster grain, beams and cornice.
+- Indoor HUD: cores line off, room status plate goes after 7 s.
+- Frames: docs/sprint/w150_rooms/ (before, after LOW, after HIGH).
 ## Open
-- USE rooms have no walkable upper floor (gallery is scenery). People do not yet sit / use furniture differently.
+- USE rooms have no walkable upper floor, stairs or roof exit (the gallery is scenery).
+- No new hospital theatre or police armoury; people do not use furniture differently; tower screens are still pictures; breakables only in towers.
+- test_w149_rooms "nobody is drawn against the lens" fails, also with W150R_OLD=1.
+- Walk-in street shops have no new capture.
