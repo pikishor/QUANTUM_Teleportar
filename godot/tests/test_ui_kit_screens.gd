@@ -231,7 +231,7 @@ func _options_rows() -> void:
 	for b: Dictionary in hud.buttons:
 		if String(b["id"]).begins_with("opt_tierset_"):
 			tiers += 1
-	TestLib.check(tiers == 4 and hud.buttons.any(func(b: Dictionary) -> bool: return b.get("prev", false)), "the graphics tab keeps its four presets and the live preview card")
+	TestLib.check(tiers == 5 and hud.buttons.any(func(b: Dictionary) -> bool: return b.get("prev", false)), "the graphics tab keeps its four presets, has ULTRA beside them (w150) and the live preview card")
 
 
 func _upgrade_cards() -> void:

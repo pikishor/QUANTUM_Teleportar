@@ -1,6 +1,8 @@
 extends RefCounted
 ## w150: the ULTRA tier above HIGH: its own budget, chosen only by the player (the chip in OPTIONS > GRAPHICS, by finger), saved, and left by the game itself when it is too slow or too hot.
-## Run at phone size: --resolution 844x390 (the chip check needs the real layout; square windows are resized here).
+## Run: tools/test.sh tests/test_w150_ultra.gd (the last part boots the real game at 844x390 and presses with a real finger).
+
+const TIMEOUT_SECONDS := 140
 
 const TMP := "user://test_w150_ultra.cfg"
 
@@ -39,19 +41,6 @@ func run(host: Node) -> void:
 	TestLib.check(back.quality == -1 and not back.ultra and not Game.ultra, "D3 the card cycles ULTRA -> AUTO")
 	OptionsScreen.press(back, &"opt_tierset_3")
 	TestLib.check(back.quality == 2 and not back.ultra and not Game.ultra, "D4 the HIGH chip is HIGH")
-	var vp := Vector2(844.0, 390.0)
-	var s := UiUtil.ui_scale(vp)
-	var last := OptionsScreen.auto_chip_rect(vp.x * 0.5, s)
-	var all_ok := last.size.y >= 1.0
-	var win := host.get_window().size
-	if win.x == 844:
-		for i in 5:
-			var r := OptionsScreen.chip_rect(i, vp.x * 0.5, s)
-			all_ok = all_ok and r.size.x >= 44.0 and r.position.x >= last.end.x and r.end.x <= vp.x - 8.0
-			last = r
-		TestLib.check(all_ok, "D5 six chips side by side at 844x390, each 44 px wide, all on the screen (the last ends at %.0f)" % last.end.x)
-	else:
-		print("NOTE: D5 needs --resolution 844x390 (window %s)" % win)
 	# --- the game leaves it by itself
 	var aq := AutoQuality.new()
 	host.add_child(aq)
@@ -77,3 +66,31 @@ func run(host: Node) -> void:
 	Game.set_low_plus(was[2])
 	UiSettings.s_quality = was[3]
 	await host.get_tree().process_frame
+	await _finger(host)
+
+
+## The real game as a phone (844x390), a real finger on OPTIONS > GRAPHICS > ULTRA.
+func _finger(host: Node) -> void:
+	var a = (load("res://tests/touch_audit_lib.gd") as GDScript).new()
+	a.quiet = true
+	if not await a.boot(host, "w150ultra"):
+		TestLib.check(false, "F0 the game boots as a phone")
+		return
+	await a.goto(&"menu", ["options", "opt_tab_1"])
+	var rects: Array[Rect2] = []
+	a.hud._ensure_layout()
+	for id: String in ["opt_tierauto", "opt_tierset_0", "opt_tierset_1", "opt_tierset_2", "opt_tierset_3", "opt_tierset_4"]:
+		for b: Dictionary in a.hud.buttons:
+			if String(b["id"]) == id:
+				rects.append(b["rect"])
+	var ok := rects.size() == 6
+	for k in rects.size():
+		ok = ok and rects[k].size.x >= 44.0 and rects[k].end.x <= a.vp().x - 4.0 and (k == 0 or rects[k].position.x >= rects[k - 1].end.x)
+	TestLib.check(ok, "F1 six chips side by side at %s, each 44 px wide, all on the screen (%s)" % [str(a.vp()), str(rects.map(func(r: Rect2) -> int: return int(r.size.x)))])
+	if rects.size() == 6:
+		await a.tap(rects[5].get_center())
+		TestLib.check(Game.ultra and Game.tier_index() == 4 and UiSettings.new(a.hud.settings.path).ultra, "F2 a finger on ULTRA switches the running game to it and saves it (%s)" % Game.tier_label())
+		await a.tap(rects[3].get_center())
+		TestLib.check(not Game.ultra and Game.tier_index() == 2, "F3 a finger on MED leaves it (%s)" % Game.tier_label())
+	await a.to_root(&"menu")
+	await a.shutdown()
