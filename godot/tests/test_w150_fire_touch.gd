@@ -134,7 +134,9 @@ func _car() -> void:
 	var vm := Game.vehicles as VehicleManager
 	var v := vm.spawn_parked(&"sedan", Game.SPAWN + Vector3(0.0, 0.2, 9.0), 0.0)
 	if v == null:
-		v = vm.list.back()
+		for o: Vehicle in vm.list:                    # the car cap is full: one of the street's cars (not its bus or bike)
+			if o.visual != null and o.visual.v2 != null:
+				v = o
 		v.activate(Game.SPAWN + Vector3(0.0, 0.2, 9.0), 0.0)
 	await L.f(10)
 	var c2: CarV2 = v.visual.v2 if v.visual != null else null
