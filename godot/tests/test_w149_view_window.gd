@@ -39,7 +39,7 @@ func _missing(at: Vector2, dir: Vector2, half: float, pad_unused: float, only_we
 	for f: Stream.Family in city.stream_families():
 		if only_wedge and not f.wedge:
 			continue
-		if f.shown < 0:
+		if f.shown < 0 or not f.drawn:                                  # (w150: a family whose node is hidden on this tier has no window)
 			continue                                                    # not windowed: everything is drawn
 		var buf := f.mm.buffer
 		var drawn := {}

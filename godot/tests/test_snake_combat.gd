@@ -781,7 +781,7 @@ func _wheel() -> void:
 	if TouchControls.simple():
 		var power: Array = tc.wheel.items
 		var names := str(power)
-		TestLib.check(power.size() >= 11 and names.contains("phase") and names.contains("sv_net") and names.contains("entangle"), "the POWERS wheel has the quantum verbs and the snakes (%d discs)" % power.size())
+		TestLib.check(power.size() >= 11 and names.contains("superpose") and names.contains("collapse") and names.contains("sv_net") and names.contains("entangle"), "the POWERS wheel has the quantum verbs and the snakes (%d discs)" % power.size())
 		tc.wheel.close()
 	var all_was := UiSettings.s_all_buttons
 	UiSettings.s_all_buttons = true
