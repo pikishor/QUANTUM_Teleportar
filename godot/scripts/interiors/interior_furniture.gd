@@ -24,6 +24,27 @@ static var enabled := OS.get_environment("QT_FURNITURE") != "0"
 static var _lock := Mutex.new()          ## w150-rooms: a tower floor is made on a worker thread
 
 
+## w150 integration: every model is read on the MAIN thread, a few a frame, before the first tower floor is made. Read by the worker, each one waited for the renderer: on a slow phone the hero stood in
+## a tower without walls for seconds, and a main thread that wanted a model (or quit the game) at that moment waited for the worker that waited for it.
+const PIECES: Array[String] = ["armchair", "bed_double", "bed_single", "bookcase", "bookcase_wide", "books", "box_closed", "box_open", "chair", "chair_cushion", "coat_rack", "coffee_machine", "desk", "fridge", "keyboard", "kitchen_cabinet", "kitchen_sink", "kitchen_upper", "lamp_floor", "lamp_table", "microwave", "mirror", "monitor", "plant", "rug_rect", "side_table", "sink", "sofa", "speaker", "speaker_small", "stool", "table", "table_coffee", "table_round", "trashcan", "tv_cabinet", "tv_modern", "tv_vintage"]
+static var _warm_at := 0
+static var worker_reads := 0             ## models first read on a worker thread (tests: none)
+
+
+static func warmed() -> bool:
+	return _warm_at >= PIECES.size()
+
+
+## Reads the next `n` models; true when all are there.
+static func warm(n := 1) -> bool:
+	while n > 0 and not warmed():
+		if not _cache.has(PIECES[_warm_at]):
+			data(PIECES[_warm_at])
+			n -= 1
+		_warm_at += 1
+	return warmed()
+
+
 static func data(piece: String) -> Dictionary:
 	_lock.lock()
 	var d := _read(piece)
@@ -34,6 +55,8 @@ static func data(piece: String) -> Dictionary:
 static func _read(piece: String) -> Dictionary:
 	if _cache.has(piece):
 		return _cache[piece]
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		worker_reads += 1
 	var d := {}
 	var path := "res://assets/models/furn_%s.glb" % piece
 	if ResourceLoader.exists(path):

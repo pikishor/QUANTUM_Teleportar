@@ -1479,6 +1479,8 @@ func _solid_person(c: InteriorCivilian) -> void:
 
 func _process(delta: float) -> void:
 	_poll_job()
+	if threaded and not InteriorFurniture.warmed() and InteriorFurniture.warm(4 if _again else 1) and _again and _job.is_empty():
+		_build_mesh()
 	if _crowd != null and _crowd.visible:
 		_crowd.tick(delta)
 
@@ -2053,6 +2055,9 @@ func _build_mesh() -> void:
 	if not threaded:
 		_compose()
 		_apply(self)
+		return
+	if not InteriorFurniture.warmed():
+		_again = true                  # (_process reads the last models first)
 		return
 	if not _job.is_empty():
 		_again = true                  # one at a time: made again with the newest floor and damage when this one is done

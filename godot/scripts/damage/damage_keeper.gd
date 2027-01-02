@@ -8,6 +8,7 @@ const MARKS := [90, 180, 320, 700]     ## kept marks drawn per tier (LOW, MED, H
 const RUBBLE := [60, 130, 240, 600]
 const HUSKS := [2, 4, 6, 12]
 const RANGE := 130.0
+const HUSK_FAR := 38.0
 const SMALL_RANGE := 55.0              ## bullet marks and chips are left out beyond this (the simplified far view)
 const REFRESH := 0.5
 const SAVE_AFTER := 4.0
@@ -126,7 +127,18 @@ func _process(delta: float) -> void:
 		_t = REFRESH
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
-			refresh(cam.global_position)
+			# the picture only changes when the record does, the eye has moved, or (every 2 s) a fresh mark has faded into its kept twin
+			_idle += 1
+			if DamageLedger.revision != _drawn_rev or cam.global_position.distance_squared_to(_drawn_at) > 9.0 or _idle >= 4:
+				_idle = 0
+				_drawn_rev = DamageLedger.revision
+				_drawn_at = cam.global_position
+				refresh(cam.global_position)
+
+
+var _idle := 0
+var _drawn_rev := -1
+var _drawn_at := Vector3.INF
 
 
 func _notification(what: int) -> void:
@@ -150,7 +162,7 @@ static func _twin_live(tw: Array) -> bool:
 ## Redraws the kept damage round `p`.
 func refresh(p: Vector3) -> void:
 	var tier := 3 if Ultra.on() else clampi(Game.quality, 0, 2)
-	var list := DamageLedger.near(p, RANGE) if DamageLedger.total > 0 else []
+	var list := DamageLedger.near(p, RANGE, SMALL_RANGE) if DamageLedger.total > 0 else []
 	var n := 0
 	var r := 0
 	var cap: int = MARKS[tier]
@@ -364,9 +376,11 @@ func draws() -> int:
 # --- wrecks ---------------------------------------------------------------------------------------------------------------------
 
 ## One mesh of a kind's whole body (its far LOD parts left out), cached: a husk costs one draw call.
-static func husk_mesh(kind: StringName) -> Mesh:
-	if _mesh_cache.has(kind):
-		return _mesh_cache[kind]
+## `far`: the body of the far level of detail, for a wreck more than HUSK_FAR m away.
+static func husk_mesh(kind: StringName, far := false) -> Mesh:
+	var ck := StringName(String(kind) + "|far") if far else kind
+	if _mesh_cache.has(ck):
+		return _mesh_cache[ck]
 	if not VehicleSpecs.SPECS.has(kind):
 		return null
 	var vis := VehicleVisual.new()
@@ -376,11 +390,12 @@ static func husk_mesh(kind: StringName) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lod1 := root.find_child("Body_LOD1", true, false) as MeshInstance3D
-	var parts: Array = [lod1] if lod1 != null else root.find_children("*", "MeshInstance3D", true, false)
+	var lod2 := root.find_child("Body_LOD2", true, false) as MeshInstance3D if far else null
+	var parts: Array = [lod2] if lod2 != null else [lod1] if lod1 != null else root.find_children("*", "MeshInstance3D", true, false)
 	var used := 0
 	for mi: MeshInstance3D in parts:
 		var nm := String(mi.name).to_lower()
-		if mi.mesh == null or not mi.visible or nm.contains("lod2") or nm.contains("shadow") or nm.contains("glow") or nm.contains("flame") or nm.contains("blur"):
+		if mi.mesh == null or not mi.visible or (nm.contains("lod2") and mi != lod2) or nm.contains("shadow") or nm.contains("disc") or nm.contains("glow") or nm.contains("flame") or nm.contains("blur"):
 			continue
 		var x := Transform3D.IDENTITY
 		var q: Node = mi
@@ -388,7 +403,10 @@ static func husk_mesh(kind: StringName) -> Mesh:
 			if q is Node3D:
 				x = (q as Node3D).transform * x
 			q = q.get_parent()
+		var blur := Vehicle._blur_surfaces(mi.mesh)
 		for s in mi.mesh.get_surface_count():
+			if blur.has(s):
+				continue
 			st.append_from(mi.mesh, s, x)
 			used += 1
 	root.free()
@@ -396,8 +414,20 @@ static func husk_mesh(kind: StringName) -> Mesh:
 		return null
 	st.set_material(husk_material())          # (the kind's own materials go away with `root`)
 	var mesh := st.commit()
-	_mesh_cache[kind] = mesh
+	_mesh_cache[ck] = mesh
 	return mesh
+
+
+static var _nothing: ShaderMaterial
+
+
+## Draws nothing (the blurred rotor of a craft that is a wreck).
+static func nothing_material() -> ShaderMaterial:
+	if _nothing == null:
+		_nothing = ShaderMaterial.new()
+		_nothing.shader = Shader.new()
+		_nothing.shader.code = "shader_type spatial;\nrender_mode unshaded;\nvoid vertex() { VERTEX = vec3(0.0); }\nvoid fragment() { discard; }\n"
+	return _nothing
 
 
 static func husk_material() -> ShaderMaterial:
@@ -427,6 +457,7 @@ func _place_husks(p: Vector3, cap: int) -> void:
 	var key: Array = []
 	for e: Array in want:
 		key.append((e[1] as Dictionary)["p"])
+		key.append(float(e[0]) > HUSK_FAR)
 	if key == _husk_key:
 		_publish()
 		return
@@ -437,7 +468,7 @@ func _place_husks(p: Vector3, cap: int) -> void:
 	_release_slots()
 	for e: Array in want:
 		var w: Dictionary = e[1]
-		var mesh := husk_mesh(w["k"])
+		var mesh := husk_mesh(w["k"], float(e[0]) > HUSK_FAR)
 		if mesh == null:
 			continue
 		var mi := MeshInstance3D.new()
@@ -530,6 +561,7 @@ func restore() -> void:
 	_husk_key = [null]
 	_down_for = []
 	_t = 0.0
+	_drawn_rev = -1
 
 
 ## OPTIONS and the DEMO menu, REPAIR CITY: everything stands again.

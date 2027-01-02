@@ -94,6 +94,23 @@ func run(host: Node) -> void:
 	for m: Dictionary in cell:
 		kinds[m["c"]] = true
 	TestLib.check(cell.size() <= DamageLedger.MAX_CELL and kinds.has(DamageLedger.C_BREACH) and kinds.has(DamageLedger.C_SCORCH), "a full cell stays bounded (%d) and keeps every class" % cell.size())
+	# --- a helicopter that blew up: no black lid where its rotor turned
+	while mgr_list(Game.vehicles).size() >= (Game.vehicles as VehicleManager).cap():
+		(Game.vehicles as VehicleManager)._release((Game.vehicles as VehicleManager).list[0])
+	var heli: Vehicle = (Game.vehicles as VehicleManager).spawn_parked(&"heli", AT + Vector3(-14.0, 0.0, -14.0), 0.0)
+	TestLib.check(heli != null, "a helicopter to wreck")
+	if heli != null:
+		for d in heli.visual.model.find_children("*Disc*", "MeshInstance3D", true, false):
+			(d as MeshInstance3D).visible = true               # as in flight
+		heli.char_body(true)
+		var lids := 0
+		for d: MeshInstance3D in heli.visual.model.find_children("*", "MeshInstance3D", true, false):
+			lids += int(d.visible and String(d.name).contains("Disc"))
+			for s in (d.mesh.get_surface_count() if d.mesh != null and d.visible else 0):
+				var m := d.mesh.surface_get_material(s)
+				if m != null and m.resource_name == "Blur" and d.get_active_material(s) == DamageKeeper.husk_material():
+					lids += 1
+		TestLib.check(lids == 0, "its rotor's blur is gone, not painted black (%d)" % lids)
 	# --- repair
 	DamageKeeper.repair_city()
 	await TestLib.frames(host, 3)
@@ -103,3 +120,7 @@ func run(host: Node) -> void:
 	ProfileFiles.remove([DamageLedger.SAVE] as Array[String])
 	DamageLedger.disk = was_disk
 	DamageLedger.forget()
+
+
+func mgr_list(m: Variant) -> Array:
+	return (m as VehicleManager).list

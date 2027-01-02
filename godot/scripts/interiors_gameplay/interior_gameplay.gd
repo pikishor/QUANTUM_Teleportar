@@ -537,6 +537,7 @@ func _damage_place(id: int) -> void:
 		p.decals.clear()
 	if DamageKeeper.current != null:
 		DamageKeeper.current._t = 0.0
+		DamageKeeper.current._drawn_rev = -1
 
 
 func _apply_exit() -> void:
