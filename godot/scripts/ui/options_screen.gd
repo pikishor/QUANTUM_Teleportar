@@ -66,6 +66,8 @@ static var reset_armed := false
 static var tab_reset_armed := false
 ## The demo slot has its own confirm (`opt_reset_demo`): press, then press again.
 static var reset_demo_armed := false
+## w150-fire: REPAIR CITY (GAME tab) is pressed twice.
+static var repair_armed := false
 const SUB_BG_NAMES: Array[String] = ["SOFT", "", "SOLID"]
 const CB_NAMES: Array[String] = ["DEUTAN", "TRITAN"]
 const ORDER: Array[StringName] = [
@@ -87,7 +89,7 @@ static func is_extra(id: StringName) -> bool:
 
 
 static func is_option(id: StringName) -> bool:
-	return is_extra(id) or id == &"opt_haptic_test" or SLIDERS.has(id) or TOGGLES.has(id) or id == &"opt_fps" or id == &"opt_bench" or VOLUME_BUSES.has(id) or id == &"opt_mute" or id == &"opt_tier" or id == &"opt_res" or id == &"opt_page" or is_tab(id) or PAGE2.has(id)
+	return id == &"opt_repair" or is_extra(id) or id == &"opt_haptic_test" or SLIDERS.has(id) or TOGGLES.has(id) or id == &"opt_fps" or id == &"opt_bench" or VOLUME_BUSES.has(id) or id == &"opt_mute" or id == &"opt_tier" or id == &"opt_res" or id == &"opt_page" or is_tab(id) or PAGE2.has(id)
 
 
 static func slider_value(st: UiSettings, id: StringName) -> float:
@@ -243,6 +245,15 @@ static func press(st: UiSettings, id: StringName) -> bool:
 	if id == &"opt_sndtest":
 		Sfx.play(&"shot")
 		return true
+	if id == &"opt_repair":                              # w150-fire
+		if not repair_armed:
+			repair_armed = true
+			return true
+		repair_armed = false
+		DamageKeeper.repair_city()
+		Game.message.emit("CITY REPAIRED", 2.0)
+		return true
+	repair_armed = false
 	if id == &"opt_reset_tab":
 		if not tab_reset_armed:
 			tab_reset_armed = true
@@ -593,6 +604,8 @@ static func layout(hud: Hud, st: UiSettings, cx: float, s: float) -> void:
 			hud.buttons.append({"id": StringName("opt_tierset_%d" % i), "rect": chip_rect(i, cx, s), "label": Game.TIER_LABELS[i], "on": Game.tier_index() == i})
 	elif tab == 2:                                             # the sound test: a shot at the SFX volume, so the sliders can be judged by ear
 		hud.buttons.append({"id": &"opt_sndtest", "rect": row_rect(slot, cx, s, band), "label": "TEST SOUND", "on": false})
+	if tab == 4:                                               # w150-fire: REPAIR CITY at the left end of the BACK row
+		hud._add_card(&"opt_repair", Rect2(cx - (w + 8.0) * s, OPT_BACK_Y * s, RESET_W * s, UiUtil.TOUCH_MIN * s), "TAP AGAIN: REPAIR" if repair_armed else "REPAIR CITY", &"abort", "", false, UiUtil.RED if repair_armed else UiUtil.CYAN)
 	# w137: BACK in the middle, RESET PAGE far from it at the right end of the row (they stood side by side, the same size), and RESET PAGE asks before it resets
 	hud._add_card(&"opt_reset_tab", Rect2(cx + (w + 8.0 - RESET_W) * s, OPT_BACK_Y * s, RESET_W * s, UiUtil.TOUCH_MIN * s), "TAP AGAIN: RESET" if tab_reset_armed else "RESET PAGE", &"abort", "", false, UiUtil.RED if tab_reset_armed else UiUtil.MAGENTA)
 	hud._add_card(&"options_back", Rect2(cx - 110.0 * s, OPT_BACK_Y * s, 220.0 * s, UiUtil.TOUCH_MIN * s), "BACK", &"back", "", false, UiUtil.AMBER)

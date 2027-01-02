@@ -217,6 +217,12 @@ func _build_debris() -> void:
 	mat.roughness = 0.8
 	box.material = mat
 	_dmm.mesh = box
+	if DamageLedger.on:                     # w150-fire checker: broken lumps, not dice
+		var lump := DamageKeeper.rubble_mesh().duplicate() as ArrayMesh
+		lump.surface_set_material(0, mat)
+		_dmm.mesh = lump
+	_dhot.resize(DEBRIS)
+	_dhot.fill(0.0)
 	_dmm.instance_count = DEBRIS
 	_dpos.resize(DEBRIS)
 	_dvel.resize(DEBRIS)
@@ -276,8 +282,9 @@ func break_prop(i: int, push := Vector3.ZERO) -> void:
 	broken[i] = 1
 	broken_count += 1
 	break_total += 1
-	respawn_at[i] = PlayerUtil.now() + RESPAWN
-	_mm.set_instance_transform(i, _hidden)
+	respawn_at[i] = INF if DamageLedger.on else PlayerUtil.now() + RESPAWN          # w150-fire: a broken thing stays broken (REPAIR CITY / NEW GAME stand it up)
+	DamageLedger.set_prop(i, 1, COUNT)
+	_show_remains(i, false)
 	bodies[i].collision_layer = 0
 	var k: Dictionary = KINDS[kind_of[i]]
 	var p := positions[i]
@@ -311,6 +318,68 @@ func break_prop(i: int, push := Vector3.ZERO) -> void:
 	Sfx.play_at(&"explosion_small", p, -14.0)
 	if _timer != null and _timer.is_stopped():
 		_timer.start()
+
+
+## w150-fire: what is left of a broken prop, lying there with no collider: a pole or a fence felled flat, a stall or kiosk caved in, a low heap of the rest; black when it burnt. Same MultiMesh, no new draw.
+func _show_remains(i: int, burnt: bool) -> void:
+	if not DamageLedger.on:
+		_mm.set_instance_transform(i, _hidden)
+		return
+	var k: Dictionary = KINDS[kind_of[i]]
+	var sz: Vector3 = k["size"]
+	var nm := String(k["name"])
+	var p := positions[i]
+	var yaw := Basis(Vector3.UP, yaws[i] + float((i * 13) % 7 - 3) * 0.12)
+	var b: Basis
+	var y := 0.08
+	if nm == "pole":
+		b = yaw * Basis(Vector3(0, 0, 1), PI * 0.5 - 0.04) * Basis.from_scale(sz)
+		y = 0.14
+		p += yaw * Vector3(sz.y * 0.5, 0.0, 0.0)
+	elif nm == "fence":
+		b = yaw * Basis(Vector3(1, 0, 0), PI * 0.5 - 0.1) * Basis.from_scale(sz)
+		y = 0.12
+	elif nm == "stall" or nm == "kiosk" or nm == "vending":
+		y = sz.y * 0.14
+		b = yaw * Basis(Vector3(0, 0, 1), 0.16) * Basis.from_scale(Vector3(sz.x * 1.1, sz.y * 0.26, sz.z * 1.1))
+	else:
+		b = yaw * Basis(Vector3(1, 0, 0), 0.12) * Basis.from_scale(Vector3(sz.x * 1.15, maxf(sz.y * 0.14, 0.07), maxf(sz.z, 0.25) * 1.15))
+	_mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, positions[i].y - sz.y * 0.5 + y, p.z)))
+	var c: Color = k["color"]
+	_mm.set_instance_color(i, Color(0.035, 0.03, 0.028) if burnt else c.darkened(0.45))
+
+
+## w150-fire: the record says which props are broken or burnt (after CONTINUE or a respawn): no noise, no pieces.
+func apply_ledger() -> void:
+	for i in mini(COUNT, DamageLedger.props.size()):
+		var st := int(DamageLedger.props[i])
+		if st == 0:
+			continue
+		if broken[i] == 0:
+			broken[i] = 1
+			broken_count += 1
+			bodies[i].collision_layer = 0
+		respawn_at[i] = INF
+		_show_remains(i, st == 2)
+
+
+## w150-fire: a fire field reaches the wood, the stalls and the crates: they burn, and what is left is black. Returns the places that caught.
+func burn_area(pos: Vector3, radius: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if not DamageLedger.on:
+		return out
+	for i in COUNT:
+		var nm := String(KINDS[kind_of[i]]["name"])
+		if not (nm in ["crate", "bench", "stall", "bin", "planter", "kiosk"]) or positions[i].distance_to(pos) > radius + 1.0:
+			continue
+		if i < DamageLedger.props.size() and DamageLedger.props[i] == 2:
+			continue
+		if broken[i] == 0:
+			break_prop(i)
+		DamageLedger.set_prop(i, 2, COUNT)
+		_show_remains(i, true)
+		out.append(positions[i])
+	return out
 
 
 ## A prop is lifted away (WARP GRAB): hidden and not solid, no debris; it comes back after RESPAWN like a broken one.
@@ -384,6 +453,7 @@ func _spawn_debris(pos: Vector3, vel: Vector3, color: Color, size: float, aspect
 	_dang[i] = Vector3.ZERO
 	_dsize[i] = size
 	_dscale[i] = aspect
+	_dhot[i] = 0.0
 	_dgy[i] = Dmg.ground_y(pos) if pos.y > 0.4 or absf(pos.x) > 360.0 or absf(pos.z) > 360.0 else GROUND
 	_dleft[i] = life
 	_dmm.set_instance_color(i, color)
@@ -398,6 +468,17 @@ func fling(pos: Vector3, vel: Vector3, color: Color, size := 0.15, aspect := Vec
 		return
 	_spawn_debris(pos, vel, color, size, aspect, life)
 	Dmg.bump(&"debris_flung")
+
+
+var _dhot := PackedFloat32Array()            ## w150-fire checker: > 0 = the piece burns as it flies, trails flame and smoke, and lies burning where it lands
+var hot_flung := 0
+
+
+## A burning piece of a blast: it bounces with a trail of fire and burns on where it comes to rest.
+func fling_hot(pos: Vector3, vel: Vector3, size := 0.22) -> void:
+	_spawn_debris(pos, vel, Color(0.05, 0.035, 0.03), size, Vector3(1.0, randf_range(0.4, 0.8), randf_range(0.5, 1.0)), 5.5)
+	_dhot[posmod(_dnext - 1, mini(DEBRIS, maxi(Dmg.cap(&"debris"), 8)))] = 0.05
+	hot_flung += 1
 
 
 func _process(delta: float) -> void:
@@ -433,6 +514,16 @@ func _process_body(delta: float) -> void:
 		else:
 			v.y -= 14.0 * delta
 		p += v * delta
+		if _dhot[i] > 0.0:
+			_dhot[i] -= delta
+			if v == Vector3.ZERO:
+				_dhot[i] = 0.0
+				FireFx.feed(Vector3i(p.round()), Vector3(p.x, gy + 0.03, p.z), 0.38, 4.0)
+			elif _dhot[i] <= 0.0:
+				_dhot[i] = 0.07
+				var bf := BlastFx.instance
+				if is_instance_valid(bf):
+					bf.puff(p, Vector3(0.0, 0.7, 0.0), s * 2.6, s * 1.2, 0.4, Color(1.0, 0.5, 0.12, 0.95), BlastFx.K_FLAME, 0.85, 0.5)
 		_dvel[i] = v
 		_dpos[i] = p
 		_dang[i] += _dspin[i] * delta

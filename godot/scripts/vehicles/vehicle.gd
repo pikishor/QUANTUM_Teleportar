@@ -235,6 +235,8 @@ func activate(pos: Vector3, h: float) -> void:
 				remove_meta(m)
 	hp = max_hp
 	dead = false
+	if wreck:
+		char_body(false)
 	wreck = false
 	speed = 0.0
 	vel = Vector3.ZERO
@@ -340,6 +342,22 @@ func activate(pos: Vector3, h: float) -> void:
 
 ## The exploded car stays where it is as a charred husk: dark paint, lights out, a little sag, out of the group (nothing targets or damages it) and out of the
 ## simulation. The manager releases it when the replacement car is due. w129: it burns for a while, then smoulders (MachAnim.wrecks: pooled puffs near the camera, no lights).
+## w150-fire checker: the car that just blew up is black, rusty and buckled like the husk it leaves (it burnt on in clean paint with its light bar lit). `on` false: as it was.
+func char_body(on: bool) -> void:
+	if visual == null or visual.model == null or (on and not DamageLedger.on):
+		return
+	for mi: MeshInstance3D in visual.model.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name).to_lower()
+		if nm.contains("shadow") or nm.contains("glow") or nm.contains("flame") or nm.contains("blur") or nm.contains("beam"):
+			continue
+		if on and not mi.has_meta(&"clean_mat"):
+			mi.set_meta(&"clean_mat", [mi.material_override])
+			mi.material_override = DamageKeeper.husk_material()
+		elif not on and mi.has_meta(&"clean_mat"):
+			mi.material_override = mi.get_meta(&"clean_mat")[0]
+			mi.remove_meta(&"clean_mat")
+
+
 func become_wreck() -> void:
 	wreck = true
 	active = false
@@ -355,6 +373,7 @@ func become_wreck() -> void:
 		remove_from_group(&"vehicle")
 	visual.set_paint(VehicleSpecs.WRECK_COLOR)
 	visual.set_lights(0.0, 0.0, 0.0)
+	char_body(true)
 	if craft != null:                                        # a craft that blows up in the air lands where it was, as a husk
 		global_position.y = AircraftFlight.ground_y(self) if (cls == &"heli" or cls == &"plane") else base_y
 		craft.airborne = false
@@ -405,6 +424,8 @@ func deactivate() -> void:
 		TrafficField.remove(TrafficField.REAL, field_slot)
 	if visual != null:
 		visual.restore_wheels()
+	if wreck:
+		char_body(false)
 	wreck = false
 	active = false
 	driver_is_player = false

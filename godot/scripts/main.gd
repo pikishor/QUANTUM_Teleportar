@@ -64,6 +64,7 @@ func _ready() -> void:
 	add_child(preload("res://scripts/world/city_events.gd").new())   # city events: ambush, race, rescue, drop, rift (actors, rewards, minimap markers, rift gravity)
 	add_child(StreetHappenings.new())                                 # w149-freedom: robberies, gang fights, chases, crashes and witnesses (FREE ROAM and the DEMO)
 	add_child(Breakables.new())         # breakable props (crates, glass, poles ...), pooled debris, bullet decal surfaces (scripts/world/breakables.gd)
+	add_child(DamageKeeper.new())       # w150-fire: damage that stays and is saved (scripts/damage/damage_keeper.gd)
 	add_child(DamageWorld.new())        # damage everywhere (wave 113): hits, plates, splatter, statuses and deaths of people, bullet holes and wrecks of cars (scripts/damage/damage_world.gd)
 	add_child(Wanted.new())             # wanted v2: patrol responses by level, roadblocks, hide-and-lose (scripts/enemies/wanted.gd; factions in factions.gd)
 	add_child(Encounters.new())         # encounter director: a squad within 26-40 m almost always, rushing, with a threat cue (scripts/enemies/encounters.gd; off under tools / tests)

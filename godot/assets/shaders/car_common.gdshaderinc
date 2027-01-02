@@ -17,6 +17,10 @@ uniform float part_lost = 0.0;          // bit k set = body part k is gone (1 fr
 
 uniform float crumple = 0.0;            // w148: 1 = a deep dent folds the sheet metal (creases) and scrapes the paint to primer and steel; 0 = the smooth bowl of wave 147
 
+uniform float hang_mask = 0.0;          // w150-fire: bit k = part k hangs by one end (same numbers as part_lost)
+uniform float hang_z = 0.0;             // w150-fire: the hinge line of a sprung door (model z)
+uniform vec4 lamp_out = vec4(0.0);      // w150-fire: broken lamps: front left, front right, rear left, rear right
+
 varying vec3 v_obj;                     // model space position (after the dents)
 varying vec3 v_nobj;                    // model space normal
 varying float v_dent;                   // 0 .. 1 how much a dent pushed this vertex
@@ -59,6 +63,17 @@ float car_vertex(inout vec3 vtx, inout vec3 nrm, float part_id) {
 		vtx = vec3(rel2.x, rel2.y * ca - rel2.z * sa, rel2.y * sa + rel2.z * ca) + vec3(0.0, hood_hinge.x, hood_hinge.y);
 		nrm = vec3(nrm.x, nrm.y * ca - nrm.z * sa, nrm.y * sa + nrm.z * ca);
 	}
+	if (hang_mask > 0.5 && part_id > 0.5 && (((int(hang_mask + 0.5) >> int(part_id + 0.5)) & 1) == 1)) {
+		if (part_id < 2.5) {                 // a bumper: one end has come down to the road
+			float k = clamp(vtx.x * (part_id < 1.5 ? 1.0 : -1.0) + 0.85, 0.0, 1.9);
+			vtx.y -= k * k * 0.085;
+			vtx.z += (part_id < 1.5 ? -0.07 : 0.07) * k;
+		} else if (part_id > 4.5) {          // a door: sprung open about its front edge, sagging
+			float k = max(vtx.z - hang_z, 0.0);
+			vtx.x += sign(vtx.x) * k * 0.46;
+			vtx.y -= k * 0.06;
+		}
+	}
 	if (part_lost > 0.5 && part_id > 0.5) {
 		int mask = int(part_lost + 0.5);
 		if (((mask >> int(part_id + 0.5)) & 1) == 1) {
@@ -93,8 +108,8 @@ vec3 scrape_mask(vec3 p, float dent) {
 	float n = dent_noise(p * vec3(9.0, 12.0, 6.0)) * 0.65 + dent_noise(p * vec3(24.0, 29.0, 15.0)) * 0.35;
 	float k = dent * 0.8 + (n - 0.5) * 1.5;
 	float on = smoothstep(0.12, 0.3, dent);
-	float steel = smoothstep(0.80, 0.86, k) * on;
-	float primer = smoothstep(0.66, 0.72, k) * on * (1.0 - steel);
+	float steel = smoothstep(0.98, 1.08, k) * on;                              // w150-fire: bare metal only at the heart of a deep hit (it read as patchwork)
+	float primer = smoothstep(0.86, 1.0, k) * on * (1.0 - steel) * 0.6;
 	return vec3(steel, primer, smoothstep(0.55, 1.0, dent) * smoothstep(0.55, 0.25, n) * 0.6);
 }
 

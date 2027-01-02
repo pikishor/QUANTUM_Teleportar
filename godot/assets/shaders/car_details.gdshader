@@ -225,6 +225,16 @@ void fragment() {
 		rough = 0.95;
 		em = col * interior * 0.6;
 	}
+	if ((code == 4 || code == 5 || code == 17) && dot(lamp_out, vec4(1.0)) > 0.0) {          // w150-fire: the lamp that was hit is out: dark, jagged glass
+		bool front = v_obj.z < 0.0;
+		float out_k = front ? (v_obj.x < 0.0 ? lamp_out.x : lamp_out.y) : (v_obj.x < 0.0 ? lamp_out.z : lamp_out.w);
+		if (out_k > 0.5) {
+			float shard = step(0.72, dent_noise(v_obj * 38.0));
+			col = mix(vec3(0.012), vec3(0.55, 0.6, 0.65), shard);
+			em = vec3(0.0);
+			rough = 0.35;
+		}
+	}
 	if (code < 20 && code != 12) {
 		ALBEDO = col * (1.0 - scuff * 0.4);
 		ROUGHNESS = rough;

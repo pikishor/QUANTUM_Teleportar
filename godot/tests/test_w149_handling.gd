@@ -191,10 +191,15 @@ func _tree() -> void:
 	await w.shot("tree_down")
 	var down: float = sd.cells[spot.x][spot.y + 2]
 	await L.f(4)
-	TestLib.check(solid0 and ran >= 16.0 and down < -30.0, "H6 [old fails] the tank runs over the street tree: it stood solid %s, the tank ran %.1f m of 16 (the tree stood 18 m ahead), the tree is at %.0f m" % [solid0, ran, down])
+	var lies: bool = sd.lying.has(spot)                            # w150-fire (owner: damage stays): it lies in the street; with the record off it sinks, as in wave 149
+	TestLib.check(solid0 and ran >= 16.0 and (lies or down < -30.0), "H6 [old fails] the tank runs over the street tree: it stood solid %s, the tank ran %.1f m of 16 (the tree stood 18 m ahead), the tree lies down %s" % [solid0, ran, lies])
 	await _leave(v)
 	sd.update(Vector2(at.x + 300.0, at.z), true)
-	TestLib.check(absf(float(sd.cells[spot.x][spot.y + 2]) - at.y) < 0.01, "H6 the tree stands again once the view is far away")
+	TestLib.check(sd.lying.has(spot) or not DamageLedger.on, "H6 the tree still lies there once the view has been far away")
+	DamageKeeper.repair_city()
+	if DamageKeeper.current != null:
+		DamageKeeper.current.refresh(at)
+	TestLib.check(not sd.lying.has(spot) and absf(float(sd.cells[spot.x][spot.y + 2]) - at.y) < 0.01, "H6 the tree stands again after REPAIR CITY")
 	sd.update(Vector2(at.x, at.z), true)
 
 

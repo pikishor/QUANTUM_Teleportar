@@ -104,8 +104,8 @@ void fragment() {
 	float sc = clamp(scuff + v_dent * 0.9, 0.0, 1.0);
 	vec3 scr = scrape_mask(v_obj, v_dent);
 	base = mix(base, base * 0.35 + vec3(0.03), (crumple > 0.5 ? clamp(scuff + v_dent * 0.35, 0.0, 1.0) : sc) * 0.65);
-	base = mix(base, vec3(0.30, 0.29, 0.28), scr.y * 0.85);
-	base = mix(base, vec3(0.50, 0.51, 0.54), scr.x * 0.9);
+	base = mix(base, vec3(0.2, 0.19, 0.185), scr.y * 0.8);
+	base = mix(base, vec3(0.27, 0.28, 0.30), scr.x * 0.85);
 	base *= 1.0 - scr.z * 0.6;
 	base *= fold;
 	vec3 hm = hole_mask(v_obj, v_nobj);

@@ -120,6 +120,12 @@ static func apply(pos: Vector3, radius: float, level: int) -> void:
 		rng.randomize()
 	var power := clampf(radius / 6.0, 0.5, 1.8)
 	var pieces: int = [3, 6, 10][tier]
+	if DamageLedger.on and Game.world != null and level >= 1:                      # w150-fire checker: trees, lamp posts and street furniture go down, and stay down
+		var rf := clampf(radius * (0.45 + 0.1 * level), 1.2, 11.0)
+		if StreetDetail.instance != null:
+			StreetDetail.instance.fell_blast(pos, rf)
+		if Game.world.has_method(&"prop_colliders") and Game.world.prop_colliders() != null:
+			Game.world.prop_colliders().knock_blast(pos, rf, 4 + 3 * level)
 	# --- the street: a crater from level 2, a ring of thrown earth
 	if level >= 2 and crater_k > 0.0 and debris_kind != &"none":
 		var g: Vector3 = FX.marks.ground_under(pos, 6.0)
