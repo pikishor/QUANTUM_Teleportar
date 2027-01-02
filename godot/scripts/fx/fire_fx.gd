@@ -6,12 +6,12 @@ extends Node3D
 ## over the nearest fire shimmers. A source grows, burns, and burns out. W150F_OLD=1: no node, the wave 149 flames only.
 
 const SHADER := preload("res://assets/shaders/fx_flames.gdshader")
-const SOURCES := [6, 10, 14]
-const SMOKE := [5, 8, 11]
-const TONGUES := [6, 10, 15]
-const EMBERS := [6, 16, 28]
-const LIGHTS := [1, 2, 3]
-const MAX_QUADS := 14 * 55
+const SOURCES := [6, 10, 14, 24]
+const SMOKE := [5, 8, 11, 16]
+const TONGUES := [6, 10, 15, 22]
+const EMBERS := [6, 16, 28, 48]
+const LIGHTS := [1, 2, 3, 5]
+const MAX_QUADS := 24 * 87
 const GROW := 0.7              ## s to reach full size
 const DIE := 2.5               ## s of burning out
 
@@ -65,20 +65,47 @@ static func feed(key: Variant, pos: Vector3, radius: float, secs: float) -> void
 func add(key: Variant, pos: Vector3, radius: float, secs: float) -> void:
 	var s: Dictionary = sources.get(key, {})
 	if s.is_empty():
-		var cap: int = SOURCES[clampi(Game.quality, 0, 2)]
+		var cap: int = SOURCES[tier_now()]
 		while sources.size() >= cap:                    # full: the fire that ends first makes room
 			var worst: Variant = null
 			for k: Variant in sources:
 				if worst == null or float(sources[k]["until"]) < float(sources[worst]["until"]):
 					worst = k
 			sources.erase(worst)
-		s = {"born": _clock, "seed": fposmod(pos.x * 0.173 + pos.z * 0.611, 1.0)}
+		s = {"ceil": ceiling_over(pos), "born": _clock, "seed": fposmod(pos.x * 0.173 + pos.z * 0.611, 1.0)}
 	s["p"] = pos
 	s["r"] = radius
 	s["until"] = _clock + maxf(secs, 0.1) + DIE
 	sources[key] = s
 	_t = 0.0
 	set_process(true)
+
+
+static func tier_now() -> int:
+	return 3 if Ultra.on() else clampi(Game.quality, 0, 2)
+
+
+## Metres from a fire to the ceiling over it: indoors the smoke spreads under it, the flames stop at it, no wind leans on them. 1000 under the open sky.
+func ceiling_over(pos: Vector3) -> float:
+	var vp := get_viewport()
+	if vp == null or vp.world_3d == null:
+		return 1000.0
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0.0, 0.4, 0.0), pos + Vector3(0.0, 12.0, 0.0), Game.L_WORLD)
+	var h := vp.world_3d.direct_space_state.intersect_ray(q)
+	if not h.is_empty():
+		return maxf((h["position"] as Vector3).y - pos.y, 1.2)
+	return 3.2 if DamageLedger.place != 0 else 1000.0
+
+
+## How close the nearest fire is to `p`, 0 (none or far) .. 1 (at its edge): the vibration of standing at a fire.
+static func heat_at(p: Vector3) -> float:
+	if not is_instance_valid(instance):
+		return 0.0
+	var best := 0.0
+	for s: Dictionary in instance.sources.values():
+		var d := (s["p"] as Vector3).distance_to(p) - float(s["r"])
+		best = maxf(best, clampf(1.0 - d / 3.5, 0.0, 1.0) * instance._strength(s))
+	return best
 
 
 func live() -> int:
@@ -107,7 +134,7 @@ func _ready() -> void:
 	_node.custom_aabb = AABB(Vector3(-6000.0, -100.0, -6000.0), Vector3(12000.0, 800.0, 12000.0))
 	_node.visible = false
 	add_child(_node)
-	for i in LIGHTS[2]:
+	for i in LIGHTS[3]:
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.52, 0.18)
 		l.shadow_enabled = false
@@ -138,9 +165,9 @@ func _strength(s: Dictionary) -> float:
 	return clampf((_clock - float(s["born"])) / GROW, 0.15, 1.0) * clampf((float(s["until"]) - _clock) / DIE, 0.0, 1.0)
 
 
-func _put(i: int, pos: Vector3, size: Vector2, kind: int, seed_v: float, power: float, rad: float) -> void:
+func _put(i: int, pos: Vector3, size: Vector2, kind: int, seed_v: float, power: float, rad: float, top := 1.0e9) -> void:
 	_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size.x, size.y, size.x)), pos))
-	_mm.set_instance_color(i, Color(1.0, 1.0, 1.0, power))
+	_mm.set_instance_color(i, Color(clampf((top - pos.y) / 20.0, 0.0, 1.0), 1.0, 1.0, power))          # r: metres to the ceiling / 20 (1 = open sky)
 	_mm.set_instance_custom_data(i, Color(seed_v, float(kind), rad, size.y))
 
 
@@ -148,7 +175,7 @@ func rebuild() -> void:
 	for k: Variant in sources.keys():
 		if _clock >= float(sources[k]["until"]):
 			sources.erase(k)
-	var tier := clampi(Game.quality, 0, 2)
+	var tier := tier_now()
 	var cam := get_viewport().get_camera_3d()
 	var cp := cam.global_position if cam != null else Vector3.ZERO
 	var order: Array = sources.values()
@@ -161,6 +188,7 @@ func rebuild() -> void:
 			var s: Dictionary = order[j]
 			var st := _strength(s)
 			var p: Vector3 = s["p"]
+			var top := p.y + float(s["ceil"])
 			var r := clampf(float(s["r"]), 0.35, 6.0)
 			rng.seed = int(float(s["seed"]) * 100000.0) + pass_i
 			if pass_i == 0:
@@ -170,7 +198,7 @@ func rebuild() -> void:
 						break
 					var a := rng.randf() * TAU
 					var off := Vector3(cos(a), 0.0, sin(a)) * r * 0.3 * rng.randf()
-					_put(n, p + off + Vector3(0.0, r * 0.7, 0.0), Vector2.ONE * (r * 1.25 + 0.5), 3, (float(i) + rng.randf() * 0.4) / float(m), st, r)
+					_put(n, p + off + Vector3(0.0, r * 0.7, 0.0), Vector2.ONE * (r * 1.25 + 0.5), 3, (float(i) + rng.randf() * 0.4) / float(m), st, r, top)
 					n += 1
 				continue
 			if n >= MAX_QUADS:
@@ -184,6 +212,7 @@ func rebuild() -> void:
 				var a := float(i) * 2.399 + rng.randf()
 				var d := r * 0.82 * sqrt((float(i) + 0.3) / float(tongues))
 				var h := (0.55 + r * 0.72) * (1.2 - 0.6 * d / r) * rng.randf_range(0.7, 1.3) * (0.4 + 0.6 * st)
+				h = minf(h, float(s["ceil"]) * 0.95)
 				var w := h * rng.randf_range(0.5, 0.72)
 				_put(n, p + Vector3(cos(a) * d, h * 0.44, sin(a) * d), Vector2(w, h), 1, rng.randf(), st, r)
 				n += 1
@@ -191,7 +220,7 @@ func rebuild() -> void:
 				if n >= MAX_QUADS:
 					break
 				var a := rng.randf() * TAU
-				_put(n, p + Vector3(cos(a), 0.0, sin(a)) * r * 0.7 * rng.randf() + Vector3(0.0, 0.4, 0.0), Vector2.ONE * rng.randf_range(0.04, 0.09), 2, rng.randf(), st, r)
+				_put(n, p + Vector3(cos(a), 0.0, sin(a)) * r * 0.7 * rng.randf() + Vector3(0.0, 0.4, 0.0), Vector2.ONE * rng.randf_range(0.04, 0.09), 2, rng.randf(), st, r, top)
 				n += 1
 	quads = n
 	_mm.visible_instance_count = n

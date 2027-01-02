@@ -9,6 +9,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 // A liquid splat spreads fast, keeps creeping a little, shines while it is wet, dulls as it dries and fades out over the last 30 % of its life.
 
 uniform float clock = 0.0;
+global uniform vec4 relief_mark;         // the camera and the radius of the real facade relief (facade_relief.gd)
 uniform float dim = 1.0;                // reduce flash: lowers the glow of fresh marks
 
 varying flat vec4 v_cu;
@@ -34,6 +35,11 @@ void vertex() {
 	v_c = COLOR;
 	v_size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
 	v_cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz * vec3(v_size, sc);
+	if (v_cu.w > 6.5 && v_cu.w < 8.5 && sc > 1.02) {   // w150: a pane or a hole in a real recess (the length of the normal is 1 + its depth): it lies where the glass is, not flat across the opening
+		float in_ = (sc - 1.0) * (relief_mark.w > 0.0 ? 1.0 - smoothstep(relief_mark.w * 0.80, relief_mark.w * 0.97, length(relief_mark.xyz - MODEL_MATRIX[3].xyz)) : 0.0);
+		VERTEX.z -= in_ / sc;
+		v_cam.z += in_;
+	}
 }
 
 // boundary radius of a splat in direction a

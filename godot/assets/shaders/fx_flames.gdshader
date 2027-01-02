@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_premul_alpha, fog_disabled;
 // w150-fire: every fire of the city in one MultiMesh (scripts/fx/fire_fx.gd). INSTANCE_CUSTOM: x = seed / phase, y = kind (0 glowing bed on the ground, 1 flame tongue, 2 ember, 3 smoke),
-// z = radius of the fire, w = height of the quad. COLOR.a = strength of the fire (grows, burns out). All motion is from TIME.
+// z = radius of the fire, w = height of the quad. COLOR.r = metres to the ceiling / 20 (1 = open sky). COLOR.a = strength of the fire (grows, burns out). All motion is from TIME.
 
 varying flat vec4 v_cu;
 varying flat float v_power;
@@ -9,6 +9,7 @@ varying float v_age;
 varying float v_wy;
 varying flat float v_base;
 varying float v_cam;
+varying float v_far;
 
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) {
@@ -29,17 +30,22 @@ void vertex() {
 	vec3 c = MODEL_MATRIX[3].xyz;
 	v_base = c.y - (kind > 0.5 && kind < 1.5 ? s.y * 0.45 : 0.0);
 	v_age = 0.0;
+	float room = COLOR.r < 0.995 ? 1.0 : 0.0;       // a fire under a ceiling
+	float head = COLOR.r * 20.0;
 	if (kind > 2.5) {                               // smoke: climbs the column, swells, leans downwind (the city's one wind)
 		float a = fract(seed + TIME * 0.13);
 		v_age = a;
 		float rise = (5.0 + r * 4.0) * a;
-		c += vec3(0.0, rise, 0.0) + vec3(1.3, 0.0, 0.55) * a * a * (2.5 + r);
+		float up = mix(rise, min(rise, max(head - 0.45, 0.2)), room);
+		float ang = seed * 43.0;
+		c += vec3(0.0, up, 0.0) + vec3(1.3, 0.0, 0.55) * a * a * (2.5 + r) * (1.0 - room);
+		c.xz += vec2(cos(ang), sin(ang)) * (rise - up) * 0.55;      // it rolls out under the ceiling
 		c.x += sin(TIME * 0.9 + seed * 30.0) * a * r * 0.5;
-		s.xy *= 0.55 + a * 1.9;
+		s.xy *= 0.55 + a * 1.9 * (1.0 - room * 0.45);
 	} else if (kind > 1.5) {                        // ember
 		float a = fract(seed * 7.0 + TIME * (0.35 + 0.3 * seed));
 		v_age = a;
-		c += vec3(sin(TIME * 3.1 + seed * 40.0) * 0.35 * a + a * a * 1.6, a * (2.2 + r * 1.5), cos(TIME * 2.3 + seed * 17.0) * 0.35 * a);
+		c += vec3(sin(TIME * 3.1 + seed * 40.0) * 0.35 * a + a * a * 1.6, min(a * (2.2 + r * 1.5), mix(100.0, max(head - 0.1, 0.1), room)), cos(TIME * 2.3 + seed * 17.0) * 0.35 * a);
 		s.xy *= 1.0 - a * 0.6;
 	}
 	if (kind < 0.5) {                               // the bed lies flat on the ground
@@ -47,12 +53,14 @@ void vertex() {
 		v_wy = c.y;
 		MODELVIEW_MATRIX = VIEW_MATRIX;
 		v_cam = 20.0;
+		v_far = 20.0;
 	} else {
 		mat4 bb = mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(c, 1.0));
 		MODELVIEW_MATRIX = VIEW_MATRIX * bb;
 		VERTEX = vec3(VERTEX.x * s.x, VERTEX.y * s.y, 0.0);
 		v_wy = (bb * vec4(VERTEX, 1.0)).y;
 		v_cam = length((VIEW_MATRIX * vec4(c, 1.0)).xyz) / max(s.x, 0.5);
+		v_far = length((VIEW_MATRIX * vec4(c, 1.0)).xyz);
 	}
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
@@ -91,7 +99,7 @@ void fragment() {
 		float core = smoothstep(width * 0.75, 0.0, abs(x)) * smoothstep(0.55, 0.05, y);
 		float heat = clamp(body * (1.05 - y * 0.85) + core * 0.55 + w.y * 0.25, 0.0, 1.0);
 		float ground = smoothstep(v_base - 0.05, v_base + 0.3, v_wy);               // soft where it meets the ground
-		body *= ground * v_power * smoothstep(0.3, 1.1, v_cam);
+		body *= ground * v_power * smoothstep(0.3, 1.1, v_cam) * mix(0.4, 1.0, smoothstep(2.0, 8.0, v_far));      // a fire a few metres from the lens stays see-through
 		col = blackbody(heat);
 		a = body * 0.74;
 		ALBEDO = col * body * (0.62 + heat * 0.36);                                  // (layered tongues added up to a white wall when the fire was near)

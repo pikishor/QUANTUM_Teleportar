@@ -99,7 +99,7 @@ var _sh_v := PackedVector3Array() ## w150-rooms: soft contact shadows (a multipl
 var _sh_c := PackedColorArray()
 var _doors: Array[RoomDoor] = []
 var _dead := PackedVector3Array()  ## w150-rooms: lamps shot out (cell u, cell v, ceiling y)
-var broken := {}                   ## w150-rooms: lot -> {"floor:box": true} things smashed this session
+var broken := DamageLedger.rooms if DamageLedger.on else {}          ## w150-rooms: lot -> {"floor:box": true, "L<u>:<v>:<y>": true} things smashed and lamps shot out, saved with the city's damage
 var _cls := 0.0                   ## surface class of the quads being written (w122: 0 furniture, 1 floor, 2 wall, 3 ceiling; the shader draws tiles / plaster / panels by class)
 var _actors: Array[InteriorCivilian] = []
 var _actor_mat: ShaderMaterial
@@ -690,6 +690,11 @@ static func _rect_dist(r: Rect2, p: Vector3) -> float:
 func open(tw: Dictionary) -> void:
 	close()
 	_cur = tw
+	_dead.clear()                              # the lamps shot out in THIS building (the cells are relative: before, a lamp shot here was out in every tower)
+	for key: String in (broken.get((tw["lot"] as CityLayout.Lot).index, {}) as Dictionary):
+		if key.begins_with("L"):
+			var q := key.substr(1).split(":")
+			_dead.append(Vector3(q[0].to_float(), q[1].to_float(), q[2].to_float() * 0.1))
 	_box_cache.clear()
 	_seat_cache.clear()
 	var lot: CityLayout.Lot = tw["lot"]
@@ -1152,6 +1157,13 @@ func _build_doors() -> void:
 		_doors.append(door)
 
 
+## REPAIR CITY while the hero stands in a building: everything in it is whole again.
+func mend() -> void:
+	_dead.clear()
+	if not _cur.is_empty() and _mesh != null:
+		_build_mesh()
+
+
 func is_broken(floor_y: float, idx: int) -> bool:
 	return not _cur.is_empty() and (broken.get((_cur["lot"] as CityLayout.Lot).index, {}) as Dictionary).has("%d:%d" % [roundi(floor_y * 10.0), idx])
 
@@ -1172,6 +1184,7 @@ func damage_at(p: Vector3, r := 0.6) -> bool:
 		var v := Vector3(c.x, c.y, cy)
 		if lp.distance_to(q) < r + 0.4 and lp.x < inner_u(tw) - 1.0 and lp.x > 2.0 and lp.y < inner_v(tw) - 1.0 and not _dead.has(v):
 			_dead.append(v)
+			DamageLedger.smash((tw["lot"] as CityLayout.Lot).index, "L%d:%d:%d" % [int(c.x), int(c.y), roundi(cy * 10.0)])
 			hit = true
 	var idx := 0
 	var store: Dictionary = broken.get((tw["lot"] as CityLayout.Lot).index, {})
@@ -1185,9 +1198,12 @@ func damage_at(p: Vector3, r := 0.6) -> bool:
 		var near := Vector3(clampf(q.x, b[0], b[3]), clampf(p.y, b[2], float(b[5]) + 0.35), clampf(q.y, b[1], b[4]))
 		if near.distance_to(Vector3(q.x, p.y, q.y)) < r * 0.6:
 			store[key] = true
+			DamageLedger.smash((tw["lot"] as CityLayout.Lot).index, key)
 			hit = true
 	if hit:
-		broken[(tw["lot"] as CityLayout.Lot).index] = store
+		if not DamageLedger.on:
+			broken[(tw["lot"] as CityLayout.Lot).index] = store
+		Haptics.play(&"heavy_hit", 0.6)          # glass and wood give way: felt
 		_build_mesh()
 		Sfx.play(&"impact_glass", -6.0)
 		if FX != null:

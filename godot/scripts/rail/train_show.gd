@@ -113,6 +113,8 @@ func step(delta: float, hero: Vector3) -> void:
 		_was_open = want
 		if hero.is_finite() and train.centre().distance_to(hero) < 120.0:
 			Sfx.play_at(&"door_open" if want else &"door_close", train.centre() + Vector3(0, 2, 0), -2.0)
+			if train.centre().distance_to(hero) < 30.0:
+				Haptics.play(&"door", 0.7)
 	doors_open = move_toward(doors_open, 1.0 if want else 0.0, delta / DOOR_T)
 	_place_leaves(hero, delta)
 	_sway(v)

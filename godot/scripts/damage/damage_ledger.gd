@@ -27,6 +27,10 @@ const D_DETAIL := 0                        ## a street tree, a news box, a town'
 const D_POLE := 1                          ## a lamp post, a signal (CityColliders)
 const D_OTHER := 2                         ## a hydrant, a planter, a kiosk, a bench, a dumpster ...
 const MAX_DOWN := 900
+## w150 integration. Every USE room stands at the same spot of the world, so its marks carry the door they belong to: a hole shot in the bank is in the bank, not in every room of the city.
+static var place := 0                      ## 0 the street and the walk-in buildings, else the door id + 1 of the USE room the hero is in (InteriorGameplay)
+const ROOM_MAX := 400
+static var rooms := {}                     ## smashed furniture and lamps of the walk-in towers: lot index -> {key: true} (TowerFloors.broken IS this dictionary: never assign a new one)
 static var total := 0
 static var revision := 0                   ## bumps on every change (the keeper redraws and saves)
 static var _serial := 0
@@ -38,6 +42,7 @@ static func forget() -> void:
 	wrecks.clear()
 	down.clear()
 	props = PackedByteArray()
+	rooms.clear()
 	total = 0
 	loaded_path = ""
 	revision += 1
@@ -61,7 +66,7 @@ static func add(cls: int, kind: int, xf: Transform3D, col: Color, seed_v: float,
 	_serial += 1
 	revision += 1
 	for m: Dictionary in list:                       # the same place again: one mark, the bigger one
-		if int(m["c"]) != cls:
+		if int(m["c"]) != cls or int(m.get("pl", 0)) != place:
 			continue
 		var mx: Transform3D = m["x"]
 		if mx.origin.distance_to(xf.origin) < 0.45 * minf(sz, mx.basis.x.length()) and mx.basis.z.normalized().dot(n) > 0.9:
@@ -72,7 +77,7 @@ static func add(cls: int, kind: int, xf: Transform3D, col: Color, seed_v: float,
 			m["n"] = _serial
 			m["tw"] = twin
 			return
-	list.append({"c": cls, "k": kind, "s": seed_v, "x": xf, "col": col, "tw": twin, "n": _serial})
+	list.append({"c": cls, "k": kind, "s": seed_v, "x": xf, "col": col, "tw": twin, "n": _serial, "pl": place})
 	cells[key] = list
 	total += 1
 	if list.size() > MAX_CELL:
@@ -161,6 +166,16 @@ static func set_prop(i: int, state: int, count: int) -> void:
 		revision += 1
 
 
+## A thing smashed in a walk-in building: kept with the rest of the record (the buildings visited longest ago make room).
+static func smash(lot: int, key: String) -> void:
+	if not rooms.has(lot):
+		if rooms.size() >= ROOM_MAX:
+			rooms.erase(rooms.keys()[0])
+		rooms[lot] = {}
+	rooms[lot][key] = true
+	revision += 1
+
+
 ## Marks within `range_m` of `p`, nearest first.
 static func near(p: Vector3, range_m: float) -> Array:
 	var out: Array = []
@@ -172,6 +187,8 @@ static func near(p: Vector3, range_m: float) -> Array:
 			if l == null:
 				continue
 			for m: Dictionary in l:
+				if int(m.get("pl", 0)) != place:
+					continue
 				var d := (m["x"] as Transform3D).origin.distance_squared_to(p)
 				if d <= range_m * range_m:
 					m["d"] = d
@@ -202,13 +219,17 @@ static func save_now() -> bool:
 	var cf := ConfigFile.new()
 	cf.set_value("damage", "version", VERSION)
 	var data := PackedFloat32Array()
+	var pls := PackedInt32Array()
 	for l: Array in cells.values():
 		for m: Dictionary in l:
 			var x: Transform3D = m["x"]
 			var col: Color = m["col"]
 			data.append_array(PackedFloat32Array([m["c"], m["k"], m["s"], x.basis.x.x, x.basis.x.y, x.basis.x.z, x.basis.y.x, x.basis.y.y, x.basis.y.z,
 				x.basis.z.x, x.basis.z.y, x.basis.z.z, x.origin.x, x.origin.y, x.origin.z, col.r, col.g, col.b, col.a]))
+			pls.append(int(m.get("pl", 0)))
 	cf.set_value("damage", "marks", data)
+	cf.set_value("damage", "places", pls)
+	cf.set_value("damage", "rooms", rooms)
 	var w: Array = []
 	for e: Dictionary in wrecks:
 		var wp: Vector3 = e["p"]
@@ -232,13 +253,14 @@ static func load_now() -> void:
 	if cf.load(loaded_path) != OK or int(cf.get_value("damage", "version", 0)) != VERSION:
 		return
 	var data: PackedFloat32Array = cf.get_value("damage", "marks", PackedFloat32Array())
+	var pls: PackedInt32Array = cf.get_value("damage", "places", PackedInt32Array())
 	for i in range(0, data.size() - STRIDE + 1, STRIDE):
 		var x := Transform3D(Basis(Vector3(data[i + 3], data[i + 4], data[i + 5]), Vector3(data[i + 6], data[i + 7], data[i + 8]), Vector3(data[i + 9], data[i + 10], data[i + 11])),
 			Vector3(data[i + 12], data[i + 13], data[i + 14]))
 		var key := cell_of(x.origin)
 		var list: Array = cells.get(key, [])
 		_serial += 1
-		list.append({"c": int(data[i]), "k": int(data[i + 1]), "s": data[i + 2], "x": x, "col": Color(data[i + 15], data[i + 16], data[i + 17], data[i + 18]), "tw": [], "n": _serial})
+		list.append({"c": int(data[i]), "k": int(data[i + 1]), "s": data[i + 2], "x": x, "col": Color(data[i + 15], data[i + 16], data[i + 17], data[i + 18]), "tw": [], "n": _serial, "pl": pls[i / STRIDE] if i / STRIDE < pls.size() else 0})
 		cells[key] = list
 		total += 1
 	for e: Array in cf.get_value("damage", "wrecks", []):
@@ -247,4 +269,7 @@ static func load_now() -> void:
 	for i in range(0, dn.size() - 3, 4):
 		down[Vector3i(roundi(dn[i]), roundi(dn[i + 1]), clampi(roundi(dn[i + 2]), 0, 2))] = dn[i + 3]
 	props = cf.get_value("damage", "props", PackedByteArray())
+	var rm: Variant = cf.get_value("damage", "rooms", {})
+	if rm is Dictionary:
+		rooms.merge(rm as Dictionary, true)
 	revision += 1

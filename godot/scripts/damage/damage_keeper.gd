@@ -4,9 +4,9 @@ extends Node3D
 ## the craters (ONE MultiMesh of broken pieces, no collision, so it never blocks a door or an objective) and the burnt-out wrecks of the nearest places (each one merged mesh: one draw).
 ## It saves the record a few seconds after a change, on pause and on quit, puts the broken props back after NEW GAME / CONTINUE / a respawn reset them, and repairs the city on request.
 
-const MARKS := [90, 180, 320]          ## kept marks drawn per tier (LOW, MED, HIGH and above)
-const RUBBLE := [60, 130, 240]
-const HUSKS := [2, 4, 6]
+const MARKS := [90, 180, 320, 700]     ## kept marks drawn per tier (LOW, MED, HIGH, ULTRA)
+const RUBBLE := [60, 130, 240, 600]
+const HUSKS := [2, 4, 6, 12]
 const RANGE := 130.0
 const SMALL_RANGE := 55.0              ## bullet marks and chips are left out beyond this (the simplified far view)
 const REFRESH := 0.5
@@ -53,14 +53,14 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = BlastMarks.SHADER
 	quad.material = mat
-	_mm = _multi(quad, MARKS[2])
+	_mm = _multi(quad, MARKS[3])
 	_node = _inst(_mm, "Kept")
 	var rm := StandardMaterial3D.new()
 	rm.vertex_color_use_as_albedo = true
 	rm.roughness = 0.95
 	var mesh := rubble_mesh()
 	mesh.surface_set_material(0, rm)
-	_rmm = _multi(mesh, RUBBLE[2])
+	_rmm = _multi(mesh, RUBBLE[3])
 	_rnode = _inst(_rmm, "Rubble")
 	DamageLedger.load_now()
 	_saved_rev = DamageLedger.revision
@@ -149,7 +149,7 @@ static func _twin_live(tw: Array) -> bool:
 
 ## Redraws the kept damage round `p`.
 func refresh(p: Vector3) -> void:
-	var tier := clampi(Game.quality, 0, 2)
+	var tier := 3 if Ultra.on() else clampi(Game.quality, 0, 2)
 	var list := DamageLedger.near(p, RANGE) if DamageLedger.total > 0 else []
 	var n := 0
 	var r := 0
@@ -224,7 +224,7 @@ func _fallen(p: Vector3, r: int, rcap: int, tier: int) -> int:
 				_rmm.set_instance_color(r, steel if off < 5.5 else Color(0.42, 0.4, 0.34))
 				r += 1
 		else:
-			for i in [3, 5, 7][tier]:
+			for i in [3, 5, 7, 10][tier]:
 				if r >= rcap:
 					return r
 				var s := rng.randf_range(0.14, 0.42)
@@ -242,7 +242,7 @@ func _rubble_at(x: Transform3D, cls: int, seed_v: float, r: int, rcap: int, tier
 	var nrm := x.basis.z.normalized()
 	var at := x.origin
 	var gy := Dmg.ground_y(at) if cls == DamageLedger.C_BREACH else at.y
-	var count: int = [6, 10, 16][tier]
+	var count: int = [6, 10, 16, 26][tier]
 	for i in count:
 		if r >= rcap:
 			break
@@ -543,6 +543,8 @@ static func repair_city() -> void:
 	if is_instance_valid(Game.player) and Game.player.get(&"decals") != null:
 		(Game.player.get(&"decals") as ImpactDecals).clear()
 	FireFx.clear_all()
+	if TowerFloors.instance != null:
+		TowerFloors.instance.mend()                     # lamps, screens and bottles of the building he stands in
 	if current != null:
 		current._husk_key = [null]
 		current._down_for = []

@@ -259,25 +259,31 @@ func _rect_basis(n: Vector3, w: float, h: float) -> Basis:
 	return Basis(t * w, b * h, n)
 
 
+## w150: how deep the real glass lies behind the wall goes into the length of the normal (1 + metres): saved with the mark, read by fx_marks.gdshader.
+static func _sunk(b: Basis, deep: float) -> Basis:
+	b.z = b.z.normalized() * (1.0 + clampf(deep, 0.0, 1.0))
+	return b
+
+
 ## A window whose glass is out: `w` x `h` metres on the wall at `pos` (surface normal `n`), `broken` 0..1 how much of the pane is gone, `room` the light of the room behind it.
-func window_broken(pos: Vector3, n: Vector3, w := 2.0, h := 1.5, broken := 0.8, room := Color(0.95, 0.72, 0.4), life := LIFE_STRUCT) -> void:
+func window_broken(pos: Vector3, n: Vector3, w := 2.0, h := 1.5, broken := 0.8, room := Color(0.95, 0.72, 0.4), life := LIFE_STRUCT, deep := 0.0) -> void:
 	if _mm == null:
 		return
 	var nn := n.normalized() if n != Vector3.ZERO else Vector3.BACK
 	var i := _slot_struct()
-	_put(i, Transform3D(_rect_basis(nn, w, h), pos + nn * 0.02), Color(room.r, room.g, room.b, clampf(broken, 0.0, 1.0)), K_WINDOW, life, _rng.randf())
+	_put(i, Transform3D(_sunk(_rect_basis(nn, w, h), deep), pos + nn * 0.02), Color(room.r, room.g, room.b, clampf(broken, 0.0, 1.0)), K_WINDOW, life, _rng.randf())
 	if life == LIFE_STRUCT:
 		_keep(i, DamageLedger.C_WINDOW)
 	Dmg.bump(&"window")
 
 
 ## A hole in a wall, `size` metres across: a dark opening, a pale broken rim, a spall scar, soot above.
-func breach(pos: Vector3, n: Vector3, size: float, life := LIFE_STRUCT) -> void:
+func breach(pos: Vector3, n: Vector3, size: float, life := LIFE_STRUCT, deep := 0.0) -> void:
 	if _mm == null:
 		return
 	var nn := n.normalized() if n != Vector3.ZERO else Vector3.BACK
 	var i := _slot_struct()
-	_put(i, Transform3D(_rect_basis(nn, size, size), pos + nn * 0.024), Color(1.0, 1.0, 1.0, 0.0), K_BREACH, life, _rng.randf())
+	_put(i, Transform3D(_sunk(_rect_basis(nn, size, size), deep), pos + nn * 0.024), Color(1.0, 1.0, 1.0, 0.0), K_BREACH, life, _rng.randf())
 	if life == LIFE_STRUCT:
 		_keep(i, DamageLedger.C_BREACH)
 	Dmg.bump(&"breach")

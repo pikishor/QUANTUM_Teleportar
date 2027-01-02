@@ -187,6 +187,8 @@ func horn() -> void:
 	_horn_cd = 9.0
 	var fp := front() + Vector3(0.0, 3.0, 0.0)
 	Sfx.play_at(&"train_horn" if kind != &"maglev" else &"maglev_chime", fp, 2.0)
+	if Game.player is Node3D and (Game.player as Node3D).global_position.distance_to(fp) < 45.0:
+		Haptics.play(&"train_horn")
 	horned.emit()
 
 

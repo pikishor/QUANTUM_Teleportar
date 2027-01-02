@@ -71,6 +71,26 @@ func _foot(step: float) -> void:
 		Haptics.hum(&"wind", clampf(_p.velocity.length() / 45.0, 0.0, 1.0))
 	elif RailWorld.instance != null and _p.is_on_floor() and RailWorld.instance.riding(_p.global_position):
 		Haptics.hum(&"train_rails", 0.8)
+	else:
+		var k := train_near(_p.global_position)
+		if k > 0.02:                                         # a train goes by: the ground shakes
+			Haptics.hum(&"train_pass", k)
+		elif FireFx.heat_at(_p.global_position) > 0.05:      # standing at a fire
+			Haptics.hum(&"fire", FireFx.heat_at(_p.global_position))
+
+
+## How strongly a passing train shakes the ground at `p`: 0 beyond 16 m or when it stands.
+static func train_near(p: Vector3) -> float:
+	if RailWorld.instance == null:
+		return 0.0
+	var best := 0.0
+	for t in RailWorld.instance.trains:
+		if not t.active or t.speed() < 2.0:
+			continue
+		for c: Dictionary in t.cars:
+			var d := (c["root"] as Node3D).global_position.distance_to(p) - float(c["len"]) * 0.4
+			best = maxf(best, clampf(1.0 - d / 16.0, 0.0, 1.0) * clampf(t.speed() / 15.0, 0.3, 1.0))
+	return best
 
 
 func _drive(v: Vehicle) -> void:

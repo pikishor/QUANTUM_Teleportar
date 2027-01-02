@@ -92,6 +92,9 @@ const EVENTS := {
 	&"skid": [1, [24, 0.6]],
 	&"nitro": [1, [26, 0.65]],
 	&"wind": [0, [22, 0.32]],
+	&"fire": [0, [22, 0.34, 46, 22, 0.28]],
+	&"train_pass": [0, [26, 0.55]],
+	&"train_horn": [3, [90, 0.7, 60, 160, 0.9]],
 	# the interface and rewards
 	&"ui": [1, [22, 0.42]],
 	&"ui_confirm": [1, [24, 0.5, 40, 28, 0.7]],
@@ -101,7 +104,7 @@ const EVENTS := {
 }
 ## seconds between two pulses of a hum at strength 1 and at strength 0
 const HUM := {&"car_engine": [0.15, 0.4], &"bike_engine": [0.13, 0.36], &"boat_engine": [0.2, 0.5], &"heli_rotor": [0.17, 0.26], &"plane_engine": [0.16, 0.34], &"tank_tracks": [0.15, 0.32],
-	&"train_rails": [0.55, 1.1], &"skid": [0.09, 0.16], &"nitro": [0.1, 0.16], &"wind": [0.24, 0.6]}
+	&"train_rails": [0.55, 1.1], &"skid": [0.09, 0.16], &"nitro": [0.1, 0.16], &"wind": [0.24, 0.6], &"fire": [0.34, 0.9], &"train_pass": [0.16, 0.5]}
 const HUM_THIN := 3.0               ## seconds after which an unbroken engine hum thins out to HUM_REST of its pulses: a long drive is not a long buzz
 const HUM_REST := 2.4
 const NEVER_THIN: Array[StringName] = [&"skid", &"nitro"]

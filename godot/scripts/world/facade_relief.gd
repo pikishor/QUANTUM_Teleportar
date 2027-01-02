@@ -41,6 +41,70 @@ var _sig := 0
 var _rings := false                                 ## round window heads are cut out (MED and up: the stone ring of window_units.gd covers the edge)
 
 
+static var current: FacadeRelief                     ## the relief of the city that stands now (damage asks it where the real windows are)
+
+
+## The real opening of the facade at `at` (a hit on a wall with normal `n`): {c centre on the wall plane, w, h, deep (metres the glass lies behind the wall)}; empty when `at` is not on a
+## building's wall or the place is a street door. Damage used a grid of its own (2.6 m bays), so a broken pane stood over a pier, flat in front of the recess.
+static func window_at(at: Vector3, n: Vector3) -> Dictionary:
+	if not on or current == null or not is_instance_valid(current._city):
+		return {}
+	var f := -1
+	for k in 4:
+		if n.dot(FACE_N[k]) > 0.95:
+			f = k
+	if f < 0:
+		return {}
+	var cell := Vector2i(int(floor((at.x + CityLayout.HALF) / CityLayout.PITCH)), int(floor((at.z + CityLayout.HALF) / CityLayout.PITCH)))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for i: int in current._cells.get(cell + Vector2i(dx, dz), PackedInt32Array()):
+				var b = current._city.building_data[i]
+				var lot: CityLayout.Lot = b.lot
+				if absf(at.x - lot.cx) > lot.w * 0.5 + 0.6 or absf(at.z - lot.cz) > lot.d * 0.5 + 0.6:
+					continue
+				var parts: Array = BM.CLASSES[b.cls]
+				for pi in parts.size():
+					var w := current._wall(b, parts[pi], f, pi)
+					var y0 := w.frame.b
+					var d := at - w.o
+					var u := d.dot(w.t)
+					if absf(d.dot(FACE_N[f])) > 0.5 or u < 0.0 or u > w.frame.g or at.y < y0 - 0.1 or at.y > y0 + w.frame.a:
+						continue
+					return current._opening(b, w, u, at.y)
+	return {}
+
+
+func _opening(b, w: Wall, u: float, y: float) -> Dictionary:
+	var fw := w.frame.g
+	var y0 := w.frame.b
+	var g := Arch.grid(b.arch, fw, w.frame.a, y0 < 0.5)
+	var win: Vector4 = (Arch.TABLE[b.arch] as Dictionary)["win"]
+	var cu: float
+	var cy: float
+	var ow: float
+	var oh: float
+	if y0 < 0.5 and y < float(g["gh"]):                     # a shop window between its posts
+		for s in door_spans(_city, b.index, w.f, Vector2(w.o.x, w.o.z), w.t):
+			if u > s.x and u < s.y:
+				return {}
+		var bw := fw / float(Arch.bays(fw))
+		cu = (floorf(u / bw) + 0.5) * bw
+		ow = bw - 0.56
+		cy = 1.78
+		oh = 3.1
+	else:
+		var cw: float = g["cw"]
+		var fh: float = g["fh"]
+		var base := y0 + float(g["gh"])
+		var k := clampf(floorf((y - base) / fh), 0.0, float(g["nfl"]) - 1.0)
+		cu = (clampf(floorf(u / cw), 0.0, float(g["ncol"]) - 1.0) + (win.x + win.z) * 0.5) * cw
+		cy = base + (k + (win.y + win.w) * 0.5) * fh
+		ow = (win.z - win.x) * cw
+		oh = (win.w - win.y) * fh
+	return {"c": Vector3(w.o.x, cy, w.o.z) + w.t * cu, "w": ow, "h": oh, "deep": w.deep}
+
+
 static func box_mesh() -> ArrayMesh:
 	var b := MB.new()
 	b.box(Vector3.ZERO, Vector3.ONE, Color.WHITE, true, Vector2.ZERO, MB.F_NZ)          # +Z is the front; the back never shows
@@ -63,6 +127,7 @@ static func data_texture(buildings: Array) -> ImageTexture:
 
 func setup(city: City, parent: Node3D, base: ShaderMaterial) -> void:
 	_city = city
+	current = self
 	mm = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -123,6 +188,7 @@ func update(eye: Vector3, dir: Vector2, half: float, mats: Array) -> void:
 	material.set_shader_parameter(&"relief_eye", Vector4(eye.x, eye.y, eye.z, r))
 	for m: ShaderMaterial in windows.materials:
 		m.set_shader_parameter(&"relief_eye", Vector4(eye.x, eye.y, eye.z, r))
+	RenderingServer.global_shader_parameter_set(&"relief_mark", Vector4(eye.x, eye.y, eye.z, r))          # broken panes and holes sink with the glass they are in (fx_marks.gdshader)
 	if r <= 0.0:
 		return
 	var cut := ShopFronts.cut_box if ShopFronts.open_lot >= 0 else AABB()
@@ -253,10 +319,10 @@ static func door_spans(city: City, i: int, f: int, start: Vector2, t: Vector3) -
 	return out
 
 
-func _part(out: PackedFloat32Array, b, p: Array, f: int, pi: int) -> void:
+## The frame of one wall of a building's part: its start, direction, plane, size and how deep its windows lie.
+func _wall(b, p: Array, f: int, pi: int) -> Wall:
 	var lot: CityLayout.Lot = b.lot
 	var w := Wall.new()
-	w.out = out
 	w.idx = b.index
 	w.f = f
 	w.n = FACE_N[f]
@@ -279,8 +345,17 @@ func _part(out: PackedFloat32Array, b, p: Array, f: int, pi: int) -> void:
 	w.o = Vector3(lot.cx, 0.0, lot.cz) + [Vector3(x1, 0, z1), Vector3(x0, 0, z0), Vector3(x0, 0, z1), Vector3(x1, 0, z0)][f]
 	var start: float = [-z1, z0, x0, -x1][f]
 	w.frame = Color(start, fw, y0, y1 - y0)
+	w.deep = (Arch.TABLE[b.arch] as Dictionary)["deep"]
+	return w
+
+
+func _part(out: PackedFloat32Array, b, p: Array, f: int, pi: int) -> void:
+	var w := _wall(b, p, f, pi)
+	w.out = out
+	var fw := w.frame.g
+	var y0 := w.frame.b
+	var y1 := y0 + w.frame.a
 	var st: Dictionary = Arch.TABLE[b.arch]
-	w.deep = st["deep"]
 	var ph := y1 - y0
 	var grounded := y0 < 0.5
 	var g := Arch.grid(b.arch, fw, ph, grounded)
