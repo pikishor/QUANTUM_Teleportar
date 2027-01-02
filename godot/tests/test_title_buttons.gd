@@ -85,18 +85,18 @@ func run(host: Node) -> void:
 		var tag := "%dx%d" % [size.x, size.y]
 		# the title: PLAY / CONTINUE, FREE ROAM (w149, the owner's order), OPTIONS and MORE, whatever the save or chapter state is
 		_layout(&"menu", true, true)
-		_check_screen(tag + " title (save, chapters)", vp, s, [&"continue", &"freeroam", &"options", &"menu_gear"], vp.y - 90.0 * s - 18.0 * s)
+		_check_screen(tag + " title (save, chapters)", vp, s, [&"continue", &"freeroam", &"options", &"menu_gear", &"powers"], vp.y - 90.0 * s - 18.0 * s)
 		TestLib.check(_rect(&"options").end.x < _rect(&"menu_gear").position.x and is_equal_approx(_rect(&"options").position.y, _rect(&"menu_gear").position.y), "%s: OPTIONS and MORE share one row" % tag)
 		_layout(&"menu", false, false)
-		_check_screen(tag + " title (first run)", vp, s, [&"deploy", &"freeroam", &"options", &"menu_gear"], vp.y - 90.0 * s - 18.0 * s)
-		TestLib.check(hud.buttons.size() == 4, "%s: the title shows four buttons" % tag)
+		_check_screen(tag + " title (first run)", vp, s, [&"deploy", &"freeroam", &"options", &"menu_gear", &"powers"], vp.y - 90.0 * s - 18.0 * s)
+		TestLib.check(hud.buttons.size() == 5, "%s: the title shows five buttons (HERO POWERS since w150, the owner's order)" % tag)
 		# the title's MORE page: NEW GAME, CHAPTERS, DEMO, ARENA, BACK
 		_layout(&"menu", true, true, true)
 		_check_screen(tag + " title MORE", vp, s, [&"deploy", &"chapters", &"more_back"], vp.y - 90.0 * s - 18.0 * s)
 		# pause with progress: RESUME, MAP, LOADOUT, OPTIONS, MORE
 		_layout(&"paused", true, true)
-		_check_screen(tag + " pause", vp, s, [&"resume", &"pause_map", &"loadout", &"hero_open", &"options", &"menu_gear"], vp.y - 40.0 * s - 18.0 * s)
-		TestLib.check(hud.buttons.size() == 6, "%s: the pause menu shows six buttons (RESUME, MAP, LOADOUT, UPGRADES, OPTIONS, EXTRAS)" % tag)
+		_check_screen(tag + " pause", vp, s, [&"resume", &"pause_map", &"loadout", &"hero_open", &"options", &"powers", &"menu_gear"], vp.y - 40.0 * s - 18.0 * s)
+		TestLib.check(hud.buttons.size() == 7, "%s: the pause menu shows seven buttons (RESUME, MAP, LOADOUT, UPGRADES, OPTIONS, HERO POWERS, EXTRAS)" % tag)
 		# the pause MORE page: HERO, MISSIONS, HEISTS, SUIT, SAFEHOUSE, ACHIEVEMENTS, PHOTO, ARENA, CHAPTERS, ABORT, BACK
 		MenuFlags.all_extras = true                                      # the cut screens are listed only with the flag
 		_layout(&"paused", true, true, true)

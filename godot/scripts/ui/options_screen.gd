@@ -53,7 +53,7 @@ const HINTS := {
 	&"opt_subs": "Words for every voice line", &"opt_cb": "Colour-blind marker colours", &"opt_flash": "Softer blasts and flashes", &"opt_motion": "Less camera shake and sway",
 	&"opt_post": "Glow, bloom and colour grade", &"opt_cine": "Story scenes between missions", &"opt_civ": "Bystanders can be hurt", &"opt_dmg": "Numbers when you hit",
 	&"opt_extras": "Show every hidden screen", &"opt_mute": "All game sound", &"opt_fps": "Lower saves battery", &"opt_fpsbox": "A frame counter on screen",
-	&"opt_res": "How sharp the picture is", &"opt_haptic": "Off, light, normal, strong", &"opt_haptic_test": "A shot, a kill, a teleport, a slam, a blast", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
+	&"opt_res": "How sharp the picture is", &"opt_haptic": "Off, light, normal, strong", &"opt_haptic_test": "A shot, a kill, a slam, a blast", &"opt_diff": "How tough the enemies are", &"opt_bench": "Measure this phone's speed",
 	&"opt_controls": "Remap keys and controller buttons", &"opt_lang": "Language of the menus", &"opt_text": "Size of all menu text", &"opt_chatter": "How much the crew talks",
 }
 ## w137: the hints of rows whose meaning depends on the device or the screen.
