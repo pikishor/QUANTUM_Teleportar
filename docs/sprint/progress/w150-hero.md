@@ -19,7 +19,9 @@
 5. Parasol, passer-by, tank view, markers, chairs and people, pouncer. `test_w150_near`.
 6. Found by the older tests and fixed: the layout editor moves the SIMPLE buttons; a lost finger lift no longer locks the TEST and DEMO menus; TEST VIBRATION answers a finger; a quick blink hurts nobody when no enemy is near.
 Frames: `docs/sprint/w150_hero/before_after.jpg`, `wheel_and_powers.jpg`.
-## Next
-Last reruns of older tests (list in the hand-back); air views of MED and HIGH in parts.
+## Measured on the final code
+Staged view: LOW 97 draws (limit 100) 135,364 tris, MED 123 (140) 228,243, HIGH 142 (160) 333,154: all OK. Airfield views LOW and MED all in budget, HIGH in parts.
+`test_w150_near` with W150C_OLD=1 fails 7 of 13 (N1 to N5); `test_w150_moves` with W150H_OLD=1 failed 15 of 27.
+`test_w146_first_hour` is unsteady with and without this branch (main: 2 of 3 runs fail; here: 2 of 4): the job its fingers draw can eat the 140 s.
 ## Open
 Nobody has listened to the music; no run on a real phone; TRY IT uses the DEMO, so a running game is saved and left first.
