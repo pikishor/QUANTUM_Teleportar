@@ -18,7 +18,7 @@ const CARPET := 10.0
 const MARBLE := 11.0
 const PLY := 12.0
 
-static var enabled := OS.get_environment("W150R_OLD") != "1"
+static var enabled := OS.get_environment("W150I_OLD") != "1"
 const SOFT_PIECES := ["sofa", "armchair", "chair_cushion", "bed_double", "bed_single"]
 
 

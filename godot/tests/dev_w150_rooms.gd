@@ -11,7 +11,7 @@ var pre := ""
 
 func run(h: Node) -> void:
 	dir = OS.get_environment("SHOT_DIR")
-	pre = "old_" if OS.get_environment("W150R_OLD") == "1" else ""
+	pre = "old_" if OS.get_environment("W150I_OLD") == "1" else ""
 	h.get_tree().root.size = Vector2i(844, 390)
 	L = Lib.new()
 	TowerFloors.threaded = false

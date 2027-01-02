@@ -1,9 +1,9 @@
 class_name InteriorArch
 extends RefCounted
 ## w150-rooms (owner: "still just a box"): the architecture of a USE room on top of its plan: angled corner walls with their skirting and crown, ceiling beams on
-## corbels, and in a double-height hall a gallery with a railing along both sides. All of it goes into the interior's surface mesh. W150R_OLD=1: none of it.
+## corbels, and in a double-height hall a gallery with a railing along both sides. All of it goes into the interior's surface mesh. W150I_OLD=1: none of it.
 
-static var enabled := OS.get_environment("W150R_OLD") != "1"
+static var enabled := OS.get_environment("W150I_OLD") != "1"
 
 const GALLERY_Y := 2.85
 const GALLERY_MIN_H := 4.1
