@@ -9,8 +9,8 @@ var _wall := Vector3.ZERO
 var _n := Vector3.BACK
 var _out := OS.get_environment("OUT")
 var _tag := OS.get_environment("TAG")
-var _hour := 12.0
-var _round := 0
+var _hour := 23.0 if OS.get_environment("NIGHT") == "1" else 12.0
+var _round := 1 if OS.get_environment("NIGHT") == "1" else 0
 var _car: Vehicle
 
 
@@ -60,13 +60,13 @@ func step(_t: float, _dt: float) -> bool:
 	if Encounters.current != null:
 		Encounters.current.enabled = false
 	_f += 1
+	# draw only the frames that are saved (and the few before): software rendering
+	RenderingServer.render_loop_enabled = _f < 20 or [60, 68, 85, 88, 110, 111, 113, 119, 260, 300, 345, 390, 540].any(func(k: int) -> bool: return _f <= k and _f > k - 4)
 	# the street is cleared of traffic for the picture (the subject is the wall)
 	for v: Node in (Engine.get_main_loop() as SceneTree).get_nodes_in_group(&"vehicle"):
 		var vv := v as Vehicle
 		if vv != null and vv != _car and _wall != Vector3.ZERO and vv.global_position.distance_to(_wall) < 30.0:
 			vv.global_position += Vector3(0.0, -60.0, 0.0)
-	if NearTraffic.instance != null:
-		NearTraffic.instance.visible = false
 	var city := Game.world as City
 	if city != null and city.day_night != null:
 		city.day_night.set_hour(_hour)
@@ -105,19 +105,19 @@ func step(_t: float, _dt: float) -> bool:
 		302:
 			(Game.vehicles as VehicleManager).respawn_time = 10.0
 			_car = (Game.vehicles as VehicleManager).spawn_parked(&"sedan", _wall + _n * 6.0 - t * 2.0, atan2(t.x, t.z))
+			if _car == null:                                  # the tier's car cap is full: move one of the street's cars there
+				_car = (Game.vehicles as VehicleManager).list.back()
+				_car.activate(_wall + _n * 6.0 - t * 2.0, atan2(t.x, t.z))
 		330:
+			print("W150 car ", _car, " ", _car.global_position if _car != null else Vector3.ZERO, " active ", _car.active if _car != null else false)
 			if _car != null:
 				_car.explode()
 		345: _shot("10_car_boom")
 		390: _shot("11_car_burn")
 		500:
 			_aim(9.0, -1.0)
+			print("W150 wrecks ", DamageLedger.wrecks.size(), " husks ", DamageKeeper.current.husks.size(), " marks ", DamageLedger.total)
 		540:
 			_shot("12_husk")
-			if _round == 1:
-				return true
-			_round = 1
-			_hour = 23.0
-			_f = 19
-			DamageKeeper.repair_city()
+			return true
 	return false
