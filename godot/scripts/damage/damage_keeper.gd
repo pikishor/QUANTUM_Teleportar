@@ -42,6 +42,7 @@ func _exit_tree() -> void:
 	_release_slots()
 	if current == self:
 		current = null
+		FireFx.drop()
 
 
 func _ready() -> void:

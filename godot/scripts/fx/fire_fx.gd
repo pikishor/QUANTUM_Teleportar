@@ -27,6 +27,16 @@ var _clock := 0.0
 var _heat := false
 
 
+## The game scene is gone: so are its flames, nothing stays behind in the FX autoload.
+static func drop() -> void:
+	instance = null
+	if FX == null:
+		return
+	for n in FX.get_children():
+		if n is FireFx:
+			n.queue_free()
+
+
 static func shared() -> FireFx:
 	if is_instance_valid(instance):
 		return instance
