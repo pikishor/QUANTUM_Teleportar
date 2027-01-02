@@ -45,3 +45,10 @@ clock, gates, travellers), `pixel_text.gd` (lettering as geometry), `ride_people
 - HIGH has 14,000 triangles left: the parts merged after this one should look at it. First things to cut: `ArchDetail.MAX_SHOWN`, `WindowUnits.CAP`.
 - Nothing ran on a phone. ULTRA's step down by heat reads the battery sensor of Android; iPhones do not give it (there only the frame rate counts).
 - Balconies, turrets and canopies have no colliders, like the ones they replace.
+
+## Checker (wave 150)
+- Fixed: shop awnings closed and lined (black wedges), panel joints on platform and tunnel concrete, darker tunnels, vending machine sides (9d1a2eee, 6cfe5c8b); a far skyline tower without a collider stood on SOUTH HALT's platform and filled the view: towers are now moved off lines and stations, none dropped (1f675bcb). `test_w150_check` (fail-first for the tower: W150T_OLD=1, 655 footprint points on the line).
+- Rerun PASS, no script errors: `test_w150_ultra`, `test_w150_buildings`, `test_w150_trains`, `test_world`, `test_w149_roofs`, `test_w149_view_window`, `test_w143_blast_proof`, `test_ui_kit_screens` (the middle three before the tower fix). Fail-first: trains 2 of 10, buildings 6 of 16.
+- Perf HIGH staged after all fixes: 147/160 draws, 417,219/430,000 triangles, OK. LOW, MED, ULTRA and airfield not rerun.
+- No deleted files.
+- Weak: distant blocks still plain; SUMMIT STATION is underground and the look bot cannot stand in it (no picture); station views far over the HIGH triangle number; motion of trains not judged.
